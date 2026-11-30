@@ -33,7 +33,7 @@ export const chatInboxMocks: MockRoute[] = [
     mutedUntil: applyMuteState(params.conversationId!, (body as { duration: ChatMuteDuration }).duration),
   })),
   createMockRoute("GET", "/api/v1/chat/settings", () => chatSettingsState),
-  createMockRoute("PATCH", "/api/v1/chat/settings", ({ body }) => updateChatSettingsState(body as Partial<ChatSettings>)),
+  createMockRoute("PATCH", "/api/v1/chat/settings", ({ body }) => updateChatSettingsState(body && typeof body === "object" ? body as Partial<ChatSettings> : {})),
   createMockRoute("POST", "/api/v1/conversations/:conversationId/streak/restore", ({ params }) => {
     const restoredStreak = restoreStreakForViewer(params.conversationId!);
     if (!restoredStreak) throw new ApiError(409, "Nothing to restore");

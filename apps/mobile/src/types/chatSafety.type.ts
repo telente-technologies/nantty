@@ -4,6 +4,10 @@ export type InboxFolder = "chats" | "requests" | "spam";
 
 export type MessageRequestAudience = "everyone" | "following" | "followers" | "nobody";
 
+export const COMMENT_AUDIENCE_VALUES = ["everyone", "following", "followers", "mentioned", "off"] as const;
+
+export type CommentAudience = (typeof COMMENT_AUDIENCE_VALUES)[number];
+
 export type ChatMuteDuration = "8h" | "1w" | "always" | "off";
 
 export interface ChatNotificationSettings {
@@ -22,6 +26,7 @@ export interface ChatNotificationSettings {
 
 export interface ChatSettings {
   readonly messageRequestsFrom: MessageRequestAudience;
+  readonly commentAudience: CommentAudience;
   readonly preventDirectGroupAdds: boolean;
   readonly notifications: ChatNotificationSettings;
 }

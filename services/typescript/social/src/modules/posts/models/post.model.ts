@@ -132,6 +132,7 @@ export interface PostView {
   readonly isQuote: boolean;
   readonly quotes: number;
   readonly replyPolicy: "everyone" | "following" | "followers" | "mentioned" | "off";
+  readonly commentAudience: "everyone" | "following" | "followers" | "mentioned" | "off";
   readonly viewerCanReply: boolean;
   readonly viewerCanDownload: boolean;
   readonly replyRestriction: { readonly reason: ReplyRestrictionReason; readonly message: string } | null;

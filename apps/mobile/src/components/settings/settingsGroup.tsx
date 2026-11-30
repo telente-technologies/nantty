@@ -28,10 +28,11 @@ export interface SettingsRowProps {
   readonly trailing?: SettingsRowTrailing;
   readonly labelColor?: string;
   readonly onPress?: () => void;
+  readonly disabled?: boolean;
   readonly accessibilityHint?: string;
 }
 
-export function SettingsRow({ label, icon, trailing = "chevron", labelColor, onPress, accessibilityHint }: SettingsRowProps) {
+export function SettingsRow({ label, icon, trailing = "chevron", labelColor, onPress, disabled = false, accessibilityHint }: SettingsRowProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   const trailingValue = typeof trailing === "object" ? trailing : null;
@@ -40,7 +41,8 @@ export function SettingsRow({ label, icon, trailing = "chevron", labelColor, onP
       accessibilityRole={onPress ? "button" : "text"}
       accessibilityLabel={trailingValue ? `${label}, ${trailingValue.text}` : label}
       accessibilityHint={accessibilityHint}
-      disabled={!onPress}
+      disabled={!onPress || disabled}
+      accessibilityState={{ disabled: !onPress || disabled }}
       onPress={onPress}
       style={({ pressed }) => [styles.row, icon ? styles.iconRow : styles.plainRow, pressed && styles.pressed]}
     >

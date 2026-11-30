@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decideReplyPermission, mentionedUserIdsFromEntities, type ReplyPermissionInput } from "../../src/modules/posts/services/replyPolicy.service.js";
+import { accountRestriction, decideReplyPermission, mentionedUserIdsFromEntities, type ReplyPermissionInput } from "../../src/modules/posts/services/replyPolicy.service.js";
 
 const base: ReplyPermissionInput = { policy: "everyone", viewerId: "viewer", authorId: "author", viewerFollowsAuthor: false, authorFollowsViewer: false, mentionedUserIds: [], subscriberOnly: false, viewerHasSubscriberAccess: false };
 const decide = (overrides: Partial<ReplyPermissionInput>) => decideReplyPermission({ ...base, ...overrides });
@@ -20,6 +20,14 @@ describe("reply permissions", () => {
     expect(decide({ policy: "followers", viewerFollowsAuthor: true }).allowed).toBe(true);
     expect(decide({ policy: "mentioned" })).toMatchObject({ allowed: false, reason: "MENTIONED_ONLY" });
     expect(decide({ policy: "mentioned", mentionedUserIds: ["viewer"] }).allowed).toBe(true);
+  });
+
+  it("explains account-level restrictions separately from per-post restrictions", () => {
+    expect(accountRestriction(decide({ policy: "off" }))).toEqual({ allowed: false, reason: "ACCOUNT_COMMENTS_OFF", message: "This account does not accept comments." });
+    expect(accountRestriction(decide({ policy: "followers" }))).toMatchObject({ allowed: false, reason: "ACCOUNT_FOLLOWERS_ONLY" });
+    expect(accountRestriction(decide({ policy: "following" }))).toMatchObject({ allowed: false, reason: "ACCOUNT_FOLLOWING_ONLY" });
+    expect(accountRestriction(decide({ policy: "mentioned" }))).toMatchObject({ allowed: false, reason: "ACCOUNT_MENTIONED_ONLY" });
+    expect(accountRestriction(decide({}))).toEqual({ allowed: true });
   });
 
   it("keeps subscriber-only conversations for subscribers", () => {

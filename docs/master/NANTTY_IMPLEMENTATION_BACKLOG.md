@@ -1075,3 +1075,9 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 - Verification: `ANALYTICS_TEST_DATABASE_URL=... go test ./... -count=1` passed against local PostgreSQL 17; `go vet ./...` passed; `bash services/scripts/check-backend-file-lengths.sh` passed.
 - The test auto-drops only its uniquely named schema. No persistent schema migration or production data was changed.
 - Remaining: deployed migration/runtime, production event source integration, and staging workflow are not verified.
+
+# 2026-11-30 — Add account-wide feed/reel comment privacy
+
+- Added an additive `chat_settings.commentAudience` field with a backward-compatible `everyone` default, accepted only the supported `everyone|following|followers|mentioned|off` audience values, and returned the selected account audience in chat settings and post/reel views.
+- Comment creation rechecks the currently stored post and account preference inside the comment transaction. The account audience and per-post/reel reply policy intersect; neither setting can widen the other. Ineligible viewers receive a specific reason; `messageRequestsFrom` remains separate and unchanged.
+- Focused verification: Social chat-settings routes, reply policy, and account-wide comment/comment-write tests passed; Prisma schema validation and Social typecheck passed. Mobile passed 3 suites/12 tests and typecheck; web passed 13 focused client tests, full contract suite 177/177, and typecheck. Node 24.19.0 is below the repository target >=26.13.0. The additive migration has not been run against a disposable PostgreSQL instance or deployed; current-head CI remains pending before verification.

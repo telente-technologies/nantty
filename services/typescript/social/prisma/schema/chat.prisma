@@ -145,6 +145,7 @@ model Message {
 model ChatSettings {
   accountId             String                 @id @db.Uuid
   messageRequestsFrom   MessageRequestAudience @default(everyone)
+  commentAudience       ReplyPolicy            @default(everyone)
   notifyMessages        Boolean                @default(true)
   notifyRequests        Boolean                @default(true)
   notifyGroups          Boolean                @default(true)
