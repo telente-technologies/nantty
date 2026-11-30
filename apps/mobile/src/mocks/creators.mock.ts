@@ -1,8 +1,8 @@
 import { ApiError } from "@/errors/api.error";
-import { useAuthStore } from "@/store/auth.store";
 import type { CreatorStatus, LiveSessionDetails, ProductSummary } from "@/types";
 
 import { buildMockProductSummary } from "./commerceFixtures.mock";
+import { signedInUserIsApprovedCreator } from "./creatorFixtures.mock";
 import { liveMocks } from "./live.mock";
 import { listProductSummariesInStore } from "./productCatalog.mock";
 import { createMockRoute, type MockContext, type MockRoute } from "./registry.mock";
@@ -14,7 +14,7 @@ export const resolveMockCreatorStatus = (isCreator: boolean | undefined): Creato
   isCreator === true ? APPROVED_CREATOR_STATUS : NON_CREATOR_STATUS;
 
 export const resolveMockCreatorStatusForSignedInUser = (): CreatorStatus =>
-  resolveMockCreatorStatus(useAuthStore.getState().user?.isCreator);
+  resolveMockCreatorStatus(signedInUserIsApprovedCreator());
 
 const affiliatedProducts: ProductSummary[] = [
   buildMockProductSummary(301, "Ankara Two-Piece Set", 4_500),

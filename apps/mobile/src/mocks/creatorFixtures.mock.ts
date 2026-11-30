@@ -1,6 +1,6 @@
 import type { CreatorAffiliation, CreatorEarning, CreatorTopContent } from "@/types/creator.type";
 
-import { demoFanAccount, getSignedInMockUser, isoDateHoursAgo } from "./fixtures.mock";
+import { getSignedInMockUser, isoDateHoursAgo, me } from "./fixtures.mock";
 import { convertUsdCentsToViewerCurrency } from "./locale.mock";
 import { postImageUrlsForPhotoKey, productImageUrlsForProduct } from "./mockImages.mock";
 import { productSummaryByKey } from "./productCatalog.mock";
@@ -26,7 +26,7 @@ export const creatorEarningRecords: readonly MockCreatorEarningRecord[] = [
   { id: "ce_8", source: "gift", description: "Gifts · Sunday home tour live", usdCents: 3_320, hoursAgo: 520, releasesInHours: null },
 ];
 
-export const signedInUserIsApprovedCreator = () => getSignedInMockUser().id !== demoFanAccount.id;
+export const signedInUserIsApprovedCreator = () => getSignedInMockUser().id === me.id;
 
 export const presentCreatorEarning = (record: MockCreatorEarningRecord): CreatorEarning => ({
   id: record.id,
