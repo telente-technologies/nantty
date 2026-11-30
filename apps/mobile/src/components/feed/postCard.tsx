@@ -318,7 +318,7 @@ function OrganicPostCard(props: PostCardProps) {
         <ContentOptionsSheet
           target={
             isOptionsSheetOpen
-              ? { targetType: "post", targetId: post.id, authorId: post.author.id, shareUrl: webAppLinks.post(post.id) }
+              ? { targetType: "post", targetId: post.id, authorId: post.author.id, authorUsername: post.author.username, isFollowingAuthor: post.isFollowingAuthor, interactions: { likes: post.likes, reposts: post.reposts, comments: post.comments, views: post.views }, shareUrl: webAppLinks.post(post.id) }
               : null
           }
           onClose={() => setIsOptionsSheetOpen(false)}

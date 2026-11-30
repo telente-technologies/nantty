@@ -3,10 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Share } from "react-native";
+import { Share, View } from "react-native";
 
 import { Link24Icon, RocketLaunch24Icon, EyeClosed20Icon, EyeSlash24Icon, ShareFat24Icon, Warning20Icon } from "@/components/icons";
 import { ActionSheet } from "@/components/ui/actionSheet";
+import { BottomSheet } from "@/components/ui/bottomSheet";
+import { Text } from "@/components/ui/text";
+import { AuthorActionsSheet } from "./authorActionsSheet";
 import { feedFeedbackService, hidePostFromAllCachedFeeds, type FeedFeedbackType } from "@/services/feed/feedFeedback.service";
 import type { ReportTargetType } from "@/services/moderation/reports.service";
 import { useAuthStore } from "@/store/auth.store";
@@ -20,6 +23,9 @@ export interface ContentOptionsTarget {
   readonly targetType: Extract<ReportTargetType, "post" | "clip" | "live" | "user" | "product" | "store">;
   readonly targetId: ID;
   readonly authorId?: ID | null;
+  readonly authorUsername?: string;
+  readonly isFollowingAuthor?: boolean;
+  readonly interactions?: { readonly likes: number; readonly reposts: number; readonly comments: number; readonly views: number };
   readonly shareUrl?: string;
 }
 
@@ -55,6 +61,8 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
   const queryClient = useQueryClient();
   const signedInUserId = useAuthStore((state) => state.user?.id ?? null);
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
+  const [authorActionsOpen, setAuthorActionsOpen] = useState(false);
+  const [interactionsOpen, setInteractionsOpen] = useState(false);
 
   const isOwnContent = !!target?.authorId && target.authorId === signedInUserId;
   const canGiveFeedFeedback = !!target && !isOwnContent && (target.targetType === "post" || target.targetType === "clip");
@@ -65,7 +73,7 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
     if (!target) return;
     const restoreFeeds = hidePostFromAllCachedFeeds(queryClient, target.targetId);
     onContentHidden?.(target.targetId);
-    feedFeedbackService.sendFeedFeedbackForPost(target.targetId, type).catch(restoreFeeds);
+    feedFeedbackService.sendFeedFeedbackForPost(target.targetId, type).then(() => showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.")).catch(() => { restoreFeeds(); showToast("Couldn't update your feed. Try again.", { tone: "error" }); });
     onClose();
   };
 
@@ -109,16 +117,32 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
           ...additionalActions.map((action) => ({ label: action.label, icon: action.icon, ...(action.destructive ? { destructive: true } : {}), onPress: () => { onClose(); action.onPress(); } })),
           ...(canGiveFeedFeedback
             ? [
-                { label: "Not interested", detail: `See fewer ${noun}s like this`, icon: <EyeClosed20Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("not_interested"), "tune your feed") },
+                { label: "Not interested in this post", detail: `See fewer ${noun}s like this`, icon: <EyeClosed20Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("not_interested"), "tune your feed") },
+                ...(target?.interactions ? [{ label: "View post interactions", detail: "Likes, reposts, comments and views", icon: <EyeClosed20Icon />, onPress: () => { onClose(); setInteractionsOpen(true); } }] : []),
                 { label: `Hide this ${noun}`, icon: <EyeSlash24Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("hide"), "tune your feed") },
               ]
             : []),
+          ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { onClose(); setAuthorActionsOpen(true); } }] : []),
           ...(target?.shareUrl ? [{ label: "Share via…", icon: <ShareFat24Icon />, onPress: shareLinkToContent }] : []),
           ...(!isOwnContent ? [{ label: "Report", detail: "Let us know what's wrong", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget() }] : []),
+          ...(!isOwnContent && canGiveFeedFeedback ? [{ label: "Mark as spam", detail: "Report as spam and see fewer similar posts", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("spam") }] : []),
           ...(!isOwnContent && canClaimCopyright ? [{ label: "Report copyright", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("intellectual_property") }] : []),
         ]}
       />
-      <ReportSheet target={reportTarget} onClose={() => setReportTarget(null)} />
+      <ReportSheet key={`${reportTarget?.targetType ?? "none"}-${reportTarget?.targetId ?? "none"}-${reportTarget?.initialReason ?? "default"}`} target={reportTarget} onClose={() => setReportTarget(null)} onSubmitted={(reason, submittedTarget) => {
+        if (reason === "spam" && (submittedTarget.targetType === "post" || submittedTarget.targetType === "clip")) hideContentAndSendFeedback("not_interested");
+      }} />
+      <AuthorActionsSheet key={`${target?.authorId ?? "none"}-${target?.isFollowingAuthor ?? false}`} accountId={authorActionsOpen ? target?.authorId ?? null : null} username={target?.authorUsername} isFollowing={target?.isFollowingAuthor} onClose={() => setAuthorActionsOpen(false)} />
+      <BottomSheet visible={interactionsOpen} onClose={() => setInteractionsOpen(false)} title="Post interactions" subtitle="Available engagement details">
+        <View style={{ paddingHorizontal: 20, paddingBottom: 20, gap: 12 }}>
+          {target?.interactions ? <>
+            <Text size={15}>Likes · {target.interactions.likes.toLocaleString()}</Text>
+            <Text size={15}>Reposts · {target.interactions.reposts.toLocaleString()}</Text>
+            <Text size={15}>Comments · {target.interactions.comments.toLocaleString()}</Text>
+            <Text size={15}>Views · {target.interactions.views.toLocaleString()}</Text>
+          </> : <Text size={14}>Interaction details are unavailable.</Text>}
+        </View>
+      </BottomSheet>
     </>
   );
 }

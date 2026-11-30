@@ -329,6 +329,8 @@ export function ClipPlayerCard({
             targetId={clip.id}
             soundId={clip.sound?.id ?? null}
             canonicalPath={`/clips?start=${clip.id}`}
+            author={!isOwnClip ? { id: clip.author.id, username: clip.author.username, isFollowing: clip.isFollowingAuthor } : undefined}
+            interactions={{ likes: clip.likes, reposts: clip.reposts, comments: clip.comments, views: clip.views }}
             triggerClassName={styles.actionCircle}
             downloadTarget={findDownloadTargetForPost(clip)}
             notificationMuteAction={canOfferPostNotificationMute(viewer !== null, clip) ? { isMuted: notificationMute.isMuted, onToggle: notificationMute.toggle } : undefined}

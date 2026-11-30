@@ -23,4 +23,5 @@ export const followsService = {
   listMyBlockedUsers: () => api.getList<ConnectionEntry>("/api/v1/users/me/blocked"),
   blockUser: (userId: string) => api.post<void>(`/api/v1/users/${encodeURIComponent(userId)}/block`),
   unblockUser: (userId: string) => api.delete<void>(`/api/v1/users/${encodeURIComponent(userId)}/block`),
+  fetchBlockStatus: (userId: string) => api.get<{ readonly blocked: boolean }>(`/api/v1/users/${encodeURIComponent(userId)}/block`),
 };
