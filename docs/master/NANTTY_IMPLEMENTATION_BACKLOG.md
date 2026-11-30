@@ -2,9 +2,9 @@
 
 ## PR #87 current-head CI repair — 2026-11-30
 
-- [DONE LOCALLY, NOT PUSHED] GitHub Mobile CI failed existing positive go-live mock flows: `creators.mock.ts` checked the auth-store flag rather than the signed-in fixture's explicit Creator Program state. Align the resolver with the Creator fixture and test that the demo seller is eligible only by that separate fixture while demo fan and suspended accounts are denied.
+- [PUSHED, CI PENDING] GitHub Mobile CI failed existing positive go-live mock flows: `creators.mock.ts` checked the auth-store flag rather than the signed-in fixture's explicit Creator Program state. Commit `463c7c8bdd07172963ed1599693418bdfbffe19e` aligns the resolver with the Creator fixture and tests that the demo seller is eligible only by that separate fixture while demo fan and suspended accounts are denied.
 - [VERIFIED LOCALLY] Mobile TypeScript (`pnpm --filter ./apps/mobile exec tsc --noEmit -p tsconfig.json`), focused ESLint on the three changed mock/test files, and 3 focused Jest suites (9 tests) pass under Node 26.13.0. Full Mobile Jest rerun is not green locally: 3 unrelated failures (OrdersScreen cursor pagination, ReturnRequestForm timeout, and cross-workspace `webSpaceAudio` duplicate React hook runtime); 224 other suites pass. Preserve these as unrelated failures, do not weaken or skip them.
-- [TODO] Commit and push the fixture correction; verify fresh PR #87 current-head CI and review before considering merge. Keep PR open until current required checks and human review are clear.
+- [TODO] Verify fresh PR #87 current-head CI and obtain human review before considering merge. Latest-head Backend, Frontend, and Security runs were pending/queued/in progress at the latest check. Keep PR open until current required checks and review are clear.
 
 ## Livestream policy update — implementation complete, runtime verification open, 2026-11-28
 
