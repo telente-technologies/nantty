@@ -1,10 +1,9 @@
 import type { UserSummary } from "@/types";
-import type { CreateLiveBattleInput, LiveStage, LiveStageInviteRole, MuteStreamerInput, SendLiveBattleCoinsInput } from "@/types/liveStage.type";
+import type { LiveStage, LiveStageInviteRole, MuteStreamerInput } from "@/types/liveStage.type";
 
-import { api, generateIdempotencyKey } from "../core/apiClient.service";
+import { api } from "../core/apiClient.service";
 
 const livePath = (liveId: string) => `/api/v1/lives/${liveId}`;
-const battlePath = (battleId: string) => `/api/v1/battles/${battleId}`;
 
 export const liveGuestsService = {
   fetchLiveStage: (liveId: string) => api.get<LiveStage>(`${livePath(liveId)}/stage`),
@@ -19,12 +18,4 @@ export const liveGuestsService = {
   removeGuestFromStage: (liveId: string, userId: string) => api.post<LiveStage>(`${livePath(liveId)}/guests/${userId}/remove`),
   muteStreamer: (liveId: string, userId: string, input: MuteStreamerInput) => api.post<LiveStage>(`${livePath(liveId)}/guests/${userId}/mute`, input),
   leaveStage: (liveId: string) => api.post<LiveStage>(`${livePath(liveId)}/guests/me/leave`),
-  createLiveBattle: (liveId: string, input: CreateLiveBattleInput) =>
-    api.post<LiveStage>(`${livePath(liveId)}/battles`, input, { idempotencyKey: generateIdempotencyKey() }),
-  respondToWinnerTakesAllProposal: (battleId: string, response: "accept" | "decline") => api.post<LiveStage>(`${battlePath(battleId)}/${response}`),
-  cancelPendingBattle: (battleId: string) => api.post<LiveStage>(`${battlePath(battleId)}/cancel`),
-  startPendingBattleWithoutWinnerTakesAll: (battleId: string) => api.post<LiveStage>(`${battlePath(battleId)}/start-without-winner-takes-all`),
-  endLiveBattleEarly: (battleId: string) => api.post<LiveStage>(`${battlePath(battleId)}/end`),
-  contributeBattleCoins: (battleId: string, input: SendLiveBattleCoinsInput, idempotencyKey = generateIdempotencyKey()) =>
-    api.post<LiveStage>(`${battlePath(battleId)}/coins`, input, { idempotencyKey }),
 };

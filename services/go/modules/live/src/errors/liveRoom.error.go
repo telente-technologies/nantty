@@ -27,6 +27,9 @@ var (
 	ModeratorSelf           = Unprocessable("MODERATOR_SELF", "You can't add yourself as a moderator.")
 )
 
-func SlowMode() error {
-	return Api(http.StatusTooManyRequests, "SLOW_MODE", "Slow mode is on. Wait a moment before commenting again.")
+func SlowMode(waitSeconds int) error {
+	if waitSeconds < 1 {
+		waitSeconds = 1
+	}
+	return Api(http.StatusTooManyRequests, "SLOW_MODE", "Slow mode is on. Wait before commenting again.").WithDetails(map[string]any{"retryAfterSeconds": waitSeconds})
 }

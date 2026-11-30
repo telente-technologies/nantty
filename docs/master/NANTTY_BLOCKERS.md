@@ -1,5 +1,13 @@
 # Nantty blockers and verification gaps
 
+## Livestream policy implementation — 2026-11-28
+
+The code changes are on `owl/livestream-chat-policy` and are not deployed. Five seconds is the fixed minimum; the existing slow-mode setting may lengthen it for every commenter. Focused Go, Mobile, and Web checks pass. PostgreSQL-backed live integration tests skip because the configured local `nantty_live_test` database at localhost:15432 cannot be reached/authenticated. Mobile native-device, Web browser-runtime, and multi-client delivery behavior remain unverified. Historical gift/battle rows are preserved and settlement workers remain mounted so existing held balances are not stranded. No database migration or production deployment has been run.
+
+Live analytics follow-up (2026-11-28): the owner-only summary endpoint aggregates viewer rows and comments from Live's database and reads accepted new-follower timing from Social. The social reader role needs an additive grant migration for `createdAt`/`respondedAt`; it has not been applied to a persistent database. Follow count is nullable on query/read failure. Mobile and Studio consume the endpoint, with donation totals fetched separately from Creator Money. PostgreSQL integration and visual device/browser checks remain outstanding. Native camera background replacement is not available through the currently configured capture/publish path; only desktop OBS/browser overlay graphics can be edited, and this is explicitly not called virtual background control.
+
+2026-11-30 recheck: local desktop Studio mock rendering verified Creator Home no longer presents live gifting and the browser-camera control room shows “End broadcast.” Creator Home's top-live ranking now queries live-target coin tips; its targeted integration test was skipped because `localhost:15432` refuses connections and the configured password fails. Studio contracts/typecheck, Mobile TypeScript/focused tests, Studio lint, backend lint, and the full Gateway suite pass. No Android device/emulator is attached and no real end-to-end browser broadcast was run. Do not mark runtime verification complete. Disk cleanup left `/` at 13,706,608,640 bytes available (~12.8 GiB); Android Studio/uv/Go/Gradle/Playwright/AVD caches are recently used or operationally valuable and were preserved, so the desired ~20 GB free was not reached safely.
+
 ## PR #82 regional coin pricing integration — 2026-11-27
 
 | Blocker | Impact | Evidence | Resolution gate |
@@ -82,3 +90,8 @@ This file should be amended when evidence changes; do not remove an item until i
 # Current status update — 2026-11-26
 
 The Commerce-verified business/store authorization API and merchant grant/revoke UI now include an authenticated customer consent review plus exact-redirect S256 PKCE approval and denial callbacks. Local Auth PostgreSQL tests cover preview, issuance, redemption, denial, replay, expiry, consent revocation and regrant; the full Auth suite and `go vet` pass. The isolated PostgreSQL 17 test service on port 15433 is used for these checks; no persistent application migration has been applied. Remaining blockers are signed-in browser and deployed callback verification, a distinct customer-opted-in business-managed conversation and eligibility window, Social-owned dispatch/storage/inbound status and delivery lifecycle, staging IAM/deployment configuration, and verified developer billing settlement. Public production sending and paid activation remain fail-closed; personal E2EE conversations must not be bridged to external business apps.
+# Livestream creator access / staging UX (2026-11-28)
+
+- Desktop Studio has browser-camera and OBS/encoder hosting controls, now gated by current Creator Program status; the social Web `/create/live` page is an eligibility handoff, not the desktop streaming surface. Backend tests and Studio type/contracts are in progress. Desktop browser-camera/OBS end-to-end runtime verification is still outstanding; do not treat compilation as proof of a live broadcast.
+- Live route integration tests require the configured local PostgreSQL test database; it was unavailable/auth failed during the prior run. The current creator-only route tests must be rerun against the isolated DB before promoting the requirement to VERIFIED.
+- Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.

@@ -1,5 +1,6 @@
 import type { UpstreamName } from "../configs/gateway.config.js";
 import { developerOrganizationRoutes } from "./developerOrganization.routes.js";
+import { liveRoutes } from "./live.routes.js";
 import { verificationMoneyRoutes } from "./verificationMoney.routes.js";
 import { widgetRoutes } from "./widget.routes.js";
 
@@ -15,6 +16,14 @@ export interface UpstreamRoute {
   readonly redirectPassthrough?: boolean;
   readonly acceptsWidgetToken?: boolean;
 }
+
+const retiredLiveRoutePatterns = [
+  /^\/api\/v1\/battles(?:\/|$)/,
+  /^\/api\/v1\/gifts(?:\/|$)/,
+  /^\/api\/v1\/live\/gifts(?:\/|$)/,
+  /^\/api\/v1\/creators\/me\/analytics\/gifts(?:\/|$)/,
+  /^\/api\/v1\/spaces\/[^/]+\/gifts(?:\/|$)/,
+];
 
 export const upstreamRoutes: readonly UpstreamRoute[] = [
   ...widgetRoutes,
@@ -34,6 +43,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   { pathPrefix: "/api/v1/creators/applications", upstream: "identity", authentication: "required" },
   ...verificationMoneyRoutes,
   { pathPrefix: "/api/v1/creators/me", upstream: "money", authentication: "required", methods: ["GET"], exactPathOnly: true },
+  { pathPrefix: "/api/v1/creators/me/live-donations/", upstream: "money", authentication: "required", methods: ["GET"] },
   { pathPrefix: "/api/v1/creators/me/subscription-plans", upstream: "money", authentication: "required" },
   { pathPrefix: "/api/v1/creators/me/subscribers", upstream: "money", authentication: "required", methods: ["GET"] },
   { pathPrefix: "/api/v1/creators/me/affiliated-products", upstream: "money", authentication: "required", methods: ["GET"] },
@@ -143,14 +153,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   { pathPrefix: "/api/v1/admin/legal/versions/*/notice-draft/test-send", upstream: "notifications", authentication: "optional", methods: ["POST"] },
   { pathPrefix: "/api/v1/admin/legal/versions/*/notice-preview", upstream: "notifications", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/admin/gifts", upstream: "live", authentication: "optional" },
-  { pathPrefix: "/api/v1/spaces", upstream: "live", authentication: "optional", methods: ["GET"], exactPathOnly: true },
-  { pathPrefix: "/api/v1/spaces/*", upstream: "live", authentication: "optional", methods: ["GET"], exactPathOnly: true },
-  { pathPrefix: "/api/v1/spaces", upstream: "live", authentication: "required" },
-  { pathPrefix: "/api/v1/lives/suggested", upstream: "live", authentication: "required" },
-  { pathPrefix: "/api/v1/lives", upstream: "live", authentication: "optional", methods: ["GET"], exactPathOnly: true },
-  { pathPrefix: "/api/v1/lives/*", upstream: "live", authentication: "optional", methods: ["GET"], exactPathOnly: true },
-  { pathPrefix: "/api/v1/lives", upstream: "live", authentication: "required" },
-  { pathPrefix: "/api/v1/overlay-scenes/", upstream: "live", authentication: "optional", methods: ["GET"] },
+  ...liveRoutes,
   { pathPrefix: "/api/v1/explore", upstream: "commerce", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/products", upstream: "commerce", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/stores/*/follow", upstream: "commerce", authentication: "required", methods: ["POST", "DELETE"] },
@@ -158,12 +161,9 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   { pathPrefix: "/api/v1/stores/*/follow-status", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/stores/team-requests", upstream: "commerce", authentication: "required" },
   { pathPrefix: "/api/v1/stores", upstream: "commerce", authentication: "optional", methods: ["GET"] },
-  { pathPrefix: "/api/v1/battles/", upstream: "live", authentication: "required" },
   { pathPrefix: "/api/v1/live/webhooks/", upstream: "live", authentication: "optional", methods: ["POST"], rawBodyPassthrough: true },
   { pathPrefix: "/api/v1/live/", upstream: "live", authentication: "required" },
-  { pathPrefix: "/api/v1/gifts", upstream: "live", authentication: "required" },
   { pathPrefix: "/api/v1/rankings", upstream: "live", authentication: "required" },
-  { pathPrefix: "/api/v1/creators/me/analytics/gifts/", upstream: "live", authentication: "required" },
   { pathPrefix: "/api/v1/payments/", upstream: "money", authentication: "required" },
   { pathPrefix: "/api/v1/coins/packages", upstream: "money", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/coins/packs", upstream: "money", authentication: "optional", methods: ["GET"] },
@@ -291,6 +291,7 @@ function doesPathMatchRoute(path: string, routePath: string): boolean {
 
 export function resolveUpstreamRouteForRequest(method: string, path: string, routes: readonly UpstreamRoute[] = upstreamRoutes): UpstreamRoute | undefined {
   const normalizedPath = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
+  if (retiredLiveRoutePatterns.some((pattern) => pattern.test(normalizedPath))) return undefined;
   const verb = method.toUpperCase();
   return routes.find((route) => {
     const exactMatch = normalizedPath === route.pathPrefix || (route.pathPrefix.includes("*") && doesPathMatchRoute(normalizedPath, route.pathPrefix));

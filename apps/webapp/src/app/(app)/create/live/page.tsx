@@ -16,23 +16,28 @@ export default function GoLivePage() {
   const { viewer } = useSession();
   const creatorStatus = useQuery({ queryKey: ["creator", "status", viewer?.id ?? ""], queryFn: composerService.fetchMyCreatorStatus, enabled: viewer !== null, retry: false });
   if (!viewer) return <SignInRequiredState title="Sign in to go live" description="Sign in to create posts, clips and lives." />;
-  const isApprovedCreator = creatorStatus.data?.status === "approved";
+  const canHostLive = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive === true;
   return (
     <>
       <CreateModeTabs active="live" />
       <section className={styles.liveGate} aria-labelledby="go-live-title">
         <h1 id="go-live-title" className={styles.title}>Go live</h1>
-        {creatorStatus.isLoading ? <Spinner label="Checking your creator status" /> : isApprovedCreator ? (
+        {creatorStatus.isLoading ? <Spinner label="Checking your creator status" /> : creatorStatus.isError ? (
           <>
-            <p>Go live from the Nantty app. Hosting needs your phone&apos;s camera, live gifts and host controls, so it isn&apos;t available on the web yet.</p>
-            <p className={styles.hint}>Your followers can watch, chat and send gifts from the web once you&apos;re live.</p>
+            <p role="alert">We couldn't confirm your Creator Program access. Please try again.</p>
+            <button type="button" className={styles.textButton} onClick={() => void creatorStatus.refetch()}>Try again</button>
+          </>
+        ) : canHostLive ? (
+          <>
+            <p>You’re approved to host. Start your live from the Nantty mobile app; desktop viewers can watch, chat and donate coins.</p>
+            <p className={styles.hint}>Your followers can watch, chat and donate coins from the web once you&apos;re live.</p>
             <OfficialStoreBadges links={storeLinks} />
             <Link href="/live" className={styles.textButton}>See who&apos;s live now</Link>
           </>
         ) : (
           <>
-            <p>Join the Creator Program to go live.</p>
-            <p className={styles.hint}>Approved creators can host lives, receive gifts and earn from their audience.</p>
+            <p>Only approved Creator Program members can host live conversations. A seller account by itself does not include live-host access.</p>
+            <p className={styles.hint}>Meet the Creator Program eligibility requirements, apply, and wait for approval before hosting. Qualifying metrics do not automatically approve an application.</p>
             <Link href="/creator/program" className={styles.textButton}>Learn about the Creator Program</Link>
           </>
         )}

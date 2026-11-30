@@ -10,7 +10,7 @@ import (
 
 const (
 	maximumCommentCharacters = 300
-	minimumCommentGap        = time.Second
+	minimumCommentGap        = 5 * time.Second
 	maximumBlockedWords      = 100
 	maximumBlockedWordLength = 30
 	maximumSlowModeSeconds   = 300

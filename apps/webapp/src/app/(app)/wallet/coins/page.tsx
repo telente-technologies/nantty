@@ -22,11 +22,11 @@ export default function WalletCoinsPage() {
         <span className={styles.label}>Balance</span>
         <span className={styles.value}>{(balance.data?.coins ?? 0).toLocaleString()}</span>
       </div>
-      <p className={styles.note}>Use coins to send gifts and tips to creators. Top up from a live room or gift tray.</p>
+      <p className={styles.note}>Use coins to support creators during live conversations. Coin packages show their price before checkout.</p>
       <section className={styles.section} aria-label="Coin activity">
         <h2 className={styles.sectionTitle}>Activity</h2>
         {(activity.data ?? []).length === 0 ? (
-          <EmptyState title="No coin activity" description="Coin purchases, gifts and tips will show up here." />
+          <EmptyState title="No coin activity" description="Coin purchases, donations and transfers will show up here." />
         ) : (
           <ul className={styles.list}>
             {(activity.data ?? []).map((entry) => (

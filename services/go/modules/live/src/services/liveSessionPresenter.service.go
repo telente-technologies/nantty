@@ -50,7 +50,7 @@ func (service *LiveService) presentLiveSession(ctx context.Context, session *ent
 		Title: session.Title, Category: string(session.Category), State: string(session.State), Status: status, Visibility: string(session.Visibility),
 		Viewers: session.Viewers, PeakViewers: session.PeakViewers, StartedAt: formatOptionalTime(session.StartedAt), EndedAt: formatOptionalTime(session.EndedAt),
 		ScheduledAt: formatOptionalTime(session.ScheduledAt), CoverUrl: session.CoverURL, Media: types.MediaConnection{LivekitUrl: service.Settings.LiveKitPublicUrl},
-		GiftsEnabled: session.GiftsEnabled, HostIsCreator: session.HostIsCreator, StoreId: formatOptionalUuid(session.StoreID), Products: []any{},
+		CoinDonationsEnabled: session.GiftsEnabled, HostIsCreator: session.HostIsCreator, StoreId: formatOptionalUuid(session.StoreID), Products: []any{},
 		PinnedProductId: formatOptionalUuid(session.PinnedProductID), LiveAdSettings: session.LiveAdSettings,
 		AcceptedLiveAdTermsVersion: session.AcceptedLiveAdTermsVersion, SponsorshipLine: session.SponsorshipLine,
 		TopSupporterUserId: formatOptionalUuid(session.TopSupporterUserID),
@@ -91,7 +91,7 @@ func (service *LiveService) GetLiveSession(ctx context.Context, liveId uuid.UUID
 func lockedLiveView(view types.LiveSessionView) types.LiveSessionView {
 	view.PlaybackUrl, view.Media = nil, types.MediaConnection{}
 	view.StoreId, view.Products, view.PinnedProductId, view.LiveAdSettings, view.SponsorshipLine, view.TopSupporterUserId = nil, []any{}, nil, nil, nil, nil
-	view.AcceptedLiveAdTermsVersion, view.GiftsEnabled = nil, false
+	view.AcceptedLiveAdTermsVersion, view.CoinDonationsEnabled = nil, false
 	return view
 }
 

@@ -54,6 +54,21 @@ describe("LiveCommentBar", () => {
     expect(screen.getByLabelText("Reactions")).toBeTruthy();
   });
 
+  test("keeps a per-viewer send cooldown visible and prevents submission", async () => {
+    const onSend = jest.fn();
+    await render(createElement(LiveCommentBar, {
+      onSend,
+      onToggleReactions: jest.fn(),
+      nextCommentAt: new Date(Date.now() + 5_000).toISOString(),
+    }));
+    await fireEvent.changeText(screen.getByLabelText("Add comment"), "hello");
+    const send = screen.getByLabelText("Send comment");
+    expect(send.props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByText("5s")).toBeTruthy();
+    await fireEvent.press(send);
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
   test("offers coin donation without a virtual-gift action", async () => {
     await render(createElement(LiveCommentBar, {
       onSend: jest.fn(),

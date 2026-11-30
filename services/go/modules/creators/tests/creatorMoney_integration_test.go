@@ -177,6 +177,13 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	if status != http.StatusCreated || liveReceipt["balance"] != float64(800) {
 		t.Fatalf("enabled live tip: %d %v", status, liveReceipt)
 	}
+	status, donationSummary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/live-1", harness.tokens.UserAccessToken(creator), "", nil)
+	if status != http.StatusOK || donationSummary["donationCount"] != float64(1) || donationSummary["coins"] != float64(100) || donationSummary["creatorCoins"] != float64(98) {
+		t.Fatalf("desktop live donation summary must use settled amount-only tips: %d %v", status, donationSummary)
+	}
+	if status, _ := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/live-1", harness.tokens.UserAccessToken(stranger), "", nil); status != http.StatusNotFound {
+		t.Fatalf("another user must not read the host's live donations: %d", status)
+	}
 	if earned := harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)); earned != 168 {
 		t.Fatalf("profile tip keeps the existing top-tier split and live tip uses 2%%: %d", earned)
 	}
@@ -190,6 +197,14 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	breakdown := dashboard["earnings"].(map[string]any)
 	if status != http.StatusOK || breakdown["tips"].(map[string]any)["amountMinor"] != float64(168_000) || dashboard["pendingBalance"].(map[string]any)["amountMinor"] != float64(168_000) {
 		t.Fatalf("dashboard: %d %v", status, dashboard)
+	}
+	topLives := dashboard["topContent"].([]any)
+	if len(topLives) != 1 {
+		t.Fatalf("dashboard should rank actual live coin donations: %v", topLives)
+	}
+	topLive := topLives[0].(map[string]any)
+	if topLive["id"] != "live-1" || topLive["kind"] != "live" || topLive["earnings"].(map[string]any)["amountMinor"] != float64(98_000) {
+		t.Fatalf("top live should use the host's recorded coin donation share, not legacy gift rows: %v", topLive)
 	}
 	if status, _ := harness.call(http.MethodGet, "/api/v1/creators/dashboard?period=year", creatorToken, "", nil); status != http.StatusBadRequest {
 		t.Fatalf("unknown period: %d", status)

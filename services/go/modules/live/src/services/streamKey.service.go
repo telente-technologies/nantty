@@ -36,6 +36,9 @@ func (service *LiveService) IssueStreamKey(ctx context.Context, actor types.Acto
 	if err != nil {
 		return types.StreamKeyView{}, err
 	}
+	if err := service.EnsureHostCanGoLive(ctx, actor.UserId.String()); err != nil {
+		return types.StreamKeyView{}, err
+	}
 	if session.State == livesession.StateEnded {
 		return types.StreamKeyView{}, liveerrors.LiveNotActive
 	}
@@ -77,6 +80,9 @@ func (service *LiveService) IssueStreamKey(ctx context.Context, actor types.Acto
 
 func (service *LiveService) GetStreamKey(ctx context.Context, actor types.Actor, liveId uuid.UUID, protocol interfaces.IngressProtocol) (types.StreamKeyView, error) {
 	if _, err := service.requireHost(ctx, actor, liveId); err != nil {
+		return types.StreamKeyView{}, err
+	}
+	if err := service.EnsureHostCanGoLive(ctx, actor.UserId.String()); err != nil {
 		return types.StreamKeyView{}, err
 	}
 	row, err := service.Client.LiveIngress.Query().Where(liveingress.LiveID(liveId), liveingress.ProtocolEQ(liveingress.Protocol(protocol)), liveingress.StateEQ(liveingress.StateActive)).Only(ctx)

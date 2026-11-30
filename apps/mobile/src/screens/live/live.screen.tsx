@@ -86,7 +86,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const openLiveSummary = () => {
     if (hasLeftForSummary.current) return;
     hasLeftForSummary.current = true;
-    navigation.replace("LiveEnded", { liveId });
+    navigation.replace("LiveEnded", { liveId, isHost });
   };
   const hostConnection = useLiveHostConnection(liveId, isHost && session?.status === "live", openLiveSummary);
   const media = useLiveMedia({
@@ -109,7 +109,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const isHostBlockedFromGoingLive = isHost && !isCreatorStatusLoading && !canGoLive;
   // Coin contributions are a host-controlled opt-in. Do not infer permission
   // from creator status when reading a legacy session without this field.
-  const viewerCanDonateCoins = !isHost && session?.giftsEnabled === true;
+  const viewerCanDonateCoins = !isHost && session?.coinDonationsEnabled === true;
   const [likeBurstKey, setLikeBurstKey] = useState(0);
   const lastStageTapAt = useRef(0);
   const likeLiveByDoubleTap = () => {
@@ -161,9 +161,9 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
 
   const openLiveOptions = () => {
     if (isHost) {
-      showAlertWithButtons("End live?", "Viewers will be told the live has ended.", [
+      showAlertWithButtons("End your broadcast?", "Viewers will be disconnected. Your saved recap will appear when the live ends.", [
         { text: "Cancel", style: "cancel" },
-        { text: "End live", style: "destructive", onPress: endLiveAsHost },
+        { text: "End broadcast", style: "destructive", onPress: endLiveAsHost },
       ], { intent: "stop" });
     } else {
       setShowViewerLiveOptions(true);
@@ -284,7 +284,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         showTitle={showsTitle}
         isHost={isHost}
         isFollowingHost={live.isFollowingHost}
-        onBack={() => navigation.goBack()}
+        onBack={isHost ? openLiveOptions : () => navigation.goBack()}
         onToggleFollow={() => {
           if (!live.isFollowingHost) livePoints.awardFollowPoints();
           live.followHost();
@@ -292,7 +292,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         onMore={openLiveOptions}
       />
       {isHost && session.status === "live" ? (
-        <LiveCoinSupportControl liveId={liveId} enabled={session.giftsEnabled === true} onUpdated={() => void live.session.refetch()} />
+        <LiveCoinSupportControl liveId={liveId} enabled={session.coinDonationsEnabled === true} onUpdated={() => void live.session.refetch()} />
       ) : null}
       {isHost ? (
         <LiveHostStatusBanner notice={hostNotice} topOffset={insets.top + 56} />
@@ -320,6 +320,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         <LiveCommentBar
           isShownOverVideo={isShownOverVideo}
           isSending={live.sendComment.isPending}
+          nextCommentAt={live.nextCommentAt}
           hideComposer={isSponsoredLive}
           onSend={(text) => requireAuthThen(() => live.sendComment.mutate(text), undefined, "comment on lives")}
           onToggleReactions={() => setReactionsExpanded((e) => !e)}

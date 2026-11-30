@@ -24,16 +24,21 @@ export type LiveState = "idle" | "connecting" | "live" | "ended";
 
 export type LiveCategory = "justChatting" | "gaming" | "music" | "irl" | "education" | "shopping";
 
-export interface LiveGifter {
-  readonly id: ID;
-  readonly name: string;
-  readonly coins: number;
-}
-
 export interface LiveEarnings {
   readonly coins: number;
-  readonly giftCount: number;
-  readonly topGifters: readonly LiveGifter[];
+  readonly creatorCoins: number;
+  readonly donationCount: number;
+}
+
+export interface LiveAnalyticsSummaryWire {
+  readonly liveId: ID;
+  readonly uniqueViewers: number;
+  readonly peakViewers: number;
+  readonly comments: number;
+  readonly newFollowers: number | null;
+  readonly startedAt: ISODate | null;
+  readonly endedAt: ISODate | null;
+  readonly durationSeconds: number;
 }
 
 export interface HostRanking {
@@ -61,6 +66,7 @@ export interface LiveComment {
   readonly authorName: string;
   readonly text: string;
   readonly createdAt: ISODate;
+  readonly nextCommentAt?: ISODate;
 }
 
 export interface Page<T> {
@@ -73,6 +79,14 @@ export interface LiveCommentWire {
   readonly author: { readonly id: ID; readonly name: string; readonly username: string; readonly avatarUrl: string | null };
   readonly text: string;
   readonly createdAt: ISODate;
+  readonly nextCommentAt?: ISODate;
+}
+
+export interface LiveCoinDonationSummaryWire {
+  readonly liveId: ID;
+  readonly donationCount: number;
+  readonly coins: number;
+  readonly creatorCoins: number;
 }
 
 export interface LiveSession {
@@ -164,12 +178,11 @@ export interface StreamKeyWire {
   readonly issuedAt: ISODate;
 }
 
-export interface StreamStatsWire {
+export interface LiveCoinDonationSummaryWire {
   readonly liveId: ID;
-  readonly giftCount: number;
-  readonly totalCoins: number;
+  readonly donationCount: number;
+  readonly coins: number;
   readonly creatorCoins: number;
-  readonly topSupporters: readonly { readonly rank: number; readonly user: { readonly id: ID; readonly name: string; readonly username: string }; readonly coins: number }[];
 }
 
 export interface SellerProductWire {

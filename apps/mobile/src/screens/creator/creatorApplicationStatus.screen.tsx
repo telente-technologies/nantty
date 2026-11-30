@@ -16,7 +16,7 @@ import { typeScale } from "@/constants/typography.constant";
 
 const STATUS_COPY = {
   pending: { label: "Under review", tone: "caution" as const, title: "We're reviewing your application", body: "Reviews usually take 3–5 working days. We'll notify you when there's a decision." },
-  approved: { label: "Approved", tone: "success" as const, title: "Welcome to the Creator Program!", body: "You can now go live, receive gifts, earn affiliate commissions and offer subscriptions." },
+  approved: { label: "Approved", tone: "success" as const, title: "Welcome to the Creator Program!", body: "You can now host live conversations, receive eligible coin donations, earn affiliate commissions and offer subscriptions." },
   rejected: { label: "Not approved", tone: "error" as const, title: "Your application wasn't approved this time", body: "See the reason below. You can apply again after the date shown." },
 };
 

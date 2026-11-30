@@ -7,7 +7,7 @@ import (
 
 	"nantty/modules/creators/src/generated/ent"
 	"nantty/modules/creators/src/generated/ent/creatorearning"
-	"nantty/modules/creators/src/generated/ent/gifttransaction"
+	"nantty/modules/creators/src/generated/ent/tiptransaction"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 )
 
@@ -125,15 +125,18 @@ func (money CreatorMoney) BuildDashboard(ctx context.Context, creatorId, period,
 }
 
 func (money CreatorMoney) topLives(ctx context.Context, creatorId string, since *time.Time, currency string) ([]TopContentView, error) {
-	query := money.Container.Client(money.Container.Resources.Database).GiftTransaction.Query().Where(gifttransaction.CreditedUserID(creatorId), gifttransaction.StatusEQ(gifttransaction.StatusCommitted), gifttransaction.BattleID(""))
+	query := money.Container.Client(money.Container.Resources.Database).TipTransaction.Query().Where(
+		tiptransaction.CreatorUserID(creatorId),
+		tiptransaction.TargetTypeEQ(tiptransaction.TargetTypeLive),
+	)
 	if since != nil {
-		query.Where(gifttransaction.CreatedAtGTE(*since))
+		query.Where(tiptransaction.CreatedAtGTE(*since))
 	}
 	var sums []struct {
 		LiveId string `json:"live_id"`
 		Coins  int64  `json:"sum"`
 	}
-	if err := query.GroupBy(gifttransaction.FieldLiveID).Aggregate(ent.Sum(gifttransaction.FieldCreatorAmountCoins)).Scan(ctx, &sums); err != nil {
+	if err := query.GroupBy(tiptransaction.FieldTargetID).Aggregate(ent.Sum(tiptransaction.FieldCreatorCoins)).Scan(ctx, &sums); err != nil {
 		return nil, err
 	}
 	sort.Slice(sums, func(left, right int) bool { return sums[left].Coins > sums[right].Coins })

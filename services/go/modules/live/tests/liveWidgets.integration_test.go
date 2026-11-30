@@ -53,5 +53,5 @@ func TestLiveNowWidgetListsOnlyFollowedHostsTheViewerMayWatch(t *testing.T) {
 	harness.expect("GET", "/api/v1/widgets/live-now", &viewer, "", nil, http.StatusOK)
 	harness.expect("GET", "/api/v1/widgets/live-now", nil, "", nil, http.StatusUnauthorized)
 	harness.expect("GET", "/api/v1/lives/suggested", &widget, "", nil, http.StatusUnauthorized)
-	harness.expect("POST", "/api/v1/lives", &widget, "", map[string]any{"title": "nope", "category": "gaming"}, http.StatusUnauthorized)
+	harness.expect("POST", "/api/v1/lives", &widget, "", map[string]any{"title": "nope", "category": "justChatting"}, http.StatusUnauthorized)
 }

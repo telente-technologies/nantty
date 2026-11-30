@@ -98,7 +98,7 @@ export type MainStackParamList = {
   ContentPreferences: undefined;
   Live: { liveId: string; host?: boolean };
   SuggestedVideos: { start?: string } | undefined;
-  LiveEnded: { liveId: string };
+  LiveEnded: { liveId: string; isHost?: boolean };
   Story: { userId: string; startAtLast?: boolean };
   StoryAnalytics: { storyId: string };
   EscrowStatus: { orderId: string };
