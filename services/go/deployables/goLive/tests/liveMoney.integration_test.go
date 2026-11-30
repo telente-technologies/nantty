@@ -94,7 +94,7 @@ func TestGiftSentThroughLiveChargesRealMoneyAndWritesBothOutboxRows(t *testing.T
 	liveModule, err := live.StartLiveModuleWithSettings(ctx, liveconfigs.LiveSettings{
 		Environment: "test", DatabaseUrl: liveDatabaseUrl, DatabaseSchema: liveSchema, TokenIssuer: testIssuer, TokenAudience: testAudience,
 		LiveKitUrl: "http://localhost:7880", LiveKitPublicUrl: "ws://localhost:7880", LiveKitApiKey: "devkey", LiveKitApiSecret: "secret-only-for-local-development-0001",
-		MediaTokenTimeToLive: 10 * time.Minute, TimerPollInterval: time.Second, RequireCreatorProgramToHost: true, LiveAdTermsCurrentVersion: "2026-10", GiftPlatformBurstLimitPerSecond: 50,
+		MediaTokenTimeToLive: 10 * time.Minute, TimerPollInterval: time.Second, LiveAdTermsCurrentVersion: "2026-10", GiftPlatformBurstLimitPerSecond: 50,
 		MoneyGrpcAddress: listener.Addr().String(), MoneyGrpcToken: moneyInternalAuth, MoneyCallTimeout: 5 * time.Second, GrpcRetryAttempts: 3, GrpcRetryBackoff: 50 * time.Millisecond,
 	}, live.Collaborators{
 		Directory: directory, Media: liveintegrations.NoopRoomController{}, Publisher: &events.RecordingPublisher{},
