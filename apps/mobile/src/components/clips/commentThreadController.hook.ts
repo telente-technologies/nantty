@@ -49,7 +49,7 @@ export interface VideoReplyOptions {
   readonly onStartVideoReply: (comment: Comment) => void;
 }
 
-export function useCommentThreadController(postId: string | null, closeContainingModal?: () => void, videoReply?: VideoReplyOptions, postAuthorId?: string | null) {
+export function useCommentThreadController(postId: string | null, closeContainingModal?: () => void, videoReply?: VideoReplyOptions, postAuthorId?: string | null, canReply = true) {
   const signedInUser = useAuthStore((s) => s.user);
   const [isPickingVideoReplyComment, setIsPickingVideoReplyComment] = useState(false);
   const [highlightedCommentId, setHighlightedCommentId] = useState<string | null>(null);
@@ -212,10 +212,10 @@ export function useCommentThreadController(postId: string | null, closeContainin
   );
 
   const startReplyingToComment = useCallback((comment: Comment, options: { readonly focus?: boolean } = {}) => {
-    if (isPendingComment(comment)) return;
+    if (!canReply || isPendingComment(comment)) return;
     setThreadState((s) => (s.replyTarget?.id === comment.id ? s : { ...s, replyTarget: comment }));
     if (options.focus !== false) setReplyFocusRequest((n) => n + 1);
-  }, []);
+  }, [canReply]);
   const cancelReplyingToComment = useCallback(() => setThreadState((s) => (s.replyTarget ? { ...s, replyTarget: null } : s)), []);
 
   const locallyPostedCommentsFor = (parentKey: string) => threadState.locallyPostedCommentsByParentKey[parentKey] ?? [];
@@ -225,6 +225,7 @@ export function useCommentThreadController(postId: string | null, closeContainin
 
   return {
     postId,
+    canReply,
     canReplyWithVideoTo,
     startVideoReplyTo,
     isPickingVideoReplyComment,

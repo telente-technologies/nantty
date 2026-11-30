@@ -14,7 +14,6 @@ import { commentsService } from "@/services/webActions.service";
 import type { ThreadReply } from "@/types/postThread.type";
 import type { Comment } from "@/types";
 import type { ReplyRestriction } from "@/types/postAudience.type";
-import { LockIcon } from "@/components/ui/icons";
 import { maximumMentionsPerText } from "@/types/mentions.type";
 import { buildMentionEntitiesFromText, countMentionsInText, type MentionDraft } from "@/utils/mentions.util";
 
@@ -22,13 +21,14 @@ import styles from "./thread.module.css";
 import composerStyles from "./threadComposer.module.css";
 import { QuotedPostCard } from "../quotedPostCard";
 import { useQuotedPostPreview } from "../quotedPostPreview.hook";
+import { ReplyRestrictionNotice } from "./replyRestrictionNotice";
 
 interface ThreadComposerProps {
   readonly postId: string;
   readonly postAuthorUsername: string;
   readonly replyTarget: ThreadReply | null;
   readonly onCancelReply: () => void;
-  readonly replyRestriction?: ReplyRestriction | null;
+  readonly replyRestriction?: Pick<ReplyRestriction, "message" | "reason"> | null;
   readonly onPosted?: (created: Comment) => void;
 }
 
@@ -62,6 +62,10 @@ export function ThreadComposer({ postId, postAuthorUsername, replyTarget, onCanc
     requireAuthThen(() => postMutation.mutate(replyText), "Sign in to join the conversation.");
   }
 
+  if (replyRestriction) {
+    return <ReplyRestrictionNotice restriction={replyRestriction} actionLabel={!viewer && replyRestriction.reason === "SIGN_IN_REQUIRED" ? "Sign in to reply" : undefined} onAction={!viewer && replyRestriction.reason === "SIGN_IN_REQUIRED" ? () => requireAuthThen(() => undefined, "Sign in to join the conversation.") : undefined} />;
+  }
+
   if (!viewer) {
     return (
       <div className={composerStyles.composer}>
@@ -69,18 +73,6 @@ export function ThreadComposer({ postId, postAuthorUsername, replyTarget, onCanc
           <span>Post your reply</span>
           <span className={composerStyles.guestPromptAction}>Sign in to reply</span>
         </button>
-      </div>
-    );
-  }
-
-  if (replyRestriction) {
-    return (
-      <div className={[composerStyles.composer, composerStyles.restricted].join(" ")} role="note" aria-label="Who can reply?">
-        <LockIcon size={18} />
-        <p className={composerStyles.restrictedText}>
-          <strong>Who can reply?</strong>
-          <span>{replyRestriction.message}</span>
-        </p>
       </div>
     );
   }

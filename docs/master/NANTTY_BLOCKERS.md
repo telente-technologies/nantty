@@ -1,5 +1,11 @@
 # Nantty blockers and verification gaps
 
+## Account-wide comment privacy — 2026-11-30
+
+| Blocker | Impact | Evidence | Resolution gate |
+|---|---|---|---|
+| Database migration runtime and deployed verification pending | The additive migration and new API have not yet been applied to a disposable PostgreSQL schema or deployed. Existing per-post/reel server controls remain intact. | Social backend focused tests pass (13 across route/policy/account audience in the current run; an earlier combined run passed 18), Prisma schema validates and Social typecheck passes. UI agent verified mobile (3 suites/12 tests), web (13 tests), both app typechecks; local web contract suite passed 177 tests. | Apply the migration to an isolated PostgreSQL schema and verify upgrade/runtime behavior, then require the new PR's current-head CI before marking verified. |
+
 ## PR #82 regional coin pricing integration — 2026-11-27
 
 | Blocker | Impact | Evidence | Resolution gate |

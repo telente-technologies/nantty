@@ -13,7 +13,7 @@ import type { SoundView } from "../../sounds/models/sound.model.js";
 import { buildSoundViews } from "../../sounds/services/soundView.service.js";
 import { postRepository, type PostRow } from "../repositories/post.repository.js";
 import { loadTaggedPreviews } from "./postTagView.service.js";
-import { authorsFollowingViewer, decideReplyPermission, mentionedUserIdsFromEntities } from "./replyPolicy.service.js";
+import { accountRestriction, authorsFollowingViewer, decideReplyPermission, mentionedUserIdsFromEntities } from "./replyPolicy.service.js";
 import { buildSensitiveContentView, isPostWithheldFromViewer, resolveCurrentViewerContentPolicy, type ViewerContentPolicy } from "./sensitiveContent.service.js";
 import { selectPostsViewerMayEmbed } from "./quotedPostEmbed.service.js";
 import { quoteOriginalIdFor } from "./quoteTarget.service.js";
@@ -53,13 +53,16 @@ export async function buildPostViews(context: HandlerContext, viewerId: string |
   const authorIds = [...new Set(everyRow.map((row) => row.authorId))];
   const postedAsIds = [...new Set(everyRow.flatMap((row) => (row.authorProfileId === null ? [] : [row.authorProfileId])))];
   const repostTargets = [...new Set(rows.map(quoteOriginalIdFor))];
+  const chatSettings = await db.chatSettings.findMany({ where: { accountId: { in: authorIds } }, select: { accountId: true, commentAudience: true } });
+  const commentAudienceByAuthor = new Map(chatSettings.map((setting) => [setting.accountId, setting.commentAudience]));
+  const needsFollowingViewer = everyRow.some((row) => row.replyPolicy === "following") || everyRow.some((row) => commentAudienceByAuthor.get(row.authorId) === "following");
   const [authors, postedAsProfiles, liked, saved, followed, followingViewer, tagged, downloadsOff, privateAuthors, products, mutedPosts, reposted] = await Promise.all([
     context.directory.findUserSummaries(authorIds),
     postedAsIds.length === 0 ? new Map() : await (context.directory.findProfilesByIds?.(postedAsIds) ?? new Map()),
     viewerId === undefined ? new Set<string>() : postRepository.likedPostIds(db, viewerId, postIds),
     viewerId === undefined ? new Set<string>() : savedItemRepository.savedTargetIds(db, viewerId, postIds),
     viewerId === undefined ? new Set<string>() : followRepository.followedAccountIds(db, viewerId, authorIds),
-    viewerId === undefined || !rows.some((row) => row.replyPolicy === "following") ? new Set<string>() : authorsFollowingViewer(context, viewerId, authorIds),
+    viewerId === undefined || !needsFollowingViewer ? new Set<string>() : authorsFollowingViewer(context, viewerId, authorIds),
     loadTaggedPreviews(context, viewerId, postIds),
     viewerId === undefined ? new Set<string>() : downloadSettingRepository.accountIdsWithDownloadsOff(db, authorIds),
     viewerId === undefined ? new Set<string>() : context.directory.findPrivateAccountIds(authorIds),
@@ -83,10 +86,18 @@ export async function buildPostViews(context: HandlerContext, viewerId: string |
     const original = embedded || row.resharedFromId === null ? undefined : originals.find((candidate) => candidate.id === row.resharedFromId);
     const postedAsProfile = row.authorProfileId === null ? undefined : postedAsProfiles.get(row.authorProfileId);
     const clipEdit = row.clipEdit as PostClipEdit | null;
-    const replyPermission = decideReplyPermission({
+    const commentAudience = commentAudienceByAuthor.get(row.authorId) ?? "everyone";
+    const accountPermission = decideReplyPermission({
+      policy: commentAudience, viewerId, authorId: row.authorId, viewerFollowsAuthor: followed.has(row.authorId), authorFollowsViewer: followingViewer.has(row.authorId),
+      mentionedUserIds: mentionedUserIdsFromEntities(row.mentions), subscriberOnly: false, viewerHasSubscriberAccess: true,
+    });
+    const postPermission = decideReplyPermission({
       policy: row.replyPolicy, viewerId, authorId: row.authorId, viewerFollowsAuthor: followed.has(row.authorId), authorFollowsViewer: followingViewer.has(row.authorId),
       mentionedUserIds: mentionedUserIdsFromEntities(row.mentions), subscriberOnly, viewerHasSubscriberAccess: hasAccess,
     });
+    const replyPermission = viewerId === row.authorId ? { allowed: true as const } : !accountPermission.allowed
+      ? accountRestriction(accountPermission)
+      : postPermission;
     return {
       id: row.id,
       kind: row.kind === "clip" ? "clip" : "post",
@@ -123,6 +134,7 @@ export async function buildPostViews(context: HandlerContext, viewerId: string |
       isQuote: row.isQuote,
       quotes: row.quoteCount,
       replyPolicy: row.replyPolicy,
+      commentAudience,
       viewerCanReply: replyPermission.allowed,
       replyRestriction: replyPermission.allowed ? null : { reason: replyPermission.reason, message: replyPermission.message },
       viewerCanDownload: hasAccess && decidePostDownloadPermission({

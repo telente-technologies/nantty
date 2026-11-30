@@ -25,6 +25,7 @@ export interface CommentRowProps {
   readonly canDelete?: boolean;
   readonly canPin?: boolean;
   readonly canHide?: boolean;
+  readonly canReply?: boolean;
   readonly onToggleLike: () => void;
   readonly onReply: () => void;
   readonly onDelete?: () => void;
@@ -51,6 +52,7 @@ export function CommentRow({
   canPin,
   onTogglePin,
   canHide,
+  canReply = true,
   onHide,
   onReplyWithVideo,
   isPickingForVideoReply,
@@ -81,7 +83,7 @@ export function CommentRow({
       { text: "Delete", style: "destructive", onPress: () => onDelete?.() },
     ], { intent: "delete" });
   const commentOptions: ActionSheetOption[] = [
-    ...(onReplyWithVideo ? [{ label: "Reply with video", icon: <VideoCamera24Icon size={20} color={colors.text} />, onPress: onReplyWithVideo }] : []),
+    ...(canReply && onReplyWithVideo ? [{ label: "Reply with video", icon: <VideoCamera24Icon size={20} color={colors.text} />, onPress: onReplyWithVideo }] : []),
     ...(canPin && onTogglePin
       ? [{
         label: comment.isPinned === true ? "Unpin comment" : "Pin comment",
@@ -101,17 +103,17 @@ export function CommentRow({
       accessibilityHint={hasOwnerOptions ? "Long press for comment options" : "Long press to report this comment"}
       accessibilityActions={[
         ...(canDelete || isPending ? [] : [{ name: "report", label: "Report comment" }]),
-        ...(onReplyWithVideo ? [{ name: "replyWithVideo", label: "Reply with video" }] : []),
+        ...(canReply && onReplyWithVideo ? [{ name: "replyWithVideo", label: "Reply with video" }] : []),
         ...(canPin && onTogglePin ? [{ name: "togglePin", label: comment.isPinned === true ? "Unpin comment" : "Pin comment" }] : []),
         ...(showsHide ? [{ name: "hide", label: "Hide comment" }] : []),
       ]}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === "replyWithVideo") onReplyWithVideo?.();
+        if (event.nativeEvent.actionName === "replyWithVideo" && canReply) onReplyWithVideo?.();
         if (event.nativeEvent.actionName === "report") requireAuthThen(() => setIsReportSheetOpen(true), undefined, "report");
         if (event.nativeEvent.actionName === "togglePin") onTogglePin?.();
         if (event.nativeEvent.actionName === "hide") askBeforeHiding();
       }}
-      style={[styles.row, isPending && styles.pending, isHighlighted && styles.highlighted, isPickingForVideoReply && onReplyWithVideo && styles.pickable]}
+      style={[styles.row, isPending && styles.pending, isHighlighted && styles.highlighted, isPickingForVideoReply && canReply && onReplyWithVideo && styles.pickable]}
     >
       <View>
         {comment.postedAs ? (
@@ -169,12 +171,12 @@ export function CommentRow({
           <MentionText text={comment.text} mentions={comment.mentions} size={12} lineHeight={16.8} />
         </Text>
         <CommentQuotedPost comment={comment} />
-        {isPending ? null : (
+        {isPending || !canReply ? null : (
           <View style={styles.actions}>
             <Text size={12} weight={600} lineHeight={16.8} color={colors.textMuted} accessibilityRole="button" onPress={onReply}>
               Reply
             </Text>
-            {onReplyWithVideo ? (
+            {canReply && onReplyWithVideo ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Reply with video" hitSlop={8} onPress={onReplyWithVideo}>
                 <VideoCamera24Icon size={16} color={colors.textMuted} />
               </Pressable>

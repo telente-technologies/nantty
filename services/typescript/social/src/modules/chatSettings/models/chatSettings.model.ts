@@ -16,6 +16,7 @@ export interface ChatNotificationSettings {
 
 export interface ChatSettingsView {
   readonly messageRequestsFrom: MessageRequestAudience;
+  readonly commentAudience: "everyone" | "following" | "followers" | "mentioned" | "off";
   readonly preventDirectGroupAdds: boolean;
   readonly notifications: ChatNotificationSettings;
   readonly timezone: string;

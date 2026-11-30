@@ -208,10 +208,10 @@ export interface Post {
   readonly resharedFromUnavailable?: boolean;
   readonly isQuote?: boolean;
   readonly quotes?: number;
-  readonly replyPolicy?: ReplyPolicy;
-  readonly viewerCanReply?: boolean;
+  readonly replyPolicy: ReplyPolicy;
+  readonly viewerCanReply: boolean;
   readonly viewerCanDownload?: boolean;
-  readonly replyRestriction?: ReplyRestriction | null;
+  readonly replyRestriction: ReplyRestriction | null;
   readonly sensitive?: SensitiveContent | null;
   readonly isAiGenerated?: boolean;
   readonly isPinned?: boolean;

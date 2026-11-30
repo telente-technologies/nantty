@@ -2,6 +2,7 @@ import { schema } from "@nantty/fastify-platform";
 
 export const updateChatSettingsBodySchema = schema.object({
   messageRequestsFrom: schema.enum(["everyone", "following", "followers", "nobody"]).optional(),
+  commentAudience: schema.enum(["everyone", "following", "followers", "mentioned", "off"]).optional(),
   preventDirectGroupAdds: schema.boolean().optional(),
   notifications: schema.object({
     messages: schema.boolean().optional(),

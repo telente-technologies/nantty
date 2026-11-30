@@ -73,6 +73,33 @@ describe("thread composer auth gate", () => {
     expect(screen.getByPlaceholderText("Post your reply")).toBeTruthy();
   });
 
+  test("shows the effective server restriction instead of a reply box", async () => {
+    useAuthStore.setState({ status: "signedIn", user: signedInUser, accessToken: "at", refreshToken: "rt" });
+    await render(createElement(ThreadComposer, {
+      postAuthorUsername: "bola",
+      replyTarget: null,
+      onCancelReply: () => undefined,
+      onSubmit: () => undefined,
+      replyRestriction: { reason: "FOLLOWERS_ONLY", message: "Only the author's followers can reply." },
+    }));
+    expect(screen.getByText("Who can reply?")).toBeTruthy();
+    expect(screen.getByText("Only the author's followers can reply.")).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Post your reply")).toBeNull();
+  });
+
+  test("shows a server restriction to guests instead of inviting them to reply", async () => {
+    await render(createElement(ThreadComposer, {
+      postAuthorUsername: "bola",
+      replyTarget: null,
+      onCancelReply: () => undefined,
+      onSubmit: () => undefined,
+      replyRestriction: { reason: "SIGN_IN_REQUIRED", message: "Sign in to reply." },
+    }));
+    expect(screen.getByText("Who can reply?")).toBeTruthy();
+    expect(screen.getByText("Sign in to reply.")).toBeTruthy();
+    expect(screen.getByText("Sign in to reply")).toBeTruthy();
+  });
+
   test("a token refresh keeps the reply box", async () => {
     useAuthStore.setState({ status: "signedIn", user: signedInUser, accessToken: "at", refreshToken: "rt" });
     await renderComposer();
