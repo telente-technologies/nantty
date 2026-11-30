@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +30,7 @@ func bundleFor(startAt string) map[string]any {
 		},
 		"ads": []any{map[string]any{"name": "Ad 1", "creative": map[string]any{
 			"format": "feed_post", "source": map[string]any{"type": "post", "id": "post-1"}, "mediaIds": []any{"m1"}, "headline": "Fresh fabrics", "primaryText": "Lagos delivery",
-			"callToAction": "shop_now", "destination": map[string]any{"type": "post", "targetId": "post-1", "url": nil},
+			"callToAction": "shop_now", "destination": map[string]any{"type": "url", "targetId": nil, "url": "https://shop.example/products/fresh-fabrics?ref=campaign", "utm": map[string]any{"campaign": "spring"}},
 		}}},
 		"submitForReview": true,
 	}
@@ -69,7 +71,6 @@ func TestAdvertiserToImpressionToSettlementFlow(t *testing.T) {
 		t.Fatalf("expected the approved ad to be served, got %v", decision)
 	}
 	token := served["impressionToken"].(string)
-
 	events := h.expect("POST", "/api/v1/ads/events", &viewer, "", map[string]any{"events": []any{
 		map[string]any{"token": token, "type": "impression"},
 		map[string]any{"token": token, "type": "view", "watchMs": 1500, "visiblePercent": 80},
@@ -78,6 +79,38 @@ func TestAdvertiserToImpressionToSettlementFlow(t *testing.T) {
 	}}, http.StatusOK)
 	if events["accepted"].(float64) != 2 || events["duplicates"].(float64) != 1 || len(events["rejected"].([]any)) != 1 {
 		t.Fatalf("expected 2 accepted, 1 duplicate, 1 rejected (tampered): %v", events)
+	}
+	clickLinks := served["clickLinks"].(map[string]any)
+	clickURL, err := url.Parse(clickLinks["cta"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	clickRequest, err := http.NewRequest(http.MethodGet, h.server.URL+clickURL.EscapedPath()+"?url=https%3A%2F%2Fevil.example%2Fsteal&to=https%3A%2F%2Fevil.example%2Fsteal", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clickClient := h.server.Client()
+	clickClient.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
+	clickResponse, err := clickClient.Do(clickRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer clickResponse.Body.Close()
+	redirectTarget := clickResponse.Header.Get("Location")
+	if clickResponse.StatusCode != http.StatusFound || !strings.HasPrefix(redirectTarget, "https://shop.example/products/fresh-fabrics?") || !strings.Contains(redirectTarget, "ref=campaign") || !strings.Contains(redirectTarget, "utm_campaign=spring") || clickResponse.Header.Get("Cache-Control") != "no-store" || clickResponse.Header.Get("Referrer-Policy") != "no-referrer" {
+		t.Fatalf("signed click must redirect only to its approved HTTPS destination with privacy headers; status=%d target=%q headers=%v", clickResponse.StatusCode, redirectTarget, clickResponse.Header)
+	}
+	invalidClick, err := http.NewRequest(http.MethodGet, h.server.URL+clickURL.EscapedPath()+"x", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalidResponse, err := clickClient.Do(invalidClick)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer invalidResponse.Body.Close()
+	if invalidResponse.StatusCode != http.StatusNotFound || invalidResponse.Header.Get("Location") != "" {
+		t.Fatalf("tampered signed click must not redirect: status=%d location=%q", invalidResponse.StatusCode, invalidResponse.Header.Get("Location"))
 	}
 	stranger := h.newUser("stranger")
 	mismatch := h.expect("POST", "/api/v1/ads/events", &stranger, "", map[string]any{"events": []any{map[string]any{"token": token, "type": "click"}}}, http.StatusOK)
