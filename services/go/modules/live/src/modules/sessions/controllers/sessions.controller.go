@@ -45,8 +45,8 @@ func (controller SessionsController) CreateLiveSession(writer http.ResponseWrite
 	}
 	input := types.CreateLiveSessionInput{
 		Title: body.Title, Category: body.Category, Visibility: body.Visibility, StartNow: startNowFor(body),
-		GiftsEnabled: body.GiftsEnabled,
-		CountryCode:  utils.ClientRegion(request), Monetization: buildMonetization(body.LiveAdSettings, body.AcceptedLiveAdTermsVersion, body.SponsorshipLine),
+		CoinDonationsEnabled: body.CoinDonationsEnabled,
+		CountryCode:          utils.ClientRegion(request), Monetization: buildMonetization(body.LiveAdSettings, body.AcceptedLiveAdTermsVersion, body.SponsorshipLine),
 	}
 	input.ScheduledAt = scheduledAtFor(body)
 	if input.Visibility == "" {
@@ -78,6 +78,17 @@ func (controller SessionsController) GetLiveSession(writer http.ResponseWriter, 
 		}
 	}
 	controller.responder().Error(writer, request, err)
+}
+
+func (controller SessionsController) GetLiveAnalytics(writer http.ResponseWriter, request *http.Request) {
+	controller.responder().WithActorAndLive(writer, request, func(actor types.Actor, liveId uuid.UUID) error {
+		analytics, err := services.NewLiveService(controller.Container).GetLiveAnalytics(request.Context(), actor, liveId)
+		if err == nil {
+			writer.Header().Set("Cache-Control", "private, no-store")
+			httpserver.WriteJsonResponse(writer, http.StatusOK, analytics)
+		}
+		return err
+	})
 }
 
 func (controller SessionsController) GetHostLiveStatus(writer http.ResponseWriter, request *http.Request) {

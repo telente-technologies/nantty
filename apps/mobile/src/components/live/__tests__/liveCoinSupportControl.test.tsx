@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 const mockSetCoinSupport = jest.fn();
 const mockGenerateKey = jest.fn(() => "coin-support-retry-key");
 
-jest.mock("@/services/live/live.service", () => ({ liveService: { setCoinSupport: (...args: unknown[]) => mockSetCoinSupport(...args) } }));
+jest.mock("@/services/live/live.service", () => ({ liveService: { setCoinDonations: (...args: unknown[]) => mockSetCoinSupport(...args) } }));
 jest.mock("@/services/core/apiClient.service", () => ({ generateIdempotencyKey: () => mockGenerateKey() }));
 jest.mock("@/theme", () => ({
   useTheme: () => ({ colors: { white: "#fff", primarySolid: "#00f", error: "#f00" } }),
@@ -29,12 +29,12 @@ describe("LiveCoinSupportControl", () => {
   afterEach(cleanup);
 
   it("shows the host setting and refetches the session after enabling support", async () => {
-    mockSetCoinSupport.mockResolvedValue({ liveId: "live-1", giftsEnabled: true });
+    mockSetCoinSupport.mockResolvedValue({ liveId: "live-1", coinDonationsEnabled: true });
     const view = await render(<LiveCoinSupportControl liveId="live-1" enabled={false} onUpdated={onUpdated} />);
 
-    expect(view.getByText("Coin Support")).toBeTruthy();
+    expect(view.getByText("Coin donations")).toBeTruthy();
     expect(view.getByText("Donations are off")).toBeTruthy();
-    const toggle = view.getByLabelText("Allow viewers to donate coins");
+    const toggle = view.getByLabelText("Allow coin donations during this live");
     await act(async () => { fireEvent(toggle, "valueChange", true); });
 
     await waitFor(() => expect(mockSetCoinSupport).toHaveBeenCalledWith("live-1", true, "coin-support-retry-key"));
@@ -42,13 +42,13 @@ describe("LiveCoinSupportControl", () => {
   });
 
   it("retains the idempotency key and gives retry feedback after a failed update", async () => {
-    mockSetCoinSupport.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ liveId: "live-1", giftsEnabled: true });
+    mockSetCoinSupport.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ liveId: "live-1", coinDonationsEnabled: true });
     const view = await render(<LiveCoinSupportControl liveId="live-1" enabled={false} onUpdated={onUpdated} />);
-    const toggle = view.getByLabelText("Allow viewers to donate coins");
+    const toggle = view.getByLabelText("Allow coin donations during this live");
 
     await act(async () => { fireEvent(toggle, "valueChange", true); });
-    await waitFor(() => expect(view.getByText("Couldn't update Coin Support. Try again. Retry")).toBeTruthy());
-    await act(async () => { fireEvent.press(view.getByLabelText("Retry Coin Support update")); });
+    await waitFor(() => expect(view.getByText("Couldn't update coin donations. Try again. Retry")).toBeTruthy());
+    await act(async () => { fireEvent.press(view.getByLabelText("Retry coin donations update")); });
 
     await waitFor(() => expect(mockSetCoinSupport).toHaveBeenCalledTimes(2));
     expect(mockSetCoinSupport.mock.calls[0]).toEqual(["live-1", true, "coin-support-retry-key"]);

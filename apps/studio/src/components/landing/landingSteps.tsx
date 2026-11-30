@@ -17,8 +17,8 @@ const steps = [
   },
   {
     title: "Go live and get paid",
-    description: "Go live from your phone or OBS, invite guests, start a battle and withdraw what you earn to your bank.",
-    media: { kind: "photo", src: "/photos/couchGamerControllers.webp", alt: "A gamer on a couch with two controllers in front of a big screen", width: 1600, height: 1067 },
+    description: "Go live from your phone, browser or OBS, invite guests into the conversation and review eligible earnings in Studio.",
+    media: { kind: "photo", src: "/photos/talkHostStudio.webp", alt: "A host in headphones smiling next to a studio microphone", width: 1000, height: 1250 },
   },
 ] as const;
 

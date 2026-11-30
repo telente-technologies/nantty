@@ -19,7 +19,7 @@ describe("go-live flow against the mobile mocks", () => {
     const beat = await resolveMockApiRequest<LiveHostHeartbeat>("POST", `/api/v1/lives/${live.id}/heartbeat`, undefined);
     expect(beat).toMatchObject({ liveId: live.id, status: "live", timeoutSeconds: 60 });
 
-    for (const path of ["comments", "stage", "safety", "leaderboard", "gift-goals", "points/me"]) {
+    for (const path of ["comments", "stage", "safety", "points/me"]) {
       await expect(resolveMockApiRequest("GET", `/api/v1/lives/${live.id}/${path}`, undefined)).resolves.toBeDefined();
     }
     await resolveMockApiRequest("POST", `/api/v1/lives/${live.id}/comments`, { text: "hello" });

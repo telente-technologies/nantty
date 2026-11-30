@@ -186,9 +186,9 @@ func TestLiveAdTermsAreEnforcedAtStartAndEligibilityIsReported(t *testing.T) {
 	harness := startLiveModuleAgainstFreshSchema(t)
 	host := harness.newUser("host", "creator")
 	adSettings := map[string]any{"allowAds": true, "placements": []string{"naturalBreak"}, "maxInterruptions": 2, "minIntervalMinutes": 10, "showAdIndicator": true}
-	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "gaming", "startNow": false, "liveAdSettings": adSettings}, http.StatusUnprocessableEntity)
-	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "gaming", "startNow": false, "liveAdSettings": adSettings, "acceptedLiveAdTermsVersion": "1999-01"}, http.StatusUnprocessableEntity)
-	created := harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "gaming", "startNow": false, "liveAdSettings": adSettings, "acceptedLiveAdTermsVersion": "2026-10"}, http.StatusCreated)
+	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "justChatting", "startNow": false, "liveAdSettings": adSettings}, http.StatusUnprocessableEntity)
+	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "justChatting", "startNow": false, "liveAdSettings": adSettings, "acceptedLiveAdTermsVersion": "1999-01"}, http.StatusUnprocessableEntity)
+	created := harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ads", "category": "justChatting", "startNow": false, "liveAdSettings": adSettings, "acceptedLiveAdTermsVersion": "2026-10"}, http.StatusCreated)
 	liveId := created["id"].(string)
 	if created["acceptedLiveAdTermsVersion"] != "2026-10" {
 		t.Fatalf("terms version not stored %v", created)

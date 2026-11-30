@@ -26,7 +26,7 @@ type failOnceSpaceProfile struct {
 
 func (d *failOnceSpaceProfile) LookupParticipants(context.Context, []uuid.UUID) (map[uuid.UUID]interfaces.Participant, error) {
 	d.calls++
-	if d.calls == 2 {
+	if d.calls == 1 {
 		return nil, errors.New("directory temporarily unavailable")
 	}
 	return map[uuid.UUID]interfaces.Participant{d.host: {Id: d.host, Name: "Creator", IsCreatorProgramMember: true}}, nil
@@ -55,7 +55,7 @@ func TestSpaceCreateDirectoryFailureThenSameKeyRetryPersistsOnce(t *testing.T) {
 	})
 	now := time.Now()
 	controller := controllers.SpacesController{Container: &container.Container{Client: client, Directory: directory, Now: func() time.Time { return now }, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))}}
-	for attempt, want := range []int{http.StatusInternalServerError, http.StatusCreated} {
+	for attempt, want := range []int{http.StatusServiceUnavailable, http.StatusCreated} {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/spaces", strings.NewReader(`{"title":"Retry safely","scheduledAt":"`+now.Add(time.Hour).Format(time.RFC3339)+`"}`))
 		req.Header.Set("Idempotency-Key", "same-space-attempt")
 		req = req.WithContext(jwtauth.ContextWithPrincipal(req.Context(), jwtauth.Principal{UserId: host.String(), Roles: []string{"creator"}}))

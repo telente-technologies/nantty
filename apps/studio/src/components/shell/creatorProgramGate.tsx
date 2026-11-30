@@ -25,7 +25,7 @@ export function CreatorProgramGate() {
   const eligibility = useQuery({ queryKey: ["creator", "eligibility"], queryFn: creatorService.fetchEligibility });
   return (
     <div className={pageStyles.page}>
-      <PageHeader title="Studio is for Creator Program members" subtitle="Members go live, receive gifts, sell subscriptions and get paid. Here's how close you are." />
+      <PageHeader title="Studio is for Creator Program members" subtitle="Approved creators can host lives, receive eligible coin donations, sell subscriptions and manage creator earnings. Here's how close you are." />
       <ApplicationState />
       <Card title="Your requirements">
         {eligibility.isError ? <ErrorState title="Requirements didn't load" error={eligibility.error} onRetry={() => void eligibility.refetch()} /> : null}

@@ -7,16 +7,16 @@ import (
 )
 
 type CreateLiveSessionInput struct {
-	Title        string
-	Category     string
-	Visibility   string
-	StoreId      *uuid.UUID
-	ProductIds   []uuid.UUID
-	StartNow     bool
-	GiftsEnabled *bool
-	ScheduledAt  *time.Time
-	CountryCode  string
-	Monetization LiveMonetizationInput
+	Title                string
+	Category             string
+	Visibility           string
+	StoreId              *uuid.UUID
+	ProductIds           []uuid.UUID
+	StartNow             bool
+	CoinDonationsEnabled *bool
+	ScheduledAt          *time.Time
+	CountryCode          string
+	Monetization         LiveMonetizationInput
 }
 
 type LiveAdSettingsInput struct {
@@ -74,7 +74,7 @@ type LiveSessionView struct {
 	CoverUrl                   *string          `json:"coverUrl"`
 	PlaybackUrl                *string          `json:"playbackUrl"`
 	Media                      MediaConnection  `json:"media"`
-	GiftsEnabled               bool             `json:"giftsEnabled"`
+	CoinDonationsEnabled       bool             `json:"coinDonationsEnabled"`
 	HostIsCreator              bool             `json:"hostIsCreator"`
 	IsFollowingHost            bool             `json:"isFollowingHost"`
 	StoreId                    *string          `json:"storeId"`
@@ -87,6 +87,17 @@ type LiveSessionView struct {
 	Safety                     *LiveSafetyView  `json:"safety"`
 	HostRanking                *HostRankingView `json:"hostRanking"`
 	Access                     LiveAccessView   `json:"access"`
+}
+
+type LiveAnalyticsView struct {
+	LiveId          string  `json:"liveId"`
+	UniqueViewers   int64   `json:"uniqueViewers"`
+	PeakViewers     int     `json:"peakViewers"`
+	Comments        int64   `json:"comments"`
+	NewFollowers    *int64  `json:"newFollowers"`
+	StartedAt       *string `json:"startedAt"`
+	EndedAt         *string `json:"endedAt"`
+	DurationSeconds int64   `json:"durationSeconds"`
 }
 
 type LiveAccessView struct {

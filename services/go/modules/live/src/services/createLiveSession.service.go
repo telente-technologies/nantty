@@ -57,8 +57,8 @@ func (service *LiveService) buildLiveAdSettingsRecord(input types.LiveMonetizati
 }
 
 func (service *LiveService) CreateLiveSession(ctx context.Context, actor types.Actor, input types.CreateLiveSessionInput) (types.LiveSessionView, error) {
-	if service.Settings.RequireCreatorProgramToHost && !actor.HasRole("creator") && !actor.HasRole("admin") {
-		return types.LiveSessionView{}, liveerrors.CreatorProgramNeeded
+	if err := service.EnsureHostCanGoLive(ctx, actor.UserId.String()); err != nil {
+		return types.LiveSessionView{}, err
 	}
 	isSeller := actor.HasRole("seller")
 	if input.Category == "shopping" && !isSeller && input.StoreId == nil {
@@ -112,12 +112,12 @@ func (service *LiveService) CreateLiveSession(ctx context.Context, actor types.A
 		identifier := schema.NewTimeOrderedUuid()
 		builder := tx.LiveSession.Create().SetID(identifier).SetHostID(actor.UserId).SetTitle(strings.TrimSpace(input.Title)).
 			SetCategory(livesession.Category(input.Category)).SetVisibility(livesession.Visibility(input.Visibility)).
-			SetLivekitRoom("live-" + identifier.String()).SetHostIsCreator(actor.HasRole("creator")).SetCountryCode(input.CountryCode).
+			SetLivekitRoom("live-" + identifier.String()).SetHostIsCreator(true).SetCountryCode(input.CountryCode).
 			SetNillableStoreID(input.StoreId).SetNillableScheduledAt(input.ScheduledAt)
 		// New ordinary Lives are opt-in. The schema default and this explicit
 		// assignment protect both ORM and direct creation paths; legacy rows remain
 		// unchanged by the accompanying default-only migration.
-		builder.SetGiftsEnabled(LiveCoinSupportEnabled(input.GiftsEnabled))
+		builder.SetGiftsEnabled(LiveCoinSupportEnabled(input.CoinDonationsEnabled))
 		if adSettings != nil {
 			builder.SetLiveAdSettings(adSettings).SetNillableAcceptedLiveAdTermsVersion(termsVersion)
 			if termsVersion != nil {

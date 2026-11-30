@@ -1,5 +1,4 @@
 import type { ClipMediaInput, ClipSlideshowInput, PostLocationTag } from "./clipCreate.type";
-import type { LiveGiftSentEvent } from "./liveGift.type";
 import type { LiveSafetyRealtimeEvent, LiveSafetyState } from "./liveSafety.type";
 import type { Comment, CommentStickerLayout, Conversation, ID, LiveSession, Media, Message, Post, ReplyToComment, UserSummary } from "./models.type";
 import type { Money } from "./money.type";
@@ -59,7 +58,7 @@ export interface NewCommentInput {
 }
 
 export type LiveSource = "camera" | "screen" | "external";
-export type LiveCategory = "justChatting" | "gaming" | "music" | "irl" | "education" | "shopping";
+export type LiveCategory = "justChatting" | "music" | "irl" | "education" | "shopping";
 
 export interface LiveSessionDetails extends LiveSession {
   readonly category?: LiveCategory;
@@ -71,6 +70,24 @@ export interface LiveSessionDetails extends LiveSession {
   readonly acceptedLiveAdTermsVersion?: string | null;
   readonly sponsorshipLine?: string | null;
   readonly hostRanking?: LiveHostRanking | null;
+}
+
+export interface LiveAnalyticsSummary {
+  readonly liveId: ID;
+  readonly uniqueViewers: number;
+  readonly peakViewers: number;
+  readonly comments: number;
+  readonly newFollowers: number | null;
+  readonly startedAt: string | null;
+  readonly endedAt: string | null;
+  readonly durationSeconds: number;
+}
+
+export interface LiveCoinDonationSummary {
+  readonly liveId: ID;
+  readonly donationCount: number;
+  readonly coins: number;
+  readonly creatorCoins: number;
 }
 
 export interface LiveHostRanking {
@@ -184,7 +201,7 @@ export interface LiveSessionDetails {
   readonly safety?: LiveSafetyState | null;
   readonly coverUrl?: string | null;
   readonly playbackUrl?: string | null;
-  readonly giftsEnabled?: boolean;
+  readonly coinDonationsEnabled?: boolean;
   readonly hostIsCreator?: boolean;
   readonly pinnedProductId?: ID | null;
   readonly storeId?: ID | null;
@@ -303,7 +320,6 @@ export type RealtimeServerEvent =
   | { readonly type: "message.updated"; readonly message: Message }
   | { readonly type: "conversation.updated"; readonly conversation: Conversation }
   | { readonly type: "typing"; readonly conversationId: ID; readonly user: UserSummary; readonly isTyping: boolean }
-  | LiveGiftSentEvent
   | LiveSafetyRealtimeEvent
   | { readonly type: "pong" };
 

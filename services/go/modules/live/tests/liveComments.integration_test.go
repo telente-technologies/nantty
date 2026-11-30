@@ -25,6 +25,9 @@ func TestCommentsArePersistedListedNewestFirstAndPaged(t *testing.T) {
 		if created["kind"] != "comment" || created["author"].(map[string]any)["id"] != viewer.id.String() {
 			t.Fatalf("unexpected comment %v", created)
 		}
+		if created["nextCommentAt"] == nil {
+			t.Fatalf("viewer comment response must include the cooldown deadline: %v", created)
+		}
 	}
 	page := harness.expect("GET", "/api/v1/lives/"+liveId+"/comments?order=newest&limit=2", &viewer, "", nil, http.StatusOK)
 	items := page["data"].([]any)
@@ -61,11 +64,14 @@ func TestBlockedWordsSlowModeAndCommentsSwitch(t *testing.T) {
 	harness.comment(liveId, viewer, "platformbad", http.StatusUnprocessableEntity)
 	harness.comment(liveId, viewer, "scammers aside, nice stream", http.StatusCreated)
 	slow := harness.comment(liveId, viewer, "again quickly", http.StatusTooManyRequests)
-	if slow["code"] != "SLOW_MODE" {
+	details, _ := slow["details"].(map[string]any)
+	if slow["code"] != "SLOW_MODE" || details["retryAfterSeconds"] != float64(10) {
 		t.Fatalf("expected slow mode %v", slow)
 	}
-	harness.comment(liveId, host, "host ignores slow mode", http.StatusCreated)
-	harness.comment(liveId, host, "and again", http.StatusCreated)
+	harness.comment(liveId, host, "host uses the same slow mode", http.StatusCreated)
+	harness.comment(liveId, host, "host waits too", http.StatusTooManyRequests)
+	harness.clock.Advance(11 * time.Second)
+	harness.comment(liveId, host, "host can comment after the wait", http.StatusCreated)
 	harness.clock.Advance(11 * time.Second)
 	harness.comment(liveId, viewer, "after the wait", http.StatusCreated)
 	harness.expect("PUT", "/api/v1/lives/"+liveId+"/room-settings", &host, "", map[string]any{"commentsEnabled": false}, http.StatusOK)

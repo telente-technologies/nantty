@@ -44,6 +44,16 @@ describe("studio BFF allow-list", () => {
     }
   });
 
+  it("routes owner-scoped live coin donations and retires live gifts and battles", async () => {
+    const resolveRoute = await loadGatewayResolver();
+    const donation = resolveRoute("GET", "/api/v1/creators/me/live-donations/live_1");
+    assert.equal(donation?.upstream, "money");
+    assert.equal(donation?.authentication, "required");
+    assert.equal(resolveRoute("POST", "/api/v1/gifts"), undefined);
+    assert.equal(resolveRoute("POST", "/api/v1/battles/live_1/start"), undefined);
+    assert.equal(resolveRoute("GET", "/api/v1/creators/me/analytics/gifts/live_1"), undefined);
+  });
+
   it("covers every API path the studio UI calls", () => {
     const called = collectCalledApiPaths();
     assert.ok(called.length > 30, "expected to find the studio service calls");
