@@ -34,6 +34,14 @@ export const followsService = {
   unfollowUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/follow`, { method: "DELETE" }),
   blockUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/block`, { method: "POST" }),
   unblockUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/block`, { method: "DELETE" }),
+  fetchBlockStatus: (userId: string) => sendRequestToWebappServer<{ readonly blocked: boolean }>(`/api/v1/users/${userId}/block`),
+  fetchMuteStatus: (userId: string) => sendRequestToWebappServer<{ readonly muted: boolean }>(`/api/v1/users/${userId}/mute`),
+  muteUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/mute`, { method: "PUT" }),
+  unmuteUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/mute`, { method: "DELETE" }),
+  fetchAccountLists: (targetUserId?: string) => sendRequestToWebappServer<readonly { readonly id: string; readonly name: string; readonly containsTarget: boolean }[]>("/api/v1/users/me/lists", { query: { targetUserId } }),
+  createAccountList: (name: string) => sendRequestToWebappServer<{ readonly id: string; readonly name: string; readonly containsTarget: false }>("/api/v1/users/me/lists", { method: "POST", body: { name } }),
+  addAccountToList: (listId: string, accountId: string) => sendRequestToWebappServer<void>(`/api/v1/users/me/lists/${listId}/members/${accountId}`, { method: "PUT" }),
+  removeAccountFromList: (listId: string, accountId: string) => sendRequestToWebappServer<void>(`/api/v1/users/me/lists/${listId}/members/${accountId}`, { method: "DELETE" }),
   fetchPostNotifications: (userId: string) =>
     sendRequestToWebappServer<{ readonly level: PostNotificationLevel; readonly following: boolean }>(`/api/v1/users/${encodeURIComponent(userId)}/post-notifications`),
   setPostNotifications: (userId: string, level: PostNotificationLevel, idempotencyKey: string) =>

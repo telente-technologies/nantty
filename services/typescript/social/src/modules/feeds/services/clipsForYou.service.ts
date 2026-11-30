@@ -4,6 +4,7 @@ import type { RankedCandidate, RankingExplanation } from "../../../interfaces/fe
 import type { HandlerContext } from "../../../types/handlerContext.type.js";
 import type { Page } from "../../../types/pagination.type.js";
 import { blockRepository } from "../../blocks/repositories/block.repository.js";
+import { accountControlsRepository } from "../../accountControls/repositories/accountControls.repository.js";
 import type { PostView } from "../../posts/models/post.model.js";
 import { buildPostViews } from "../../posts/services/postView.service.js";
 import { isPostWithheldFromViewer, resolveCurrentViewerContentPolicy } from "../../posts/services/sensitiveContent.service.js";
@@ -82,17 +83,18 @@ export async function loadClipsForYouPage(context: HandlerContext, request: Clip
   const db = context.database.client;
   const { snapshot, offset } = await openSnapshot(context, request);
   const pageIds = snapshot.itemIds.slice(offset, offset + request.limit);
-  const [rows, policy, hiddenAuthors] = await Promise.all([
+  const [rows, policy, hiddenAuthors, mutedAuthors] = await Promise.all([
     pageIds.length === 0 ? [] : feedRepository.findRankedRows(db, pageIds, ["clip"]),
     resolveCurrentViewerContentPolicy(context, request.viewerId),
     request.viewerId === undefined ? new Set<string>() : blockRepository.everyoneBlockedByOrBlocking(db, request.viewerId),
+    request.viewerId === undefined ? new Set<string>() : accountControlsRepository.mutedAccountIds(db, request.viewerId),
   ]);
   const authorIds = [...new Set(rows.map((row) => row.authorId))];
   const [privateAuthors, suspended] = await Promise.all([
     authorIds.length === 0 ? new Set<string>() : context.directory.findPrivateAccountIds(authorIds),
     authorIds.length === 0 ? new Set<string>() : (context.authorRanking?.findSuspendedAccountIds(authorIds) ?? Promise.resolve(new Set<string>())),
   ]);
-  const byId = new Map(rows.filter((row) => !hiddenAuthors.has(row.authorId) && !privateAuthors.has(row.authorId) && !suspended.has(row.authorId) && !isPostWithheldFromViewer(row, policy)).map((row) => [row.id, row]));
+  const byId = new Map(rows.filter((row) => !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !privateAuthors.has(row.authorId) && !suspended.has(row.authorId) && !isPostWithheldFromViewer(row, policy)).map((row) => [row.id, row]));
   const pageRows = pageIds.flatMap((id) => byId.get(id) ?? []);
   const views = await buildPostViews(context, request.viewerId, pageRows, policy);
   const nextOffset = offset + pageIds.length;
