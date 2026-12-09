@@ -20,7 +20,7 @@ let gatewayUrl: string;
 
 beforeAll(async () => {
   upstream = createServer((request, response) => {
-    response.writeHead(302, { location: locations[request.url ?? ""] ?? "https://fallback.example.com/" });
+    response.writeHead(302, { location: locations[request.url ?? ""] ?? "https://fallback.example.com/", "cache-control": "no-store", "referrer-policy": "no-referrer" });
     response.end();
   });
   await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", resolve));
@@ -46,14 +46,19 @@ describe("ad click redirects through the gateway", () => {
     const web = await fetch(`${gatewayUrl}/api/v1/ads/r/good`, { redirect: "manual" });
     expect(web.status).toBe(302);
     expect(web.headers.get("location")).toBe("https://shop.example.com/sale?utm_source=nantty");
+    expect(web.headers.get("cache-control")).toBe("no-store");
+    expect(web.headers.get("referrer-policy")).toBe("no-referrer");
     const app = await fetch(`${gatewayUrl}/api/v1/ads/r/app`, { redirect: "manual" });
+    expect(app.status).toBe(302);
     expect(app.headers.get("location")).toBe("nantty://product/p1");
+    expect(app.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
   it("refuses an unsafe target instead of becoming an open redirect", async () => {
     const response = await fetch(`${gatewayUrl}/api/v1/ads/r/evil`, { redirect: "manual" });
     expect(response.status).toBe(502);
     expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("referrer-policy")).toBeNull();
   });
 
   it("never forwards a redirect on other routes", async () => {
