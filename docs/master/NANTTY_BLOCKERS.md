@@ -1,5 +1,19 @@
 # Nantty blockers and verification gaps
 
+## Current PR and native coin-store status — 2026-11-28
+
+- PR #82 country-specific coin pricing is squash-merged to `main` at `8ca5ecf64b9e93e2e5adbf2ce11722abd605b3c5`. Its current-head checks passed; Admin browser and deployed-runtime behavior remain unverified.
+- PR #83 was retargeted to `main` and rebased so its diff contains only native coin purchase, Google Play verification, account-token binding, and associated tests/docs. A small follow-up restores account-binding/refund integration coverage and splits the wallet harness helpers to respect file-size policy. The rewritten branch has not yet been pushed; after push, fresh CI and human review are still required. No live store purchase/device verification is available.
+- PR #81 Studio ad revenue share remains open; its latest Go/integration and CodeQL checks were pending at the most recent check. Recheck current-head CI before considering it.
+- Google/Apple production credentials and store sandbox execution remain external verification blockers. Store refunds/revocations and full/partial clawback cases are not claimed complete.
+- AWS staging was not inspected or modified in this work; repository AWS guidance requires agent-skill retrieval before any AWS task, and those tools are unavailable in this session. Existing staging blockers remain.
+
+## PR #82 regional coin pricing integration — 2026-11-27
+
+| Blocker | Impact | Evidence | Resolution gate |
+|---|---|---|---|
+| Regional coin-price merge needs current-head CI, review and frontend verification | PR #83 mobile store purchase depends on canonical package pricing; stale aliases/country selection could charge the wrong configured amount. | PR #82 Wallet suite and targeted Admin backend integration pass on the current-main integrated branch. Admin TypeScript was not run because pnpm tried to install 1,449 workspace dependencies with ~410 MiB root disk available; the install was stopped and its partial generated node_modules removed. | Push the integrated branch, require current-head CI and review, then run Admin frontend checks in an environment with supported Node >=26.13 and sufficient disk. Verify mobile against the updated API; keep localized store prices delegated to native billing APIs. |
+
 ## PR #79 coin-provenance reconciliation — 2026-11-27
 
 | Blocker | Impact | Evidence | Resolution gate |
