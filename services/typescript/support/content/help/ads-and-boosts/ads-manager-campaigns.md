@@ -23,9 +23,9 @@ The campaign wizard has six steps. You can save a draft at any point.
 
 1. **Objective**: Awareness & reach, Traffic & profile visits, Engagement, Messages, Followers, Store promotion or Sales.
 2. **Campaign**: name and settings.
-3. **Audience & placements**: who sees your ads, and where. Choose **Automatic (recommended)** or pick placements: Home feed, Reels, Stories, Marketplace grid & categories, Marketplace search or Live discovery. A live audience estimate updates beside you.
+3. **Audience & placements**: who may see your ads, and where. Choose **Automatic (recommended)** or build an audience from supported location, age, gender and topic settings; saved/custom audiences can be included or excluded where available. The live estimate is a planning range, not a guarantee of reach. Nantty still checks ad policy, account age, placement eligibility, frequency limits and consent at delivery. Personalized targeting is not used when a viewer has turned off Personalized ads; viewers under 18 are never shown personalized ads and can receive only age-appropriate ad categories. Choose **Automatic** placements or select Home feed, Reels, Stories, Marketplace grid & categories, Marketplace search or Live discovery. Live ads run only when the host has opted in.
 4. **Budget & schedule**: a **Daily budget** or **Lifetime budget**, start and end dates and a bid strategy. The minimum daily budget in Nigeria is ₦1,000.
-5. **Ads**: single image or video, carousel or app install. Use an existing post, reel, product, live or store, or upload new media.
+5. **Ads**: a single image/video, carousel, app install or promoted Nantty item. Use content you own or manage, select an eligible product/store/profile, enter an approved HTTPS website, or configure official App Store/Google Play links for an app install. Destination options vary by ad format and objective.
 6. **Review**: check everything and submit for review.
 
 ## Promote a store or profile
@@ -43,6 +43,16 @@ In the seller dashboard, open **Ads** and choose **Promote store** to start a ca
 Ads are checked against our policies, usually within a few hours. Statuses are Draft, In review, Active, Paused, Rejected and Completed. See [Ad review and policies](/help/ads-and-boosts/ad-review-and-policies).
 
 Ads are always labelled **Sponsored**. They appear in lives only when the creator allows live ads.
+
+## Ad layouts and where taps go
+
+- **Single image or video** shows one creative with its headline/text and call-to-action button. The media itself opens the destination only when the preview shows it is clickable.
+- **Carousel** lets people swipe through cards; each card has its own headline, call to action and destination. The card they tap determines where they go.
+- **App install** uses the device's official store destination (Apple App Store on iOS, Google Play on Android) and a web fallback when the store is unavailable.
+- **Promoted Nantty content** opens the selected post, reel, profile, store, product or message destination inside Nantty.
+- **External websites** must use HTTPS. A click passes through a signed, expiring Nantty link so the destination cannot be replaced with an arbitrary URL in the browser address. On mobile it opens in Nantty's in-app browser; on web it opens a new tab. The browser receives no referrer from the previous Nantty page. We reject expired or invalid click links instead of redirecting.
+
+Use the preview for each placement before submitting. Card spacing and cropping can differ between feed, Reels, Stories, Marketplace and search; the review preview is an approximation of delivery, not a promise that every eligible person will see the ad.
 
 ## Good to know
 
