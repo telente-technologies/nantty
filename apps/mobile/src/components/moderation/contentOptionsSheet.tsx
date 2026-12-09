@@ -125,7 +125,7 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
                 { label: `Hide this ${noun}`, icon: <EyeSlash24Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("hide"), "tune your feed") },
               ]
             : []),
-          ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { setHeld(target); onClose(); setAuthorActionsOpen(true); } }] : []),
+          ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { setHeld(target); requireAuthAfterClosingModal(onClose, () => { onClose(); setAuthorActionsOpen(true); }, "manage this account"); } }] : []),
           ...(target?.shareUrl ? [{ label: "Share via…", icon: <ShareFat24Icon />, onPress: shareLinkToContent }] : []),
           ...(!isOwnContent ? [{ label: "Report", detail: "Let us know what's wrong", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget() }] : []),
           ...(!isOwnContent && canGiveFeedFeedback ? [{ label: "Mark as spam", detail: "Report as spam and see fewer similar posts", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("spam") }] : []),

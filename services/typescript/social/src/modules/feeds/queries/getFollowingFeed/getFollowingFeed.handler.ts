@@ -13,11 +13,11 @@ import type { GetFollowingFeedQuery } from "./getFollowingFeed.query.js";
 export function createGetFollowingFeedHandler(context: HandlerContext): Handler<GetFollowingFeedQuery, Page<PostView>> {
   return async ({ viewerId, kinds, cursor, limit, followedOnly = false }) => {
     const db = context.database.client;
-    const [followed, hidden, muted] = await Promise.all([followRepository.allFollowedAccountIds(db, viewerId), blockRepository.everyoneBlockedByOrBlocking(db, viewerId), accountControlsRepository.mutedAccountIds(db, viewerId)]);
+    const [followed, hidden, muted, dismissed] = await Promise.all([followRepository.allFollowedAccountIds(db, viewerId), blockRepository.everyoneBlockedByOrBlocking(db, viewerId), accountControlsRepository.mutedAccountIds(db, viewerId), feedRepository.dismissedPostIds(db, viewerId)]);
     const followedAuthors = followed.filter((accountId) => !hidden.has(accountId) && !muted.has(accountId) && accountId !== viewerId);
     const authorIds = followedOnly ? followedAuthors : [viewerId, ...followedAuthors];
     if (authorIds.length === 0) return { data: [], nextCursor: null };
-    const page = buildPageFromOverfetchedRows(await feedRepository.pageFollowing(db, authorIds, kinds, limit, cursor), limit);
+    const page = buildPageFromOverfetchedRows(await feedRepository.pageFollowing(db, authorIds, kinds, limit, cursor, [...dismissed]), limit);
     const views = { data: await buildPostViews(context, viewerId, page.data), nextCursor: page.nextCursor };
     return kinds.includes("post") ? decorateFeedPage(context, views, { viewerId, surface: "feed", cursor, limit }) : views;
   };

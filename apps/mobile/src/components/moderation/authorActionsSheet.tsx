@@ -18,13 +18,15 @@ interface AuthorActionsSheetProps {
   readonly onClose: () => void;
 }
 
-export function AuthorActionsSheet({ accountId, username, isFollowing = false, onClose }: AuthorActionsSheetProps) {
+export function AuthorActionsSheet({ accountId, username, onClose }: AuthorActionsSheetProps) {
   const { colors } = useTheme();
   const styles = useStyles();
   const client = useQueryClient();
   const [listsOpen, setListsOpen] = useState(false);
   const [listName, setListName] = useState("");
-  const [following, setFollowing] = useState(isFollowing);
+  const followQuery = useQuery({ queryKey: ["account-controls", "follow", accountId], queryFn: () => followsService.fetchFollowStatus(accountId!), enabled: !!accountId });
+  const followState = followQuery.data?.state;
+  const following = followState === "accepted" || followState === "requested";
   const muteQuery = useQuery({ queryKey: ["account-controls", "mute", accountId], queryFn: () => accountControlsService.fetchMuteStatus(accountId!), enabled: !!accountId });
   const blockQuery = useQuery({ queryKey: ["account-controls", "block", accountId], queryFn: () => followsService.fetchBlockStatus(accountId!), enabled: !!accountId });
   const listsQuery = useQuery({ queryKey: ["account-controls", "lists", accountId], queryFn: () => accountControlsService.fetchLists(accountId!), enabled: !!accountId && listsOpen });
@@ -33,18 +35,18 @@ export function AuthorActionsSheet({ accountId, username, isFollowing = false, o
     void client.invalidateQueries({ queryKey: ["clips"] });
   };
   const muteMutation = useMutation({ mutationFn: () => muteQuery.data?.muted ? accountControlsService.unmuteUser(accountId!) : accountControlsService.muteUser(accountId!), onSuccess: () => { void client.invalidateQueries({ queryKey: ["account-controls", "mute", accountId] }); refreshFeeds(); showToast(muteQuery.data?.muted ? "Unmuted" : "Muted. They won't be notified."); }, onError: () => showToast("Couldn't update mute settings. Try again.", { tone: "error" }) });
-  const followMutation = useMutation({ mutationFn: async () => { if (following) await followsService.unfollowUser(accountId!); else await followsService.followUser(accountId!); }, onSuccess: () => { setFollowing(!following); refreshFeeds(); showToast(following ? "Unfollowed" : "Following"); }, onError: () => showToast("Couldn't update follow. Try again.", { tone: "error" }) });
-  const blockMutation = useMutation({ mutationFn: () => blockQuery.data?.blocked ? followsService.unblockUser(accountId!) : followsService.blockUser(accountId!), onSuccess: () => { void client.invalidateQueries({ queryKey: ["account-controls", "block", accountId] }); refreshFeeds(); showToast(blockQuery.data?.blocked ? "Unblocked" : "Blocked. Their content and interactions are restricted."); onClose(); }, onError: () => showToast("Couldn't update block settings. Try again.", { tone: "error" }) });
+  const followMutation = useMutation({ mutationFn: async () => { if (following) { await followsService.unfollowUser(accountId!); return "none" as const; } return (await followsService.followUser(accountId!)).state; }, onSuccess: (state) => { client.setQueryData(["account-controls", "follow", accountId], (current: typeof followQuery.data) => current ? { ...current, state } : current); refreshFeeds(); showToast(state === "requested" ? "Follow request sent" : state === "accepted" ? "Following" : followState === "requested" ? "Follow request cancelled" : "Unfollowed"); }, onError: () => showToast("Couldn't update follow. Try again.", { tone: "error" }) });
+  const blockMutation = useMutation({ mutationFn: () => blockQuery.data?.blocked ? followsService.unblockUser(accountId!) : followsService.blockUser(accountId!), onSuccess: () => { void client.invalidateQueries({ queryKey: ["account-controls", "block", accountId] }); void client.invalidateQueries({ queryKey: ["account-controls", "follow", accountId] }); refreshFeeds(); showToast(blockQuery.data?.blocked ? "Unblocked" : "Blocked. Their content and interactions are restricted."); onClose(); }, onError: () => showToast("Couldn't update block settings. Try again.", { tone: "error" }) });
   const createMutation = useMutation({ mutationFn: () => accountControlsService.createList(listName.trim()), onSuccess: () => { setListName(""); void client.invalidateQueries({ queryKey: ["account-controls", "lists", accountId] }); showToast("List created"); }, onError: () => showToast("Couldn't create the list. Try again.", { tone: "error" }) });
   const memberMutation = useMutation({ mutationFn: (list: { id: string; containsTarget: boolean }) => list.containsTarget ? accountControlsService.removeFromList(list.id, accountId!) : accountControlsService.addToList(list.id, accountId!), onSuccess: () => { void client.invalidateQueries({ queryKey: ["account-controls", "lists", accountId] }); showToast("List updated"); }, onError: () => showToast("Couldn't update the list. Try again.", { tone: "error" }) });
   const isBusy = muteMutation.isPending || followMutation.isPending || blockMutation.isPending;
   const blockLabel = blockQuery.data?.blocked ? "Unblock account" : "Block account";
   const muteLabel = muteQuery.data?.muted ? "Unmute" : "Mute";
   const options = [
-    { label: followMutation.isPending ? following ? "Unfollowing…" : "Following…" : following ? "Unfollow" : "Follow", disabled: isBusy, onPress: () => followMutation.mutate() },
+    { label: followMutation.isPending ? "Updating follow…" : followQuery.isError ? "Could not load follow status" : followState === "requested" ? "Cancel follow request" : following ? "Unfollow" : "Follow", disabled: isBusy || !followQuery.isSuccess, onPress: () => followMutation.mutate() },
     { label: "Add to or remove from Lists", onPress: () => setListsOpen(true) },
-    { label: muteMutation.isPending ? muteQuery.data?.muted ? "Unmuting…" : "Muting…" : muteLabel, disabled: isBusy || !muteQuery.isSuccess, detail: "They will not be notified", onPress: () => muteMutation.mutate() },
-    { label: blockMutation.isPending ? blockQuery.data?.blocked ? "Unblocking…" : "Blocking…" : blockLabel, destructive: !blockQuery.data?.blocked, disabled: isBusy || !blockQuery.isSuccess, onPress: () => Alert.alert(blockQuery.data?.blocked ? "Unblock account?" : "Block account?", blockQuery.data?.blocked ? `@${username ?? "this account"} will be able to find and interact with you again.` : `@${username ?? "this account"} won't be able to contact or interact with you, and their content will be hidden.`, [{ text: "Cancel", style: "cancel" }, { text: blockLabel, style: blockQuery.data?.blocked ? "default" : "destructive", onPress: () => blockMutation.mutate() }]) },
+    { label: muteQuery.isError ? "Could not load mute status" : muteMutation.isPending ? muteQuery.data?.muted ? "Unmuting…" : "Muting…" : muteLabel, disabled: isBusy || !muteQuery.isSuccess, detail: "They will not be notified", onPress: () => muteMutation.mutate() },
+    { label: blockQuery.isError ? "Could not load block status" : blockMutation.isPending ? blockQuery.data?.blocked ? "Unblocking…" : "Blocking…" : blockLabel, destructive: !blockQuery.data?.blocked, disabled: isBusy || !blockQuery.isSuccess, onPress: () => Alert.alert(blockQuery.data?.blocked ? "Unblock account?" : "Block account?", blockQuery.data?.blocked ? `@${username ?? "this account"} will be able to find and interact with you again.` : `@${username ?? "this account"} won't be able to contact or interact with you, and their content will be hidden.`, [{ text: "Cancel", style: "cancel" }, { text: blockLabel, style: blockQuery.data?.blocked ? "default" : "destructive", onPress: () => blockMutation.mutate() }]) },
   ];
   return <>
     <ActionSheet visible={!!accountId && !listsOpen} onClose={onClose} closeBeforeSelect={false} title={`@${username ?? "account"}`} subtitle="Manage this account" options={options} />

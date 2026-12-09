@@ -83,7 +83,7 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
     context.directory.findPrivateAccountIds(authorIds),
     request.viewerId === undefined ? new Set<string>() : blockRepository.everyoneBlockedByOrBlocking(db, request.viewerId),
     request.viewerId === undefined ? new Set<string>() : accountControlsRepository.mutedAccountIds(db, request.viewerId),
-    request.viewerId === undefined || !request.personalized ? new Set<string>() : feedRepository.dismissedPostIds(db, request.viewerId),
+    request.viewerId === undefined ? new Set<string>() : feedRepository.dismissedPostIds(db, request.viewerId),
     request.viewerId === undefined || !request.personalized ? new Set<string>() : followRepository.followedAccountIds(db, request.viewerId, authorIds),
     readRankingSettings(context),
     readTrendingHashtagSlugs(context, viewerCountry),

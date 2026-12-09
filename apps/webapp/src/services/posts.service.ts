@@ -31,6 +31,7 @@ export const postsService = {
 
 export const followsService = {
   followUser: (userId: string) => sendRequestToWebappServer<{ readonly state?: FollowState } | undefined>(`/api/v1/users/${userId}/follow`, { method: "POST" }),
+  fetchFollowStatus: (userId: string) => sendRequestToWebappServer<{ readonly state: FollowState }>(`/api/v1/users/${encodeURIComponent(userId)}/follow-status`),
   unfollowUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/follow`, { method: "DELETE" }),
   blockUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/block`, { method: "POST" }),
   unblockUser: (userId: string) => sendRequestToWebappServer<void>(`/api/v1/users/${userId}/block`, { method: "DELETE" }),
