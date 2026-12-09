@@ -30,10 +30,14 @@ describe("LiveEndSheet", () => {
   it("prevents closing or submitting again while ending", async () => {
     const onEnd = jest.fn();
     const onClose = jest.fn();
-    const view = await render(<LiveEndSheet visible startedAt={null} viewers={0} loading error={false} onEnd={onEnd} onClose={onClose} />);
+    const view = await render(<LiveEndSheet visible startedAt={null} viewers={0} loading={false} error={false} onEnd={onEnd} onClose={onClose} />);
     fireEvent.press(view.getByLabelText("End live"));
+    expect(onEnd).toHaveBeenCalledTimes(1);
+
+    await view.rerender(<LiveEndSheet visible startedAt={null} viewers={0} loading error={false} onEnd={onEnd} onClose={onClose} />);
+    expect(view.queryByLabelText("End live")).toBeNull();
     fireEvent.press(view.getByLabelText("Keep streaming"));
-    expect(onEnd).not.toHaveBeenCalled();
+    expect(onEnd).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
   });
 });
