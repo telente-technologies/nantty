@@ -23,6 +23,7 @@ const retiredLiveRoutePatterns = [
   /^\/api\/v1\/live\/gifts(?:\/|$)/,
   /^\/api\/v1\/creators\/me\/analytics\/gifts(?:\/|$)/,
   /^\/api\/v1\/spaces\/[^/]+\/gifts(?:\/|$)/,
+  /^\/api\/v1\/lives\/[^/]+\/(?:battles|gifts)(?:\/|$)/,
 ];
 
 export const upstreamRoutes: readonly UpstreamRoute[] = [
