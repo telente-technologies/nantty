@@ -25,6 +25,7 @@ export type LiveState = "idle" | "connecting" | "live" | "ended";
 export type LiveCategory = "justChatting" | "gaming" | "music" | "irl" | "education" | "shopping";
 
 export interface LiveEarnings {
+  readonly donorCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
   readonly donationCount: number;
@@ -35,6 +36,9 @@ export interface LiveAnalyticsSummaryWire {
   readonly uniqueViewers: number;
   readonly peakViewers: number;
   readonly comments: number;
+  readonly uniqueCommenters: number;
+  readonly stageGuests: number;
+  readonly productsAdded: number;
   readonly newFollowers: number | null;
   readonly startedAt: ISODate | null;
   readonly endedAt: ISODate | null;
@@ -84,6 +88,7 @@ export interface LiveCommentWire {
 
 export interface LiveCoinDonationSummaryWire {
   readonly liveId: ID;
+  readonly donorCount: number;
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
@@ -180,6 +185,7 @@ export interface StreamKeyWire {
 
 export interface LiveCoinDonationSummaryWire {
   readonly liveId: ID;
+  readonly donorCount: number;
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;

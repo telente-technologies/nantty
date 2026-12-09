@@ -179,7 +179,7 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 		t.Fatalf("enabled live tip: %d %v", status, liveReceipt)
 	}
 	status, donationSummary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, harness.tokens.UserAccessToken(creator), "", nil)
-	if status != http.StatusOK || donationSummary["donationCount"] != float64(1) || donationSummary["coins"] != float64(100) || donationSummary["creatorCoins"] != float64(98) {
+	if status != http.StatusOK || donationSummary["donorCount"] != float64(1) || donationSummary["donationCount"] != float64(1) || donationSummary["coins"] != float64(100) || donationSummary["creatorCoins"] != float64(98) {
 		t.Fatalf("desktop live donation summary must use settled amount-only tips: %d %v", status, donationSummary)
 	}
 	if status, _ := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, harness.tokens.UserAccessToken(stranger), "", nil); status != http.StatusNotFound {
@@ -224,6 +224,19 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	}
 	if _, rules := harness.call(http.MethodGet, "/api/v1/creators/revenue-rules", fanToken, "", nil); rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) {
 		t.Fatalf("rules: %v", rules)
+	}
+	if status, body := tip(fanToken, "tip-live-again", "live", liveId, 10); status != http.StatusCreated {
+		t.Fatalf("repeat donation: %d %v", status, body)
+	}
+	if status, summary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, creatorToken, "", nil); status != http.StatusOK || summary["donorCount"] != float64(1) || summary["donationCount"] != float64(2) {
+		t.Fatalf("repeat donations must count one donor: %d %v", status, summary)
+	}
+	harness.issueCoins(stranger, 100)
+	if status, body := tip(harness.tokens.UserAccessToken(stranger), "tip-live-other", "live", liveId, 10); status != http.StatusCreated {
+		t.Fatalf("second donor: %d %v", status, body)
+	}
+	if status, summary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, creatorToken, "", nil); status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) {
+		t.Fatalf("distinct donors must be counted separately: %d %v", status, summary)
 	}
 	assertHealthy(t, harness.creatorsHarness)
 }

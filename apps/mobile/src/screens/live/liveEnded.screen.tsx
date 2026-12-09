@@ -36,6 +36,7 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
           <Share24Icon />
         </Pressable>
       </View>
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing[6] }}>
       {session.isError && !session.data ? (
         <ErrorState error={session.error} compact message="Couldn't load this live." onRetry={() => session.refetch()} retrying={session.isRefetching} />
       ) : null}
@@ -63,18 +64,34 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
           {analytics.isPending ? <Skeleton width="100%" height={92} /> : null}
           {analytics.isError ? <ErrorState error={analytics.error} compact message="Couldn't load the live recap." onRetry={() => analytics.refetch()} retrying={analytics.isRefetching} /> : null}
           {analytics.data ? (
-            <View style={styles.metricGrid}>
-              <Metric label="Unique viewers" value={analytics.data.uniqueViewers} />
-              <Metric label="Peak viewers" value={analytics.data.peakViewers} />
-              <Metric label="Comments" value={analytics.data.comments} />
-              <Metric label="New followers" value={analytics.data.newFollowers} unavailable={analytics.data.newFollowers === null} />
-              <Metric label="Duration" value={formatDuration(analytics.data.durationSeconds)} />
-              <Metric label="Coin donations" value={donations.data?.coins ?? (donations.isPending ? "Loading" : "—")} />
-              <Metric label="Your coin share" value={donations.data?.creatorCoins ?? (donations.isPending ? "Loading" : "—")} />
-              <Metric label="Donation count" value={donations.data?.donationCount ?? (donations.isPending ? "Loading" : "—")} />
-            </View>
+            <>
+              <View style={styles.hero}>
+                <Metric label="Unique viewers" value={analytics.data.uniqueViewers} />
+                <Metric label="Duration" value={formatDuration(analytics.data.durationSeconds)} />
+                <Metric label="Your coin share" value={donations.data?.creatorCoins ?? (donations.isPending ? "Loading" : "Unavailable")} />
+              </View>
+              <MetricSection title="Audience">
+                <Metric label="Peak viewers" value={analytics.data.peakViewers} />
+                <Metric label="Stage guests" value={analytics.data.stageGuests} />
+              </MetricSection>
+              <MetricSection title="Engagement">
+                <Metric label="Comments" value={analytics.data.comments} />
+                <Metric label="People who commented" value={analytics.data.uniqueCommenters} />
+                <Metric label="Products added" value={analytics.data.productsAdded} />
+              </MetricSection>
+              <MetricSection title="Revenue">
+                <Metric label="Coins donated" value={donations.data?.coins ?? (donations.isPending ? "Loading" : "Unavailable")} />
+                <Metric label="Your coin share" value={donations.data?.creatorCoins ?? (donations.isPending ? "Loading" : "Unavailable")} />
+                <Metric label="Donors" value={donations.data?.donorCount ?? (donations.isPending ? "Loading" : "Unavailable")} />
+                <Metric label="Donations" value={donations.data?.donationCount ?? (donations.isPending ? "Loading" : "Unavailable")} />
+              </MetricSection>
+              <MetricSection title="Growth">
+                <Metric label="New followers during live" value={analytics.data.newFollowers} />
+              </MetricSection>
+            </>
           ) : null}
-          {donations.isError ? <Text size={typeScale.sm} lineHeight={19} color={colors.textMuted}>Donation totals are temporarily unavailable.</Text> : null}
+          {donations.isError ? <ErrorState error={donations.error} compact message="Couldn't load donation totals." onRetry={() => donations.refetch()} retrying={donations.isRefetching} /> : null}
+          <Text size={typeScale.xs} lineHeight={17} color={colors.textMuted}>Comments exclude removed messages. Products added includes products selected before the live.</Text>
           <Text size={typeScale.xs} lineHeight={17} color={colors.textMuted}>Coin totals are not cash payout amounts. Eligible creator earnings and payout status are shown in your wallet.</Text>
         </View>
       ) : null}
@@ -84,7 +101,7 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
           <Text size={typeScale.base} weight={600} lineHeight={19.2} style={styles.sheetTitle} accessibilityRole="header">
             Suggested lives
           </Text>
-          <ScrollView contentContainerStyle={styles.grid}>
+          <View style={styles.grid}>
             {suggested.data.map((live) => (
               <Pressable
                 key={live.id}
@@ -96,11 +113,17 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
                 {live.coverUrl ? <Image source={{ uri: live.coverUrl }} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
               </Pressable>
             ))}
-          </ScrollView>
+          </View>
         </View>
       ) : null}
+      </ScrollView>
     </View>
   );
+}
+
+function MetricSection({ title, children }: { readonly title: string; readonly children: React.ReactNode }) {
+  const styles = useStyles();
+  return <View style={styles.section}><Text size={typeScale.base} weight={700} lineHeight={22} accessibilityRole="header">{title}</Text><View style={styles.metricGrid}>{children}</View></View>;
 }
 
 function Metric({ label, value, unavailable = false }: { readonly label: string; readonly value: number | string | null; readonly unavailable?: boolean }) {
@@ -108,7 +131,7 @@ function Metric({ label, value, unavailable = false }: { readonly label: string;
   const { colors } = useTheme();
   const displayValue = unavailable || value === null ? "Unavailable" : typeof value === "number" ? value.toLocaleString() : value;
   return (
-    <View style={styles.metric} accessibilityLabel={`${label}: ${displayValue}`}>
+    <View style={styles.metric} accessible accessibilityLabel={`${label}: ${displayValue}`}>
       <Text size={typeScale.xs} lineHeight={16} color={colors.textMuted}>{label}</Text>
       <Text size={typeScale.lg} weight={700} lineHeight={24}>{displayValue}</Text>
     </View>
@@ -130,10 +153,11 @@ const useStyles = makeThemedStyles((colors) => StyleSheet.create({
   host: { marginTop: spacing[9], alignItems: "center", gap: spacing[3] },
   hostText: { gap: spacing[1], alignItems: "center" },
   analytics: { marginTop: spacing[5], marginHorizontal: spacing[4], padding: spacing[4], gap: spacing[3], borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider, backgroundColor: colors.surface },
+  hero: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2], paddingBottom: spacing[3], borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.divider },
+  section: { gap: spacing[2], paddingTop: spacing[2] },
   metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
   metric: { flexGrow: 1, flexBasis: "42%", minHeight: 64, padding: spacing[2], gap: spacing[1], borderRadius: 10, backgroundColor: colors.background },
   sheet: {
-    flex: 1,
     marginTop: spacing[6],
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
