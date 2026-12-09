@@ -1,5 +1,11 @@
 # Nantty Payment, Ledger, Escrow & Subscription Security Assessment
 
+## Coin price selection update — 2026-11-27
+
+The country-specific coin package change keeps price selection server-side. Package discovery resolves an account/profile or trusted proxy country; checkout independently resolves the charge country and records the chosen amount/currency on the payment intent and purchase. Country override keys are validated against supported country/currency pairs and cannot override a different region's currency. Admin inputs are normalized to uppercase currency/ISO country codes, and duplicate aliases are rejected before persistence so Go map iteration cannot select an arbitrary value. The existing currency and USD fallback remains available. Idempotency binds the purchase request to country and currency, preventing replay under a changed region from silently reusing a different-priced purchase. StoreKit and Play Billing remain authoritative for app-store localized prices; a server-side amount or client callback is not proof of settlement. Focused local tests do not constitute live provider or native-store verification.
+
+Mobile coin StoreKit/Play Billing follow-up: the app now requests the store's localized product display price and submits completed purchase receipt data to the authenticated Wallet receipt endpoint. It acknowledges/finishes the consumable only after the backend reports successful authoritative verification. Client-side tests verify this ordering, but do not validate live Apple/Google credentials, storefront configuration, account-intent binding, pending-purchase restart recovery, or refund notification behavior. Do not represent the store purchase path as end-to-end verified until those are exercised and the remaining recovery/binding gaps are addressed.
+
 ## Creator cash-out authorization update — 2026-11-27
 
 `POST /api/v1/creators/earnings/convert` now fails closed unless the account is an approved Creator Program member, has the existing verified payout account and required payout verification level, is not under a monetisation hold, and has no unresolved wallet risk flag. The approved-membership row is locked in the same database transaction as conversion. Scheduled movement from creator payable to the provider wallet repeats the program/hold/risk check in its own transaction, so an old payable cannot bypass revoked creator standing. Integration regressions cover non-member denial, hold denial, open-risk denial, approved conversion, payout, and unchanged balances on denied calls. Local Wallet suite, vet, backend-file-length and diff checks passed on 2026-11-27. This is not provider sandbox or staging verification; production Creators schema access grants and live payout behavior remain unverified. Other purchase, fee, reversal and payout-policy controls retain their statuses in the sections below.
@@ -38,5 +44,9 @@ Aligned with the latest approved founder policy:
 ---
 
 ## 3. Environment & Runtime Verification Limits
+
+### Native coin store account binding — PR #83, 2026-11-28
+
+Wallet issues stable opaque account tokens per authenticated user and store. The mobile client binds Apple `appAccountToken` or Google's obfuscated account identifier to that token; receipt redemption validates the provider-verified token against the current authenticated user inside the idempotent credit transaction. Unfinished native purchases are retried and only acknowledged after successful server verification. PostgreSQL and focused mobile tests exist, but this rebased PR head still requires fresh CI; no App Store/Play sandbox or device purchase was run. Provider credentials, store notification/refund handling, and live rollout remain unverified.
 
 > **Honesty Guardrail**: No payment flow is claimed "verified end-to-end against live PSPs" here. Full Go unit/integration tests (`services/go/deployables/flutterwaveFlows/tests/...`, `services/go/modules/subscriptions/...`) and PostgreSQL snapshot/race checks (`security/database/moneySnapshot*.sh`) **must** pass in CI/staging with real DB + sandbox PSP credentials before launch.
