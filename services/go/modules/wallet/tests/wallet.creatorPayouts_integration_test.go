@@ -180,15 +180,13 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	token := harness.Tokens.UserAccessToken(creator)
 	harness.OnboardConnectedAccount(creator, false)
 	harness.approveCreatorProgramMember(creator)
+	harness.approveCreator(creator)
 	harness.creditEarnedCoins(creator, 180)
 	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if converted.Status != http.StatusCreated {
 		t.Fatalf("approved member conversion: %d %s", converted.Status, converted.Raw)
 	}
-	creatorMembers := pgx.Identifier{harness.wallet.Coins.Container.Settings.CreatorsSchema, "creator_program_members"}.Sanitize()
-	if _, err := harness.Database.Exec("UPDATE "+creatorMembers+" SET status = 'suspended' WHERE user_id = $1", creator); err != nil {
-		t.Fatal(err)
-	}
+	harness.suspendCreator(creator)
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
 	run := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
 	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 0 {
@@ -196,5 +194,10 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	}
 	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 180_000 {
 		t.Fatalf("suspended creator payable changed: %d", payable)
+	}
+	harness.approveCreator(creator)
+	run = harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
+	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 1 {
+		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
 	}
 }
