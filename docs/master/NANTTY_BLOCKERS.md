@@ -8,6 +8,14 @@ Live analytics follow-up (2026-11-28): the owner-only summary endpoint aggregate
 
 2026-11-30 recheck: local desktop Studio mock rendering verified Creator Home no longer presents live gifting and the browser-camera control room shows “End broadcast.” Creator Home's top-live ranking now queries live-target coin tips; its targeted integration test was skipped because `localhost:15432` refuses connections and the configured password fails. Studio contracts/typecheck, Mobile TypeScript/focused tests, Studio lint, backend lint, and the full Gateway suite pass. No Android device/emulator is attached and no real end-to-end browser broadcast was run. Do not mark runtime verification complete. Disk cleanup left `/` at 13,706,608,640 bytes available (~12.8 GiB); Android Studio/uv/Go/Gradle/Playwright/AVD caches are recently used or operationally valuable and were preserved, so the desired ~20 GB free was not reached safely.
 
+## Current PR and native coin-store status — 2026-11-28
+
+- PR #82 country-specific coin pricing is squash-merged to `main` at `8ca5ecf64b9e93e2e5adbf2ce11722abd605b3c5`. Its current-head checks passed; Admin browser and deployed-runtime behavior remain unverified.
+- PR #83 was retargeted to `main` and rebased so its diff contains only native coin purchase, Google Play verification, account-token binding, and associated tests/docs. A small follow-up restores account-binding/refund integration coverage and splits the wallet harness helpers to respect file-size policy. The rewritten branch has not yet been pushed; after push, fresh CI and human review are still required. No live store purchase/device verification is available.
+- PR #81 Studio ad revenue share remains open; its latest Go/integration and CodeQL checks were pending at the most recent check. Recheck current-head CI before considering it.
+- Google/Apple production credentials and store sandbox execution remain external verification blockers. Store refunds/revocations and full/partial clawback cases are not claimed complete.
+- AWS staging was not inspected or modified in this work; repository AWS guidance requires agent-skill retrieval before any AWS task, and those tools are unavailable in this session. Existing staging blockers remain.
+
 ## PR #82 regional coin pricing integration — 2026-11-27
 
 | Blocker | Impact | Evidence | Resolution gate |
