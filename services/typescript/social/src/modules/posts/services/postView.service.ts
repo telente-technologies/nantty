@@ -95,7 +95,9 @@ export async function buildPostViews(context: HandlerContext, viewerId: string |
       policy: row.replyPolicy, viewerId, authorId: row.authorId, viewerFollowsAuthor: followed.has(row.authorId), authorFollowsViewer: followingViewer.has(row.authorId),
       mentionedUserIds: mentionedUserIdsFromEntities(row.mentions), subscriberOnly, viewerHasSubscriberAccess: hasAccess,
     });
-    const replyPermission = viewerId === row.authorId ? { allowed: true as const } : !accountPermission.allowed
+    const postRepliesOff = !postPermission.allowed && postPermission.reason === "REPLIES_OFF";
+    const signedOutOnly = !accountPermission.allowed && accountPermission.reason === "SIGN_IN_REQUIRED";
+    const replyPermission = viewerId === row.authorId ? { allowed: true as const } : !accountPermission.allowed && !(signedOutOnly && postRepliesOff)
       ? accountRestriction(accountPermission)
       : postPermission;
     return {
