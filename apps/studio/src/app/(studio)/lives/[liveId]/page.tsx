@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 
-import { requestConfirmation } from "@nantty/web-kit";
+import { Dialog } from "@nantty/web-kit";
 
 import { BrowserBroadcaster } from "@/components/golive/browserBroadcaster";
 import { EncoderSetupCard } from "@/components/golive/encoderSetupCard";
@@ -17,7 +17,7 @@ import { LiveSafetyPanel } from "@/components/live/liveSafetyPanel";
 import { StageGuestsPanel } from "@/components/live/stageGuestsPanel";
 import { useSession } from "@/components/providers/sessionProvider";
 import { Button } from "@/components/ui/button";
-import { CloseIcon } from "@/components/ui/icons";
+import { StopIconGlyph } from "@/components/ui/icons";
 import { RetryButton, SegmentedControl } from "@/components/ui/controls";
 import { ErrorState } from "@/components/ui/feedback";
 import { ControlRoomSkeleton } from "@/components/ui/pageSkeletons";
@@ -52,8 +52,11 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const { viewer } = useSession();
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<BroadcastMode>(searchParams.get("mode") === "encoder" ? "encoder" : "browser");
+  const [endDialogOpen, setEndDialogOpen] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const [localStats, setLocalStats] = useState<PublisherStats | null>(null);
   const isRealtimeRef = useRef(false);
+  const endingRef = useRef(false);
   const live = useQuery({ queryKey: ["live", liveId], queryFn: () => livesService.fetchLiveById(liveId), refetchInterval: () => (isRealtimeRef.current ? 30_000 : 5000) });
   const isOwner = Boolean(live.data && viewer && (live.data.hostId === null || live.data.hostId === viewer.id));
   const ended = live.data?.state === "ended";
@@ -78,12 +81,17 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   }, [liveId, queryClient]);
 
   const startLive = useMutation({ mutationFn: () => livesService.startLive(liveId), onSuccess: invalidate });
-  const endLive = useMutation({ mutationFn: () => livesService.endLive(liveId), onSuccess: invalidate });
-
-  async function confirmEndLive() {
-    const confirmed = await requestConfirmation({ title: "End this live?", description: "Viewers are disconnected and the live can't be restarted. If OBS is still streaming, it's cut off too. Processed coin donations remain in the earnings ledger.", confirmLabel: "End live", intent: "stop", tone: "danger" });
-    if (confirmed && !endLive.isPending) endLive.mutate();
-  }
+  const endLive = useMutation({ mutationFn: () => livesService.endLive(liveId), onSuccess: () => {
+    queryClient.setQueryData(["live", liveId], (current: typeof live.data) => current ? { ...current, state: "ended" } : current);
+    setEndDialogOpen(false);
+    invalidate();
+  } });
+  useEffect(() => {
+    if (!endDialogOpen) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [endDialogOpen]);
 
   if (live.isLoading) return <ControlRoomSkeleton label="Loading control room" />;
   if (live.isError || !live.data) {
@@ -95,6 +103,9 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   }
 
   const session = live.data;
+  const started = session.startedAt ? Date.parse(session.startedAt) : NaN;
+  const seconds = Number.isFinite(started) ? Math.max(0, Math.floor((now - started) / 1000)) : null;
+  const duration = seconds === null ? "Unavailable" : `${Math.floor(seconds / 3600)}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
   const isLive = session.state === "live";
   const encoderActive = mode === "browser" && health.data?.ingress?.protocol === "rtmp" && health.data.ingress.status === "publishing";
   const actionError = [startLive, endLive].find((mutation) => mutation.isError)?.error ?? null;
@@ -118,7 +129,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </div>
         <div className={styles.headerActions}>
           {(isLive || session.state === "connecting") ? (
-            <Button variant="danger" leadingIcon={<CloseIcon size={18} />} busy={endLive.isPending} onClick={() => void confirmEndLive()}>End broadcast</Button>
+            <Button variant="danger" leadingIcon={<StopIconGlyph size={18} weight="fill" />} onClick={() => { endLive.reset(); setEndDialogOpen(true); }}>End live</Button>
           ) : null}
           {mode === "encoder" && session.state === "idle" ? (
             <Button busy={startLive.isPending} disabled={!canHost} onClick={() => canHost && !startLive.isPending && startLive.mutate()}>Start live</Button>
@@ -127,7 +138,19 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </div>
       </header>
 
-      {actionError ? <p className={styles.actionError} role="alert">{readLiveErrorMessage(actionError)}</p> : null}
+      <Dialog isOpen={endDialogOpen} onClose={() => setEndDialogOpen(false)} title="End your live?" intent="stop" tone="danger" layout="sheet"
+        description={`Viewers will be disconnected and the live cannot be restarted. Duration: ${duration} · ${session.viewers} watching.`}
+        errorMessage={endLive.isError ? readLiveErrorMessage(endLive.error) : null}
+        actions={[
+          { label: "Keep streaming", variant: "secondary", onClick: () => setEndDialogOpen(false), disabled: endLive.isPending, isInitialFocus: true },
+          { label: "End live", variant: "danger", onClick: () => {
+            if (endingRef.current) return;
+            endingRef.current = true;
+            endLive.mutate(undefined, { onSettled: () => { endingRef.current = false; } });
+          }, busy: endLive.isPending },
+        ]} />
+
+      {actionError && !endDialogOpen ? <p className={styles.actionError} role="alert">{readLiveErrorMessage(actionError)}</p> : null}
       {creatorStatus.isError ? <p className={styles.actionError} role="alert">Creator Program access could not be verified. Starting or reconnecting a stream is disabled until status is available.</p> : null}
       {creatorStatus.isSuccess && !canHost && !ended ? <p className={styles.actionError} role="status">Only approved Creator Program members in good standing can start or reconnect a stream. You can still end an active stream.</p> : null}
 
