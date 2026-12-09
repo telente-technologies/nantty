@@ -63,22 +63,25 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [authorActionsOpen, setAuthorActionsOpen] = useState(false);
   const [interactionsOpen, setInteractionsOpen] = useState(false);
+  // The parent clears `target` as soon as onClose runs, so keep the chosen target for follow-up sheets.
+  const [held, setHeld] = useState<ContentOptionsTarget | null>(null);
 
   const isOwnContent = !!target?.authorId && target.authorId === signedInUserId;
   const canGiveFeedFeedback = !!target && !isOwnContent && (target.targetType === "post" || target.targetType === "clip");
   const canPromote = !!target && isOwnContent && target.targetType === "post";
   const canClaimCopyright = !!target && (target.targetType === "post" || target.targetType === "clip" || target.targetType === "live");
 
-  const hideContentAndSendFeedback = (type: FeedFeedbackType) => {
-    if (!target) return;
-    const restoreFeeds = hidePostFromAllCachedFeeds(queryClient, target.targetId);
-    onContentHidden?.(target.targetId);
-    feedFeedbackService.sendFeedFeedbackForPost(target.targetId, type).then(() => showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.")).catch(() => { restoreFeeds(); showToast("Couldn't update your feed. Try again.", { tone: "error" }); });
+  const hideContentAndSendFeedback = (type: FeedFeedbackType, source: ContentOptionsTarget | null = target) => {
+    if (!source) return;
+    const restoreFeeds = hidePostFromAllCachedFeeds(queryClient, source.targetId);
+    onContentHidden?.(source.targetId);
+    feedFeedbackService.sendFeedFeedbackForPost(source.targetId, type).then(() => showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.")).catch(() => { restoreFeeds(); showToast("Couldn't update your feed. Try again.", { tone: "error" }); });
     onClose();
   };
 
   const openReportSheetForTarget = (initialReason?: ReportTarget["initialReason"]) => {
     if (!target) return;
+    setHeld(target);
     const nextReportTarget: ReportTarget = { targetType: target.targetType, targetId: target.targetId, ...(initialReason ? { initialReason } : {}) };
     requireAuthAfterClosingModal(onClose, onReport ?? (() => setReportTarget(nextReportTarget)), "report");
     onClose();
@@ -118,11 +121,11 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
           ...(canGiveFeedFeedback
             ? [
                 { label: "Not interested in this post", detail: `See fewer ${noun}s like this`, icon: <EyeClosed20Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("not_interested"), "tune your feed") },
-                ...(target?.interactions ? [{ label: "View post interactions", detail: "Likes, reposts, comments and views", icon: <EyeClosed20Icon />, onPress: () => { onClose(); setInteractionsOpen(true); } }] : []),
+                ...(target?.interactions ? [{ label: "View post interactions", detail: "Likes, reposts, comments and views", icon: <EyeClosed20Icon />, onPress: () => { setHeld(target); onClose(); setInteractionsOpen(true); } }] : []),
                 { label: `Hide this ${noun}`, icon: <EyeSlash24Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("hide"), "tune your feed") },
               ]
             : []),
-          ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { onClose(); setAuthorActionsOpen(true); } }] : []),
+          ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { setHeld(target); onClose(); setAuthorActionsOpen(true); } }] : []),
           ...(target?.shareUrl ? [{ label: "Share via…", icon: <ShareFat24Icon />, onPress: shareLinkToContent }] : []),
           ...(!isOwnContent ? [{ label: "Report", detail: "Let us know what's wrong", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget() }] : []),
           ...(!isOwnContent && canGiveFeedFeedback ? [{ label: "Mark as spam", detail: "Report as spam and see fewer similar posts", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("spam") }] : []),
@@ -130,16 +133,16 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
         ]}
       />
       <ReportSheet key={`${reportTarget?.targetType ?? "none"}-${reportTarget?.targetId ?? "none"}-${reportTarget?.initialReason ?? "default"}`} target={reportTarget} onClose={() => setReportTarget(null)} onSubmitted={(reason, submittedTarget) => {
-        if (reason === "spam" && (submittedTarget.targetType === "post" || submittedTarget.targetType === "clip")) hideContentAndSendFeedback("not_interested");
+        if (reason === "spam" && (submittedTarget.targetType === "post" || submittedTarget.targetType === "clip")) hideContentAndSendFeedback("not_interested", held);
       }} />
-      <AuthorActionsSheet key={`${target?.authorId ?? "none"}-${target?.isFollowingAuthor ?? false}`} accountId={authorActionsOpen ? target?.authorId ?? null : null} username={target?.authorUsername} isFollowing={target?.isFollowingAuthor} onClose={() => setAuthorActionsOpen(false)} />
+      <AuthorActionsSheet key={`${held?.authorId ?? "none"}-${held?.isFollowingAuthor ?? false}`} accountId={authorActionsOpen ? held?.authorId ?? null : null} username={held?.authorUsername} isFollowing={held?.isFollowingAuthor} onClose={() => setAuthorActionsOpen(false)} />
       <BottomSheet visible={interactionsOpen} onClose={() => setInteractionsOpen(false)} title="Post interactions" subtitle="Available engagement details">
         <View style={{ paddingHorizontal: 20, paddingBottom: 20, gap: 12 }}>
-          {target?.interactions ? <>
-            <Text size={15}>Likes · {target.interactions.likes.toLocaleString()}</Text>
-            <Text size={15}>Reposts · {target.interactions.reposts.toLocaleString()}</Text>
-            <Text size={15}>Comments · {target.interactions.comments.toLocaleString()}</Text>
-            <Text size={15}>Views · {target.interactions.views.toLocaleString()}</Text>
+          {held?.interactions ? <>
+            <Text size={15}>Likes · {held.interactions.likes.toLocaleString()}</Text>
+            <Text size={15}>Reposts · {held.interactions.reposts.toLocaleString()}</Text>
+            <Text size={15}>Comments · {held.interactions.comments.toLocaleString()}</Text>
+            <Text size={15}>Views · {held.interactions.views.toLocaleString()}</Text>
           </> : <Text size={14}>Interaction details are unavailable.</Text>}
         </View>
       </BottomSheet>
