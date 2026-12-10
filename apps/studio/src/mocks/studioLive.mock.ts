@@ -7,7 +7,7 @@ import { isBlockedWordLengthValid } from "@/utils/blockedWords.util";
 import { findLiveOrThrow, patchLive, requireMockHost, validateMockSchedule } from "./lives.mock";
 import { createMockRoute, type MockRoute } from "./registry.mock";
 
-const LIVE_CATEGORIES: readonly LiveCategory[] = ["justChatting", "gaming", "music", "irl", "education", "shopping"];
+const LIVE_CATEGORIES: readonly LiveCategory[] = ["justChatting", "music", "irl", "education", "shopping"];
 const COMMENT_AUDIENCES: readonly CommentAudience[] = ["everyone", "followers", "subscribers"];
 const MODERATOR_DIRECTORY = [
   { id: "f_0", name: "Kemi Ade", username: "kemi.ade", avatarUrl: null },

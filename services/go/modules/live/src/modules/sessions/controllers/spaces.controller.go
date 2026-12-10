@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"nantty/modules/live/src/container"
-	"nantty/modules/live/src/errors"
 	"nantty/modules/live/src/generated/ent"
 	"nantty/modules/live/src/generated/ent/space"
 	"nantty/modules/live/src/generated/ent/spaceparticipant"
@@ -220,21 +219,7 @@ func (c SpacesController) transition(w http.ResponseWriter, r *http.Request, tar
 func SpaceHostAuthorized(hostID, actorID uuid.UUID) bool { return hostID == actorID }
 
 func (c SpacesController) EnsureSpaceHostEligible(ctx context.Context, actor types.Actor) error {
-	if !actor.HasRole("creator") {
-		return errors.CreatorProgramNeeded
-	}
-	if c.Container.Directory == nil {
-		return errors.CreatorProgramNeeded
-	}
-	participants, err := c.Container.Directory.LookupParticipants(ctx, []uuid.UUID{actor.UserId})
-	if err != nil {
-		return err
-	}
-	participant, ok := participants[actor.UserId]
-	if !ok || !participant.IsCreatorProgramMember {
-		return errors.CreatorProgramNeeded
-	}
-	return nil
+	return services.NewLiveService(c.Container).EnsureCreatorProgramMember(ctx, actor.UserId)
 }
 
 func SpaceTransitionAllowed(current, target string) bool {

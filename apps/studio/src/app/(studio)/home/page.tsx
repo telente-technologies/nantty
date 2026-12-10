@@ -54,7 +54,7 @@ export default function StudioHomePage() {
               label="Earnings in period"
               stats={[
                 { label: "Total earned", value: formatMoneyForDisplay(dashboard.data.earnings.total) },
-                { label: "Gifts and tips", value: formatMoneyForDisplay(dashboard.data.earnings.gifts) },
+                { label: "Tips & legacy gifts", value: formatMoneyForDisplay(dashboard.data.earnings.gifts), hint: "Includes historical gift ledger entries. New live support is amount-only coin donations." },
                 { label: "Subscriptions", value: formatMoneyForDisplay(dashboard.data.earnings.subscriptions) },
                 { label: "Affiliate commission", value: formatMoneyForDisplay(dashboard.data.earnings.affiliateCommissions) },
               ]}
@@ -71,11 +71,11 @@ export default function StudioHomePage() {
           </>
         )}
       </Card>
-      <Card title="Top lives by gifts">
+      <Card title="Top lives by coin donations">
         {dashboard.data && dashboard.data.topContent.length > 0 ? (
           <DataRows rows={dashboard.data.topContent.map((item) => ({ key: item.id, label: <Link href={`/lives/${item.id}`}>{item.title || "Untitled live"}</Link>, value: formatMoneyForDisplay(item.earnings) }))} />
         ) : dashboard.data ? (
-          <EmptyState title="No gifts in this period" description="Gifts sent during your lives show here, ranked by what they earned you." />
+          <EmptyState title="No live coin donations in this period" description="Amount-only coin donations made during your lives will appear here." />
         ) : (
           <Skeleton height={80} />
         )}

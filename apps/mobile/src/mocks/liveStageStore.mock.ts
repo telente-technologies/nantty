@@ -4,15 +4,6 @@ import { MAXIMUM_STREAMERS_ON_STAGE, type LiveStage, type LiveStagePhase } from 
 
 import { getSignedInMockUser } from "./fixtures.mock";
 import {
-  createMockBattle,
-  describeMockBattleStateAt,
-  forfeitMockBattleParticipant,
-  serializeMockBattle,
-  settleMockBattleIfDue,
-  simulateViewerContributionsUntil,
-} from "./liveBattleEngine.mock";
-import { resolveMockBattleProposalIfDue, serializeMockBattleProposal } from "./liveBattleProposal.mock";
-import {
   buildStreamer,
   HOST_INVITES_VIEWER_AFTER_MS,
   INVITE_EXPIRY_MS,
@@ -25,13 +16,7 @@ import {
 } from "./liveStageSeeds.mock";
 import { summariseUser } from "./userDirectory.mock";
 
-const AUTO_BATTLE_FIRST_DELAY_MS = 5_000;
-const AUTO_BATTLE_REPEAT_DELAY_MS = 8_000;
-const AUTO_BATTLE_DURATION_SECONDS = 60;
-const BATTLE_HISTORY_LIMIT = 5;
-
 const stagesByLiveId = new Map<string, MockStage>();
-const liveIdByBattleId = new Map<string, string>();
 
 export const signedInMockUserSummary = (): UserSummary => summariseUser(getSignedInMockUser());
 
@@ -48,13 +33,7 @@ const createMockStage = (liveId: string, now: number): MockStage => {
     streamers: [],
     invitations: [],
     joinRequests: [],
-    battleProposal: null,
-    battle: null,
-    battleHistory: [],
-    recentBattleGifts: [],
-    battlesStarted: 0,
     slotsCreated: 0,
-    nextAutoBattleAt: isHostedByMe ? null : now + AUTO_BATTLE_FIRST_DELAY_MS,
     hasHostInvitedMe: false,
     simulatedJoinRequestsSent: 0,
   };
@@ -74,49 +53,8 @@ export const addGuestToMockStageOrThrow = (stage: MockStage, user: UserSummary, 
   stage.streamers.push(buildStreamer(user, "guest", slotId, stageRole, title));
 };
 
-export const removeStreamerFromMockStage = (stage: MockStage, userId: string, now: number, isRemovedByHost: boolean) => {
+export const removeStreamerFromMockStage = (stage: MockStage, userId: string) => {
   stage.streamers = stage.streamers.filter((streamer) => streamer.user.id !== userId || streamer.role === "host");
-  if (stage.battle) forfeitMockBattleParticipant(stage.battle, userId, now, isRemovedByHost);
-  if (stage.battleProposal) stage.battleProposal.consents.set(userId, "declined");
-};
-
-export const findMockStageByBattleIdOrThrow = (battleId: string) => {
-  const liveId = liveIdByBattleId.get(battleId);
-  if (!liveId) throw new ApiError(404, "Battle not found");
-  return findOrCreateMockStageAdvancedToNow(liveId);
-};
-
-export const startMockBattleOnStage = (stage: MockStage, participants: readonly UserSummary[], winnerTakesAll: boolean, durationSeconds: number, now: number, battleId?: string) => {
-  stage.battlesStarted += 1;
-  stage.recentBattleGifts = [];
-  stage.battleProposal = null;
-  const isMember = (user: UserSummary) => stage.streamers.find((streamer) => streamer.user.id === user.id)?.isCreatorProgramMember ?? false;
-  const battle = createMockBattle({
-    liveId: stage.liveId,
-    participants: participants.map((user) => ({ user, isCreatorProgramMember: isMember(user) })),
-    winnerTakesAll,
-    durationSeconds,
-    now,
-    sequence: stage.battlesStarted,
-  });
-  stage.battle = battleId ? { ...battle, id: battleId } : battle;
-  liveIdByBattleId.set(stage.battle.id, stage.liveId);
-};
-
-export const proposeOrStartMockBattle = (stage: MockStage, participants: readonly UserSummary[], winnerTakesAll: boolean, durationSeconds: number, now: number) => {
-  const guestsWhoMustAccept = participants.filter((user) => user.id !== stage.host.id);
-  if (!winnerTakesAll || guestsWhoMustAccept.length === 0) return startMockBattleOnStage(stage, participants, winnerTakesAll, durationSeconds, now);
-  const id = `battle_${now.toString(36)}_${stage.battlesStarted + 1}`;
-  liveIdByBattleId.set(id, stage.liveId);
-  stage.battleProposal = {
-    id,
-    durationSeconds,
-    participants: [...participants],
-    consents: new Map(guestsWhoMustAccept.map((user) => [user.id, "pending"])),
-    simulatedResponseAt: now + 2_000,
-    expiresAt: now + 15_000,
-    hostDecisionAt: null,
-  };
 };
 
 const resolveDueInvitationsAndRequests = (stage: MockStage, now: number) => {
@@ -163,57 +101,14 @@ export const buildMockGuestSlot = (stage: MockStage, user: UserSummary, now: num
   ...simulation,
 });
 
-const dropLastSimulatedGuestHalfwayThroughBigBattles = (stage: MockStage, now: number) => {
-  const battle = stage.battle;
-  if (!battle || battle.participants.length < 4) return;
-  const dropAt = battle.startsAt + battle.durationSeconds * 500;
-  const leaver = battle.participants[battle.participants.length - 1]!;
-  const isSimulatedGuest = leaver.user.id !== stage.host.id && leaver.user.id !== signedInMockUserSummary().id;
-  if (now < dropAt || !isSimulatedGuest || leaver.state !== "active" || !isStreamerOnMockStage(stage, leaver.user.id)) return;
-  simulateViewerContributionsUntil(battle, dropAt);
-  removeStreamerFromMockStage(stage, leaver.user.id, dropAt, false);
-};
-
-const advanceBattleAndArchiveWhenDone = (stage: MockStage, now: number) => {
-  const battle = stage.battle;
-  if (!battle) return;
-  dropLastSimulatedGuestHalfwayThroughBigBattles(stage, now);
-  simulateViewerContributionsUntil(battle, now);
-  settleMockBattleIfDue(battle, now, stage.host.id);
-  if (describeMockBattleStateAt(battle, now) !== "archived") return;
-  stage.battleHistory = [serializeMockBattle(battle, now), ...stage.battleHistory].slice(0, BATTLE_HISTORY_LIMIT);
-  stage.battle = null;
-  if (!stage.isHostedByMe) stage.nextAutoBattleAt = now + AUTO_BATTLE_REPEAT_DELAY_MS;
-};
-
-const startAutoBattleWhenDue = (stage: MockStage, now: number) => {
-  if (stage.isHostedByMe || stage.battle || stage.battleProposal || stage.nextAutoBattleAt === null || now < stage.nextAutoBattleAt) return;
-  if (stage.streamers.length < 2) return;
-  stage.nextAutoBattleAt = null;
-  proposeOrStartMockBattle(stage, stage.streamers.map((streamer) => streamer.user), stage.battlesStarted % 2 === 1, AUTO_BATTLE_DURATION_SECONDS, now);
-};
-
 export const findOrCreateMockStageAdvancedToNow = (liveId: string, now = Date.now()) => {
   const stage = stagesByLiveId.get(liveId) ?? createMockStage(liveId, now);
   stagesByLiveId.set(liveId, stage);
   resolveDueInvitationsAndRequests(stage, now);
-  resolveMockBattleProposalIfDue(stage, now, signedInMockUserSummary().id, (proposal, winnerTakesAll, startedAt) => {
-    const participantsStillOnStage = proposal.participants.filter((user) => isStreamerOnMockStage(stage, user.id));
-    if (participantsStillOnStage.length < 2) stage.battleProposal = null;
-    else startMockBattleOnStage(stage, participantsStillOnStage, winnerTakesAll, proposal.durationSeconds, startedAt, proposal.id);
-  });
-  advanceBattleAndArchiveWhenDone(stage, now);
-  startAutoBattleWhenDue(stage, now);
   return stage;
 };
 
-const describeStagePhase = (stage: MockStage, now: number): LiveStagePhase => {
-  if (stage.battleProposal) return "battlePending";
-  const battleState = stage.battle ? describeMockBattleStateAt(stage.battle, now) : "archived";
-  if (battleState === "countdown") return "battleCountdown";
-  if (battleState === "active") return "battling";
-  if (battleState === "settling") return "settling";
-  if (battleState === "settled") return "result";
+const describeStagePhase = (stage: MockStage): LiveStagePhase => {
   if (stage.streamers.length > 1) return "onStage";
   return stage.invitations.some((slot) => slot.state === "invited" && !slot.isForMe) ? "inviting" : "idle";
 };
@@ -226,8 +121,8 @@ export const serializeMockStage = (stage: MockStage, now = Date.now()): LiveStag
   const myJoinRequest = [...stage.joinRequests].reverse().find((request) => request.user.id === myUserId);
   return {
     liveId: stage.liveId,
-    layout: stage.battle ? "battle" : stage.streamers.length === 1 ? "spotlight" : "grid",
-    phase: describeStagePhase(stage, now),
+    layout: stage.streamers.length === 1 ? "spotlight" : "grid",
+    phase: describeStagePhase(stage),
     serverNow: new Date(now).toISOString(),
     myRole: stage.isHostedByMe ? "host" : isStreamerOnMockStage(stage, myUserId) ? "guest" : "viewer",
     streamers: stage.streamers.map((streamer, position) => ({ ...streamer, position })),
@@ -235,9 +130,5 @@ export const serializeMockStage = (stage: MockStage, now = Date.now()): LiveStag
     joinRequests: stage.joinRequests.filter((request) => request.state === "pending").map(({ autoApprovesAt: _a, ...request }) => request),
     invitationForMe: invitationForMe ? stripSimulationFields(invitationForMe) : null,
     myJoinRequest: myJoinRequest ? (({ autoApprovesAt: _a, ...request }) => request)(myJoinRequest) : null,
-    battleProposal: stage.battleProposal ? serializeMockBattleProposal(stage.battleProposal) : null,
-    activeBattle: stage.battle ? serializeMockBattle(stage.battle, now) : null,
-    recentBattleGifts: [...stage.recentBattleGifts],
-    battleHistory: stage.battleHistory,
   };
 };

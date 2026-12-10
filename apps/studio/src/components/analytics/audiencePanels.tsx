@@ -37,7 +37,7 @@ function RankingCard({ viewerId }: { readonly viewerId: string | undefined }) {
       {rankings.isError ? <ErrorState title="Leaderboard didn't load" error={rankings.error} onRetry={() => void rankings.refetch()} /> : null}
       {rankings.isLoading ? <Skeleton height={80} /> : null}
       {rankings.data ? (
-        mine ? <Muted>{`You're #${mine.rank} with ${formatCountWithThousandsSuffix(mine.points)} points.`}</Muted> : <Muted>You're not in the top {rankings.data.data.length || 20} yet. Points come from gifts and engagement in your lives; <Link href="/lives">schedule a live</Link> to climb.</Muted>
+        mine ? <Muted>{`You're #${mine.rank} with ${formatCountWithThousandsSuffix(mine.points)} points.`}</Muted> : <Muted>You're not in the top {rankings.data.data.length || 20} yet. Points come from eligible live participation and community engagement; <Link href="/lives">schedule a live</Link> to climb.</Muted>
       ) : null}
       <DataRows rows={(rankings.data?.data ?? []).slice(0, 10).map((entry) => ({ key: entry.user.id, label: `#${entry.rank} ${entry.user.name || entry.user.username}${entry.user.id === viewerId ? " (you)" : ""}`, value: `${formatCountWithThousandsSuffix(entry.points)} pts` }))} />
     </Card>

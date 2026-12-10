@@ -16,7 +16,7 @@ const interFont = Inter({ subsets: ["latin"], display: "swap", variable: "--font
 export const metadata: Metadata = {
   metadataBase: new URL(readPublicSiteUrl()),
   title: { default: "Nantty Studio", template: "%s · Nantty Studio" },
-  description: "Go live on Nantty: talk, music, gaming and more, with OBS, overlays, gifts and analytics.",
+  description: "Go live on Nantty: talk, music, education and IRL, with browser and OBS streaming, coin donations, overlays and analytics.",
   applicationName: "Nantty Studio",
   alternates: { canonical: "/" },
   openGraph: {

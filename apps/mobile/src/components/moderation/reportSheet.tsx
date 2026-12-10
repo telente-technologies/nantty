@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useRef, useState } from "react";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { Check16Icon } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/bottomSheet";
@@ -30,15 +30,21 @@ export interface ReportTarget {
 export interface ReportSheetProps {
   readonly target: ReportTarget | null;
   readonly onClose: () => void;
+  readonly onSubmitted?: (reason: ReportReason, target: ReportTarget) => void;
 }
 
 const describeReportTarget = (targetType: ReportTargetType) =>
   ({ post: "post", clip: "clip", comment: "comment", live: "live", space: "Space", user: "account", product: "product", store: "store", message: "message", sound: "sound" })[targetType];
 
-export function ReportSheet({ target, onClose }: ReportSheetProps) {
+export function ReportSheet(props: ReportSheetProps) {
+  const { target } = props;
+  return <ReportSheetContent key={`${target?.targetType ?? "none"}-${target?.targetId ?? "none"}-${target?.initialReason ?? "default"}`} {...props} />;
+}
+
+function ReportSheetContent({ target, onClose, onSubmitted }: ReportSheetProps) {
   const { colors } = useTheme();
   const styles = useStyles();
-  const [selectedReason, setSelectedReason] = useState<ReportReason | null>(null);
+  const [selectedReason, setSelectedReason] = useState<ReportReason | null>(target?.initialReason ?? null);
   const [details, setDetails] = useState("");
   const idempotencyKeyForThisReport = useRef(generateIdempotencyKey());
 
@@ -54,16 +60,8 @@ export function ReportSheet({ target, onClose }: ReportSheetProps) {
         },
         idempotencyKeyForThisReport.current,
       ),
+    onSuccess: () => { if (target && selectedReason) onSubmitted?.(selectedReason, target); },
   });
-
-  useEffect(() => {
-    if (!target) return;
-    setSelectedReason(target.initialReason ?? null);
-    setDetails("");
-    setHasSubmittedCopyrightClaim(false);
-    idempotencyKeyForThisReport.current = generateIdempotencyKey();
-    submitReport.reset();
-  }, [target?.targetType, target?.targetId, target?.initialReason]);
 
   const targetName = target ? describeReportTarget(target.targetType) : "content";
   const [hasSubmittedCopyrightClaim, setHasSubmittedCopyrightClaim] = useState(false);
@@ -137,7 +135,7 @@ export function ReportSheet({ target, onClose }: ReportSheetProps) {
             </Text>
           ) : null}
           {isShowingCopyrightClaimForm ? null : (
-            <Button title="Submit report" disabled={!selectedReason} loading={submitReport.isPending} onPress={() => submitReport.mutate()} />
+            <Button title="Review report" disabled={!selectedReason} loading={submitReport.isPending} onPress={() => Alert.alert("Submit this report?", `Our safety team will review your report about this ${targetName}. The person won't be told who sent it.`, [{ text: "Go back", style: "cancel" }, { text: "Submit report", style: "destructive", onPress: () => submitReport.mutate() }])} />
           )}
         </View>
       )}

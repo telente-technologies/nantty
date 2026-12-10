@@ -66,7 +66,7 @@ export function ModerationFields({ value, onChange }: { readonly value: RoomSett
         </div>
       </fieldset>
 
-      <SelectField label="Slow mode" hint="Limits how often each viewer can comment. You and your moderators are never slowed down." value={String(value.slowModeSeconds)} onChange={(event) => onChange({ ...value, slowModeSeconds: Number(event.target.value) })}>
+      <SelectField label="Slow mode" hint="Every account has a 5-second minimum cooldown. This setting can extend the wait for everyone in this live." value={String(value.slowModeSeconds)} onChange={(event) => onChange({ ...value, slowModeSeconds: Number(event.target.value) })}>
         {SLOW_MODE_OPTIONS.map((seconds) => <option key={seconds} value={seconds}>{describeSlowMode(seconds)}</option>)}
       </SelectField>
 

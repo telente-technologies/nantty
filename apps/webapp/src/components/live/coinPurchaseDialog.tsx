@@ -46,7 +46,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
       isOpen={isOpen}
       onClose={onClose}
       title="Get coins"
-      description={coinsNeeded ? `You need ${coinsNeeded} more coins for this gift.` : "Coins pay for live gifts. Pay by card, bank transfer or USSD in a secure window."}
+      description={coinsNeeded ? `You need ${coinsNeeded} more coins for this donation.` : "Coins support creators during live conversations. Pay by card, bank transfer or USSD in a secure window."}
       tone="brand"
       icon={<CoinIcon size={24} />}
       footer={

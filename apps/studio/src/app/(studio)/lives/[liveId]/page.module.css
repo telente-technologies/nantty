@@ -148,6 +148,23 @@
     justify-content: center;
   }
 
+  .cardHead {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .cardHead > [role="tablist"] {
+    display: flex;
+    width: 100%;
+  }
+
+  .cardHead > [role="tablist"] > * {
+    flex: 1;
+    min-width: 0;
+    padding-inline: var(--space-2);
+    white-space: nowrap;
+  }
+
   .title {
     white-space: normal;
   }

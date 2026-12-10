@@ -10,6 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { CalendarIcon, CameraIcon, CodeIcon } from "@/components/ui/icons";
 import { ListPageSkeleton } from "@/components/ui/pageSkeletons";
 import { LIVE_CATEGORY_LABELS } from "@/constants/liveCategories.constant";
+import { creatorService } from "@/services/creator.service";
 import { livesService } from "@/services/lives.service";
 import type { LiveSession, LiveState } from "@/types";
 import { formatCountWithThousandsSuffix, formatTimeSincePosted } from "@/utils/formatDate.util";
@@ -28,6 +29,8 @@ export default function GoLivePage() {
   const [formError, setFormError] = useState<string | null>(null);
   const createInFlight = useRef(false);
   const resolved = useLiveDetails(details);
+  const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus });
+  const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;
   const lives = useQuery({ queryKey: ["lives"], queryFn: () => livesService.listLives() });
   const onAir = lives.data?.find((live) => live.state === "live" || live.state === "connecting") ?? null;
   const ready = (lives.data ?? []).filter((live) => live.state === "idle" && !live.scheduledAt);
@@ -48,26 +51,28 @@ export default function GoLivePage() {
     createLive.mutate(method, { onSettled: () => { createInFlight.current = false; } });
   }
 
-  if (lives.isLoading) return <ListPageSkeleton label="Loading your lives" />;
+  if (lives.isLoading || creatorStatus.isLoading) return <ListPageSkeleton label="Checking creator access and loading your lives" />;
 
   return (
     <>
       {onAir ? (
         <div className={styles.banner} role="status">
-          <span><strong>You're live:</strong> {onAir.title}</span>
+          <span><strong>You&apos;re live:</strong> {onAir.title}</span>
           <Link href={`/lives/${onAir.id}`} className={styles.rowLink}>Open control room</Link>
         </div>
       ) : null}
 
       <section className={styles.formCard} aria-labelledby="new-live-heading">
         <h2 className={styles.sectionTitle} id="new-live-heading">Start a new live</h2>
+        {creatorStatus.isError ? <ErrorState title="Creator access couldn't be checked" error={creatorStatus.error} onRetry={() => void creatorStatus.refetch()} /> : null}
+        {creatorStatus.isSuccess && !canHost ? <p className={styles.formError} role="status">Only approved Creator Program members in good standing can host a live. Seller status or reaching an eligibility threshold alone does not grant host access.</p> : null}
         <LiveDetailsFields value={details} onChange={setDetails} />
         <div className={styles.methodGrid} role="group" aria-label="How do you want to stream?">
-          <button type="button" className={styles.method} disabled={createLive.isPending || resolved.stores.isLoading || onAir !== null} onClick={() => create("browser")}>
+          <button type="button" className={styles.method} disabled={!canHost || createLive.isPending || resolved.stores.isLoading || onAir !== null} onClick={() => create("browser")}>
             <span className={styles.methodTitle}><CameraIcon size={20} /> Use this browser</span>
             <span className={styles.methodDetail}>Camera, microphone and screen share. Nothing to install.</span>
           </button>
-          <button type="button" className={styles.method} disabled={createLive.isPending || resolved.stores.isLoading || onAir !== null} onClick={() => create("encoder")}>
+          <button type="button" className={styles.method} disabled={!canHost || createLive.isPending || resolved.stores.isLoading || onAir !== null} onClick={() => create("encoder")}>
             <span className={styles.methodTitle}><CodeIcon size={20} /> Use OBS or an encoder</span>
             <span className={styles.methodDetail}>Get a server URL and stream key for OBS, Streamlabs or a hardware encoder.</span>
           </button>
@@ -107,7 +112,7 @@ function LiveRow({ live }: { readonly live: LiveSession }) {
           <span className={`${styles.stateBadge} ${styles[`state_${live.state}`]}`}>{STATE_LABEL[live.state]}</span>
           <span className={styles.rowTitle}>{live.title}</span>
         </div>
-        <p className={styles.rowMeta}>Created {formatTimeSincePosted(live.createdAt)} ago · {LIVE_CATEGORY_LABELS[live.category]}</p>
+      <p className={styles.rowMeta}>Created {formatTimeSincePosted(live.createdAt)} ago · {LIVE_CATEGORY_LABELS[live.category] ?? "Unavailable"}</p>
       </div>
       <div className={styles.rowActions}>
         <Link href={`/lives/${live.id}`} className={styles.rowLink} aria-label={`Open control room for ${live.title}`}>Control room</Link>
@@ -121,8 +126,6 @@ function LiveHistoryTotals({ lives }: { readonly lives: readonly LiveSession[] }
   const streamed = lives.filter((live) => live.startedAt !== null);
   const totals = [
     { label: "Lives streamed", value: formatCountWithThousandsSuffix(streamed.length) },
-    { label: "Coins from lives", value: formatCountWithThousandsSuffix(lives.reduce((sum, live) => sum + live.earnings.coins, 0)) },
-    { label: "Gifts received", value: formatCountWithThousandsSuffix(lives.reduce((sum, live) => sum + live.earnings.giftCount, 0)) },
     { label: "Best peak", value: formatCountWithThousandsSuffix(Math.max(0, ...lives.map((live) => live.peakViewers))) },
   ];
   return (

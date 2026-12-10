@@ -9,6 +9,10 @@ Living plan for the work in flight. Status markers:
 
 Update this file whenever a plan item changes shape. The record of what actually changed, file by file, lives in [CHANGELOG.md](./CHANGELOG.md). Paths in older mobile entries are relative to `apps/mobile/`; a few name files in the removed monolith and are kept as history.
 
+## Current live-video direction — 2026-11-28
+
+Owner direction supersedes the historical gift/battle design below: video livestreams are for conversation and multi-guest participation; no virtual gifting or competitive game/battle experience is offered. Viewers may send amount-based coin donations through the existing tips flow. Live comments have a server-enforced per-account minimum five-second cooldown, optionally extended by the host's existing slow-mode setting; web and mobile show the remaining time. Gaming is not a selectable live category. Old plan sections describing gift catalogs, battles, winner-takes-all, and gift-ledger UI are retained as history, not active product requirements. Historical records and settlement workers are preserved to avoid dropping outstanding balances.
+
 ---
 
 ## 1. Feed media behaviour (mobile)

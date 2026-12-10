@@ -5,9 +5,9 @@ import { postWithMedia, type PostRow } from "../../posts/repositories/post.repos
 import { publishedPostToViewers } from "../../../constants/moderation.constant.js";
 
 export const feedRepository = {
-  pageFollowing: (db: Db, authorIds: readonly string[], kinds: readonly ("post" | "clip")[], limit: number, cursor: string | undefined): Promise<PostRow[]> =>
+  pageFollowing: (db: Db, authorIds: readonly string[], kinds: readonly ("post" | "clip")[], limit: number, cursor: string | undefined, dismissedIds: readonly string[] = []): Promise<PostRow[]> =>
     db.post.findMany({
-      where: { authorId: { in: [...authorIds] }, kind: { in: [...kinds] }, ...publishedPostToViewers, ...(cursor === undefined ? {} : { id: { lt: cursor } }) },
+      where: { authorId: { in: [...authorIds] }, kind: { in: [...kinds] }, ...publishedPostToViewers, ...(cursor === undefined && dismissedIds.length === 0 ? {} : { id: { ...(cursor === undefined ? {} : { lt: cursor }), ...(dismissedIds.length === 0 ? {} : { notIn: [...dismissedIds] }) } }) },
       orderBy: { id: "desc" },
       take: limit + 1,
       include: postWithMedia,
