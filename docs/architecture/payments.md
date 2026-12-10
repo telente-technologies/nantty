@@ -2,6 +2,8 @@
 
 > **Provider (owner, 2026-10-11):** Flutterwave is the only payment provider. Each verified user's money sits in their own Flutterwave payout subaccount (PSA) and Nantty never holds customer money. Detailed flows, ledger mapping, reconciliation and go-live checklist: [`flutterwaveMigration.md`](../integrations/flutterwaveMigration.md). This file keeps the architecture view.
 
+> **Bachs alternative:** [Coverage and launch gates](../integrations/bachsMigration.md) maps the proposed replacement across money flows, clients, sandbox and deployment. Bachs is not registered or launch-ready; Flutterwave remains the only active fiat adapter.
+
 Status date: 2026-10-11.
 
 Labels: **EXISTING** (in code), **MOCK-ONLY** (frontend mocks), **PROPOSED**, **OPTIONAL FUTURE**.
