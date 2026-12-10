@@ -32,18 +32,22 @@ interface ReportDialogProps {
   readonly onClose: () => void;
   readonly targetType: ReportTargetType;
   readonly targetId: string;
+  readonly onSubmitted?: (reason: string) => void;
+  readonly initialReason?: string;
 }
 
 const copyrightClaimTargets = new Set<ReportTargetType>(["post", "clip", "live"]);
 
-export function ReportDialog({ isOpen, onClose, targetType, targetId }: ReportDialogProps) {
-  const [reason, setReason] = useState<string>("");
+export function ReportDialog({ isOpen, onClose, targetType, targetId, onSubmitted, initialReason }: ReportDialogProps) {
+  const [reason, setReason] = useState<string>(initialReason ?? "");
   const [isClaimOpen, setIsClaimOpen] = useState(false);
   const routesToCopyrightClaim = reason === "intellectual_property" && copyrightClaimTargets.has(targetType);
   const [details, setDetails] = useState("");
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const reportMutation = useMutation({
     mutationFn: () => reportsService.submitReport(targetType, targetId, reason, details.trim()),
     onSuccess: () => {
+      onSubmitted?.(reason);
       showToast({ text: "Report sent. Thanks for helping keep Nantty safe." });
       closeDialog();
     },
@@ -53,6 +57,7 @@ export function ReportDialog({ isOpen, onClose, targetType, targetId }: ReportDi
     setReason("");
     setDetails("");
     setIsClaimOpen(false);
+    setConfirmSubmit(false);
     reportMutation.reset();
     onClose();
   }
@@ -65,24 +70,22 @@ export function ReportDialog({ isOpen, onClose, targetType, targetId }: ReportDi
     <ModalDialog
       isOpen={isOpen}
       onClose={closeDialog}
-      title={`Report this ${targetNames[targetType]}`}
-      description="Reports are anonymous. The person you report won't know it was you."
+      title={confirmSubmit ? "Submit this report?" : `Report this ${targetNames[targetType]}`}
+      description={confirmSubmit ? `Our safety team will review your report about this ${targetNames[targetType]}. The person won't be told who sent it.` : "Reports are anonymous. The person you report won't know it was you."}
       intent="report"
       footer={
         <>
-          <Button variant="secondary" onClick={closeDialog}>
-            Cancel
-          </Button>
-          {routesToCopyrightClaim ? (
-            <Button onClick={() => setIsClaimOpen(true)}>Continue to copyright claim</Button>
-          ) : (
-            <Button onClick={() => reportMutation.mutate()} disabled={!reason} busy={reportMutation.isPending}>
-              Send report
-            </Button>
-          )}
+          {confirmSubmit ? <>
+            <Button variant="secondary" onClick={() => setConfirmSubmit(false)}>Go back</Button>
+            <Button variant="danger" busy={reportMutation.isPending} onClick={() => reportMutation.mutate()}>Submit report</Button>
+          </> : <>
+            <Button variant="secondary" onClick={closeDialog}>Cancel</Button>
+            {routesToCopyrightClaim ? <Button onClick={() => setIsClaimOpen(true)}>Continue to copyright claim</Button> : <Button onClick={() => setConfirmSubmit(true)} disabled={!reason}>Review report</Button>}
+          </>}
         </>
       }
     >
+      {confirmSubmit ? <p>Please confirm that you want to submit this report. Moderators will review the selected reason and details.</p> : <>
       <fieldset className={styles.optionList}>
         <legend className="visuallyHidden">Why are you reporting this?</legend>
         {reportReasons.map((option) => (
@@ -97,6 +100,7 @@ export function ReportDialog({ isOpen, onClose, targetType, targetId }: ReportDi
       </label>
       <textarea id="report-details" className={styles.textarea} maxLength={maxReportDetailsLength} aria-describedby="report-details-count" value={details} onChange={(event) => setDetails(event.target.value)} />
       <p id="report-details-count" className={styles.muted} aria-live="polite">{details.length}/{maxReportDetailsLength}</p>
+      </>}
       {reportMutation.isError ? (
         <p className={styles.error} role="alert">
           {readErrorMessageForDisplay(reportMutation.error)}

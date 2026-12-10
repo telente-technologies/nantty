@@ -66,7 +66,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
     refetchInterval: 4000,
     retry: (count, error) => !isForbidden(error) && count < 2,
   });
-  const analytics = useQuery({ queryKey: ["live-analytics", liveId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended, retry: 1 });
+  const analytics = useQuery({ queryKey: ["live-analytics", liveId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
 
   const isRealtime = useControlRoomRealtime(liveId, isOwner && !ended);
   useEffect(() => {
@@ -155,7 +155,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
       )}
 
       {ended && analytics.isError ? <p className={styles.actionError} role="alert">This live ended, but its analytics could not be loaded. <button type="button" className={styles.secondaryButton} onClick={() => void analytics.refetch()}>Retry</button></p> : null}
-      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} analytics={analytics.data} />
+      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} analytics={analytics.data} ended={ended} loading={ended && analytics.isPending} />
 
       <StageGuestsPanel liveId={session.id} isActive={isLive} isRealtime={isRealtime} />
 

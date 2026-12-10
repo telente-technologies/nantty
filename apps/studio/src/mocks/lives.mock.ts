@@ -164,12 +164,15 @@ export const requireMockHost = (liveId: string): MockLive => {
   return live;
 };
 
-const toLiveCoinDonationSummary = (liveId: ID): LiveCoinDonationSummaryWire => ({ liveId, donationCount: 0, coins: 0, creatorCoins: 0 });
+const toLiveCoinDonationSummary = (liveId: ID): LiveCoinDonationSummaryWire => ({ liveId, donorCount: 0, donationCount: 0, coins: 0, creatorCoins: 0 });
 const toLiveAnalyticsSummary = (live: MockLive): LiveAnalyticsSummaryWire => ({
   liveId: live.id,
   uniqueViewers: Math.max(live.viewers, live.peakViewers),
   peakViewers: live.peakViewers,
   comments: commentState.get(live.id)?.length ?? 0,
+  uniqueCommenters: new Set((commentState.get(live.id) ?? []).map((comment) => comment.authorName.toLowerCase())).size,
+  stageGuests: 0,
+  productsAdded: live.pins.length,
   newFollowers: null,
   startedAt: live.startedAt,
   endedAt: live.endedAt,
@@ -226,8 +229,12 @@ export const liveMocks: MockRoute[] = [
     const live = patchLive(liveId, (current) => (protocol === "whip" ? { ...current, whipKey: key } : { ...current, streamKey: key }));
     return toStreamKeyWire(live, key, protocol);
   }),
-  createMockRoute("GET", "/api/v1/creators/me/live-donations/:liveId", ({ params }) => toLiveCoinDonationSummary(findLiveOrThrow(params.liveId!).id)),
-  createMockRoute("GET", "/api/v1/lives/:liveId/analytics", ({ params }) => toLiveAnalyticsSummary(findLiveOrThrow(params.liveId!))),
+  createMockRoute("GET", "/api/v1/creators/me/live-donations/:liveId", ({ params }) => toLiveCoinDonationSummary(requireMockHost(params.liveId!).id)),
+  createMockRoute("GET", "/api/v1/lives/:liveId/analytics", ({ params }) => {
+    const live = requireMockHost(params.liveId!);
+    if (live.state !== "ended" || !live.startedAt || !live.endedAt) throw new ApiError(409, "Analytics are available after the live ends.", "LIVE_ANALYTICS_NOT_AVAILABLE");
+    return toLiveAnalyticsSummary(live);
+  }),
   createMockRoute("GET", "/api/v1/lives/:liveId/overlays", ({ params }) => {
     const liveId = params.liveId!;
     const scene = overlayState.get(liveId) ?? buildScene(liveId);

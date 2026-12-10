@@ -1,8 +1,10 @@
 package live_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/livekit/protocol/auth"
@@ -81,10 +83,25 @@ func TestLiveAnalyticsAreHostOnlyAndAvailableAfterEnd(t *testing.T) {
 	harness.expect("GET", "/api/v1/lives/"+liveId+"/analytics", &viewer, "", nil, http.StatusForbidden)
 	harness.expect("POST", "/api/v1/lives/"+liveId+"/join", &viewer, "", nil, http.StatusNoContent)
 	harness.comment(liveId, viewer, "Thanks for the conversation", http.StatusCreated)
+	harness.comment(liveId, viewer, "Another comment", http.StatusCreated)
+	ctx := context.Background()
+	client := harness.module.Container.Client
+	now := harness.clock.Now()
+	for range 2 {
+		if err := client.GuestSlot.Create().SetLiveID(uuid.MustParse(liveId)).SetUserID(viewer.id).SetRole("guest").SetState("left").SetExpiresAt(now.Add(time.Hour)).SetJoinedAt(now).Exec(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := client.GuestSlot.Create().SetLiveID(uuid.MustParse(liveId)).SetUserID(uuid.New()).SetRole("guest").SetState("declined").SetExpiresAt(now.Add(time.Hour)).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.LiveProduct.Create().SetLiveID(uuid.MustParse(liveId)).SetProductID(uuid.New()).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
 	harness.expect("GET", "/api/v1/lives/"+liveId+"/analytics", &host, "", nil, http.StatusConflict)
 	harness.expect("POST", "/api/v1/lives/"+liveId+"/end", &host, "", nil, http.StatusNoContent)
 	analytics := harness.expect("GET", "/api/v1/lives/"+liveId+"/analytics", &host, "", nil, http.StatusOK)
-	if analytics["uniqueViewers"] != float64(1) || analytics["comments"] != float64(1) || analytics["peakViewers"] != float64(1) {
+	if analytics["uniqueViewers"] != float64(1) || analytics["comments"] != float64(2) || analytics["uniqueCommenters"] != float64(1) || analytics["stageGuests"] != float64(1) || analytics["productsAdded"] != float64(1) || analytics["peakViewers"] != float64(1) {
 		t.Fatalf("summary must use recorded viewer/comment metrics, got %v", analytics)
 	}
 	if analytics["newFollowers"] != nil {

@@ -258,7 +258,7 @@ function ClipPageComponent(props: ClipPageProps) {
         <ContentOptionsSheet
           target={
             isOptionsSheetOpen
-              ? { targetType: "clip", targetId: clip.id, authorId: clip.author.id, shareUrl: webAppLinks.clip(clip.id) }
+              ? { targetType: "clip", targetId: clip.id, authorId: clip.author.id, authorUsername: clip.author.username, isFollowingAuthor: clip.isFollowingAuthor, interactions: { likes: clip.likes, reposts: clip.reposts, comments: clip.comments, views: clip.views }, shareUrl: webAppLinks.clip(clip.id) }
               : null
           }
           onClose={() => setIsOptionsSheetOpen(false)}

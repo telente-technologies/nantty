@@ -8,38 +8,34 @@ interface LiveEarningsPanelProps {
   readonly viewers: number;
   readonly peakViewers: number;
   readonly analytics?: LiveAnalyticsSummaryWire;
+  readonly ended?: boolean;
+  readonly loading?: boolean;
 }
 
-export function LiveEarningsPanel({ earnings, viewers, peakViewers, analytics }: LiveEarningsPanelProps) {
-  const duration = analytics ? formatDuration(analytics.durationSeconds) : null;
-  const metrics = [
-    { label: "Coins donated", value: formatCountWithThousandsSuffix(earnings.coins) },
-    { label: "Your coin share", value: formatCountWithThousandsSuffix(earnings.creatorCoins) },
-    { label: "Donation events", value: formatCountWithThousandsSuffix(earnings.donationCount) },
-    ...(analytics ? [
-      { label: "Unique viewers", value: formatCountWithThousandsSuffix(analytics.uniqueViewers) },
-      { label: "Peak viewers", value: formatCountWithThousandsSuffix(analytics.peakViewers) },
-      { label: "Comments", value: formatCountWithThousandsSuffix(analytics.comments) },
-      { label: "New followers", value: analytics.newFollowers === null ? "Unavailable" : formatCountWithThousandsSuffix(analytics.newFollowers) },
-      { label: "Duration", value: duration ?? "Unavailable" },
-    ] : [
-      { label: "Watching now", value: formatCountWithThousandsSuffix(viewers) },
-      { label: "Peak viewers", value: formatCountWithThousandsSuffix(peakViewers) },
-    ]),
-  ];
+type Metric = { readonly label: string; readonly value: string };
+const count = formatCountWithThousandsSuffix;
 
+function Metrics({ items }: { readonly items: readonly Metric[] }) {
+  return <ul className={styles.metrics}>{items.map(({ label, value }) => <li key={label} className={styles.metric}><span className={styles.metricLabel}>{label}</span><span className={styles.metricValue}>{value}</span></li>)}</ul>;
+}
+
+export function LiveEarningsPanel({ earnings, viewers, peakViewers, analytics, ended = false, loading = false }: LiveEarningsPanelProps) {
+  if (ended && !analytics) return <section className={styles.panel} aria-label="Live recap"><h2 className={styles.heading}>Live recap</h2>{loading ? <p role="status">Loading analytics…</p> : null}</section>;
+  if (!analytics) return <section className={styles.panel} aria-label="Live audience and coin totals"><h2 className={styles.heading}>Live audience and coin totals</h2><Metrics items={[{ label: "Watching now", value: count(viewers) }, { label: "Peak viewers", value: count(peakViewers) }, { label: "Coins donated", value: count(earnings.coins) }, { label: "Your coin share", value: count(earnings.creatorCoins) }, { label: "Donations", value: count(earnings.donationCount) }]} /></section>;
+
+  const sections: { title: string; items: Metric[] }[] = [
+    { title: "Audience", items: [{ label: "Peak viewers", value: count(analytics.peakViewers) }, { label: "Stage guests", value: count(analytics.stageGuests) }] },
+    { title: "Engagement", items: [{ label: "Comments", value: count(analytics.comments) }, { label: "People who commented", value: count(analytics.uniqueCommenters) }, { label: "Products added", value: count(analytics.productsAdded) }] },
+    { title: "Revenue", items: [{ label: "Coins donated", value: count(earnings.coins) }, { label: "Your coin share", value: count(earnings.creatorCoins) }, { label: "Donors", value: count(earnings.donorCount) }, { label: "Donations", value: count(earnings.donationCount) }] },
+    { title: "Growth", items: [{ label: "New followers during live", value: analytics.newFollowers === null ? "Unavailable" : count(analytics.newFollowers) }] },
+  ];
   return (
-    <section className={styles.panel} aria-label="Live audience and coin totals">
-      <h2 className={styles.heading}>{analytics ? "Live recap" : "Live audience and coin totals"}</h2>
-      <ul className={styles.metrics}>
-        {metrics.map((metric) => (
-          <li key={metric.label} className={styles.metric}>
-            <span className={styles.metricLabel}>{metric.label}</span>
-            <span className={styles.metricValue}>{metric.value}</span>
-          </li>
-        ))}
-      </ul>
-      {analytics ? <p className={styles.muted}>Donation totals are shown in coins, not cash. Eligible creator earnings and payout status are available in your wallet.</p> : null}
+    <section className={styles.panel} aria-label="Live recap">
+      <h2 className={styles.heading}>Live recap</h2>
+      <div className={styles.hero}><Metrics items={[{ label: "Unique viewers", value: count(analytics.uniqueViewers) }, { label: "Duration", value: formatDuration(analytics.durationSeconds) }, { label: "Your coin share", value: count(earnings.creatorCoins) }]} /></div>
+      <div className={styles.columns}>{sections.map((section) => <section key={section.title}><h3 className={styles.sectionHeading}>{section.title}</h3><Metrics items={section.items} /></section>)}</div>
+      <p className={styles.muted}>Comments exclude removed messages. Products added includes products selected before the live.</p>
+      <p className={styles.muted}>Donation totals are shown in coins, not cash. Eligible creator earnings and payout status are available in your wallet.</p>
     </section>
   );
 }
