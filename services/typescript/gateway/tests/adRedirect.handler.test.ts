@@ -58,7 +58,7 @@ describe("ad click redirects through the gateway", () => {
     const response = await fetch(`${gatewayUrl}/api/v1/ads/r/evil`, { redirect: "manual" });
     expect(response.status).toBe(502);
     expect(response.headers.get("location")).toBeNull();
-    expect(response.headers.get("referrer-policy")).toBeNull();
+    expect(response.headers.get("referrer-policy")).toBe("no-referrer");
   });
 
   it("never forwards a redirect on other routes", async () => {
