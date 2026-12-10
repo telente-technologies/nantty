@@ -21,6 +21,8 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const session = useQuery({ queryKey: ["live", route.params.liveId], queryFn: () => liveService.fetchLiveSessionById(route.params.liveId) });
+  const analytics = useQuery({ queryKey: ["live-analytics", route.params.liveId], queryFn: () => liveService.fetchLiveAnalytics(route.params.liveId), enabled: route.params.isHost === true });
+  const donations = useQuery({ queryKey: ["live-donations", route.params.liveId], queryFn: () => liveService.fetchLiveCoinDonations(route.params.liveId), enabled: route.params.isHost === true });
   const hostId = session.data?.host.id;
   const suggested = useQuery({ queryKey: ["suggested-lives"], queryFn: liveService.fetchSuggestedLives });
 
@@ -55,6 +57,27 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
           <Button title="View profile" variant="outline" height={36} style={styles.profileButton} onPress={() => navigation.replace("UserProfile", { userId: hostId })} />
         ) : null}
       </View>
+      {route.params.isHost ? (
+        <View style={styles.analytics}>
+          <Text size={typeScale.lg} weight={700} lineHeight={24} accessibilityRole="header">Your live recap</Text>
+          {analytics.isPending ? <Skeleton width="100%" height={92} /> : null}
+          {analytics.isError ? <ErrorState error={analytics.error} compact message="Couldn't load the live recap." onRetry={() => analytics.refetch()} retrying={analytics.isRefetching} /> : null}
+          {analytics.data ? (
+            <View style={styles.metricGrid}>
+              <Metric label="Unique viewers" value={analytics.data.uniqueViewers} />
+              <Metric label="Peak viewers" value={analytics.data.peakViewers} />
+              <Metric label="Comments" value={analytics.data.comments} />
+              <Metric label="New followers" value={analytics.data.newFollowers} unavailable={analytics.data.newFollowers === null} />
+              <Metric label="Duration" value={formatDuration(analytics.data.durationSeconds)} />
+              <Metric label="Coin donations" value={donations.data?.coins ?? (donations.isPending ? "Loading" : "—")} />
+              <Metric label="Your coin share" value={donations.data?.creatorCoins ?? (donations.isPending ? "Loading" : "—")} />
+              <Metric label="Donation count" value={donations.data?.donationCount ?? (donations.isPending ? "Loading" : "—")} />
+            </View>
+          ) : null}
+          {donations.isError ? <Text size={typeScale.sm} lineHeight={19} color={colors.textMuted}>Donation totals are temporarily unavailable.</Text> : null}
+          <Text size={typeScale.xs} lineHeight={17} color={colors.textMuted}>Coin totals are not cash payout amounts. Eligible creator earnings and payout status are shown in your wallet.</Text>
+        </View>
+      ) : null}
       {suggested.data && suggested.data.length > 0 ? (
         <View style={[styles.sheet, { paddingBottom: insets.bottom }]}>
           <View style={styles.handle} />
@@ -80,6 +103,25 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
   );
 }
 
+function Metric({ label, value, unavailable = false }: { readonly label: string; readonly value: number | string | null; readonly unavailable?: boolean }) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const displayValue = unavailable || value === null ? "Unavailable" : typeof value === "number" ? value.toLocaleString() : value;
+  return (
+    <View style={styles.metric} accessibilityLabel={`${label}: ${displayValue}`}>
+      <Text size={typeScale.xs} lineHeight={16} color={colors.textMuted}>{label}</Text>
+      <Text size={typeScale.lg} weight={700} lineHeight={24}>{displayValue}</Text>
+    </View>
+  );
+}
+
+function formatDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m ${remainder}s`;
+}
+
 const useStyles = makeThemedStyles((colors) => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
@@ -87,6 +129,9 @@ const useStyles = makeThemedStyles((colors) => StyleSheet.create({
   header: { height: 44, paddingHorizontal: 6, flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   host: { marginTop: spacing[9], alignItems: "center", gap: spacing[3] },
   hostText: { gap: spacing[1], alignItems: "center" },
+  analytics: { marginTop: spacing[5], marginHorizontal: spacing[4], padding: spacing[4], gap: spacing[3], borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.divider, backgroundColor: colors.surface },
+  metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
+  metric: { flexGrow: 1, flexBasis: "42%", minHeight: 64, padding: spacing[2], gap: spacing[1], borderRadius: 10, backgroundColor: colors.background },
   sheet: {
     flex: 1,
     marginTop: spacing[6],

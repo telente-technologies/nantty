@@ -16,9 +16,9 @@ interface GoLiveMode {
 }
 
 const goLiveModes: readonly GoLiveMode[] = [
-  { id: "phone", title: "Your phone", description: "Tap Go live in the app. Flip the camera, share your screen while you play and read comments as they land.", icon: "phone" },
+  { id: "phone", title: "Your phone", description: "Tap Go live in the app. Flip the camera, share your screen and read comments as they land.", icon: "phone" },
   { id: "encoder", title: "OBS, WHIP or any encoder", description: "Copy the server URL and stream key from your control room. Add your overlay as a browser source and you are on air.", icon: "monitor" },
-  { id: "guests", title: "Up to 10 on stage", description: "Bring fans and other creators into your live. Start a battle, mute a guest or hand over the stage.", icon: "users" },
+  { id: "guests", title: "Bring guests on stage", description: "Bring fans and other creators into the conversation, mute a guest or hand over the stage.", icon: "users" },
 ];
 
 export function LandingGoLiveModes() {
@@ -45,7 +45,7 @@ export function LandingGoLiveModes() {
             <h2 id="go-live-heading" className={shared.heading}>
               On air in seconds, from any setup.
             </h2>
-            <p className={shared.lede}>Start on your phone tonight and move to a full OBS scene when you are ready. Your audience, gifts and earnings follow you either way.</p>
+            <p className={shared.lede}>Start on your phone, host from a browser, or move to a full OBS scene when you are ready. Your audience and eligible earnings follow you either way.</p>
           </div>
           <div role="tablist" aria-label="Ways to go live" aria-orientation="vertical" className={styles.tabList}>
             {goLiveModes.map((mode, index) => {

@@ -26,16 +26,40 @@ func TestRestrictedHostsCannotGoLiveUntilTheirAccountRecovers(t *testing.T) {
 	if err := handle(context.Background(), accountHealthEnvelope(host.id.String(), false, restrictedAt)); err != nil {
 		t.Fatal(err)
 	}
-	blocked := harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ranked grind", "category": "gaming"}, http.StatusForbidden)
+	blocked := harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Let's talk", "category": "justChatting"}, http.StatusForbidden)
 	if blocked["code"] != "LIVE_RESTRICTED" {
 		t.Fatalf("unexpected %v", blocked)
 	}
 	if err := handle(context.Background(), accountHealthEnvelope(host.id.String(), true, restrictedAt.Add(-time.Hour))); err != nil {
 		t.Fatal(err)
 	}
-	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ranked grind", "category": "gaming"}, http.StatusForbidden)
+	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Let's talk", "category": "justChatting"}, http.StatusForbidden)
 	if err := handle(context.Background(), accountHealthEnvelope(host.id.String(), true, restrictedAt.Add(time.Hour))); err != nil {
 		t.Fatal(err)
 	}
-	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Ranked grind", "category": "gaming"}, http.StatusCreated)
+	harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Let's talk", "category": "justChatting"}, http.StatusCreated)
+}
+
+func TestCreatorProgramRevocationBlocksScheduledLiveStart(t *testing.T) {
+	harness := startLiveModuleAgainstFreshSchema(t)
+	host := harness.newUser("host", "creator")
+	created := harness.expect("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Let's talk", "category": "justChatting", "startNow": false}, http.StatusCreated)
+	liveId := created["id"].(string)
+	harness.directory.Register(integrationsParticipant(host.id, "host", false))
+	denied := harness.expect("POST", "/api/v1/lives/"+liveId+"/start", &host, "", nil, http.StatusForbidden)
+	if denied["code"] != "CREATOR_PROGRAM_REQUIRED" {
+		t.Fatalf("revoked creator must not start a scheduled live: %v", denied)
+	}
+	for _, target := range []struct{ method, path string }{
+		{http.MethodPost, "/api/v1/lives/" + liveId + "/media-token"},
+		{http.MethodPost, "/api/v1/lives/" + liveId + "/stream-key?protocol=rtmp"},
+		{http.MethodGet, "/api/v1/lives/" + liveId + "/stream-key?protocol=rtmp"},
+	} {
+		response := harness.expect(target.method, target.path, &host, "", nil, http.StatusForbidden)
+		if response["code"] != "CREATOR_PROGRAM_REQUIRED" {
+			t.Fatalf("revoked creator credentials must be denied for %s %s: %v", target.method, target.path, response)
+		}
+	}
+	harness.directory.Register(integrationsParticipant(host.id, "host", true))
+	harness.expect("POST", "/api/v1/lives/"+liveId+"/start", &host, "", nil, http.StatusOK)
 }

@@ -70,7 +70,7 @@ func TestLiveCoinSupportRouteRejectsUnauthenticatedRequests(t *testing.T) {
 	mux := http.NewServeMux()
 	routes.MountSessionsRoutes(mux, &container.Container{})
 	recorder := httptest.NewRecorder()
-	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodPatch, "/api/v1/lives/00000000-0000-0000-0000-000000000001/coin-support", nil))
+	mux.ServeHTTP(recorder, httptest.NewRequest(http.MethodPatch, "/api/v1/lives/00000000-0000-0000-0000-000000000001/coin-donations", nil))
 	if recorder.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d; body: %s", recorder.Code, http.StatusUnauthorized, recorder.Body.String())
 	}

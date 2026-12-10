@@ -1,5 +1,5 @@
 import { ApiError } from "@/errors/api.error";
-import type { LiveGiftLeaderboardEntry } from "@/types";
+import type { UserSummary } from "@/types";
 import type { LivePointsAction, LivePointsAward } from "@/types/socialGraph.type";
 
 import { getSignedInMockUser } from "./fixtures.mock";
@@ -12,7 +12,7 @@ const WATCH_INTERVAL_MS = 55_000;
 const ONCE_PER_LIVE_POINTS = { share: 5, follow: 10 } as const;
 const SEEDED_SUPPORTERS: readonly (readonly [string, number])[] = [["u_7", 120], ["u_8", 85], ["u_10", 40]];
 
-type LeaderboardUser = LiveGiftLeaderboardEntry["user"];
+type LeaderboardUser = Pick<UserSummary, "id" | "name" | "username" | "avatarUrl">;
 
 interface LivePointsBoard {
   readonly pointsByUserId: Map<string, { user: LeaderboardUser; points: number }>;

@@ -8,7 +8,7 @@ import (
 )
 
 func TestCoinSupportResponseMatchesLiveSessionContract(t *testing.T) {
-	encoded, err := json.Marshal(updatelivecoinsupport.Result{LiveId: "live-1", GiftsEnabled: true})
+	encoded, err := json.Marshal(updatelivecoinsupport.Result{LiveId: "live-1", CoinDonationsEnabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -16,10 +16,12 @@ func TestCoinSupportResponseMatchesLiveSessionContract(t *testing.T) {
 	if err := json.Unmarshal(encoded, &payload); err != nil {
 		t.Fatal(err)
 	}
-	if payload["liveId"] != "live-1" || payload["giftsEnabled"] != true {
-		t.Fatalf("response = %s, want liveId and giftsEnabled", encoded)
+	if payload["liveId"] != "live-1" || payload["coinDonationsEnabled"] != true {
+		t.Fatalf("response = %s, want liveId and coinDonationsEnabled", encoded)
 	}
-	if _, exists := payload["enabled"]; exists {
-		t.Fatalf("response contains mismatched enabled key: %s", encoded)
+	for _, retiredField := range []string{"giftsEnabled", "enabled"} {
+		if _, exists := payload[retiredField]; exists {
+			t.Fatalf("response contains retired/mismatched key %q: %s", retiredField, encoded)
+		}
 	}
 }

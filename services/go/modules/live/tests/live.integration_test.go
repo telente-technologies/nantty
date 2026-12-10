@@ -122,7 +122,7 @@ func startLiveModuleAgainstFreshSchema(t *testing.T) *liveHarness {
 	settings := configs.LiveSettings{
 		Environment: "test", DatabaseUrl: databaseUrl, DatabaseSchema: schema, TokenIssuer: testIssuer, TokenAudience: testAudience,
 		LiveKitUrl: "http://localhost:7880", LiveKitPublicUrl: "ws://localhost:7880", LiveKitApiKey: "devkey", LiveKitApiSecret: testSecret,
-		MediaTokenTimeToLive: 10 * time.Minute, TimerPollInterval: 50 * time.Millisecond, RequireCreatorProgramToHost: true,
+		MediaTokenTimeToLive: 10 * time.Minute, TimerPollInterval: 50 * time.Millisecond,
 		LiveAdTermsCurrentVersion: "2026-10", GiftPlatformBurstLimitPerSecond: 50, InternalApiToken: testInternalToken,
 		PlatformBlockedWords: []string{"platformbad"}, RecordingDownloadTimeToLive: time.Hour, LiveKitWebhookEnabled: true,
 	}
@@ -233,7 +233,7 @@ func (harness *liveHarness) expect(method, path string, user *liveUser, idempote
 
 func (harness *liveHarness) goLive(host liveUser, extra map[string]any) string {
 	harness.t.Helper()
-	body := map[string]any{"title": "Test live", "category": "gaming"}
+	body := map[string]any{"title": "Test live", "category": "justChatting"}
 	for key, value := range extra {
 		body[key] = value
 	}

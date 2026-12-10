@@ -22,15 +22,16 @@ type PostLiveCommentInput struct {
 }
 
 type LiveCommentView struct {
-	Id        string               `json:"id"`
-	LiveId    string               `json:"liveId"`
-	Author    UserSummary          `json:"author"`
-	Text      string               `json:"text"`
-	Kind      string               `json:"kind"`
-	CreatedAt string               `json:"createdAt"`
-	Mentions  []CommentMentionView `json:"mentions"`
-	ReplyToId *string              `json:"replyToId"`
-	Pinned    bool                 `json:"pinned"`
+	Id            string               `json:"id"`
+	LiveId        string               `json:"liveId"`
+	Author        UserSummary          `json:"author"`
+	Text          string               `json:"text"`
+	Kind          string               `json:"kind"`
+	CreatedAt     string               `json:"createdAt"`
+	Mentions      []CommentMentionView `json:"mentions"`
+	ReplyToId     *string              `json:"replyToId"`
+	Pinned        bool                 `json:"pinned"`
+	NextCommentAt string               `json:"nextCommentAt,omitempty"`
 }
 
 type RoomSettingsInput struct {

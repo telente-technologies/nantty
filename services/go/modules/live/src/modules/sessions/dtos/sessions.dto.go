@@ -23,7 +23,7 @@ type CreateLiveRequest struct {
 	AcceptedLiveAdTermsVersion *string                `json:"acceptedLiveAdTermsVersion"`
 	SponsorshipLine            *string                `json:"sponsorshipLine"`
 	ScheduledAt                *string                `json:"scheduledAt"`
-	GiftsEnabled               *bool                  `json:"giftsEnabled"`
+	CoinDonationsEnabled       *bool                  `json:"coinDonationsEnabled"`
 }
 
 type UpdateLiveRequest struct {

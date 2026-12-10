@@ -87,9 +87,10 @@ func (harness *httpHarness) call(method, path, token, key string, body any, head
 
 func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	fan, creator, stranger, blocked := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
+	liveId, disabledLiveId, endedLiveId := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	harness := startHttpHarness(t, repositories.StaticCreatorsDirectory{
 		Owners: map[string]string{"post:p1": creator, "clip:c1": stranger},
-		Lives:  map[string]repositories.LiveSummary{"live-1": {Id: "live-1", HostId: creator, Title: "Friday live", State: "live"}, "live-disabled": {Id: "live-disabled", HostId: creator, State: "live"}, "live-old": {Id: "live-old", HostId: creator, State: "ended"}},
+		Lives:  map[string]repositories.LiveSummary{liveId: {Id: liveId, HostId: creator, Title: "Friday live", State: "live"}, disabledLiveId: {Id: disabledLiveId, HostId: creator, State: "live"}, endedLiveId: {Id: endedLiveId, HostId: creator, State: "ended"}},
 		Blocks: map[[2]string]bool{{blocked, creator}: true}, Followers: map[string]int64{creator: 42}, Applications: map[string]string{stranger: "pending"},
 	})
 	harness.makeCreator(creator, "top")
@@ -105,7 +106,7 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	for _, live := range []struct {
 		id, state string
 		enabled   bool
-	}{{"live-1", "live", true}, {"live-disabled", "live", false}, {"live-old", "ended", true}} {
+	}{{liveId, "live", true}, {disabledLiveId, "live", false}, {endedLiveId, "ended", true}} {
 		if _, err := harness.database.Exec(`INSERT INTO `+pgx.Identifier{liveSchema, "live_sessions"}.Sanitize()+` (id, host_id, state, gifts_enabled) VALUES ($1,$2,$3,$4)`, live.id, creator, live.state, live.enabled); err != nil {
 			t.Fatal(err)
 		}
@@ -128,7 +129,7 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	if status, body := tip(harness.tokens.UserAccessToken(blocked), "tip-blocked-1", "post", "p1", 10); status != http.StatusUnprocessableEntity || body["code"] != "TIP_BLOCKED" {
 		t.Fatalf("blocked: %d %v", status, body)
 	}
-	if status, body := tip(fanToken, "tip-ended-live", "live", "live-old", 10); status != http.StatusUnprocessableEntity || body["code"] != "LIVE_NOT_ACTIVE" {
+	if status, body := tip(fanToken, "tip-ended-live", "live", endedLiveId, 10); status != http.StatusUnprocessableEntity || body["code"] != "LIVE_NOT_ACTIVE" {
 		t.Fatalf("ended live: %d %v", status, body)
 	}
 	status, receipt := tipWithNote(fanToken, "tip-post-0001", "post", "p1", 100, "  Keep going!  ")
@@ -164,18 +165,25 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	if status, body := tipWithNote(fanToken, "tip-note-too-long", "post", "p1", 1, strings.Repeat("é", moneyservices.MaximumTipNoteRunes+1)); status != http.StatusBadRequest || body["code"] != "VALIDATION_FAILED" {
 		t.Fatalf("controller must reject notes over the character limit: %d %v", status, body)
 	}
-	if status, body := tip(fanToken, "tip-too-much-1", "live", "live-1", 5_000); status != http.StatusUnprocessableEntity || body["code"] != "INSUFFICIENT_COINS" {
+	if status, body := tip(fanToken, "tip-too-much-1", "live", liveId, 5_000); status != http.StatusUnprocessableEntity || body["code"] != "INSUFFICIENT_COINS" {
 		t.Fatalf("no overdraft: %d %v", status, body)
 	}
-	if status, body := tip(fanToken, "tip-live-disabled", "live", "live-disabled", 100); status != http.StatusUnprocessableEntity || body["code"] != "LIVE_COIN_SUPPORT_DISABLED" {
+	if status, body := tip(fanToken, "tip-live-disabled", "live", disabledLiveId, 100); status != http.StatusUnprocessableEntity || body["code"] != "LIVE_COIN_SUPPORT_DISABLED" {
 		t.Fatalf("host opt-out must be enforced by the live tip service: %d %v", status, body)
 	}
 	if harness.balance(ledgermodels.UserSpendableCoinsAccount(fan)) != 900 {
 		t.Fatal("disabled live coin support must not debit the sender")
 	}
-	status, liveReceipt := tip(fanToken, "tip-live-enabled", "live", "live-1", 100)
+	status, liveReceipt := tip(fanToken, "tip-live-enabled", "live", liveId, 100)
 	if status != http.StatusCreated || liveReceipt["balance"] != float64(800) {
 		t.Fatalf("enabled live tip: %d %v", status, liveReceipt)
+	}
+	status, donationSummary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, harness.tokens.UserAccessToken(creator), "", nil)
+	if status != http.StatusOK || donationSummary["donationCount"] != float64(1) || donationSummary["coins"] != float64(100) || donationSummary["creatorCoins"] != float64(98) {
+		t.Fatalf("desktop live donation summary must use settled amount-only tips: %d %v", status, donationSummary)
+	}
+	if status, _ := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, harness.tokens.UserAccessToken(stranger), "", nil); status != http.StatusNotFound {
+		t.Fatalf("another user must not read the host's live donations: %d", status)
 	}
 	if earned := harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)); earned != 168 {
 		t.Fatalf("profile tip keeps the existing top-tier split and live tip uses 2%%: %d", earned)
@@ -187,9 +195,20 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 		t.Fatalf("earnings: %v", earnings)
 	}
 	status, dashboard := harness.call(http.MethodGet, "/api/v1/creators/dashboard?period=week&currency=NGN", creatorToken, "", nil)
+	if status != http.StatusOK {
+		t.Fatalf("dashboard request: %d %v", status, dashboard)
+	}
 	breakdown := dashboard["earnings"].(map[string]any)
-	if status != http.StatusOK || breakdown["tips"].(map[string]any)["amountMinor"] != float64(168_000) || dashboard["pendingBalance"].(map[string]any)["amountMinor"] != float64(168_000) {
+	if breakdown["tips"].(map[string]any)["amountMinor"] != float64(168_000) || dashboard["pendingBalance"].(map[string]any)["amountMinor"] != float64(168_000) {
 		t.Fatalf("dashboard: %d %v", status, dashboard)
+	}
+	topLives := dashboard["topContent"].([]any)
+	if len(topLives) != 1 {
+		t.Fatalf("dashboard should rank actual live coin donations: %v", topLives)
+	}
+	topLive := topLives[0].(map[string]any)
+	if topLive["id"] != liveId || topLive["kind"] != "live" || topLive["earnings"].(map[string]any)["amountMinor"] != float64(98_000) {
+		t.Fatalf("top live should use the host's recorded coin donation share, not legacy gift rows: %v", topLive)
 	}
 	if status, _ := harness.call(http.MethodGet, "/api/v1/creators/dashboard?period=year", creatorToken, "", nil); status != http.StatusBadRequest {
 		t.Fatalf("unknown period: %d", status)

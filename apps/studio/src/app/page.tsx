@@ -19,7 +19,7 @@ const monoFont = JetBrains_Mono({ subsets: ["latin"], display: "swap", variable:
 export const metadata: Metadata = {
   title: { absolute: "Nantty Studio: the creator studio for going live" },
   description:
-    "A creator home for going live on Nantty, with OBS support, overlays, audience tools and creator analytics. Studio is for Nantty Creator Program members: talk, music, gaming, education and IRL.",
+    "A creator home for going live on Nantty, with browser and OBS support, overlays, audience tools and creator analytics. Studio is for approved Nantty Creator Program members: talk, music, education and IRL.",
   alternates: { canonical: "/" },
   robots: { index: true, follow: true },
   openGraph: {

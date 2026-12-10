@@ -2,8 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { requestConfirmation } from "@nantty/web-kit";
-
 import { Button } from "@/components/ui/button";
 import { SelectField } from "@/components/ui/field";
 import { CameraIcon, CameraOffIcon, MicIcon, MicOffIcon, ScreenShareIcon } from "@/components/ui/icons";
@@ -20,6 +18,7 @@ type Phase = "preview" | "connecting" | "onAir" | "ending";
 interface BrowserBroadcasterProps {
   readonly liveId: ID;
   readonly liveState: LiveState;
+  readonly canHost: boolean;
   readonly onStats: (stats: PublisherStats | null) => void;
   readonly onLiveChanged: () => void;
   readonly onUseEncoder: () => void;
@@ -28,7 +27,7 @@ interface BrowserBroadcasterProps {
 
 const STATS_INTERVAL_MS = 2000;
 
-export function BrowserBroadcaster({ liveId, liveState, onStats, onLiveChanged, onUseEncoder, encoderActive }: BrowserBroadcasterProps) {
+export function BrowserBroadcaster({ liveId, liveState, canHost, onStats, onLiveChanged, onUseEncoder, encoderActive }: BrowserBroadcasterProps) {
   const sessionRef = useRef<WhipSession | null>(null);
   const busyRef = useRef(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -75,7 +74,7 @@ export function BrowserBroadcaster({ liveId, liveState, onStats, onLiveChanged, 
   }, [ended, media.release, onStats]);
 
   async function goLive() {
-    if (busyRef.current || !media.stream || encoderActive) return;
+    if (busyRef.current || !canHost || !media.stream || encoderActive) return;
     busyRef.current = true;
     setError(null);
     setConnectionLost(false);
@@ -94,28 +93,6 @@ export function BrowserBroadcaster({ liveId, liveState, onStats, onLiveChanged, 
       await session?.stop();
       setError(failure instanceof WhipPublishError ? failure.message : readLiveErrorMessage(failure));
       setPhase("preview");
-    } finally {
-      busyRef.current = false;
-    }
-  }
-
-  async function endLive() {
-    if (busyRef.current) return;
-    const confirmed = await requestConfirmation({ title: "End this live?", description: "Your camera stops, viewers are disconnected and the live can't be restarted.", confirmLabel: "End live", intent: "stop", tone: "danger" });
-    if (!confirmed || busyRef.current) return;
-    busyRef.current = true;
-    setPhase("ending");
-    try {
-      await sessionRef.current?.stop();
-      sessionRef.current = null;
-      await livesService.endLive(liveId);
-      onStats(null);
-      media.release();
-      setPhase("preview");
-      onLiveChanged();
-    } catch (failure) {
-      setError(readLiveErrorMessage(failure));
-      setPhase("onAir");
     } finally {
       busyRef.current = false;
     }
@@ -189,13 +166,11 @@ export function BrowserBroadcaster({ liveId, liveState, onStats, onLiveChanged, 
             </SelectField>
             {encoderActive && !onAir ? <p className={styles.alert} role="alert">OBS or another encoder is streaming to this live. Stop it before going live from the browser.</p> : null}
             {!onAir || connectionLost ? (
-              <Button busy={phase === "connecting"} disabled={encoderActive || phase === "ending"} onClick={() => void goLive()}>
+              <Button busy={phase === "connecting"} disabled={!canHost || encoderActive || phase === "ending"} onClick={() => void goLive()}>
                 {connectionLost || liveState === "live" ? "Reconnect" : "Go live"}
               </Button>
             ) : null}
-            {onAir || liveState === "live" ? (
-              <Button variant="danger" busy={phase === "ending"} disabled={phase === "connecting"} onClick={() => void endLive()}>End live</Button>
-            ) : null}
+            {!canHost ? <p className={styles.alert} role="status">Creator Program host access is unavailable. You can end an active live, but cannot start or reconnect a stream.</p> : null}
             <p className={styles.muted}>Keep this tab open while you're live. Closing it stops your stream.</p>
           </>
         )}
