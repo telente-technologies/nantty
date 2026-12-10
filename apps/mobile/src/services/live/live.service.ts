@@ -1,5 +1,5 @@
 import type { LiveMonetizationInput } from "@/types/socialGraph.type";
-import type { LiveCategory, LiveComment, LiveSessionDetails, Page, SuggestedLive, UserSummary } from "@/types";
+import type { LiveAnalyticsSummary, LiveCategory, LiveCoinDonationSummary, LiveComment, LiveSessionDetails, Page, SuggestedLive, UserSummary } from "@/types";
 
 import { api, generateIdempotencyKey } from "../core/apiClient.service";
 
@@ -12,8 +12,10 @@ export interface LiveHostHeartbeat {
 
 export const liveService = {
   fetchLiveSessionById: (liveId: string) => api.get<LiveSessionDetails>(`/api/v1/lives/${liveId}`),
-  setCoinSupport: (liveId: string, enabled: boolean, idempotencyKey = generateIdempotencyKey()) =>
-    api.patch<{ readonly liveId: string; readonly giftsEnabled: boolean }>(`/api/v1/lives/${liveId}/coin-support`, { enabled }, { idempotencyKey }),
+  fetchLiveAnalytics: (liveId: string) => api.get<LiveAnalyticsSummary>(`/api/v1/lives/${liveId}/analytics`),
+  fetchLiveCoinDonations: (liveId: string) => api.get<LiveCoinDonationSummary>(`/api/v1/creators/me/live-donations/${liveId}`),
+  setCoinDonations: (liveId: string, enabled: boolean, idempotencyKey = generateIdempotencyKey()) =>
+    api.patch<{ readonly liveId: string; readonly coinDonationsEnabled: boolean }>(`/api/v1/lives/${liveId}/coin-donations`, { enabled }, { idempotencyKey }),
   joinLiveSession: (liveId: string) => api.post<void>(`/api/v1/lives/${liveId}/join`),
   leaveLiveSession: (liveId: string) => api.post<void>(`/api/v1/lives/${liveId}/leave`),
   fetchLiveComments: (liveId: string, cursor?: string) => api.get<Page<LiveComment>>(`/api/v1/lives/${liveId}/comments`, { cursor, order: "newest" }),

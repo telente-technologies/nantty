@@ -14,8 +14,8 @@ export const landingTickerItems = [
   "Go live from your phone",
   "OBS, WHIP and RTMP",
   "Up to 10 creators on stage",
-  "Battles with winner takes all",
-  "Gift combos and gift goals",
+  "Talk together with guests",
+  "Amount-only coin donations",
   "Keep 80% of fan subscriptions",
   "Payouts to your bank",
   "Overlays and scenes",
@@ -35,8 +35,7 @@ export interface CreatorCategory {
 
 export const creatorCategories: readonly CreatorCategory[] = [
   { title: "Talk and podcasts", description: "Host a show, bring guests up and take questions from the chat.", icon: "mic", image: "/photos/talkHostStudio.webp", imageAlt: "A host in headphones smiling next to a studio microphone", width: 1000, height: 1250 },
-  { title: "Music", description: "Perform live, run a gift goal for your next release and battle other artists.", icon: "music", image: "/photos/musicConcertNeon.webp", imageAlt: "A performer standing in front of a neon concert sign", width: 1000, height: 1400 },
-  { title: "Gaming", description: "Stream PC or console through OBS with overlays, alerts and squad battles.", icon: "gamepad", image: "/photos/gamingSquadTrophy.webp", imageAlt: "Three friends holding controllers and laughing beside a trophy", width: 1800, height: 1013 },
+  { title: "Music", description: "Perform live, bring guests on stage and let viewers support you with coin donations.", icon: "music", image: "/photos/musicConcertNeon.webp", imageAlt: "A performer standing in front of a neon concert sign", width: 1000, height: 1400 },
   { title: "Education", description: "Teach a class, share your screen and keep recordings for students.", icon: "book", image: "/photos/classroomTeacher.webp", imageAlt: "A teacher standing in front of a class of children", width: 1600, height: 1068 },
   { title: "IRL", description: "Take viewers with you around the city, straight from your phone.", icon: "mapPin", image: "/photos/irlLagosStreet.webp", imageAlt: "A man in headphones and sunglasses on a busy street", width: 1000, height: 1500 },
   { title: "Behind the scenes", description: "Show how you shoot, edit and build. Pin products only if you sell.", icon: "film", image: "/photos/videographerRig.webp", imageAlt: "A videographer standing behind a camera on a tripod", width: 1000, height: 1500 },
@@ -56,12 +55,8 @@ export const landingQuestions = [
     answer: "Up to 10 creators can share one stage. Invite guests from your audience or other creators, and remove anyone with one tap.",
   },
   {
-    question: "How do battles work?",
-    answer: "Start a timed battle with one or more creators. Gifts from viewers fill each side of the score bar. Turn on winner takes all if you want the winning side to collect the gifts sent during the battle.",
-  },
-  {
     question: "How do I get paid?",
-    answer: "Gifts and fan subscriptions are added to your earnings as they happen. Verify your ID once, add your bank account, then withdraw. Each withdrawal has a small flat fee, shown before you confirm.",
+    answer: "Eligible coin donations and fan subscriptions appear in creator earnings. Verify your ID once, add your bank account, then review available balances and fees before requesting a withdrawal.",
   },
   {
     question: "How much of a fan subscription do I keep?",
@@ -69,7 +64,7 @@ export const landingQuestions = [
   },
   {
     question: "What are Nantty Points?",
-    answer: "Nantty Points rank fans on your live and category leaderboards. They come from gifts and engagement such as watching, sharing and following. Points are for rankings only and are never cash.",
+    answer: "Nantty Points are separate from coins and creator earnings. Coin donations are amount-based and are not gifts or game contributions.",
   },
   {
     question: "Do I have to sell anything?",

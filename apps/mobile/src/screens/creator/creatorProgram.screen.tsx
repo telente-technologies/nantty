@@ -19,8 +19,8 @@ import { spacing } from "@/constants/spacing.constant";
 import { typeScale } from "@/constants/typography.constant";
 
 const BENEFITS = [
-  { title: "Go live", body: "Host live shows, pin products and chat with your audience in real time." },
-  { title: "Receive gifts", body: "Fans send gifts during your lives — they turn into real earnings." },
+  { title: "Go live", body: "Approved Creator Program members can host live conversations, pin products and chat with their audience." },
+  { title: "Receive coin donations", body: "Fans can donate coins during your lives. Eligible creator earnings follow Nantty’s payout rules." },
   { title: "Earn affiliate commissions", body: "Promote sellers' products and earn a commission on every confirmed sale." },
   { title: "Fan subscriptions", body: "Offer monthly plans with perks for your most loyal followers." },
 ];
@@ -52,7 +52,7 @@ export function CreatorProgramScreen({ navigation }: MainScreenProps<"CreatorPro
           {approved ? <StatusPill label="You're a Nantty Creator" tone="success" /> : null}
           <Text size={21} weight={600} lineHeight={25.2} color={colors.white}>Turn your audience into income</Text>
           <Text size={typeScale.md} lineHeight={19.6} color={palette.primary[50]}>
-            Accepted creators can go live, receive gifts, earn commissions on sellers' products and offer paid subscriptions.
+            Accepted creators can go live, receive coin donations, earn commissions on sellers' products and offer paid subscriptions.
           </Text>
         </View>
 

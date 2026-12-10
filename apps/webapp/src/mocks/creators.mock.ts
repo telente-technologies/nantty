@@ -9,14 +9,11 @@ import { createMockRoute, type MockContext, type MockRoute } from "./registry.mo
 const APPROVED_CREATOR_STATUS: CreatorStatus = { status: "approved", canGoLive: true, tier: "rising" };
 const NON_CREATOR_STATUS: CreatorStatus = { status: "none", canGoLive: false };
 
-const isSignedInUserAFanAccount = () => {
-  const signedInUser = useAuthStore.getState().user;
-  const identifiers = [signedInUser?.email, signedInUser?.username];
-  return identifiers.some((identifier) => identifier?.toLowerCase().includes("fan"));
-};
+export const resolveMockCreatorStatus = (isCreator: boolean | undefined): CreatorStatus =>
+  isCreator === true ? APPROVED_CREATOR_STATUS : NON_CREATOR_STATUS;
 
 export const resolveMockCreatorStatusForSignedInUser = (): CreatorStatus =>
-  isSignedInUserAFanAccount() ? NON_CREATOR_STATUS : APPROVED_CREATOR_STATUS;
+  resolveMockCreatorStatus(useAuthStore.getState().user?.isCreator);
 
 const affiliatedProducts: ProductSummary[] = [
   buildMockProductSummary(301, "Ankara Two-Piece Set", 4_500),
@@ -39,7 +36,7 @@ const enrichLiveSessionWithCreatorFeatures = (session: LiveSessionDetails): Live
   return {
     ...session,
     hostIsCreator: true,
-    giftsEnabled: true,
+    coinDonationsEnabled: true,
     pinnedProductId,
     products: pinnedProduct ? [pinnedProduct, ...productsWithoutPinned] : session.products,
   };

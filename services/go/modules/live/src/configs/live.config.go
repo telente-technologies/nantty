@@ -32,7 +32,6 @@ type LiveSettings struct {
 	AllowInMemoryMoneyFake          bool
 	TimerPollInterval               time.Duration
 	GuestRequiresMediaConfirmation  bool
-	RequireCreatorProgramToHost     bool
 	LiveAdTermsCurrentVersion       string
 	GiftPlatformBurstLimitPerSecond int
 	InternalApiToken                string
@@ -80,7 +79,6 @@ func ReadLiveSettingsFromEnvironment(reader *platformconfig.EnvironmentReader) L
 		GrpcRetryBackoff:                reader.ReadDurationOrDefault("LIVE_GRPC_RETRY_BACKOFF", 100*time.Millisecond),
 		TimerPollInterval:               reader.ReadDurationOrDefault("LIVE_TIMER_POLL_INTERVAL", time.Second),
 		GuestRequiresMediaConfirmation:  reader.ReadStringOrDefault("LIVE_GUEST_REQUIRES_MEDIA_CONFIRMATION", "false") == "true",
-		RequireCreatorProgramToHost:     reader.ReadStringOrDefault("LIVE_REQUIRE_CREATOR_PROGRAM_TO_HOST", "true") == "true",
 		LiveAdTermsCurrentVersion:       reader.ReadStringOrDefault("LIVE_AD_TERMS_VERSION", "2026-10"),
 		GiftPlatformBurstLimitPerSecond: reader.ReadIntegerOrDefault("LIVE_GIFT_BURST_LIMIT_PER_SECOND", 10),
 		InternalApiToken:                reader.ReadStringOrDefault("LIVE_INTERNAL_API_TOKEN", ""),

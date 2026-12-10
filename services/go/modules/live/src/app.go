@@ -21,9 +21,7 @@ import (
 	"nantty/modules/live/src/interfaces"
 	"nantty/modules/live/src/jobs"
 	"nantty/modules/live/src/migrations"
-	"nantty/modules/live/src/modules/battles"
 	"nantty/modules/live/src/modules/comments"
-	"nantty/modules/live/src/modules/gifts"
 	internalapi "nantty/modules/live/src/modules/internalApi"
 	"nantty/modules/live/src/modules/overlays"
 	"nantty/modules/live/src/modules/points"
@@ -187,8 +185,6 @@ func (module *Module) Name() string { return "live" }
 func (module *Module) MountRoutes(mux *http.ServeMux) {
 	sessions.Mount(mux, module.Container)
 	stage.Mount(mux, module.Container)
-	battles.Mount(mux, module.Container)
-	gifts.Mount(mux, module.Container)
 	points.Mount(mux, module.Container)
 	comments.Mount(mux, module.Container)
 	studio.Mount(mux, module.Container)

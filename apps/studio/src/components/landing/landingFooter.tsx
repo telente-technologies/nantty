@@ -31,7 +31,7 @@ export function LandingFooter() {
       <div className={styles.topRow}>
         <div className={styles.brandColumn}>
           <NanttyWordmark productLabel="Studio" tone="onDark" withSymbol />
-          <p>The creator studio for going live on Nantty. Talk, music, gaming, education and IRL. Built in Nigeria.</p>
+          <p>The creator studio for going live on Nantty. Talk, music, education and IRL. Built in Nigeria.</p>
           <ul className={styles.emailList} aria-label="Contact email addresses">
             {contactEmailRecipients.map((email) => (
               <li key={email}>

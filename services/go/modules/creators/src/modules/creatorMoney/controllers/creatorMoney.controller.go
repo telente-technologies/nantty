@@ -70,6 +70,16 @@ func (controller CreatorMoneyController) Dashboard(writer http.ResponseWriter, r
 	controller.respond(writer, request, dashboard, err)
 }
 
+func (controller CreatorMoneyController) LiveCoinDonations(writer http.ResponseWriter, request *http.Request) {
+	principal, err := ledgerutils.RequirePrincipal(request)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	summary, err := controller.Money.LiveCoinDonationSummary(request.Context(), principal.UserId, request.PathValue("liveId"))
+	controller.respond(writer, request, summary, err)
+}
+
 func (controller CreatorMoneyController) SendTip(writer http.ResponseWriter, request *http.Request) {
 	principal, err := ledgerutils.RequirePrincipal(request)
 	if err != nil {

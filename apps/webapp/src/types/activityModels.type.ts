@@ -26,6 +26,7 @@ export interface LiveComment {
   readonly text: string;
   readonly kind: "comment" | "joined" | "reply" | "gift";
   readonly gift?: { readonly giftId: ID; readonly name: string; readonly emoji: string; readonly quantity: number };
+  readonly nextCommentAt?: ISODate;
 }
 
 export interface AppNotification {
