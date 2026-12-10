@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/google/uuid"
 	"time"
 
 	liveerrors "nantty/modules/live/src/errors"
@@ -13,12 +14,34 @@ import (
 )
 
 func (service *LiveService) EnsureHostCanGoLive(ctx context.Context, hostId string) error {
+	identifier, err := uuid.Parse(hostId)
+	if err != nil {
+		return liveerrors.CreatorEligibilityUnavailable
+	}
+	if err := service.EnsureCreatorProgramMember(ctx, identifier); err != nil {
+		return err
+	}
 	restricted, err := service.Client.LiveHostRestriction.Query().Where(livehostrestriction.ID(hostId), livehostrestriction.CanGoLive(false)).Exist(ctx)
 	if err != nil {
 		return err
 	}
 	if restricted {
 		return liveerrors.LiveRestricted
+	}
+	return nil
+}
+
+func (service *LiveService) EnsureCreatorProgramMember(ctx context.Context, userId uuid.UUID) error {
+	if service.Directory == nil {
+		return liveerrors.CreatorEligibilityUnavailable
+	}
+	participants, err := service.Directory.LookupParticipants(ctx, []uuid.UUID{userId})
+	if err != nil {
+		return liveerrors.CreatorEligibilityUnavailable
+	}
+	participant, found := participants[userId]
+	if !found || !participant.IsCreatorProgramMember {
+		return liveerrors.CreatorProgramNeeded
 	}
 	return nil
 }

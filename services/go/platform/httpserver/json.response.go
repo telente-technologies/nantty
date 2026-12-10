@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 )
 
 const DefaultMaximumJsonBodyBytes = 1 << 20
@@ -25,6 +26,9 @@ func WriteNoContentResponse(writer http.ResponseWriter) {
 
 func WriteErrorResponse(writer http.ResponseWriter, request *http.Request, logger *slog.Logger, err error) {
 	apiError := ConvertErrorToApiError(err)
+	if value, ok := apiError.Details["retryAfterSeconds"].(int); ok && value > 0 {
+		writer.Header().Set("Retry-After", strconv.Itoa(value))
+	}
 	if apiError.Status >= http.StatusInternalServerError {
 		logger.ErrorContext(request.Context(), "request failed", slog.String("path", request.URL.Path), slog.Any("error", err))
 	}

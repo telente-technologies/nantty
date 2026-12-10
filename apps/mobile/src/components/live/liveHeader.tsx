@@ -1,13 +1,13 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { ArrowLeft24Icon, DotsThreeVertical24Icon, Eye16Icon } from "@/components/icons";
+import { ArrowLeft24Icon, DotsThreeVertical24Icon, Eye16Icon, PhoneDisconnect24Icon } from "@/components/icons";
 import { FollowPill } from "@/components/clips/followPill";
 import { VerificationBadge } from "@/components/profile/verificationBadge";
 import { useOpenUserProfile } from "@/hooks/useOpenUserProfile.hook";
 import { Text } from "@/components/ui/text";
+import { Avatar } from "@/components/ui/avatar";
 import type { LiveCategory, LiveSessionDetails } from "@/types";
 
-import { LiveHostRankAvatar } from "./ranking/liveHostRankAvatar";
 import { liveAccent, useLiveForeground, type LiveForeground } from "./liveSurface.constant";
 
 export interface LiveHeaderProps {
@@ -50,7 +50,6 @@ function LiveViewerCountBadge({ viewers, foreground }: { viewers: number; foregr
 
 export const LIVE_CATEGORY_LABELS: Record<LiveCategory, string> = {
   justChatting: "Just chatting",
-  gaming: "Gaming",
   music: "Music",
   irl: "IRL",
   education: "Learning",
@@ -64,8 +63,8 @@ export function LiveHeader(props: LiveHeaderProps) {
   return (
     <View style={styles.bar}>
       <View style={styles.left}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Leave live" hitSlop={12} onPress={props.onBack} style={[styles.iconButton, { backgroundColor: foreground.chip }]}>
-          <ArrowLeft24Icon size={20} color={foreground.ink} />
+        <Pressable accessibilityRole="button" accessibilityLabel={props.isHost ? "End broadcast" : "Leave live"} hitSlop={12} onPress={props.onBack} style={[styles.iconButton, { backgroundColor: foreground.chip }]}>
+          {props.isHost ? <PhoneDisconnect24Icon size={20} color={liveAccent.red} /> : <ArrowLeft24Icon size={20} color={foreground.ink} />}
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -74,12 +73,7 @@ export function LiveHeader(props: LiveHeaderProps) {
           onLongPress={props.onHostLongPress}
           style={[styles.host, { backgroundColor: foreground.chip, borderColor: foreground.chipBorder }]}
         >
-          <LiveHostRankAvatar
-            avatarUrl={session.host.avatarUrl}
-            hostName={session.host.name}
-            ranking={session.hostRanking}
-            categoryLabel={session.hostRanking?.category ? (LIVE_CATEGORY_LABELS[session.hostRanking.category] ?? null) : null}
-          />
+          <Avatar uri={session.host.avatarUrl} size={32} />
           <View style={styles.hostText}>
             <View style={styles.hostNameRow}>
               <Text size={13} weight={600} lineHeight={17} numberOfLines={1} color={foreground.ink} style={[styles.shrink, foreground.textShadow]}>

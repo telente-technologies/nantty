@@ -12,6 +12,7 @@ import { TextField } from "@/components/ui/field";
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { ListPageSkeleton } from "@/components/ui/pageSkeletons";
 import { LIVE_CATEGORY_LABELS } from "@/constants/liveCategories.constant";
+import { creatorService } from "@/services/creator.service";
 import { livesService } from "@/services/lives.service";
 import { studioLiveService } from "@/services/studioLive.service";
 import type { LiveSession } from "@/types";
@@ -34,6 +35,8 @@ export default function ScheduledLivesPage() {
   const [scheduledMessage, setScheduledMessage] = useState<string | null>(null);
   const inFlight = useRef(false);
   const resolved = useLiveDetails(details);
+  const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus });
+  const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;
   const lives = useQuery({ queryKey: ["lives"], queryFn: () => livesService.listLives() });
   const scheduled = (lives.data ?? []).filter((live) => live.state === "idle" && live.scheduledAt).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!));
 
@@ -52,6 +55,10 @@ export default function ScheduledLivesPage() {
     event.preventDefault();
     setFormError(null);
     setScheduledMessage(null);
+    if (!canHost) {
+      setFormError("Only approved Creator Program members in good standing can schedule or host a live.");
+      return;
+    }
     const checked = validateScheduleTime(when);
     setTimeError(checked.error);
     if (!checked.date || inFlight.current) return;
@@ -59,17 +66,19 @@ export default function ScheduledLivesPage() {
     schedule.mutate(checked.date.toISOString(), { onSettled: () => { inFlight.current = false; } });
   }
 
-  if (lives.isLoading) return <ListPageSkeleton label="Loading scheduled lives" />;
+  if (lives.isLoading || creatorStatus.isLoading) return <ListPageSkeleton label="Checking creator access and loading scheduled lives" />;
   const bounds = inputBounds();
 
   return (
     <>
       <form className={styles.formCard} onSubmit={submit} aria-labelledby="schedule-heading" noValidate>
         <h2 className={styles.sectionTitle} id="schedule-heading">Schedule a live</h2>
+        {creatorStatus.isError ? <ErrorState title="Creator access couldn't be checked" error={creatorStatus.error} onRetry={() => void creatorStatus.refetch()} /> : null}
+        {creatorStatus.isSuccess && !canHost ? <p className={styles.formError} role="status">Only approved Creator Program members in good standing can schedule or host a live. Reaching a threshold or owning a store does not auto-approve Creator Program access.</p> : null}
         <LiveDetailsFields value={details} onChange={setDetails} />
         <TextField label="Date and time" type="datetime-local" required min={bounds.min} max={bounds.max} value={when} error={timeError} hint={`Your local time. At least ${MINIMUM_LEAD_MINUTES} minutes from now, up to ${MAXIMUM_SCHEDULE_DAYS} days ahead.`} onChange={(event) => setWhen(event.target.value)} />
         <div>
-          <Button type="submit" busy={schedule.isPending}>Schedule live</Button>
+          <Button type="submit" busy={schedule.isPending} disabled={!canHost}>Schedule live</Button>
         </div>
         {formError ? <p className={styles.formError} role="alert">{formError}</p> : null}
         {scheduledMessage ? <p className={styles.muted} role="status">{scheduledMessage}</p> : null}
@@ -83,7 +92,7 @@ export default function ScheduledLivesPage() {
           <EmptyState title="No lives scheduled" description="Scheduled lives appear on your profile so followers can plan to join, and they get a reminder before you start." />
         ) : (
           <ul className={styles.list}>
-            {scheduled.map((live) => <ScheduledRow key={live.id} live={live} />)}
+            {scheduled.map((live) => <ScheduledRow key={live.id} live={live} canHost={canHost} />)}
           </ul>
         )}
       </section>
@@ -91,7 +100,7 @@ export default function ScheduledLivesPage() {
   );
 }
 
-function ScheduledRow({ live }: { readonly live: LiveSession }) {
+function ScheduledRow({ live, canHost }: { readonly live: LiveSession; readonly canHost: boolean }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(live.title);
@@ -131,10 +140,10 @@ function ScheduledRow({ live }: { readonly live: LiveSession }) {
             <span className={`${styles.stateBadge} ${styles.state_idle}`}>{live.scheduledAt ? describeTimeUntil(live.scheduledAt) : "Scheduled"}</span>
             <span className={styles.rowTitle}>{live.title}</span>
           </div>
-          <p className={styles.rowMeta}>{live.scheduledAt ? formatScheduleTime(live.scheduledAt) : ""} · {LIVE_CATEGORY_LABELS[live.category]}</p>
+          <p className={styles.rowMeta}>{live.scheduledAt ? formatScheduleTime(live.scheduledAt) : ""} · {LIVE_CATEGORY_LABELS[live.category] ?? "Unavailable"}</p>
         </div>
         <div className={styles.rowActions}>
-          <Link href={`/lives/${live.id}`} className={styles.rowLink} aria-label={`Go live now with ${live.title}`}>Go live now</Link>
+          {canHost ? <Link href={`/lives/${live.id}`} className={styles.rowLink} aria-label={`Go live now with ${live.title}`}>Go live now</Link> : <span className={styles.muted}>Host access unavailable</span>}
           <Button variant="ghost" size="sm" aria-expanded={editing} onClick={() => setEditing((value) => !value)}>{editing ? "Close" : "Edit"}</Button>
           <Button variant="ghost" size="sm" busy={cancel.isPending} onClick={() => void confirmCancel()}>Cancel</Button>
         </div>

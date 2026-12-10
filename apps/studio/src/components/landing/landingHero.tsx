@@ -13,13 +13,13 @@ export function LandingHero() {
         <div className={styles.copy}>
           <p className={shared.eyebrow}>Nantty Studio · for Creator Program members</p>
           <h1 id="landing-hero-heading" className={styles.heading}>
-            <span className={styles.headingLine}>Go live.</span> <span className={styles.headingLine}>Get gifted.</span>{" "}
+            <span className={styles.headingLine}>Go live.</span> <span className={styles.headingLine}>Talk together.</span>{" "}
             <span className={styles.headingLine}>
               Get <span className={shared.highlight}>paid.</span>
             </span>
           </h1>
           <p className={styles.lede}>
-            Studio is your creator control room. Stream from your phone or OBS, bring up to 10 creators on stage, battle for gifts and withdraw to your bank. Talk, music, gaming, classes or IRL. Selling is optional.
+            Studio is your creator control room. Stream from your phone, this browser or OBS, bring guests on stage, and let viewers support you with amount-only coin donations. Talk, music, classes or IRL. Selling is optional.
           </p>
           <div className={styles.actions}>
             <PrelaunchLoginAction className={shared.primaryAction}>

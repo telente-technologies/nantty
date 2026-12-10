@@ -18,7 +18,7 @@ const gateCopy: Readonly<Record<RoleGateKind, { readonly title: string; readonly
   },
   creator: {
     title: "Join the Creator Program",
-    body: "Going live is for approved creators. Join the Creator Program to stream, earn from gifts and subscriptions, and host battles.",
+    body: "Going live is for approved creators. Join the Creator Program to host conversations and receive eligible coin donations.",
     action: "Join the Creator Program",
     route: "CreatorProgram",
   },

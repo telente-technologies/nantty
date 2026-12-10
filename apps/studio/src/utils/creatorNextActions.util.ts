@@ -52,14 +52,14 @@ function moneyActions(wallet: NanttyWalletSummary | undefined, payout: PayoutOnb
 export function buildCreatorNextActions(signals: CreatorSignals): NextAction[] {
   const actions: NextAction[] = [];
   const liveNow = signals.lives?.find((live) => live.state === "live" || live.state === "connecting");
-  if (liveNow) actions.push({ key: "live-now", tone: "urgent", href: `/lives/${liveNow.id}`, label: "Open control room", title: `You're live: ${liveNow.title}`, detail: "Watch chat, gifts and guests from the control room." });
+  if (liveNow) actions.push({ key: "live-now", tone: "urgent", href: `/lives/${liveNow.id}`, label: "Open control room", title: `You're live: ${liveNow.title}`, detail: "Watch the conversation, coin donations and guests from the control room." });
   if (signals.status?.suspensionReason) actions.push({ key: "suspended", tone: "urgent", href: "/settings/account", label: "See why", title: "Your Creator Program membership is suspended", detail: signals.status.suspensionReason });
   actions.push(...healthActions(signals.health), ...moneyActions(signals.wallet, signals.payout));
   if (signals.plans && !signals.plans.some((plan) => plan.active)) {
     actions.push({ key: "plan", href: "/subscribers", label: "Create a tier", title: "Offer a monthly subscription", detail: "Fans pay monthly for perks you choose. You set the price; app-store fees are shown before you publish." });
   }
   if (signals.lives && signals.lives.length === 0) {
-    actions.push({ key: "first-live", href: "/lives", label: "Create a live", title: "Go live for the first time", detail: "Gifts during lives are the fastest way to start earning." });
+    actions.push({ key: "first-live", href: "/lives", label: "Create a live", title: "Go live for the first time", detail: "Viewers can support an eligible live with an amount-only coin donation." });
   }
   return actions;
 }

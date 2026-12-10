@@ -18,6 +18,7 @@ describe("creator money routes", () => {
       ["GET", "/api/v1/creators/brand-deals"], ["POST", "/api/v1/creators/brand-deals"], ["DELETE", "/api/v1/creators/brand-deals/d1"],
       ["GET", "/api/v1/creators/me/affiliate-catalog"], ["GET", "/api/v1/creators/me/affiliate-promotions"], ["GET", "/api/v1/creators/me/affiliate-earnings"],
       ["POST", "/api/v1/creators/me/affiliate-links"],
+      ["GET", "/api/v1/creators/me/live-donations/live_1"],
     ];
     for (const [method, path] of signedIn) {
       expect(resolveUpstreamRouteForRequest(method, path), `${method} ${path}`).toMatchObject({ upstream: "money", authentication: "required" });
@@ -40,6 +41,6 @@ describe("creator money routes", () => {
     expect(resolveUpstreamRouteForRequest("GET", `/api/v1/creators/${creatorId}/subscription-plans`)).toMatchObject({ upstream: "money", authentication: "optional" });
     expect(resolveUpstreamRouteForRequest("GET", "/api/v1/creators/eligibility")).toMatchObject({ upstream: "identity" });
     expect(resolveUpstreamRouteForRequest("GET", "/api/v1/verification/me")).toMatchObject({ upstream: "identity" });
-    expect(resolveUpstreamRouteForRequest("GET", "/api/v1/creators/me/analytics/gifts/streams/l1")).toMatchObject({ upstream: "live" });
+    expect(resolveUpstreamRouteForRequest("GET", "/api/v1/creators/me/analytics/gifts/streams/l1")).toBeUndefined();
   });
 });

@@ -14,8 +14,8 @@ import (
 type Handler struct{ Container *container.Container }
 
 type Result struct {
-	LiveId       string `json:"liveId"`
-	GiftsEnabled bool   `json:"giftsEnabled"`
+	LiveId               string `json:"liveId"`
+	CoinDonationsEnabled bool   `json:"coinDonationsEnabled"`
 }
 
 func HostMayChangeCoinSupport(hostId string, actor uuid.UUID) bool {
@@ -63,7 +63,7 @@ func (handler Handler) Execute(ctx context.Context, actor uuid.UUID, liveId uuid
 		if err != nil {
 			return fmt.Errorf("update live coin support preference: %w", err)
 		}
-		result = Result{LiveId: updated.ID.String(), GiftsEnabled: updated.GiftsEnabled}
+		result = Result{LiveId: updated.ID.String(), CoinDonationsEnabled: updated.GiftsEnabled}
 		return nil
 	})
 	return result, err

@@ -17,6 +17,7 @@ import { LiveSafetyPanel } from "@/components/live/liveSafetyPanel";
 import { StageGuestsPanel } from "@/components/live/stageGuestsPanel";
 import { useSession } from "@/components/providers/sessionProvider";
 import { Button } from "@/components/ui/button";
+import { CloseIcon } from "@/components/ui/icons";
 import { RetryButton, SegmentedControl } from "@/components/ui/controls";
 import { ErrorState } from "@/components/ui/feedback";
 import { ControlRoomSkeleton } from "@/components/ui/pageSkeletons";
@@ -24,6 +25,7 @@ import { LIVE_CATEGORY_LABELS } from "@/constants/liveCategories.constant";
 import type { PublisherStats } from "@/live/whipPublisher";
 import { isNotFoundError, StudioRequestError } from "@/services/clientApi.service";
 import { livesService } from "@/services/lives.service";
+import { creatorService } from "@/services/creator.service";
 import { studioLiveService } from "@/services/studioLive.service";
 import type { LiveState } from "@/types";
 import { formatCountWithThousandsSuffix, formatTimeSincePosted } from "@/utils/formatDate.util";
@@ -55,6 +57,8 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const live = useQuery({ queryKey: ["live", liveId], queryFn: () => livesService.fetchLiveById(liveId), refetchInterval: () => (isRealtimeRef.current ? 30_000 : 5000) });
   const isOwner = Boolean(live.data && viewer && (live.data.hostId === null || live.data.hostId === viewer.id));
   const ended = live.data?.state === "ended";
+  const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus, refetchInterval: 30_000 });
+  const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;
   const health = useQuery({
     queryKey: ["stream-health", liveId],
     queryFn: () => studioLiveService.fetchStreamHealth(liveId),
@@ -62,6 +66,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
     refetchInterval: 4000,
     retry: (count, error) => !isForbidden(error) && count < 2,
   });
+  const analytics = useQuery({ queryKey: ["live-analytics", liveId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
 
   const isRealtime = useControlRoomRealtime(liveId, isOwner && !ended);
   useEffect(() => {
@@ -76,7 +81,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const endLive = useMutation({ mutationFn: () => livesService.endLive(liveId), onSuccess: invalidate });
 
   async function confirmEndLive() {
-    const confirmed = await requestConfirmation({ title: "End this live?", description: "Viewers are disconnected and the live can't be restarted. If OBS is still streaming, it's cut off too. Gifts already received stay in your earnings.", confirmLabel: "End live", intent: "stop", tone: "danger" });
+    const confirmed = await requestConfirmation({ title: "End this live?", description: "Viewers are disconnected and the live can't be restarted. If OBS is still streaming, it's cut off too. Processed coin donations remain in the earnings ledger.", confirmLabel: "End live", intent: "stop", tone: "danger" });
     if (confirmed && !endLive.isPending) endLive.mutate();
   }
 
@@ -112,17 +117,19 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
           </p>
         </div>
         <div className={styles.headerActions}>
-          {mode === "encoder" && (isLive || session.state === "connecting") ? (
-            <Button variant="danger" busy={endLive.isPending} onClick={() => void confirmEndLive()}>End live</Button>
+          {(isLive || session.state === "connecting") ? (
+            <Button variant="danger" leadingIcon={<CloseIcon size={18} />} busy={endLive.isPending} onClick={() => void confirmEndLive()}>End broadcast</Button>
           ) : null}
           {mode === "encoder" && session.state === "idle" ? (
-            <Button busy={startLive.isPending} onClick={() => !startLive.isPending && startLive.mutate()}>Start live</Button>
+            <Button busy={startLive.isPending} disabled={!canHost} onClick={() => canHost && !startLive.isPending && startLive.mutate()}>Start live</Button>
           ) : null}
-          {!ended ? <Link href={`/lives/${session.id}/overlay`} className={styles.secondaryButton}>Overlay editor</Link> : null}
+          {!ended ? <Link href={`/lives/${session.id}/overlay`} className={styles.secondaryButton}>Edit stream graphics</Link> : null}
         </div>
       </header>
 
       {actionError ? <p className={styles.actionError} role="alert">{readLiveErrorMessage(actionError)}</p> : null}
+      {creatorStatus.isError ? <p className={styles.actionError} role="alert">Creator Program access could not be verified. Starting or reconnecting a stream is disabled until status is available.</p> : null}
+      {creatorStatus.isSuccess && !canHost && !ended ? <p className={styles.actionError} role="status">Only approved Creator Program members in good standing can start or reconnect a stream. You can still end an active stream.</p> : null}
 
       <LiveSafetyPanel liveId={session.id} isActive={isLive || session.state === "connecting"} isRealtime={isRealtime} />
 
@@ -131,13 +138,13 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
       {!ended ? (
         <section className={styles.card} aria-labelledby="broadcast-heading">
           <div className={styles.cardHead}>
-            <h2 className={styles.cardTitle} id="broadcast-heading">How you're streaming</h2>
+            <h2 className={styles.cardTitle} id="broadcast-heading">How you&apos;re streaming</h2>
             <SegmentedControl label="Streaming method" options={MODE_OPTIONS} value={mode} onChange={setMode} />
           </div>
           {mode === "browser" ? (
-            <BrowserBroadcaster liveId={session.id} liveState={session.state} onStats={setLocalStats} onLiveChanged={invalidate} onUseEncoder={() => setMode("encoder")} encoderActive={encoderActive} />
+            <BrowserBroadcaster liveId={session.id} liveState={session.state} canHost={canHost} onStats={setLocalStats} onLiveChanged={invalidate} onUseEncoder={() => setMode("encoder")} encoderActive={encoderActive} />
           ) : (
-            <EncoderSetupCard liveId={session.id} hlsUrl={session.hlsUrl} ended={ended} />
+            <EncoderSetupCard liveId={session.id} hlsUrl={session.hlsUrl} ended={ended} canHost={canHost} />
           )}
         </section>
       ) : (
@@ -147,7 +154,8 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </section>
       )}
 
-      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} ranking={session.hostRanking} />
+      {ended && analytics.isError ? <p className={styles.actionError} role="alert">This live ended, but its analytics could not be loaded. <button type="button" className={styles.secondaryButton} onClick={() => void analytics.refetch()}>Retry</button></p> : null}
+      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} analytics={analytics.data} ended={ended} loading={ended && analytics.isPending} />
 
       <StageGuestsPanel liveId={session.id} isActive={isLive} isRealtime={isRealtime} />
 
