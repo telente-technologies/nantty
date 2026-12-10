@@ -22,7 +22,7 @@ export default function LivePage() {
       <header className={styles.header}>
         <div>
           <h1 className={styles.title}>Live now</h1>
-          <p className={styles.subtitle}>Creators and sellers streaming right now. Watch, chat and send gifts.</p>
+          <p className={styles.subtitle}>Creators and sellers streaming right now. Watch, chat and donate coins.</p>
         </div>
         {viewer?.isCreator ? (
           <span className={styles.goLiveHint}>

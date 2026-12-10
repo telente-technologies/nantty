@@ -6,12 +6,12 @@ import type {
   CoinPackage,
   ID,
   LiveComment,
-  LiveGift,
   LiveSessionDetails,
   MentionEntity,
   MyPostComment,
   Page,
-  SentLiveGiftReceipt,
+  SendTipInput,
+  TipReceipt,
 } from "@/types";
 import type { CreatorSubscriptionCheckout, CreatorSubscriptionPlan, CreatorSubscriptionState } from "@/types/creator.type";
 
@@ -83,9 +83,6 @@ export const liveService = {
   fetchLiveComments: (liveId: ID) => sendRequestToWebappServer<Page<LiveComment>>(`/api/v1/lives/${liveId}/comments`),
   issueMediaToken: (liveId: ID) => sendRequestToWebappServer<{ url: string; token: string; canPublish: boolean; role: string }>(`/api/v1/lives/${liveId}/media-token`, { method: "POST" }),
   postLiveComment: (liveId: ID, text: string) => sendRequestToWebappServer<LiveComment>(`/api/v1/lives/${liveId}/comments`, { method: "POST", body: { text } }),
-  fetchGiftCatalog: () => sendListRequestToWebappServer<LiveGift>("/api/v1/gifts"),
-  sendGift: (liveId: ID, giftId: ID, quantity: number) =>
-    sendRequestToWebappServer<SentLiveGiftReceipt>(`/api/v1/lives/${liveId}/gifts`, { method: "POST", body: { giftId, quantity }, idempotencyKey: createIdempotencyKey("gift") }),
 };
 
 export const coinsService = {
@@ -96,6 +93,7 @@ export const coinsService = {
     sendRequestToWebappServer<CoinPurchaseCheckout>("/api/v1/coins/purchases", { method: "POST", body: { packageId }, idempotencyKey: createIdempotencyKey("coins") }),
   confirmCoinPurchase: (reference: string) =>
     sendRequestToWebappServer<{ status: "pending" | "succeeded" | "failed"; coins: number }>(`/api/v1/coins/purchases/${encodeURIComponent(reference)}/verify`, { method: "POST" }),
+  sendTip: (input: SendTipInput) => sendRequestToWebappServer<TipReceipt>("/api/v1/tips", { method: "POST", body: input, idempotencyKey: createIdempotencyKey("coin-donation") }),
 };
 
 export const creatorSubscriptionsService = {

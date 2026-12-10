@@ -7,7 +7,7 @@ import { isPublicApiRequest } from "@/server/gateway.service";
 
 describe("guest reads that need an account", () => {
   it("are not forwarded as anonymous reads, so the BFF answers with a sign-in error", () => {
-    for (const path of ["/api/v1/lives/suggested", "/api/v1/users/suggested", "/api/v1/gifts", "/api/v1/lives/live_1/comments", "/api/v1/users/0f8a1c2e", "/api/v1/users/me/live", "/api/v1/users/me/stories", "/api/v1/users/0f8a1c2e/story-status/extra"]) {
+    for (const path of ["/api/v1/lives/suggested", "/api/v1/users/suggested", "/api/v1/lives/live_1/comments", "/api/v1/users/0f8a1c2e", "/api/v1/users/me/live", "/api/v1/users/me/stories", "/api/v1/users/0f8a1c2e/story-status/extra"]) {
       assert.equal(isPublicApiRead("GET", path), false, path);
     }
   });

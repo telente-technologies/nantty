@@ -3,6 +3,8 @@ import type {
   LiveCategory,
   LiveComment,
   LiveCommentWire,
+  LiveCoinDonationSummaryWire,
+  LiveAnalyticsSummaryWire,
   LiveDetail,
   LiveEarnings,
   LiveProduct,
@@ -18,7 +20,6 @@ import type {
   StoreOption,
   StreamKey,
   StreamKeyWire,
-  StreamStatsWire,
   StudioLiveWire,
 } from "@/types";
 import type { IngestProtocol } from "@/types/studioLive.type";
@@ -36,9 +37,9 @@ export interface OverlayScenePayload {
   readonly live: { readonly id: ID; readonly title: string; readonly state: LiveState };
 }
 
-const toLiveComment = (wire: LiveCommentWire): LiveComment => ({ id: wire.id, authorName: wire.author.name || wire.author.username, text: wire.text, createdAt: wire.createdAt });
+const toLiveComment = (wire: LiveCommentWire): LiveComment => ({ id: wire.id, authorName: wire.author.name || wire.author.username, text: wire.text, createdAt: wire.createdAt, nextCommentAt: wire.nextCommentAt });
 
-const buildEarnings = (coins = 0, giftCount = 0): LiveEarnings => ({ coins, giftCount, topGifters: [] });
+const buildEarnings = (coins = 0, creatorCoins = 0, donationCount = 0, donorCount = 0): LiveEarnings => ({ coins, creatorCoins, donationCount, donorCount });
 
 const toLiveSession = (wire: StudioLiveWire): LiveSession => ({
   id: wire.id,
@@ -52,13 +53,10 @@ const toLiveSession = (wire: StudioLiveWire): LiveSession => ({
   peakViewers: wire.peakViewers,
   hlsUrl: wire.hlsUrl,
   scheduledAt: wire.scheduledAt ?? null,
-  earnings: buildEarnings(wire.earnings.coins, wire.earnings.giftCount),
+  earnings: buildEarnings(),
 });
 
-const toEarnings = (stats: StreamStatsWire | null): LiveEarnings =>
-  stats
-    ? { ...buildEarnings(stats.creatorCoins, stats.giftCount), topGifters: stats.topSupporters.map((entry) => ({ id: entry.user.id, name: entry.user.name || entry.user.username, coins: entry.coins })) }
-    : buildEarnings();
+const toEarnings = (summary: LiveCoinDonationSummaryWire): LiveEarnings => buildEarnings(summary.coins, summary.creatorCoins, summary.donationCount, summary.donorCount);
 
 const toStreamKey = (wire: StreamKeyWire): StreamKey => ({ ingestUrl: wire.ingestUrl, streamKey: wire.streamKey });
 
@@ -82,11 +80,12 @@ const fetchSellerProduct = async (productId: ID): Promise<LiveProduct | null> =>
   toLiveProduct(await sendRequestToStudioServer<SellerProductWire>(`/api/v1/seller/products/${productId}`));
 
 export const livesService = {
+  fetchAnalytics: (liveId: ID) => sendRequestToStudioServer<LiveAnalyticsSummaryWire>(`/api/v1/lives/${liveId}/analytics`),
   listLives: async () => (await sendRequestToStudioServer<Page<StudioLiveWire>>("/api/v1/lives")).data.map(toLiveSession),
   fetchLiveById: async (liveId: ID): Promise<LiveDetail> => {
-    const [live, stats] = await Promise.all([
+    const [live, donations] = await Promise.all([
       sendRequestToStudioServer<LiveSessionWire>(`/api/v1/lives/${liveId}`),
-      sendRequestToStudioServer<StreamStatsWire>(`/api/v1/creators/me/analytics/gifts/streams/${liveId}`).catch(() => null),
+      sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`),
     ]);
     return {
       id: live.id,
@@ -102,7 +101,7 @@ export const livesService = {
       hostRanking: live.hostRanking ?? null,
       scheduledAt: live.scheduledAt ?? null,
       hostId: live.host?.id ?? null,
-      earnings: toEarnings(stats),
+      earnings: toEarnings(donations),
     };
   },
   startLive: async (liveId: ID) => {

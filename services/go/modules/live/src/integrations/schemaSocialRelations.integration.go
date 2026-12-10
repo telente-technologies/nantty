@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -84,6 +85,17 @@ func (relations SchemaSocialRelations) FollowCounts(ctx context.Context, userId 
 		return 0, 0, nil
 	}
 	return followers, following, err
+}
+
+func (relations SchemaSocialRelations) CountNewFollowersBetween(ctx context.Context, hostId uuid.UUID, from, to time.Time) (int64, error) {
+	var count int64
+	err := relations.Database.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM "`+relations.SocialSchema+`"."follows" WHERE "followeeId" = $1 AND "state" = 'accepted' AND GREATEST("createdAt", COALESCE("respondedAt", "createdAt")) >= $2 AND GREATEST("createdAt", COALESCE("respondedAt", "createdAt")) <= $3`,
+		hostId.String(), from.UTC(), to.UTC()).Scan(&count)
+	if relations.tolerate(err) {
+		return 0, err
+	}
+	return count, err
 }
 
 func (relations SchemaSocialRelations) IsActiveSubscriber(ctx context.Context, subscriberId, creatorId uuid.UUID) (bool, error) {

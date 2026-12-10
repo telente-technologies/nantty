@@ -135,10 +135,10 @@ describe("guest browsing", () => {
   it("answers 401 UNAUTHENTICATED on private routes and for guest writes to live rooms", async () => {
     const before = recorded.length;
     const wallet = await fetch(`${gatewayUrl}/api/v1/wallets/me`);
-    const gift = await fetch(`${gatewayUrl}/api/v1/lives/l1/gifts`, { method: "POST", body: "{}" });
+    const donation = await fetch(`${gatewayUrl}/api/v1/lives/l1/donations`, { method: "POST", body: "{}" });
     expect(wallet.status).toBe(401);
     expect(await wallet.json()).toMatchObject({ code: "UNAUTHENTICATED" });
-    expect(gift.status).toBe(401);
+    expect(donation.status).toBe(401);
     expect(recorded.length).toBe(before);
   });
 

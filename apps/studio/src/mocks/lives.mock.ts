@@ -1,5 +1,5 @@
 import { ApiError } from "@/errors/api.error";
-import type { ID, ISODate, LiveCategory, LiveComment, LiveCommentWire, LiveProductPinWire, LiveSessionWire, LiveState, OverlayLayer, OverlayScene, SellerProductWire, StreamKeyWire, StreamStatsWire, StudioLiveWire } from "@/types";
+import type { ID, ISODate, LiveAnalyticsSummaryWire, LiveCategory, LiveCoinDonationSummaryWire, LiveComment, LiveCommentWire, LiveProductPinWire, LiveSessionWire, LiveState, OverlayLayer, OverlayScene, SellerProductWire, StreamKeyWire, StudioLiveWire } from "@/types";
 
 import { createMockRoute, type MockRoute } from "./registry.mock";
 
@@ -25,7 +25,7 @@ const SELLER_PRODUCTS: readonly SellerProductWire[] = [
 
 const MY_STORES = [{ storeId: "store_1", storeName: "Temi's Pottery", role: "owner", isCurrent: true }] as const;
 
-const LIVE_CATEGORY_VALUES: readonly LiveCategory[] = ["justChatting", "gaming", "music", "irl", "education", "shopping"];
+const LIVE_CATEGORY_VALUES: readonly LiveCategory[] = ["justChatting", "music", "irl", "education", "shopping"];
 
 const DEFAULT_LAYERS: readonly OverlayLayer[] = [
   { id: "layer_lower_third", type: "text", name: "Lower third", x: 64, y: 900, width: 720, height: 96, zIndex: 10, opacity: 0.95, text: "Temitope Adeyemi", fontSize: 44, color: "#ffffff", background: "#181263", radius: 8 },
@@ -132,7 +132,7 @@ seedLive(
 );
 
 seedLive({
-  id: "live_3", title: "Ranked grind: Rocket League with chat", category: "gaming", state: "idle", createdAt: minutesAgo(4), startedAt: null, endedAt: null,
+  id: "live_3", title: "A conversation with the audience", category: "justChatting", state: "idle", createdAt: minutesAgo(4), startedAt: null, endedAt: null,
   viewers: 0, peakViewers: 0, coins: 0, giftCount: 0, topSupporters: [], streamKey: buildStreamKey("live_3"), pins: [], storeId: null,
 });
 
@@ -164,9 +164,19 @@ export const requireMockHost = (liveId: string): MockLive => {
   return live;
 };
 
-const toStreamStatsWire = (live: MockLive): StreamStatsWire => ({
-  liveId: live.id, giftCount: live.giftCount, totalCoins: live.coins * 2, creatorCoins: live.coins,
-  topSupporters: live.topSupporters.map((supporter, index) => ({ rank: index + 1, user: { id: supporter.id, name: supporter.name, username: supporter.name.toLowerCase() }, coins: supporter.coins })),
+const toLiveCoinDonationSummary = (liveId: ID): LiveCoinDonationSummaryWire => ({ liveId, donorCount: 0, donationCount: 0, coins: 0, creatorCoins: 0 });
+const toLiveAnalyticsSummary = (live: MockLive): LiveAnalyticsSummaryWire => ({
+  liveId: live.id,
+  uniqueViewers: Math.max(live.viewers, live.peakViewers),
+  peakViewers: live.peakViewers,
+  comments: commentState.get(live.id)?.length ?? 0,
+  uniqueCommenters: new Set((commentState.get(live.id) ?? []).map((comment) => comment.authorName.toLowerCase())).size,
+  stageGuests: 0,
+  productsAdded: live.pins.length,
+  newFollowers: null,
+  startedAt: live.startedAt,
+  endedAt: live.endedAt,
+  durationSeconds: live.startedAt ? Math.max(0, Math.floor(((live.endedAt ? Date.parse(live.endedAt) : Date.now()) - Date.parse(live.startedAt)) / 1000)) : 0,
 });
 
 export const liveMocks: MockRoute[] = [
@@ -219,7 +229,12 @@ export const liveMocks: MockRoute[] = [
     const live = patchLive(liveId, (current) => (protocol === "whip" ? { ...current, whipKey: key } : { ...current, streamKey: key }));
     return toStreamKeyWire(live, key, protocol);
   }),
-  createMockRoute("GET", "/api/v1/creators/me/analytics/gifts/streams/:liveId", ({ params }) => toStreamStatsWire(findLiveOrThrow(params.liveId!))),
+  createMockRoute("GET", "/api/v1/creators/me/live-donations/:liveId", ({ params }) => toLiveCoinDonationSummary(requireMockHost(params.liveId!).id)),
+  createMockRoute("GET", "/api/v1/lives/:liveId/analytics", ({ params }) => {
+    const live = requireMockHost(params.liveId!);
+    if (live.state !== "ended" || !live.startedAt || !live.endedAt) throw new ApiError(409, "Analytics are available after the live ends.", "LIVE_ANALYTICS_NOT_AVAILABLE");
+    return toLiveAnalyticsSummary(live);
+  }),
   createMockRoute("GET", "/api/v1/lives/:liveId/overlays", ({ params }) => {
     const liveId = params.liveId!;
     const scene = overlayState.get(liveId) ?? buildScene(liveId);

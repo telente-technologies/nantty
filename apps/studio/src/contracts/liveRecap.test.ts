@@ -1,0 +1,20 @@
+import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, it } from "node:test";
+
+import { LiveEarningsPanel } from "@/components/live/liveEarningsPanel";
+
+describe("live recap", () => {
+  const earnings = { coins: 25, creatorCoins: 20, donationCount: 2, donorCount: 1 };
+  it("shows loading rather than live metrics while the ended recap loads", () => {
+    const html = renderToStaticMarkup(createElement(LiveEarningsPanel, { earnings, viewers: 0, peakViewers: 7, ended: true, loading: true }));
+    assert.match(html, /Loading analytics/);
+    assert.doesNotMatch(html, /Watching now/);
+  });
+  it("groups recorded metrics and makes unavailable growth explicit", () => {
+    const analytics = { liveId: "live", uniqueViewers: 8, peakViewers: 7, comments: 4, uniqueCommenters: 2, stageGuests: 1, productsAdded: 3, newFollowers: null, startedAt: null, endedAt: null, durationSeconds: 60 };
+    const html = renderToStaticMarkup(createElement(LiveEarningsPanel, { earnings, viewers: 0, peakViewers: 7, ended: true, analytics }));
+    for (const label of ["Audience", "Engagement", "Revenue", "Growth", "People who commented", "Stage guests", "Donors", "Unavailable"]) assert.match(html, new RegExp(label));
+  });
+});

@@ -78,6 +78,7 @@ export const buildLiveSession = (liveId: string, host = userSummaryById(findKnow
 });
 
 const hostedLives = new Map<string, LiveSessionDetails>();
+const liveEndedAt = new Map<string, string>();
 const findRunningHostedLive = (hostId: string) => [...hostedLives.values()].find((session) => session.host.id === hostId && session.status === "live") ?? null;
 const issuedStreamKeys = new Map<string, { readonly ingestUrl: string; readonly streamKey: string }>();
 
@@ -142,7 +143,10 @@ export const liveMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/lives/:liveId/leave", () => undefined),
   createMockRoute("POST", "/api/v1/lives/:liveId/end", ({ params }) => {
     const session = hostedLives.get(params.liveId!);
-    if (session) hostedLives.set(session.id, { ...session, status: "ended", viewers: 0 });
+    if (session) {
+      hostedLives.set(session.id, { ...session, status: "ended", viewers: 0 });
+      if (!liveEndedAt.has(session.id)) liveEndedAt.set(session.id, new Date().toISOString());
+    }
   }),
   createMockRoute("POST", "/api/v1/lives/:liveId/heartbeat", ({ params }) => {
     const session = hostedLives.get(params.liveId!);
@@ -151,6 +155,19 @@ export const liveMocks: MockRoute[] = [
   }),
   createMockRoute("POST", "/api/v1/lives/:liveId/reactions", () => undefined),
   createMockRoute("POST", "/api/v1/lives/:liveId/share", () => undefined),
+  createMockRoute("GET", "/api/v1/lives/:liveId/analytics", ({ params }) => {
+    const session = hostedLives.get(params.liveId!) ?? buildLiveSession(params.liveId!);
+    if (session.host.id !== getSignedInMockUser().id) throw new ApiError(403, "Only the host can view analytics.", "NOT_LIVE_HOST");
+    if (session.status !== "ended") throw new ApiError(409, "Analytics are available after the live ends.", "LIVE_ANALYTICS_NOT_AVAILABLE");
+    const comments = commentsFor(params.liveId!).filter((comment) => comment.kind === "comment" || comment.kind === "reply");
+    const endedAt = liveEndedAt.get(session.id) ?? new Date().toISOString();
+    return { liveId: session.id, uniqueViewers: 0, peakViewers: 0, comments: comments.length, uniqueCommenters: new Set(comments.map((comment) => comment.author.id)).size, stageGuests: 0, productsAdded: session.products.length, newFollowers: null, startedAt: session.startedAt, endedAt, durationSeconds: Math.max(0, Math.floor((Date.parse(endedAt) - Date.parse(session.startedAt)) / 1000)) };
+  }),
+  createMockRoute("GET", "/api/v1/creators/me/live-donations/:liveId", ({ params }) => {
+    const session = hostedLives.get(params.liveId!) ?? buildLiveSession(params.liveId!);
+    if (session.host.id !== getSignedInMockUser().id) throw new ApiError(403, "Only the host can view donations.", "NOT_LIVE_HOST");
+    return { liveId: session.id, donorCount: 0, donationCount: 0, coins: 0, creatorCoins: 0 };
+  }),
   createMockRoute("GET", "/api/v1/lives/:liveId/comments", ({ params }) => ({ data: commentsFor(params.liveId!), nextCursor: null })),
   createMockRoute("POST", "/api/v1/lives/:liveId/comments", ({ params, body }) => {
     const comment: LiveComment = { id: `lc_${Date.now()}`, author: summariseUser(getSignedInMockUser()), text: (body as { text: string }).text, kind: "comment" };

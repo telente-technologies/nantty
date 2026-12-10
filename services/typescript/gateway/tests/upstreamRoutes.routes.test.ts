@@ -45,11 +45,9 @@ describe("live routes", () => {
     ["POST", "/api/v1/lives"],
     ["GET", "/api/v1/lives/suggested"],
     ["POST", "/api/v1/lives/abc/guests/invitations"],
-    ["POST", "/api/v1/battles/abc/accept"],
-    ["POST", "/api/v1/live/gifts"],
-    ["GET", "/api/v1/gifts"],
+    ["POST", "/api/v1/lives/abc/coin-donations"],
+    ["GET", "/api/v1/lives/abc/analytics"],
     ["GET", "/api/v1/rankings"],
-    ["GET", "/api/v1/creators/me/analytics/gifts/streams/abc"],
   ];
 
   it.each(liveCases)("%s %s goes to go-live and requires a token", (method, path) => {
@@ -66,7 +64,7 @@ describe("live routes", () => {
       ["POST", "/api/v1/spaces"],
       ["POST", "/api/v1/spaces/space-123/start"],
       ["POST", "/api/v1/spaces/space-123/join"],
-      ["POST", "/api/v1/spaces/space-123/gifts"],
+      ["POST", "/api/v1/spaces/space-123/coin-donations"],
       ["POST", "/api/v1/spaces/space-123/speaker-requests"],
     ];
     for (const [method, path] of mutationCases) {
@@ -267,7 +265,6 @@ describe("routes added after the full API sweep", () => {
     ["GET", "/api/v1/lives/live_1/safety", "live", "required"],
     ["GET", "/api/v1/lives/live_1", "live", "optional"],
     ["DELETE", "/api/v1/lives/live_1/pins", "live", "required"],
-    ["GET", "/api/v1/battles/battle_1", "live", "required"],
   ])("%s %s goes to %s (%s)", (method, path, upstream, authentication) => {
     const route = resolveUpstreamRouteForRequest(method, path);
     expect(route?.upstream).toBe(upstream);

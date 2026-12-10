@@ -91,7 +91,7 @@ export const liveGuestsMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/lives/:liveId/guests/:userId/remove", ({ params }) => {
     const stage = requireHostedStage(params.liveId!);
     findStreamerOrThrow(stage, params.userId!);
-    removeStreamerFromMockStage(stage, params.userId!, Date.now(), true);
+    removeStreamerFromMockStage(stage, params.userId!);
     return serializeMockStage(stage);
   }),
   createMockRoute("POST", "/api/v1/lives/:liveId/guests/:userId/mute", ({ params, body }) => {
@@ -107,7 +107,7 @@ export const liveGuestsMocks: MockRoute[] = [
   }),
   createMockRoute("POST", "/api/v1/lives/:liveId/guests/me/leave", ({ params }) => {
     const stage = findOrCreateMockStageAdvancedToNow(params.liveId!);
-    removeStreamerFromMockStage(stage, signedInMockUserSummary().id, Date.now(), false);
+    removeStreamerFromMockStage(stage, signedInMockUserSummary().id);
     return serializeMockStage(stage);
   }),
 ];

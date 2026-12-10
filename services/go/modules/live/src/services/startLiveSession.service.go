@@ -29,7 +29,13 @@ func (service *LiveService) StartLiveSession(ctx context.Context, actor types.Ac
 	if err != nil {
 		return types.LiveSessionView{}, err
 	}
+	if preview.Category == livesession.CategoryGaming {
+		return types.LiveSessionView{}, liveerrors.LiveCategoryUnavailable
+	}
 	if preview.State != livesession.StateLive {
+		if preview.HostID != actor.UserId {
+			return types.LiveSessionView{}, liveerrors.NotLiveHost
+		}
 		if err := service.EnsureHostCanGoLive(ctx, preview.HostID.String()); err != nil {
 			return types.LiveSessionView{}, err
 		}

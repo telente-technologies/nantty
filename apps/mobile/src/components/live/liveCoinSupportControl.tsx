@@ -27,11 +27,11 @@ export function LiveCoinSupportControl({ liveId, enabled, onUpdated }: LiveCoinS
     setPending(true);
     setError(null);
     try {
-      await liveService.setCoinSupport(liveId, nextEnabled, key);
+      await liveService.setCoinDonations(liveId, nextEnabled, key);
       requestKey.current = null;
       onUpdated();
     } catch {
-      setError("Couldn't update Coin Support. Try again.");
+      setError("Couldn't update coin donations. Try again.");
     } finally {
       setPending(false);
     }
@@ -40,13 +40,13 @@ export function LiveCoinSupportControl({ liveId, enabled, onUpdated }: LiveCoinS
   return (
     <View style={styles.container} testID="live-coin-support-control">
       <View style={styles.copy}>
-        <Text size={12} weight={700} lineHeight={16} color={colors.white}>Coin Support</Text>
+        <Text size={12} weight={700} lineHeight={16} color={colors.white}>Coin donations</Text>
         <Text size={10} lineHeight={13} color={colors.white}>{enabled ? "Viewers can donate coins" : "Donations are off"}</Text>
       </View>
-      {pending ? <ActivityIndicator accessibilityLabel="Updating Coin Support" size="small" color={colors.white} /> : null}
+      {pending ? <ActivityIndicator accessibilityLabel="Updating coin donations" size="small" color={colors.white} /> : null}
       <Switch
-        accessibilityLabel="Allow viewers to donate coins"
-        accessibilityHint="Controls whether viewers can donate coins during this live"
+        accessibilityLabel="Allow coin donations during this live"
+        accessibilityHint="Controls whether viewers can send an amount-only coin donation to you during this live"
         accessibilityState={{ checked: enabled, disabled: pending, busy: pending }}
         disabled={pending}
         value={enabled}
@@ -55,7 +55,7 @@ export function LiveCoinSupportControl({ liveId, enabled, onUpdated }: LiveCoinS
         thumbColor={colors.white}
       />
       {error ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Retry Coin Support update" onPress={() => void update(!enabled)} style={styles.error}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retry coin donations update" onPress={() => void update(!enabled)} style={styles.error}>
           <Text size={11} lineHeight={14} color={colors.white} accessibilityLiveRegion="polite">{error} Retry</Text>
         </Pressable>
       ) : null}
