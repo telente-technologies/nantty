@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 
-import { liveGiftLeaderboardQueryKey } from "@/components/live/gifts/liveGiftStats.hook";
 import { pointsService } from "@/services/social/points.service";
 import type { LivePointsAction, LiveViewerPoints } from "@/types/socialGraph.type";
 
@@ -18,8 +17,7 @@ export function useLiveEngagementPoints(liveId: string, isEarningEnabled: boolea
   const award = useMutation({
     mutationFn: (action: LivePointsAction) => pointsService.awardLiveEngagementPoints(liveId, action),
     onSuccess: ({ awarded, totalPoints, likePointsThisMinute }) => {
-      queryClient.setQueryData<LiveViewerPoints>(liveViewerPointsQueryKey(liveId), { totalPoints, likePointsThisMinute });
-      if (awarded > 0) void queryClient.invalidateQueries({ queryKey: liveGiftLeaderboardQueryKey(liveId) });
+      if (awarded > 0) queryClient.setQueryData<LiveViewerPoints>(liveViewerPointsQueryKey(liveId), { totalPoints, likePointsThisMinute });
     },
   });
   const awardPoints = award.mutate;

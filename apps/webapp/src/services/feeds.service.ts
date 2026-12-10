@@ -4,6 +4,8 @@ import type { SuggestedClip } from "@/types/commerce.type";
 import { sendRequestToWebappServer } from "./clientApi.service";
 
 export const feedsService = {
+  sendPostFeedback: (postId: string, kind: "notInterested" | "hide") =>
+    sendRequestToWebappServer<void>("/api/v1/feeds/feedback", { method: "POST", body: { postId, kind } }),
   fetchForYouFeedPage: (topicId: string | null, cursor: string | null) =>
     sendRequestToWebappServer<Page<Post>>("/api/v1/feeds/for-you", { query: { topicId: topicId ?? undefined, cursor: cursor ?? undefined } }),
   fetchPopularFeedPage: (cursor: string | null) => sendRequestToWebappServer<Page<Post>>("/api/v1/feeds/popular", { query: { cursor: cursor ?? undefined } }),

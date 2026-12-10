@@ -3,7 +3,9 @@ package services
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -127,10 +129,8 @@ func (service *LiveService) insertComment(ctx context.Context, actor types.Actor
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fmt.Sprintf("comment:%s:%s", gate.session.ID, actor.UserId)); err != nil {
 			return err
 		}
-		if gate.role == RoleViewer {
-			if err := service.enforceCommentGap(ctx, tx, gate.session.ID, actor.UserId, gate.settings.SlowModeSeconds); err != nil {
-				return err
-			}
+		if err := service.enforceCommentGap(ctx, tx, gate.session.ID, actor.UserId, gate.settings.SlowModeSeconds); err != nil {
+			return err
 		}
 		now := service.Now()
 		builder := tx.LiveComment.Create().SetCreatedAt(now).SetLiveID(gate.session.ID).SetAuthorID(actor.UserId).SetBody(text).SetMentions(mentions.Persisted).SetNillableReplyToID(replyTo)
@@ -149,21 +149,35 @@ func (service *LiveService) insertComment(ctx context.Context, actor types.Actor
 	if err != nil {
 		return types.LiveCommentView{}, err
 	}
-	return service.presentComment(ctx, created, gate.settings.PinnedCommentId)
+	view, err := service.presentComment(ctx, created, gate.settings.PinnedCommentId)
+	if err != nil {
+		return types.LiveCommentView{}, err
+	}
+	view.NextCommentAt = created.CreatedAt.Add(effectiveCommentGap(gate.settings.SlowModeSeconds)).UTC().Format(time.RFC3339Nano)
+	return view, nil
 }
 
 func (service *LiveService) enforceCommentGap(ctx context.Context, tx *ent.Tx, liveId, authorId uuid.UUID, slowModeSeconds int) error {
-	last, err := tx.LiveComment.Query().Where(livecomment.LiveID(liveId), livecomment.AuthorID(authorId)).Order(ent.Desc(livecomment.FieldID)).First(ctx)
+	last, err := tx.LiveComment.Query().Where(livecomment.LiveID(liveId), livecomment.AuthorID(authorId)).
+		Order(ent.Desc(livecomment.FieldCreatedAt), ent.Desc(livecomment.FieldID)).First(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if SlowModeWaitRemaining(last.CreatedAt, service.Now(), slowModeSeconds) > 0 {
-		return liveerrors.SlowMode()
+	if remaining := SlowModeWaitRemaining(last.CreatedAt, service.Now(), slowModeSeconds); remaining > 0 {
+		return liveerrors.SlowMode(int(math.Ceil(remaining.Seconds())))
 	}
 	return nil
+}
+
+func effectiveCommentGap(slowModeSeconds int) time.Duration {
+	gap := time.Duration(slowModeSeconds) * time.Second
+	if gap < minimumCommentGap {
+		return minimumCommentGap
+	}
+	return gap
 }
 
 func (service *LiveService) ListLiveComments(ctx context.Context, actor types.Actor, liveId uuid.UUID, cursor string, limit int, oldestFirst bool) ([]types.LiveCommentView, string, error) {

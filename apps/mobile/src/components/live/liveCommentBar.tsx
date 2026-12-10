@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { Coin24Icon, PaperPlaneTilt24Icon, Smiley24Icon, ViewProducts24Icon } from "@/components/icons";
 import { ComposerSlot } from "@/components/ui/composerSlot";
+import { Text } from "@/components/ui/text";
 import { calculateDefaultLetterSpacing, fontFamily } from "@/constants/typography.constant";
 import { useTheme } from "@/theme";
 import { hasSendableContent } from "@/utils/sendableContent.util";
@@ -19,6 +20,7 @@ export interface LiveCommentBarProps {
   readonly isShownOverVideo?: boolean;
   readonly isSending?: boolean;
   readonly hideComposer?: boolean;
+  readonly nextCommentAt?: string | null;
 }
 
 function RoundAction({ label, onPress, background, border, children }: { label: string; onPress: () => void; background: string; border?: string; children: ReactNode }) {
@@ -35,14 +37,27 @@ function RoundAction({ label, onPress, background, border, children }: { label: 
   );
 }
 
-export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onPressTip, isShownOverVideo = true, isSending = false, hideComposer = false }: LiveCommentBarProps) {
+export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onPressTip, isShownOverVideo = true, isSending = false, hideComposer = false, nextCommentAt = null }: LiveCommentBarProps) {
   const [text, setText] = useState("");
+  const [now, setNow] = useState(Date.now());
   const { colors, isDark } = useTheme();
   const foreground = useLiveForeground(isShownOverVideo);
   const hasText = hasSendableContent(text);
+  useEffect(() => {
+    if (!nextCommentAt) return;
+    const timer = setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (!Number.isFinite(Date.parse(nextCommentAt)) || Date.parse(nextCommentAt) <= current) {
+        clearInterval(timer);
+      }
+    }, 250);
+    return () => clearInterval(timer);
+  }, [nextCommentAt]);
+  const cooldownSeconds = nextCommentAt ? Math.max(0, Math.ceil((Date.parse(nextCommentAt) - now) / 1_000)) : 0;
   const placeholderInk = isShownOverVideo ? "rgba(255, 255, 255, 0.72)" : colors.inputPlaceholderText;
   const sendTypedLiveComment = () => {
-    if (!hasText || isSending) return;
+    if (!hasText || isSending || cooldownSeconds > 0) return;
     onSend(text.trim());
     setText("");
   };
@@ -69,8 +84,8 @@ export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onP
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Send comment"
-              accessibilityState={{ busy: isSending, disabled: isSending }}
-              disabled={isSending}
+              accessibilityState={{ busy: isSending, disabled: isSending || cooldownSeconds > 0 }}
+              disabled={isSending || cooldownSeconds > 0}
               hitSlop={6}
               onPress={sendTypedLiveComment}
               style={[styles.sendButton, { backgroundColor: colors.primarySolid }]}
@@ -87,6 +102,11 @@ export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onP
         )}
       </View>
       )}
+      {cooldownSeconds > 0 ? (
+        <Text size={11} color={foreground.inkMuted} accessibilityLiveRegion="polite">
+          {cooldownSeconds}s
+        </Text>
+      ) : null}
       {onPressTip ? (
         <RoundAction label="Donate coins to the host" onPress={onPressTip} background={foreground.chip} border={foreground.chipBorder}>
           <Coin24Icon size={20} />

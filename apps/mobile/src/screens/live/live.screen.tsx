@@ -1,6 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { useCameraPermissions } from "expo-camera";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { rememberSaleAttribution } from "@/store/saleAttribution.store";
 import { useShareToChat } from "@/components/chatSafety/shareToChat.hook";
@@ -47,6 +47,7 @@ import { openCreatorProgramOrSettings, useCreatorEntry, useCreatorStatus } from 
 import type { MainScreenProps } from "@/navigation/navigation.types";
 import { liveService } from "@/services/live/live.service";
 import { showAlertWithButtons } from "@/utils/crossPlatformAlert.util";
+import { shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
 import { requireAuthAfterClosingModal, requireAuthThen } from "@/utils/requireAuth.util";
 import { makeThemedStyles, useTheme } from "@/theme";
 import { webAppLinks } from "@/config/webAppLinks.config";
@@ -83,11 +84,14 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   refetchSessionRef.current = live.session.refetch;
   const hasLeftForSummary = useRef(false);
   const isEndingLive = useRef(false);
-  const openLiveSummary = () => {
+  const isEndConfirmationOpen = useRef(false);
+  const allowNavigationAfterEnd = useRef(false);
+  const openLiveSummary = useCallback(() => {
     if (hasLeftForSummary.current) return;
     hasLeftForSummary.current = true;
-    navigation.replace("LiveEnded", { liveId });
-  };
+    allowNavigationAfterEnd.current = true;
+    navigation.replace("LiveEnded", { liveId, isHost });
+  }, [isHost, liveId, navigation]);
   const hostConnection = useLiveHostConnection(liveId, isHost && session?.status === "live", openLiveSummary);
   const media = useLiveMedia({
     liveId,
@@ -109,7 +113,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const isHostBlockedFromGoingLive = isHost && !isCreatorStatusLoading && !canGoLive;
   // Coin contributions are a host-controlled opt-in. Do not infer permission
   // from creator status when reading a legacy session without this field.
-  const viewerCanDonateCoins = !isHost && session?.giftsEnabled === true;
+  const viewerCanDonateCoins = !isHost && session?.coinDonationsEnabled === true;
   const [likeBurstKey, setLikeBurstKey] = useState(0);
   const lastStageTapAt = useRef(0);
   const likeLiveByDoubleTap = () => {
@@ -148,26 +152,48 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
     };
   }, [hasJoined, isHost, liveId]);
 
-  const endLiveAsHost = () => {
+  const endLiveAsHost = useCallback(() => {
     if (isEndingLive.current) return;
     isEndingLive.current = true;
     liveService
       .endLiveSession(liveId)
-      .then(openLiveSummary, () => showToast("Couldn't end your live. Check your connection and try again."))
+      .then(() => {
+        openLiveSummary();
+      }, () => showToast("Couldn't end your live. Check your connection and try again."))
       .finally(() => {
         isEndingLive.current = false;
       });
-  };
+  }, [liveId, openLiveSummary]);
+
+  const confirmEndLive = useCallback(() => {
+    if (isEndConfirmationOpen.current || isEndingLive.current) return;
+    isEndConfirmationOpen.current = true;
+    showAlertWithButtons(
+      "End your broadcast?",
+      "Viewers will be disconnected. Your saved recap will appear when the live ends.",
+      [
+        { text: "Cancel", style: "cancel", onPress: () => { isEndConfirmationOpen.current = false; } },
+        { text: "End broadcast", style: "destructive", onPress: () => { isEndConfirmationOpen.current = false; endLiveAsHost(); } },
+      ],
+      { intent: "stop" },
+    );
+  }, [endLiveAsHost]);
+
+  useEffect(() => {
+    if (!shouldRequireLiveExitConfirmation(isHost, session?.status, false)) return;
+    return navigation.addListener("beforeRemove", (event) => {
+      if (allowNavigationAfterEnd.current) {
+        allowNavigationAfterEnd.current = false;
+        return;
+      }
+      event.preventDefault();
+      if (!isEndingLive.current) confirmEndLive();
+    });
+  }, [confirmEndLive, isHost, navigation, session?.status]);
 
   const openLiveOptions = () => {
-    if (isHost) {
-      showAlertWithButtons("End live?", "Viewers will be told the live has ended.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "End live", style: "destructive", onPress: endLiveAsHost },
-      ], { intent: "stop" });
-    } else {
-      setShowViewerLiveOptions(true);
-    }
+    if (isHost) confirmEndLive();
+    else setShowViewerLiveOptions(true);
   };
 
   const openLiveReport = () => setLiveReportTarget({ liveId, liveStartedAt: session?.startedAt ?? null });
@@ -284,7 +310,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         showTitle={showsTitle}
         isHost={isHost}
         isFollowingHost={live.isFollowingHost}
-        onBack={() => navigation.goBack()}
+        onBack={isHost ? openLiveOptions : () => navigation.goBack()}
         onToggleFollow={() => {
           if (!live.isFollowingHost) livePoints.awardFollowPoints();
           live.followHost();
@@ -292,7 +318,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         onMore={openLiveOptions}
       />
       {isHost && session.status === "live" ? (
-        <LiveCoinSupportControl liveId={liveId} enabled={session.giftsEnabled === true} onUpdated={() => void live.session.refetch()} />
+        <LiveCoinSupportControl liveId={liveId} enabled={session.coinDonationsEnabled === true} onUpdated={() => void live.session.refetch()} />
       ) : null}
       {isHost ? (
         <LiveHostStatusBanner notice={hostNotice} topOffset={insets.top + 56} />
@@ -320,6 +346,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         <LiveCommentBar
           isShownOverVideo={isShownOverVideo}
           isSending={live.sendComment.isPending}
+          nextCommentAt={live.nextCommentAt}
           hideComposer={isSponsoredLive}
           onSend={(text) => requireAuthThen(() => live.sendComment.mutate(text), undefined, "comment on lives")}
           onToggleReactions={() => setReactionsExpanded((e) => !e)}

@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { ApiError } from "@/errors/api.error";
 import { liveService } from "@/services/live/live.service";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 
@@ -9,6 +10,11 @@ import { mergeLiveCommentPages } from "./liveComments.util";
 export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
   const queryClient = useQueryClient();
   const [isFollowingHost, setIsFollowingHost] = useState<boolean | null>(null);
+  const [nextCommentAt, setNextCommentAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    setNextCommentAt(null);
+  }, [liveId]);
 
   const session = useQuery({ queryKey: ["live", liveId], queryFn: () => liveService.fetchLiveSessionById(liveId), refetchInterval: 10_000 });
   const latestComments = useQuery({
@@ -60,7 +66,16 @@ export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
 
   const sendComment = useMutation({
     mutationFn: (text: string) => liveService.sendCommentToLive(liveId, text),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["live-comments", liveId], exact: true }),
+    onSuccess: (comment) => {
+      setNextCommentAt(comment.nextCommentAt ?? new Date(Date.now() + 5_000).toISOString());
+      void queryClient.invalidateQueries({ queryKey: ["live-comments", liveId], exact: true });
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "SLOW_MODE") {
+        const seconds = error.retryAfterSeconds ?? (Number(error.details?.retryAfterSeconds) || 5);
+        setNextCommentAt(new Date(Date.now() + seconds * 1_000).toISOString());
+      }
+    },
   });
 
   const followHost = () =>
@@ -74,6 +89,7 @@ export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
     session,
     comments,
     sendComment,
+    nextCommentAt,
     followHost,
     isFollowingHost: isFollowingHost ?? session.data?.isFollowingHost ?? false,
     sendReaction: (emoji: string) => requireAuthThen(() => liveService.sendReactionToLive(liveId, emoji).then(() => undefined, () => undefined), undefined, "react to lives"),

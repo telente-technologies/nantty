@@ -7,7 +7,6 @@ import type { LiveSessionDetails } from "@/types";
 import type { LiveStage, LiveStageStreamer } from "@/types/liveStage.type";
 
 import { liveGlass } from "../liveSurface.constant";
-import { buildBattleBadgeForStreamer } from "../battle/battleStandings.util";
 import type { LiveMedia } from "../media/liveMedia.hook";
 import { LiveStageTile } from "./liveStageTile";
 import { computeStageTileFramesForStreamerCount, stageGridHeightForWidth } from "./stageGridLayout.util";
@@ -28,7 +27,7 @@ export interface LiveStageGridProps {
 
 export function LiveStageGrid(props: LiveStageGridProps) {
   const [width, setWidth] = useState(0);
-  const { streamers, activeBattle: battle } = props.stage;
+  const { streamers } = props.stage;
   const height = stageGridHeightForWidth(streamers.length, width, props.maximumHeight);
   const { frames, emptySeatCount } = computeStageTileFramesForStreamerCount(streamers.length, width, height);
   return (
@@ -44,7 +43,6 @@ export function LiveStageGrid(props: LiveStageGridProps) {
               isCameraPermissionGranted={props.isCameraPermissionGranted}
               isPlaybackAllowed={props.isPlaybackAllowed}
               media={props.media}
-              battleBadge={buildBattleBadgeForStreamer(battle, streamer.user.id)}
               pressHint={props.tilePressHint}
               onPress={() => props.onPressStreamer(streamer)}
             />

@@ -94,10 +94,10 @@ func TestSlowModeWaitRemainingHonoursTheConfiguredGapAndTheMinimum(t *testing.T)
 	if wait := liveservices.SlowModeWaitRemaining(now.Add(-11*time.Second), now, 10); wait != 0 {
 		t.Fatalf("got %v", wait)
 	}
-	if wait := liveservices.SlowModeWaitRemaining(now.Add(-300*time.Millisecond), now, 0); wait <= 0 {
-		t.Fatalf("the one second floor applies without slow mode, got %v", wait)
+	if wait := liveservices.SlowModeWaitRemaining(now.Add(-300*time.Millisecond), now, 0); wait != 4700*time.Millisecond {
+		t.Fatalf("the five second floor applies without slow mode, got %v", wait)
 	}
-	if wait := liveservices.SlowModeWaitRemaining(now.Add(-2*time.Second), now, 0); wait != 0 {
+	if wait := liveservices.SlowModeWaitRemaining(now.Add(-6*time.Second), now, 0); wait != 0 {
 		t.Fatalf("got %v", wait)
 	}
 }
