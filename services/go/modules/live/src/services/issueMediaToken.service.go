@@ -27,6 +27,9 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 	}
 	role, canPublish := "viewer", false
 	if session.HostID == actor.UserId {
+		if err := service.EnsureHostCanGoLive(ctx, actor.UserId.String()); err != nil {
+			return types.MediaTokenView{}, err
+		}
 		role, canPublish = "host", true
 	} else {
 		seated, err := service.Client.GuestSlot.Query().Where(

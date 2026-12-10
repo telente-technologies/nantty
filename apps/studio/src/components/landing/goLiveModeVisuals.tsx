@@ -33,7 +33,7 @@ export function PhoneLiveVisual() {
               <strong>ife</strong> Sing the second verse again
             </p>
             <p className={styles.comment}>
-              <strong>femi.o</strong> sent a Rose x5
+              <strong>femi.o</strong> Great conversation
             </p>
           </div>
         </div>
@@ -56,7 +56,7 @@ export function ObsControlRoomVisual() {
           <span />
           <p>studio.nantty.com</p>
         </div>
-        {process.env.NEXT_PUBLIC_NANTTY_STATIC_PRELAUNCH === "1" ? <LandingStudioPreview title="Stream setup and controls" /> : <Image src="/screens/studioControlRoom.webp" alt="The Studio control room: server URL, stream key, overlay browser source, coins earned, gifts and top gifters" width={1440} height={880} sizes="(max-width: 900px) 92vw, 600px" className={styles.screenshot} />}
+        <LandingStudioPreview title="Stream setup and controls" />
       </div>
       <figcaption className={styles.keyCard}>
         <span className={styles.keyLabel}>Server URL</span>

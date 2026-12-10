@@ -11,7 +11,6 @@ export const LIVE_SOURCES: readonly { readonly source: LiveSource; readonly labe
 
 export const LIVE_CATEGORIES: readonly { readonly category: LiveCategory; readonly label: string }[] = [
   { category: "justChatting", label: "Just chatting" },
-  { category: "gaming", label: "Gaming" },
   { category: "music", label: "Music" },
   { category: "irl", label: "IRL" },
   { category: "education", label: "Education" },

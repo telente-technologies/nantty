@@ -42,9 +42,7 @@ import { disputesMocks } from "./disputes.mock";
 import { followGraphMocks } from "./followGraph.mock";
 import { feedMocks } from "./feed.mock";
 import { feedInteractionsMocks } from "./feedInteractions.mock";
-import { giftsMocks } from "./gifts.mock";
 import { liveMocks } from "./live.mock";
-import { liveBattleMocks } from "./liveBattle.mock";
 import { liveGuestsMocks } from "./liveGuests.mock";
 import { localeMocks } from "./locale.mock";
 import { mediaMocks } from "./media.mock";
@@ -150,11 +148,9 @@ const routes: MockRoute[] = [
   ...notificationsMocks,
   ...liveMocks.filter((route) => route.path === "/api/v1/lives/suggested"),
   ...creatorsMocks,
-  ...giftsMocks,
   ...nanttyPointsMocks,
   ...liveMocks,
   ...liveGuestsMocks,
-  ...liveBattleMocks,
   ...storiesMocks,
   ...profileAvatarPresenceMocks,
   ...settingsMocks,

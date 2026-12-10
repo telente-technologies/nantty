@@ -1,4 +1,4 @@
-import type { HostRanking, LiveEarnings } from "@/types";
+import type { LiveAnalyticsSummaryWire, LiveEarnings } from "@/types";
 import { formatCountWithThousandsSuffix } from "@/utils/formatDate.util";
 
 import styles from "./liveEarningsPanel.module.css";
@@ -7,19 +7,30 @@ interface LiveEarningsPanelProps {
   readonly earnings: LiveEarnings;
   readonly viewers: number;
   readonly peakViewers: number;
-  readonly ranking?: HostRanking | null;
+  readonly analytics?: LiveAnalyticsSummaryWire;
 }
 
-export function LiveEarningsPanel({ earnings, viewers, peakViewers, ranking }: LiveEarningsPanelProps) {
+export function LiveEarningsPanel({ earnings, viewers, peakViewers, analytics }: LiveEarningsPanelProps) {
+  const duration = analytics ? formatDuration(analytics.durationSeconds) : null;
   const metrics = [
-    { label: "Coins earned", value: formatCountWithThousandsSuffix(earnings.coins) },
-    { label: "Gifts received", value: formatCountWithThousandsSuffix(earnings.giftCount) },
-    { label: "Watching now", value: formatCountWithThousandsSuffix(viewers) },
-    { label: "Peak viewers", value: formatCountWithThousandsSuffix(peakViewers) },
+    { label: "Coins donated", value: formatCountWithThousandsSuffix(earnings.coins) },
+    { label: "Your coin share", value: formatCountWithThousandsSuffix(earnings.creatorCoins) },
+    { label: "Donation events", value: formatCountWithThousandsSuffix(earnings.donationCount) },
+    ...(analytics ? [
+      { label: "Unique viewers", value: formatCountWithThousandsSuffix(analytics.uniqueViewers) },
+      { label: "Peak viewers", value: formatCountWithThousandsSuffix(analytics.peakViewers) },
+      { label: "Comments", value: formatCountWithThousandsSuffix(analytics.comments) },
+      { label: "New followers", value: analytics.newFollowers === null ? "Unavailable" : formatCountWithThousandsSuffix(analytics.newFollowers) },
+      { label: "Duration", value: duration ?? "Unavailable" },
+    ] : [
+      { label: "Watching now", value: formatCountWithThousandsSuffix(viewers) },
+      { label: "Peak viewers", value: formatCountWithThousandsSuffix(peakViewers) },
+    ]),
   ];
 
   return (
-    <section className={styles.panel} aria-label="Gifts and audience">
+    <section className={styles.panel} aria-label="Live audience and coin totals">
+      <h2 className={styles.heading}>{analytics ? "Live recap" : "Live audience and coin totals"}</h2>
       <ul className={styles.metrics}>
         {metrics.map((metric) => (
           <li key={metric.label} className={styles.metric}>
@@ -28,39 +39,14 @@ export function LiveEarningsPanel({ earnings, viewers, peakViewers, ranking }: L
           </li>
         ))}
       </ul>
-      <div className={styles.columns}>
-        <div>
-          <h3 className={styles.heading}>Top gifters</h3>
-          {earnings.topGifters.length === 0 ? <p className={styles.muted}>No gifts yet. Ask viewers to tap the gift button; top gifters are listed here as gifts land.</p> : null}
-          <ol className={styles.list}>
-            {earnings.topGifters.map((gifter, index) => (
-              <li key={gifter.id} className={styles.row}>
-                <span>
-                  {index + 1}. {gifter.name}
-                </span>
-                <span className={styles.rowValue}>{formatCountWithThousandsSuffix(gifter.coins)} coins</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        {ranking ? (
-          <div>
-            <h3 className={styles.heading}>Your rank ring ({ranking.period})</h3>
-            <ul className={styles.list}>
-              <li className={styles.row}>
-                <span>Global streamers</span>
-                <span className={styles.rowValue}>#{ranking.globalRank}</span>
-              </li>
-              {ranking.categoryRank !== null ? (
-                <li className={styles.row}>
-                  <span>In {ranking.category ?? "your category"}</span>
-                  <span className={styles.rowValue}>#{ranking.categoryRank}</span>
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+      {analytics ? <p className={styles.muted}>Donation totals are shown in coins, not cash. Eligible creator earnings and payout status are available in your wallet.</p> : null}
     </section>
   );
+}
+
+function formatDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m ${remainder}s`;
 }

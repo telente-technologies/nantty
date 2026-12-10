@@ -22,7 +22,7 @@ func (collected Issues) AsError() error {
 }
 
 var (
-	LiveCategories   = []string{"justChatting", "gaming", "music", "irl", "education", "shopping"}
+	LiveCategories   = []string{"justChatting", "music", "irl", "education", "shopping"}
 	GiftTiers        = []string{"basic", "premium", "legendary"}
 	AnimationEngines = []string{"alphaVideo", "lottie", "pag", "spriteSheet"}
 	DisplayLevels    = []string{"micro", "medium", "large", "global"}

@@ -26,7 +26,6 @@ import { creatorSubscriptionsMocks } from "./creatorSubscriptions.mock";
 import { disputesMocks } from "./disputes.mock";
 import { feedMocks } from "./feed.mock";
 import { feedInteractionsMocks } from "./feedInteractions.mock";
-import { giftsMocks } from "./gifts.mock";
 import { liveMocks } from "./live.mock";
 import { localeMocks } from "./locale.mock";
 import { composerMocks } from "./composer.mock";
@@ -136,7 +135,6 @@ export const routes: MockRoute[] = [
   ...notificationsMocks,
   ...liveMocks.filter((route) => route.path === "/api/v1/lives/suggested"),
   ...creatorsMocks,
-  ...giftsMocks,
   ...liveMocks,
   ...storiesMocks,
   ...profileAvatarPresenceMocks,

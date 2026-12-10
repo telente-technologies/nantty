@@ -116,6 +116,7 @@ import {
   PaletteIcon,
   PersonArmsSpreadIcon,
   PhoneIcon,
+  PhoneDisconnectIcon,
   ProhibitIcon,
   PushPinIcon,
   ScalesIcon,
@@ -289,6 +290,7 @@ export const LockKey24Icon = phosphorIcon(LockKeyIcon);
 export const Palette24Icon = phosphorIcon(PaletteIcon);
 export const PersonArmsSpread24Icon = phosphorIcon(PersonArmsSpreadIcon);
 export const Phone24Icon = phosphorIcon(PhoneIcon);
+export const PhoneDisconnect24Icon = phosphorIcon(PhoneDisconnectIcon);
 export const Prohibit24Icon = phosphorIcon(ProhibitIcon);
 export const PushPin24Icon = phosphorIcon(PushPinIcon);
 export const Scales24Icon = phosphorIcon(ScalesIcon);

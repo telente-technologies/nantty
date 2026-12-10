@@ -127,6 +127,7 @@ export const LockKeyIcon: Icon = require("phosphor-react-native/src/icons/LockKe
 export const PaletteIcon: Icon = require("phosphor-react-native/src/icons/Palette").PaletteIcon;
 export const PersonArmsSpreadIcon: Icon = require("phosphor-react-native/src/icons/PersonArmsSpread").PersonArmsSpreadIcon;
 export const PhoneIcon: Icon = require("phosphor-react-native/src/icons/Phone").PhoneIcon;
+export const PhoneDisconnectIcon: Icon = require("phosphor-react-native/src/icons/PhoneDisconnect").PhoneDisconnectIcon;
 export const ProhibitIcon: Icon = require("phosphor-react-native/src/icons/Prohibit").ProhibitIcon;
 export const PushPinIcon: Icon = require("phosphor-react-native/src/icons/PushPin").PushPinIcon;
 export const ScalesIcon: Icon = require("phosphor-react-native/src/icons/Scales").ScalesIcon;

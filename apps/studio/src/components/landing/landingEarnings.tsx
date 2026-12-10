@@ -4,12 +4,12 @@ import styles from "./landingEarnings.module.css";
 import { PrelaunchLoginAction } from "./prelaunchLoginAction";
 
 const earningStreams: readonly { title: string; figure: string; description: string; icon: LandingIconName }[] = [
-  { title: "Gifts", figure: "Every gift counts", description: "Viewers send gifts during your live and battles. Coins are added to your earnings as they land, with top gifters listed per live.", icon: "gift" },
+  { title: "Live coin donations", figure: "Choose an amount", description: "Viewers can support a conversation with a direct coin donation. There are no live gift catalogs, battles or game contributions.", icon: "coins" },
   { title: "Fan subscriptions", figure: "You keep 80%", description: "Fans subscribe monthly for badges and perks you choose. You keep 80% of each subscription after app store fees.", icon: "star" },
   { title: "Ad revenue share", figure: "For eligible content", description: "Eligible replays, clips and the comment sections under your posts earn a share of ad revenue. Live ads only run if you turn them on. Nantty shares revenue; it does not pay per view.", icon: "megaphone" },
 ];
 
-const payoutFacts = ["Verify your ID once, then withdraw any time", "A small flat fee per withdrawal, shown before you confirm", "Nigerian bank transfers usually arrive within minutes", "Your first withdrawal gets one quick safety review"];
+const payoutFacts = ["Complete identity and payout checks before withdrawing", "Review the applicable fees before confirming", "Processing time depends on the payout provider", "Some withdrawals may require an additional safety review"];
 
 export function LandingEarnings() {
   return (
@@ -18,9 +18,9 @@ export function LandingEarnings() {
         <div className={styles.intro}>
           <p className={styles.eyebrow}>Earnings</p>
           <h2 id="earnings-heading" className={styles.heading}>
-            Get paid for every <span className={styles.accent}>gift.</span>
+            Build with <span className={styles.accent}>your community.</span>
           </h2>
-          <p className={styles.lede}>Three ways to earn from the lives you already run, one balance and payouts straight to your bank. No hidden cuts, no surprise fees.</p>
+          <p className={styles.lede}>See creator earnings and eligible payouts in one workspace. Live coin donations are separate from ad revenue share and subscriptions.</p>
         </div>
         <div className={styles.layout}>
           <ul className={styles.streams}>
@@ -36,15 +36,15 @@ export function LandingEarnings() {
             ))}
           </ul>
           <article className={styles.payoutCard} aria-labelledby="payout-heading">
-            <p className={styles.payoutLabel}>Available to withdraw · example</p>
-            <p className={styles.payoutBalance}>₦212,400.00</p>
+            <p className={styles.payoutLabel}>Creator wallet</p>
+            <p className={styles.payoutBalance}>Your verified balance</p>
             <div className={styles.bankRow}>
               <span className={styles.bankIcon}>
                 <LandingIcon name="bank" size={20} />
               </span>
               <span className={styles.bankText}>
                 <strong>Your bank account</strong>
-                <span>Savings ••4821</span>
+                <span>Verified payout setup</span>
               </span>
               <span className={styles.verifiedChip}>
                 <LandingIcon name="check" size={12} strokeWidth={3} />
