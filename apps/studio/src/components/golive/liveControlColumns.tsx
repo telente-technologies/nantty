@@ -1,13 +1,14 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/feedback";
 import { readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { livesService } from "@/services/lives.service";
 import type { ID } from "@/types";
+import { readCommentCooldownDeadline, readCommentRetryDeadline, remainingCommentCooldownSeconds } from "@/utils/liveCommentCooldown.util";
 import { formatTimeSincePosted } from "@/utils/formatDate.util";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 import { readLiveErrorMessage } from "@/utils/liveStoreErrors.util";
@@ -56,12 +57,29 @@ function PinnedProductsCard({ liveId }: { readonly liveId: ID }) {
 function LiveChatCard({ liveId, ended, isRealtime }: { readonly liveId: ID; readonly ended: boolean; readonly isRealtime: boolean }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
+  const [nextCommentAt, setNextCommentAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const remainingSeconds = remainingCommentCooldownSeconds(nextCommentAt, now);
+  useEffect(() => {
+    if (nextCommentAt === null) return;
+    const timer = window.setInterval(() => {
+      const current = Date.now();
+      setNow(current);
+      if (current >= nextCommentAt) setNextCommentAt(null);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [nextCommentAt]);
   const comments = useQuery({ queryKey: ["live-comments", liveId], queryFn: () => livesService.listComments(liveId), refetchInterval: ended ? false : isRealtime ? 30_000 : 5000 });
   const postComment = useMutation({
     mutationFn: () => livesService.postComment(liveId, draft.trim()),
-    onSuccess: () => {
+    onSuccess: (comment) => {
       setDraft("");
+      setNextCommentAt(readCommentCooldownDeadline(comment.nextCommentAt));
       void queryClient.invalidateQueries({ queryKey: ["live-comments", liveId] });
+    },
+    onError: (error) => {
+      const retryDeadline = readCommentRetryDeadline(error);
+      if (retryDeadline !== null) setNextCommentAt(retryDeadline);
     },
   });
 
@@ -88,9 +106,10 @@ function LiveChatCard({ liveId, ended, isRealtime }: { readonly liveId: ID; read
           }}
         >
           <input className={styles.commentInput} aria-label="Comment" maxLength={300} placeholder="Say something to your viewers" value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <Button type="submit" busy={postComment.isPending} disabled={!draft.trim()}>Send</Button>
+          <Button type="submit" busy={postComment.isPending} disabled={!draft.trim() || remainingSeconds > 0}>{remainingSeconds > 0 ? `Wait ${remainingSeconds}s` : "Send"}</Button>
         </form>
       )}
+      {remainingSeconds > 0 ? <p className={styles.muted} role="status" aria-live="polite">You can comment again in {remainingSeconds} seconds.</p> : null}
     </section>
   );
 }

@@ -19,15 +19,19 @@ describe("go-live flow against the mobile mocks", () => {
     const beat = await resolveMockApiRequest<LiveHostHeartbeat>("POST", `/api/v1/lives/${live.id}/heartbeat`, undefined);
     expect(beat).toMatchObject({ liveId: live.id, status: "live", timeoutSeconds: 60 });
 
-    for (const path of ["comments", "stage", "safety", "leaderboard", "gift-goals", "points/me"]) {
+    for (const path of ["comments", "stage", "safety", "points/me"]) {
       await expect(resolveMockApiRequest("GET", `/api/v1/lives/${live.id}/${path}`, undefined)).resolves.toBeDefined();
     }
     await resolveMockApiRequest("POST", `/api/v1/lives/${live.id}/comments`, { text: "hello" });
 
+    await expect(resolveMockApiRequest("GET", `/api/v1/lives/${live.id}/analytics`, undefined)).rejects.toMatchObject({ status: 409 });
     await resolveMockApiRequest("POST", `/api/v1/lives/${live.id}/end`, undefined);
     await resolveMockApiRequest("POST", `/api/v1/lives/${live.id}/end`, undefined);
     const ended = await resolveMockApiRequest<LiveSessionDetails>("GET", `/api/v1/lives/${live.id}`, undefined);
     expect(ended.status).toBe("ended");
+    await expect(resolveMockApiRequest("GET", `/api/v1/lives/${live.id}/analytics`, undefined)).resolves.toMatchObject({ liveId: live.id, uniqueCommenters: 4, comments: 4, stageGuests: 0 });
+    await expect(resolveMockApiRequest("GET", `/api/v1/creators/me/live-donations/${live.id}`, undefined)).resolves.toMatchObject({ liveId: live.id, coins: 0 });
+    await expect(resolveMockApiRequest("GET", "/api/v1/lives/ended-other/analytics", undefined)).rejects.toMatchObject({ status: 403 });
     const lateBeat = await resolveMockApiRequest<LiveHostHeartbeat>("POST", `/api/v1/lives/${live.id}/heartbeat`, undefined);
     expect(lateBeat).toMatchObject({ status: "ended", leaseExpiresAt: null });
 

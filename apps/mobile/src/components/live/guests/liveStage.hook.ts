@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/services/core/apiClient.service";
 import { liveGuestsService } from "@/services/live/liveGuests.service";
 import { useAuthStore } from "@/store/auth.store";
-import type { CreateLiveBattleInput, LiveStage, LiveStageInviteRole } from "@/types/liveStage.type";
+import type { LiveStage, LiveStageInviteRole } from "@/types/liveStage.type";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 
 const STAGE_POLL_INTERVAL_MS = 1_000;
@@ -50,12 +50,6 @@ export function useLiveStageWithActions(liveId: string, isWatching: boolean) {
     setStreamerAudioMuted: (userId: string, audio: boolean) => run(() => liveGuestsService.muteStreamer(liveId, userId, { audio })),
     setStreamerVideoMuted: (userId: string, video: boolean) => run(() => liveGuestsService.muteStreamer(liveId, userId, { video })),
     leaveStage: () => run(() => liveGuestsService.leaveStage(liveId)),
-    createLiveBattle: (input: CreateLiveBattleInput) => run(() => liveGuestsService.createLiveBattle(liveId, input)),
-    acceptWinnerTakesAllProposal: (battleId: string) => run(() => liveGuestsService.respondToWinnerTakesAllProposal(battleId, "accept")),
-    declineWinnerTakesAllProposal: (battleId: string) => run(() => liveGuestsService.respondToWinnerTakesAllProposal(battleId, "decline")),
-    cancelPendingBattle: (battleId: string) => run(() => liveGuestsService.cancelPendingBattle(battleId)),
-    startPendingBattleWithoutWinnerTakesAll: (battleId: string) => run(() => liveGuestsService.startPendingBattleWithoutWinnerTakesAll(battleId)),
-    endLiveBattleEarly: (battleId: string) => run(() => liveGuestsService.endLiveBattleEarly(battleId)),
     replaceStageSnapshot: (nextStage: LiveStage) => queryClient.setQueryData(liveStageQueryKey(liveId), nextStage),
   };
 }

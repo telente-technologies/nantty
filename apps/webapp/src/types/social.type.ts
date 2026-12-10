@@ -207,31 +207,12 @@ export interface CreatorStatus {
   readonly tier?: string;
 }
 
-export interface LiveGift {
-  readonly id: ID;
-  readonly name: string;
-  readonly emoji?: string;
-  readonly imageUrl?: string | null;
-  readonly priceCoins: number;
-}
-
-export interface SendLiveGiftInput {
-  readonly giftId: ID;
-  readonly quantity: number;
-}
-
-export interface SentLiveGiftReceipt {
-  readonly giftId: ID;
-  readonly quantity: number;
-  readonly coinBalance: number;
-}
-
 export interface LiveSessionDetails {
   readonly access?: { readonly allowed: boolean; readonly reason: string };
   readonly safety?: LiveSafetyState | null;
   readonly coverUrl?: string | null;
   readonly playbackUrl?: string | null;
-  readonly giftsEnabled?: boolean;
+  readonly coinDonationsEnabled?: boolean;
   readonly hostIsCreator?: boolean;
   readonly pinnedProductId?: ID | null;
   readonly hostRanking?: LiveHostRanking | null;

@@ -10,15 +10,14 @@ import { useFollowUser } from "@/components/follow/useFollowUser.hook";
 import { useSession } from "@/components/providers/sessionProvider";
 import { LiveAccessLockOverlay } from "@/components/live/liveAccessLockOverlay";
 import { LiveChatPanel } from "@/components/live/liveChatPanel";
-import { LiveGiftTray } from "@/components/live/liveGiftTray";
-import { LiveHostRankAvatar } from "@/components/live/liveHostRankAvatar";
+import { LiveCoinDonationPanel } from "@/components/live/liveCoinDonationPanel";
 import { LiveReportDialog } from "@/components/live/liveReportDialog";
 import { useLiveRoomRealtime } from "@/components/live/liveRoomRealtime.hook";
 import { LiveVideoPlayer } from "@/components/live/liveVideoPlayer";
 import { LiveSafetyHostBanner, LiveSafetyOverlay } from "@/components/live/liveSafetyNotices";
 import styles from "@/components/live/liveRoom.module.css";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
-import { MediaImage } from "@/components/ui/media";
+import { Avatar, MediaImage } from "@/components/ui/media";
 import { liveService } from "@/services/webActions.service";
 import { formatCountWithThousandsSuffix } from "@/utils/formatDate.util";
 import { liveRoomBadgeLabel, orderProductsWithPinnedFirst, pollIntervalForLiveStatus, readLiveRoomStatus, shouldShowLiveRoomError } from "@/utils/liveRoom.util";
@@ -77,7 +76,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
           </div>
           <div className={styles.hostBar}>
             <div className={styles.host}>
-              <LiveHostRankAvatar hostName={live.host.name} avatarUrl={live.host.avatarUrl} ranking={null} />
+              <Avatar name={live.host.name} src={live.host.avatarUrl} size="md" />
               <Link href={`/user/${live.host.id}`} className={styles.hostLink}>
                 <span className={styles.hostName}>{live.host.name}</span>
                 <span className={styles.liveTitle}>{live.title}</span>
@@ -113,7 +112,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
         {safety && isHostView ? <LiveSafetyHostBanner liveId={live.id} safety={safety} onAppealed={() => liveQuery.refetch()} /> : null}
         <div className={styles.hostBar}>
           <div className={styles.host}>
-            <LiveHostRankAvatar hostName={live.host.name} avatarUrl={live.host.avatarUrl} ranking={isLive ? live.hostRanking : null} />
+            <Avatar name={live.host.name} src={live.host.avatarUrl} size="md" />
             <Link href={`/user/${live.host.id}`} className={styles.hostLink}>
               <span className={styles.hostName}>{live.host.name}</span>
               <span className={styles.liveTitle}>{live.title}</span>
@@ -139,7 +138,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
         ) : null}
       </div>
       <aside className={styles.side}>
-        {isLive && live.giftsEnabled !== false ? <LiveGiftTray liveId={live.id} hostName={live.host.name} /> : null}
+        {isLive && live.coinDonationsEnabled === true ? <LiveCoinDonationPanel liveId={live.id} hostName={live.host.name} /> : null}
         <LiveChatPanel liveId={live.id} isRealtime={isRealtime} />
       </aside>
       <LiveReportDialog key={isReportOpen ? "open" : "closed"} isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} liveId={live.id} startedAt={live.startedAt} />

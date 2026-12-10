@@ -1,77 +1,18 @@
 import Image from "next/image";
 
-import { LandingIcon, type LandingIconName } from "./landingIcons";
+import { LandingIcon } from "./landingIcons";
 import baseStyles from "./featureBentoVisuals.module.css";
 import partStyles from "./featureBentoVisualsParts.module.css";
 import { LandingStudioPreview } from "./landingStudioPreview";
 
 const styles = { ...baseStyles, ...partStyles };
 
-const giftTray: readonly { name: string; coins: string; icon: LandingIconName }[] = [
-  { name: "Heart", coins: "1 coin", icon: "heart" },
-  { name: "Star", coins: "10 coins", icon: "star" },
-  { name: "Talking Drum", coins: "99 coins", icon: "drum" },
-  { name: "Crown", coins: "499 coins", icon: "crown" },
-];
-
-export function GiftsVisual() {
+export function CoinDonationVisual() {
   return (
-    <div className={styles.giftsLayout}>
-      <ul className={styles.giftTray} aria-label="Example gifts">
-        {giftTray.map((gift) => (
-          <li key={gift.name} className={styles.giftTile}>
-            <span className={styles.giftGlyph}>
-              <LandingIcon name={gift.icon} size={22} />
-            </span>
-            <span className={styles.giftName}>{gift.name}</span>
-            <span className={styles.giftCoins}>{gift.coins}</span>
-          </li>
-        ))}
-      </ul>
-      <div className={styles.giftFeed}>
-        <p className={styles.comboToast}>
-          <span className={styles.comboAvatar} aria-hidden="true">
-            K
-          </span>
-          <span>
-            <strong>Kemi</strong> sent Talking Drum
-          </span>
-          <span className={styles.comboCount}>x12</span>
-        </p>
-        <div className={styles.goalCard}>
-          <p className={styles.goalRow}>
-            <span>Gift goal: new ring light</span>
-            <span className={styles.mono}>74%</span>
-          </p>
-          <span className={styles.goalTrack} aria-hidden="true">
-            <span className={styles.goalFill} />
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function BattleVisual() {
-  return (
-    <div className={styles.battleCard}>
-      <div className={styles.versus}>
-        <span className={styles.vsAvatar}>
-          <Image src="/photos/creatorMicPortrait.webp" alt="" fill sizes="48px" className={styles.cover} />
-        </span>
-        <span className={styles.vsLabel}>VS</span>
-        <span className={`${styles.vsAvatar} ${styles.vsYellow}`}>
-          <Image src="/photos/podcastDeskHost.webp" alt="" fill sizes="48px" className={styles.cover} />
-        </span>
-      </div>
-      <div className={styles.miniScore} role="img" aria-label="Score 8,420 to 6,110">
-        <span className={styles.miniBlue}>8,420</span>
-        <span className={styles.miniYellow}>6,110</span>
-      </div>
-      <p className={styles.switchRow}>
-        Winner takes all
-        <span className={styles.switch} aria-hidden="true" />
-      </p>
+    <div className={styles.panelCard}>
+      <p className={styles.panelHead}><span>Viewer support</span><span className={styles.chip}>Coins</span></p>
+      <p className={styles.mono}>Choose an amount</p>
+      <p className={styles.giftCoins}>One direct donation · no gift catalog or game mechanics</p>
     </div>
   );
 }
@@ -115,29 +56,9 @@ export function ModerationVisual() {
   );
 }
 
-const leaderboard = [
-  { rank: 1, name: "Kemi", points: "42,180" },
-  { rank: 2, name: "Chidi", points: "31,560" },
-  { rank: 3, name: "Bola", points: "18,920" },
-];
-
-export function LeaderboardVisual() {
-  return (
-    <ol className={styles.panelCard} aria-label="Example leaderboard">
-      {leaderboard.map((fan) => (
-        <li key={fan.rank} className={styles.leaderRow}>
-          <span className={fan.rank === 1 ? styles.rankGold : styles.rank}>{fan.rank === 1 ? <LandingIcon name="crown" size={14} strokeWidth={2.2} /> : fan.rank}</span>
-          <span className={styles.leaderName}>{fan.name}</span>
-          <span className={styles.mono}>{fan.points} pts</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 const replays = [
   { title: "Friday freestyle", length: "1:42:10", image: "/photos/singerLiveMic.webp" },
-  { title: "Squad night: finals", length: "2:05:33", image: "/photos/couchGamerControllers.webp" },
+  { title: "Creator Q&A", length: "48:26", image: "/photos/talkHostStudio.webp" },
 ];
 
 export function RecordingsVisual() {

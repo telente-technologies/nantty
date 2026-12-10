@@ -24,7 +24,7 @@ func TestDoubleTapGoLiveStartsExactlyOneLive(t *testing.T) {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			statuses[index], bodies[index] = harness.call("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Tap tap", "category": "gaming"})
+			statuses[index], bodies[index] = harness.call("POST", "/api/v1/lives", &host, "", map[string]any{"title": "Tap tap", "category": "justChatting"})
 		}()
 	}
 	group.Wait()
@@ -137,16 +137,14 @@ func TestLiveWithoutHeartbeatsIsNeverAutoEnded(t *testing.T) {
 	}
 }
 
-func TestGiftAfterTheLiveEndsIsRefusedWithoutCharging(t *testing.T) {
+func TestLiveGiftApiIsUnavailableWithoutCharging(t *testing.T) {
 	harness := startLiveModuleAgainstFreshSchema(t)
 	host := harness.newUser("host", "creator")
 	fan := harness.newUser("fan", "buyer")
 	liveId := harness.goLive(host, nil)
-	harness.expect("POST", "/api/v1/live/gifts", &fan, uuid.NewString(), map[string]any{"liveId": liveId, "giftId": "gift_rose", "quantity": 1}, http.StatusCreated)
 	charges := len(harness.money.Charges)
-	harness.expect("POST", "/api/v1/lives/"+liveId+"/end", &host, "", nil, http.StatusNoContent)
-	refused := harness.expect("POST", "/api/v1/live/gifts", &fan, uuid.NewString(), map[string]any{"liveId": liveId, "giftId": "gift_rose", "quantity": 1}, http.StatusConflict)
-	if refused["code"] != "LIVE_NOT_ACTIVE" || len(harness.money.Charges) != charges {
-		t.Fatalf("a gift to an ended live must be refused before charging: %v", refused)
+	harness.expect("POST", "/api/v1/live/gifts", &fan, uuid.NewString(), map[string]any{"liveId": liveId, "giftId": "gift_rose", "quantity": 1}, http.StatusNotFound)
+	if len(harness.money.Charges) != charges {
+		t.Fatalf("a retired live-gift endpoint must never charge coins")
 	}
 }

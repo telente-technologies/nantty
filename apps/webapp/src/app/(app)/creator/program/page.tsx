@@ -11,7 +11,7 @@ import styles from "./page.module.css";
 
 const BENEFITS: readonly { readonly title: string; readonly body: string }[] = [
   { title: "Go live", body: "Host live shows, pin products and chat with your audience in real time." },
-  { title: "Receive gifts", body: "Fans send gifts during your lives — they turn into real earnings." },
+  { title: "Receive coin donations", body: "Fans can donate coins during your lives. Eligible creator earnings follow Nantty’s payout rules." },
   { title: "Earn affiliate commissions", body: "Promote sellers' products and earn a commission on every confirmed sale." },
   { title: "Fan subscriptions", body: "Offer monthly plans with perks for your most loyal followers." },
 ];

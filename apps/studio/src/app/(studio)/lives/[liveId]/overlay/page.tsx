@@ -106,7 +106,7 @@ export default function OverlayEditorPage({ params }: { readonly params: Promise
             Back to control room
           </Link>
           <h1 className={styles.title}>Overlay editor</h1>
-          <p className={styles.subtitle}>Add text, your logo or shapes. They render on top of your stream at 1920 × 1080.</p>
+          <p className={styles.subtitle}>Change OBS/browser overlay graphics and layer colors. These graphics sit over your stream; this editor does not blur or replace a phone camera background.</p>
         </div>
         <div className={styles.headerActions}>
           <Button variant="secondary" onClick={discardChanges} disabled={!dirty || isSaving}>

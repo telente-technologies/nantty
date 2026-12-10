@@ -1,4 +1,4 @@
-import type { HostRanking, LiveEarnings } from "@/types";
+import type { LiveAnalyticsSummaryWire, LiveEarnings } from "@/types";
 import { formatCountWithThousandsSuffix } from "@/utils/formatDate.util";
 
 import styles from "./liveEarningsPanel.module.css";
@@ -7,60 +7,42 @@ interface LiveEarningsPanelProps {
   readonly earnings: LiveEarnings;
   readonly viewers: number;
   readonly peakViewers: number;
-  readonly ranking?: HostRanking | null;
+  readonly analytics?: LiveAnalyticsSummaryWire;
+  readonly ended?: boolean;
+  readonly loading?: boolean;
 }
 
-export function LiveEarningsPanel({ earnings, viewers, peakViewers, ranking }: LiveEarningsPanelProps) {
-  const metrics = [
-    { label: "Coins earned", value: formatCountWithThousandsSuffix(earnings.coins) },
-    { label: "Gifts received", value: formatCountWithThousandsSuffix(earnings.giftCount) },
-    { label: "Watching now", value: formatCountWithThousandsSuffix(viewers) },
-    { label: "Peak viewers", value: formatCountWithThousandsSuffix(peakViewers) },
-  ];
+type Metric = { readonly label: string; readonly value: string };
+const count = formatCountWithThousandsSuffix;
 
+function Metrics({ items }: { readonly items: readonly Metric[] }) {
+  return <ul className={styles.metrics}>{items.map(({ label, value }) => <li key={label} className={styles.metric}><span className={styles.metricLabel}>{label}</span><span className={styles.metricValue}>{value}</span></li>)}</ul>;
+}
+
+export function LiveEarningsPanel({ earnings, viewers, peakViewers, analytics, ended = false, loading = false }: LiveEarningsPanelProps) {
+  if (ended && !analytics) return <section className={styles.panel} aria-label="Live recap"><h2 className={styles.heading}>Live recap</h2>{loading ? <p role="status">Loading analytics…</p> : null}</section>;
+  if (!analytics) return <section className={styles.panel} aria-label="Live audience and coin totals"><h2 className={styles.heading}>Live audience and coin totals</h2><Metrics items={[{ label: "Watching now", value: count(viewers) }, { label: "Peak viewers", value: count(peakViewers) }, { label: "Coins donated", value: count(earnings.coins) }, { label: "Your coin share", value: count(earnings.creatorCoins) }, { label: "Donations", value: count(earnings.donationCount) }]} /></section>;
+
+  const sections: { title: string; items: Metric[] }[] = [
+    { title: "Audience", items: [{ label: "Peak viewers", value: count(analytics.peakViewers) }, { label: "Stage guests", value: count(analytics.stageGuests) }] },
+    { title: "Engagement", items: [{ label: "Comments", value: count(analytics.comments) }, { label: "People who commented", value: count(analytics.uniqueCommenters) }, { label: "Products added", value: count(analytics.productsAdded) }] },
+    { title: "Revenue", items: [{ label: "Coins donated", value: count(earnings.coins) }, { label: "Your coin share", value: count(earnings.creatorCoins) }, { label: "Donors", value: count(earnings.donorCount) }, { label: "Donations", value: count(earnings.donationCount) }] },
+    { title: "Growth", items: [{ label: "New followers during live", value: analytics.newFollowers === null ? "Unavailable" : count(analytics.newFollowers) }] },
+  ];
   return (
-    <section className={styles.panel} aria-label="Gifts and audience">
-      <ul className={styles.metrics}>
-        {metrics.map((metric) => (
-          <li key={metric.label} className={styles.metric}>
-            <span className={styles.metricLabel}>{metric.label}</span>
-            <span className={styles.metricValue}>{metric.value}</span>
-          </li>
-        ))}
-      </ul>
-      <div className={styles.columns}>
-        <div>
-          <h3 className={styles.heading}>Top gifters</h3>
-          {earnings.topGifters.length === 0 ? <p className={styles.muted}>No gifts yet. Ask viewers to tap the gift button; top gifters are listed here as gifts land.</p> : null}
-          <ol className={styles.list}>
-            {earnings.topGifters.map((gifter, index) => (
-              <li key={gifter.id} className={styles.row}>
-                <span>
-                  {index + 1}. {gifter.name}
-                </span>
-                <span className={styles.rowValue}>{formatCountWithThousandsSuffix(gifter.coins)} coins</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        {ranking ? (
-          <div>
-            <h3 className={styles.heading}>Your rank ring ({ranking.period})</h3>
-            <ul className={styles.list}>
-              <li className={styles.row}>
-                <span>Global streamers</span>
-                <span className={styles.rowValue}>#{ranking.globalRank}</span>
-              </li>
-              {ranking.categoryRank !== null ? (
-                <li className={styles.row}>
-                  <span>In {ranking.category ?? "your category"}</span>
-                  <span className={styles.rowValue}>#{ranking.categoryRank}</span>
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        ) : null}
-      </div>
+    <section className={styles.panel} aria-label="Live recap">
+      <h2 className={styles.heading}>Live recap</h2>
+      <div className={styles.hero}><Metrics items={[{ label: "Unique viewers", value: count(analytics.uniqueViewers) }, { label: "Duration", value: formatDuration(analytics.durationSeconds) }, { label: "Your coin share", value: count(earnings.creatorCoins) }]} /></div>
+      <div className={styles.columns}>{sections.map((section) => <section key={section.title}><h3 className={styles.sectionHeading}>{section.title}</h3><Metrics items={section.items} /></section>)}</div>
+      <p className={styles.muted}>Comments exclude removed messages. Products added includes products selected before the live.</p>
+      <p className={styles.muted}>Donation totals are shown in coins, not cash. Eligible creator earnings and payout status are available in your wallet.</p>
     </section>
   );
+}
+
+function formatDuration(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainder = seconds % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m ${remainder}s`;
 }

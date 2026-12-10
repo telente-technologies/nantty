@@ -12,7 +12,7 @@ import type { ContactPrivacy, NotificationCategory, NotificationPreference, WhoC
 
 const CATEGORY_COPY: Partial<Record<NotificationCategory, { readonly label: string; readonly detail: string }>> = {
   creator: { label: "Creator Program", detail: "Tier changes, reviews and program news." },
-  live: { label: "Lives", detail: "Gifts during your lives and lives from people you follow." },
+  live: { label: "Lives", detail: "Coin donations during your lives and lives from people you follow." },
   social: { label: "Comments, mentions and follows", detail: "New followers, comments and mentions on your posts." },
   payments: { label: "Payouts and earnings", detail: "Payouts sent, failed or held." },
   milestones: { label: "Milestones", detail: "Follower and earnings milestones." },

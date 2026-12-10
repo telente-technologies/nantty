@@ -1,6 +1,7 @@
 import type { HttpRouter } from "@nantty/fastify-platform";
 
 import { mountBlocksModule } from "../modules/blocks/blocks.module.js";
+import { mountAccountControlsModule } from "../modules/accountControls/accountControls.module.js";
 import { mountChatSettingsModule } from "../modules/chatSettings/chatSettings.module.js";
 import { mountCommentsModule } from "../modules/comments/comments.module.js";
 import { mountContentPreferencesModule } from "../modules/contentPreferences/contentPreferences.module.js";
@@ -36,6 +37,7 @@ export function registerRoutes(router: HttpRouter, route: RouteFactory, context:
   mountFollowsModule(router, route, context);
   mountPostNotificationsModule(router, route, context, internalToken);
   mountBlocksModule(router, route, context);
+  mountAccountControlsModule(router, route, context);
   mountPostsModule(router, route, context);
   mountWidgetsModule(router, route, context);
   mountDownloadsModule(router, route, context);
