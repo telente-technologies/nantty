@@ -8,6 +8,7 @@ import { decodeOffsetCursor, encodeOffsetCursor } from "../../../utils/cursor.ut
 import type { EngagementIntegritySignals } from "../../../utils/engagementIntegrity.util.js";
 import { classifyTrendCategory } from "../../../utils/trendCategory.util.js";
 import { blockRepository } from "../../blocks/repositories/block.repository.js";
+import { accountControlsRepository } from "../../accountControls/repositories/accountControls.repository.js";
 import { readRankingSettings, resolveViewerCountry } from "../../explore/services/exploreScope.service.js";
 import { readTrendingHashtagSlugs } from "../../explore/services/trends.service.js";
 import { followRepository } from "../../follows/repositories/follow.repository.js";
@@ -77,11 +78,12 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
   const rows = await feedRepository.popularCandidates(db, request.kinds, since);
   const authorIds = [...new Set(rows.map((row) => row.authorId))];
   const viewerCountry = await resolveViewerCountry(context, request.viewerId, request.country);
-  const [policy, privateAuthors, hiddenAuthors, dismissed, followed, settings, trendingHashtags, authorProfiles, suspended] = await Promise.all([
+  const [policy, privateAuthors, hiddenAuthors, mutedAuthors, dismissed, followed, settings, trendingHashtags, authorProfiles, suspended] = await Promise.all([
     resolveCurrentViewerContentPolicy(context, request.viewerId),
     context.directory.findPrivateAccountIds(authorIds),
     request.viewerId === undefined ? new Set<string>() : blockRepository.everyoneBlockedByOrBlocking(db, request.viewerId),
-    request.viewerId === undefined || !request.personalized ? new Set<string>() : feedRepository.dismissedPostIds(db, request.viewerId),
+    request.viewerId === undefined ? new Set<string>() : accountControlsRepository.mutedAccountIds(db, request.viewerId),
+    request.viewerId === undefined ? new Set<string>() : feedRepository.dismissedPostIds(db, request.viewerId),
     request.viewerId === undefined || !request.personalized ? new Set<string>() : followRepository.followedAccountIds(db, request.viewerId, authorIds),
     readRankingSettings(context),
     readTrendingHashtagSlugs(context, viewerCountry),
@@ -89,7 +91,7 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
     context.authorRanking?.findSuspendedAccountIds(authorIds) ?? Promise.resolve(new Set<string>()),
   ]);
   const trendingSet = new Set(trendingHashtags);
-  const eligible = rows.filter((row) => !privateAuthors.has(row.authorId) && !hiddenAuthors.has(row.authorId) && !suspended.has(row.authorId) && !dismissed.has(row.id) && row.authorId !== request.viewerId && !isPostWithheldFromViewer(row, policy) && matchesExploreCategory(row, request.category, trendingSet) && matchesTopic(row, request.topicId));
+  const eligible = rows.filter((row) => !privateAuthors.has(row.authorId) && !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !suspended.has(row.authorId) && !dismissed.has(row.id) && row.authorId !== request.viewerId && !isPostWithheldFromViewer(row, policy) && matchesExploreCategory(row, request.category, trendingSet) && matchesTopic(row, request.topicId));
   const mutedTopics = request.viewerId === undefined || !request.personalized ? new Set<string>() : await feedRepository.mutedTopics(db, request.viewerId);
   const sharesMutedTopic = (row: (typeof eligible)[number]) =>
     mutedTopics.size > 0 && (row.topics.some((topic) => mutedTopics.has(topic.toLowerCase())) || extractHashtags(row.text).some((tag) => mutedTopics.has(tag)));

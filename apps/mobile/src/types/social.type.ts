@@ -77,6 +77,9 @@ export interface LiveAnalyticsSummary {
   readonly uniqueViewers: number;
   readonly peakViewers: number;
   readonly comments: number;
+  readonly uniqueCommenters: number;
+  readonly stageGuests: number;
+  readonly productsAdded: number;
   readonly newFollowers: number | null;
   readonly startedAt: string | null;
   readonly endedAt: string | null;
@@ -85,6 +88,7 @@ export interface LiveAnalyticsSummary {
 
 export interface LiveCoinDonationSummary {
   readonly liveId: ID;
+  readonly donorCount: number;
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;

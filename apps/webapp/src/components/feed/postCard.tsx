@@ -140,6 +140,8 @@ function OrganicPostCard({ post, priority = false, swipeable = false, showPinned
           reportTargetType="post"
           targetId={post.id}
           canonicalPath={`/post/${post.id}`}
+          author={!isOwnPost ? { id: post.author.id, username: post.author.username, isFollowing: post.isFollowingAuthor } : undefined}
+          interactions={{ likes: post.likes, reposts: post.reposts, comments: post.comments, views: post.views }}
           isOwnContent={viewer?.id === post.author.id}
           promoteHref={post.sponsored ? null : `/boost/${encodeURIComponent(post.id)}`}
           downloadTarget={findDownloadTargetForPost(post)}
