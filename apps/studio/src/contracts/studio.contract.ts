@@ -16,8 +16,8 @@ const hostRanking = c.object({ globalRank: c.number(), categoryRank: c.nullable(
 const liveSession = c.object({ id: c.string(), title: c.string(), category: c.string(), state: liveState, viewers: c.number(), peakViewers: c.number(), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), playbackUrl: c.nullable(c.string()), storeId: c.nullable(c.string()), hostRanking: c.nullable(hostRanking) });
 const myStore = c.object({ storeId: c.string(), storeName: c.string(), role: c.string(), isCurrent: c.boolean() });
 const streamKey = c.object({ liveId: c.string(), protocol: c.string(), ingestUrl: c.string(), streamKey: c.string(), streamKeyHint: c.string(), issuedAt: c.string() });
-const liveCoinDonationSummary = c.object({ liveId: c.string(), donationCount: c.number(), coins: c.number(), creatorCoins: c.number() });
-const liveAnalyticsSummary = c.object({ liveId: c.string(), uniqueViewers: c.number(), peakViewers: c.number(), comments: c.number(), newFollowers: c.nullable(c.number()), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), durationSeconds: c.number() });
+const liveCoinDonationSummary = c.object({ liveId: c.string(), donorCount: c.number(), donationCount: c.number(), coins: c.number(), creatorCoins: c.number() });
+const liveAnalyticsSummary = c.object({ liveId: c.string(), uniqueViewers: c.number(), peakViewers: c.number(), comments: c.number(), uniqueCommenters: c.number(), stageGuests: c.number(), productsAdded: c.number(), newFollowers: c.nullable(c.number()), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), durationSeconds: c.number() });
 const sellerProduct = c.object({ id: c.string(), name: c.string(), status: c.string(), images: c.array(c.object({ url: c.string() })), variants: c.array(c.object({ price: money })) });
 const overlayLayer = c.object({ id: c.string(), type: c.string(), name: c.string(), x: c.number(), y: c.number(), width: c.number(), height: c.number(), zIndex: c.number(), opacity: c.number() });
 const overlayScene = c.object({ id: c.string(), liveId: c.string(), name: c.string(), layers: c.array(overlayLayer) });
@@ -128,7 +128,7 @@ export const studioContracts: readonly EndpointContract[] = [
   { domain: "live", method: "GET", path: "/api/v1/lives/live_1/stream-key", schema: streamKey },
   { domain: "live", method: "POST", path: "/api/v1/lives/live_1/stream-key", schema: streamKey },
   { domain: "live", method: "GET", path: "/api/v1/creators/me/live-donations/live_1", schema: liveCoinDonationSummary },
-  { domain: "live", method: "GET", path: "/api/v1/lives/live_1/analytics", schema: liveAnalyticsSummary },
+  { domain: "live", method: "GET", path: "/api/v1/lives/live_2/analytics", schema: liveAnalyticsSummary },
   { domain: "live", method: "GET", path: "/api/v1/lives/live_1/comments", schema: c.page(liveComment) },
   { domain: "live", method: "GET", path: "/api/v1/lives/live_1/products", schema: c.page(productPin) },
   { domain: "live", method: "POST", path: "/api/v1/lives/live_1/pins", body: { productId: "prod_1" }, schema: c.page(productPin) },

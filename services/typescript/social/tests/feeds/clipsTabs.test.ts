@@ -24,6 +24,7 @@ interface FakeState {
   posts: PostRow[];
   follows: { followerId: string; followeeId: string; state: string }[];
   blocks: { blockerId: string; blockedId: string }[];
+  dismissed?: string[];
   snapshots: Map<string, Record<string, unknown>>;
   watchTotals: Record<string, { videoViews: number; completedViews: number }>;
 }
@@ -44,6 +45,7 @@ function buildContext(state: FakeState, clipRanker: FeedRanker, consent = true):
     },
     follow: { findMany: async ({ where }: { where: { followerId: string; followeeId?: { in: string[] } } }) => state.follows.filter((follow) => follow.followerId === where.followerId && follow.state === "accepted" && (where.followeeId?.in.includes(follow.followeeId) ?? true)) },
     block: { findMany: async () => state.blocks },
+    feedFeedback: { findMany: async () => (state.dismissed ?? []).map((postId) => ({ postId })) },
     postDailyStat: { groupBy: async () => Object.entries(state.watchTotals).map(([postId, totals]) => ({ postId, _sum: totals })) },
     feedRankSnapshot: {
       deleteMany: async ({ where }: { where: { id?: { in: string[] } } }) => {
@@ -115,6 +117,19 @@ describe("clips For You tab", () => {
     expect(new Set(served).size).toBe(served.length);
     expect(third.nextCursor).toBeNull();
     expect(second.data[0]?.ranking?.explanations[0]?.label).toBe("Popular right now");
+  });
+
+  it("omits a dismissed clip from an already-created snapshot even without personalization", async () => {
+    const state: FakeState = { posts: [clip(1, "a1"), clip(2, "a2"), clip(3, "a3")], follows: [], blocks: [], snapshots: new Map(), watchTotals: {} };
+    const listClips = createListClipsHandler(buildContext(state, reverseRanker(), false));
+    const first = await listClips({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 1 });
+    state.dismissed = [id(2)];
+    const second = await listClips({ viewerId: viewer, tab: "forYou", cursor: first.nextCursor ?? undefined, limit: 1 });
+    expect(second.data).toHaveLength(0);
+    const third = await listClips({ viewerId: viewer, tab: "forYou", cursor: second.nextCursor ?? undefined, limit: 1 });
+    expect(third.data.map((item) => item.id)).toEqual([id(1)]);
+    const refreshed = await listClips({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(refreshed.data.map((item) => item.id)).not.toContain(id(2));
   });
 
   it("rejects a cursor that belongs to another viewer or is malformed", async () => {

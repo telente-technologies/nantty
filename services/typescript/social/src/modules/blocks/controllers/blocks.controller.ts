@@ -10,6 +10,7 @@ import type { UnblockUserCommand } from "../commands/unblockUser/unblockUser.com
 import type { ListBlockedUsersQuery } from "../queries/listBlockedUsers/listBlockedUsers.query.js";
 
 export interface BlocksHandlers {
+  readonly blockStatus: Handler<{ readonly blockerId: string; readonly targetId: string }, { readonly blocked: boolean }>;
   readonly blockUser: Handler<BlockUserCommand, void>;
   readonly unblockUser: Handler<UnblockUserCommand, void>;
   readonly listBlockedUsers: Handler<ListBlockedUsersQuery, Page<ConnectionEntry>>;
@@ -20,6 +21,7 @@ const pageQuery = schema.object({ cursor: schema.string().uuid().optional(), lim
 
 export function createBlocksController(route: RouteFactory, handlers: BlocksHandlers) {
   return {
+    blockStatus: route({ authentication: "required", params: userParams }, ({ principal, params }) => handlers.blockStatus({ blockerId: principal.accountId, targetId: params.userId })),
     blockUser: route({ authentication: "required", params: userParams }, ({ principal, params }) => handlers.blockUser({ blockerId: principal.accountId, targetId: params.userId })),
     unblockUser: route({ authentication: "required", params: userParams }, ({ principal, params }) => handlers.unblockUser({ blockerId: principal.accountId, targetId: params.userId })),
     listBlockedUsers: route({ authentication: "required", query: pageQuery }, ({ principal, query }) =>
