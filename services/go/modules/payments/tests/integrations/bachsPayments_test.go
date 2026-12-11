@@ -75,6 +75,52 @@ func TestBachsPaymentReaderFailsClosedOnInvalidResponses(t *testing.T) {
 	}
 }
 
+func TestBachsCheckoutLookupRequiresMatchingReference(t *testing.T) {
+	response := `{"checkout_id":"chk_123","reference":"order_123","status":"completed","payment_status":"succeeded","charge":{"payment_id":"pay_123"}}`
+	calls := 0
+	client := &http.Client{Transport: bachsRoundTrip(func(request *http.Request) (*http.Response, error) {
+		calls++
+		if request.Method != http.MethodGet || request.URL.String() != "https://sandbox-api.bachs.io/v1/checkout-sessions/chk_123" ||
+			request.Header.Get("Authorization") != "Bearer test-secret" || request.Header.Get("X-Account-Id") != "acct_123" {
+			t.Fatalf("unexpected checkout request: %s %s", request.Method, request.URL)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(response))}, nil
+	})}
+	reader, err := integrations.NewBachsPaymentReader(integrations.BachsSandbox, "test-secret", integrations.BachsAccountScope{AccountID: "acct_123"}, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkout, err := reader.GetCheckout(context.Background(), "chk_123", "order_123")
+	if err != nil || checkout.Reference != "order_123" || checkout.Status != "completed" || checkout.PaymentStatus != "succeeded" || checkout.PaymentID != "pay_123" {
+		t.Fatalf("unexpected checkout: %+v err=%v", checkout, err)
+	}
+	response = `{"checkout_id":"chk_123","reference":"order_123","status":"open","payment_status":null,"charge":null}`
+	checkout, err = reader.GetCheckout(context.Background(), "chk_123", "order_123")
+	if err != nil || checkout.PaymentID != "" || checkout.PaymentStatus != "" {
+		t.Fatalf("a checkout without a payment must remain unlinked: %+v err=%v", checkout, err)
+	}
+	for _, invalid := range []string{
+		`{"checkout_id":"other","reference":"order_123","status":"completed"}`,
+		`{"checkout_id":"chk_123","reference":"other","status":"completed"}`,
+		`{"checkout_id":"chk_123","reference":null,"status":"completed"}`,
+		`{"checkout_id":"chk_123","reference":"order_123","status":""}`,
+		`{"checkout_id":"chk_123","reference":"order_123","status":"completed","charge":{"payment_id":"../bad"}}`,
+		`{`,
+	} {
+		response = invalid
+		if _, err := reader.GetCheckout(context.Background(), "chk_123", "order_123"); err == nil {
+			t.Fatalf("invalid checkout response must fail: %s", invalid)
+		}
+	}
+	priorCalls := calls
+	if _, err := reader.GetCheckout(context.Background(), "../bad", "order_123"); err == nil {
+		t.Fatal("invalid checkout ID must fail")
+	}
+	if _, err := reader.GetCheckout(context.Background(), "chk_123", ""); err == nil || calls != priorCalls {
+		t.Fatal("missing expected reference must fail before making a request")
+	}
+}
+
 func TestBachsPaymentReaderRejectsInvalidConfigurationAndRedirects(t *testing.T) {
 	if _, err := integrations.NewBachsPaymentReader("unknown", "secret", integrations.BachsAccountScope{Platform: true}, nil); err == nil {
 		t.Fatal("unknown environments must be rejected")

@@ -44,6 +44,14 @@ type BachsPayment struct {
 	RemainingMinor *int64
 }
 
+type BachsCheckout struct {
+	ID            string
+	Reference     string
+	Status        string
+	PaymentStatus string
+	PaymentID     string
+}
+
 // NewBachsPaymentReader creates a read-only client; it is not a registered payment provider.
 func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope BachsAccountScope, httpClient *http.Client) (*BachsPaymentReader, error) {
 	var baseURL string
@@ -83,16 +91,9 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 	if !bachsPaymentIDPattern.MatchString(paymentID) {
 		return BachsPayment{}, errors.New("bachs: invalid payment ID")
 	}
-	headers := make(http.Header)
-	if reader.accountID != "" {
-		headers.Set("X-Account-Id", reader.accountID)
-	}
-	response, err := reader.http.Do(ctx, providerhttp.Request{Method: http.MethodGet, Path: "/v1/payments/" + paymentID, Headers: headers})
+	bodyBytes, err := reader.get(ctx, "/v1/payments/"+paymentID)
 	if err != nil {
 		return BachsPayment{}, err
-	}
-	if response.StatusCode != http.StatusOK {
-		return BachsPayment{}, fmt.Errorf("bachs: payment lookup returned HTTP %d", response.StatusCode)
 	}
 	var body struct {
 		PaymentID string  `json:"payment_id"`
@@ -103,7 +104,7 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 		Paid      *string `json:"amount_paid"`
 		Remaining *string `json:"amount_remaining"`
 	}
-	if err := json.Unmarshal(response.Body, &body); err != nil {
+	if err := json.Unmarshal(bodyBytes, &body); err != nil {
 		return BachsPayment{}, fmt.Errorf("bachs: invalid payment response: %w", err)
 	}
 	if body.PaymentID != paymentID || body.Status == "" {
@@ -132,6 +133,58 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 		payment.Reference = *body.Reference
 	}
 	return payment, nil
+}
+
+// GetCheckout retrieves the payment ID for a checkout without determining settlement.
+func (reader *BachsPaymentReader) GetCheckout(ctx context.Context, checkoutID, expectedReference string) (BachsCheckout, error) {
+	if !bachsPaymentIDPattern.MatchString(checkoutID) || expectedReference == "" {
+		return BachsCheckout{}, errors.New("bachs: checkout ID and expected reference are required")
+	}
+	bodyBytes, err := reader.get(ctx, "/v1/checkout-sessions/"+checkoutID)
+	if err != nil {
+		return BachsCheckout{}, err
+	}
+	var body struct {
+		ID            string  `json:"checkout_id"`
+		Reference     *string `json:"reference"`
+		Status        string  `json:"status"`
+		PaymentStatus *string `json:"payment_status"`
+		Charge        *struct {
+			PaymentID string `json:"payment_id"`
+		} `json:"charge"`
+	}
+	if err := json.Unmarshal(bodyBytes, &body); err != nil {
+		return BachsCheckout{}, fmt.Errorf("bachs: invalid checkout response: %w", err)
+	}
+	if body.ID != checkoutID || body.Reference == nil || *body.Reference != expectedReference || body.Status == "" {
+		return BachsCheckout{}, errors.New("bachs: mismatched or incomplete checkout response")
+	}
+	checkout := BachsCheckout{ID: body.ID, Reference: *body.Reference, Status: body.Status}
+	if body.PaymentStatus != nil {
+		checkout.PaymentStatus = *body.PaymentStatus
+	}
+	if body.Charge != nil {
+		if !bachsPaymentIDPattern.MatchString(body.Charge.PaymentID) {
+			return BachsCheckout{}, errors.New("bachs: invalid checkout payment ID")
+		}
+		checkout.PaymentID = body.Charge.PaymentID
+	}
+	return checkout, nil
+}
+
+func (reader *BachsPaymentReader) get(ctx context.Context, path string) ([]byte, error) {
+	headers := make(http.Header)
+	if reader.accountID != "" {
+		headers.Set("X-Account-Id", reader.accountID)
+	}
+	response, err := reader.http.Do(ctx, providerhttp.Request{Method: http.MethodGet, Path: path, Headers: headers})
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("bachs: lookup returned HTTP %d", response.StatusCode)
+	}
+	return response.Body, nil
 }
 
 func bachsOptionalAmount(value *string, currency string) (*int64, error) {

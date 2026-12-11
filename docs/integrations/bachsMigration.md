@@ -2,10 +2,10 @@
 
 **Status: groundwork only, not a working or launch-ready Bachs adapter.**
 Flutterwave remains the only registered fiat provider. Do not set
-`PAYMENTS_PROVIDER=bachs` yet. The isolated payment reader retrieves a payment
-by ID without interpreting its settlement status, and the signature verifier is
-not connected to a public webhook route. Neither can fulfill payments or move
-money.
+`PAYMENTS_PROVIDER=bachs` yet. The isolated reader retrieves a checkout and its
+payment ID or a payment by ID without interpreting settlement status, and the
+signature verifier is not connected to a public webhook route. Neither can
+fulfill payments or move money.
 
 ## Documentation availability
 
@@ -140,8 +140,9 @@ cancellation through the provider stored on the subscription, with regression
 coverage for default changes and missing original adapters. The unregistered
 Bachs reader uses the documented payment-by-ID endpoint with explicit platform
 or connected-account scope, checks the returned ID and parses NGN and USD decimal
-amounts exactly; it rejects other currencies. Its scoping behavior still needs
-sandbox verification. Its results are not settlement
+amounts exactly; it rejects other currencies. The checkout lookup checks the
+session ID and expected reference before returning a payment ID. Its scoping
+behavior still needs sandbox verification. Its results are not settlement
 evidence until the caller also verifies the expected reference, currency, amount,
 paid amount, status and account scope. Other mapped
 provider-pinning gaps remain open.
