@@ -226,8 +226,7 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	if rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) {
 		t.Fatalf("rules: %v", rules)
 	}
-	policy, ok := rules["adRevenuePolicy"].(map[string]any)
-	if !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
+	if policy, ok := rules["adRevenuePolicy"].(map[string]any); !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
 		t.Fatalf("ad policy breakdown: %v", rules["adRevenuePolicy"])
 	}
 	if status, body := tip(fanToken, "tip-live-again", "live", liveId, 10); status != http.StatusCreated {
