@@ -7,6 +7,8 @@ related: comments-and-threads, create-a-post, edit-or-delete-a-post, mentions, b
 
 Reply controls decide who can join the conversation under your post. They're useful when a post goes viral, when you want a conversation with friends only, or when you just want to share something without comments.
 
+Your account-wide **Who can comment on your posts and reels** setting in **Chat settings** also applies to every existing and future post and reel. The audience allowed by a post's reply control is intersected with your account-wide audience, so the post can narrow access but never broaden it.
+
 ## The options
 
 | Option | Who can reply |

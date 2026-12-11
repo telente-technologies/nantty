@@ -29,7 +29,6 @@ export function createCreateCommentHandler(context: HandlerContext): Handler<Cre
     const post = await loadPostVisibleToViewer(context, command.authorId, command.postId);
     const parent = command.parentCommentId === undefined ? null : await findCommentVisibleToViewer(context.database.client, command.parentCommentId, command.authorId);
     if (command.parentCommentId !== undefined && (parent === null || parent.postId !== post.id)) throw notFound("COMMENT_NOT_FOUND", "Comment not found.");
-    await assertViewerMayReplyToPost(context, command.authorId, post);
     const placement = placeReplyUnderParent(parent);
     const quote = await resolveQuoteForWrite(context, command.authorId, { text: command.text, quotedPostId: command.quotedPostId });
     const storedText = displayTextForQuote(command.text, quote);
@@ -38,6 +37,10 @@ export function createCreateCommentHandler(context: HandlerContext): Handler<Cre
     const actor = await resolveEventActor(context.directory, command.authorId);
     const created = await context.database.transaction(async (transaction) => {
       if (!(await lockPostCommentCounts(transaction, post.id))) throw notFound("POST_NOT_FOUND", "This post was deleted, so your comment wasn't posted.");
+      const currentPost = await postRepository.findByIdIncludingHidden(transaction, post.id);
+      if (currentPost === null || currentPost.deletedAt !== null) throw notFound("POST_NOT_FOUND", "This post was deleted, so your comment wasn't posted.");
+      const transactionContext = { ...context, database: { ...context.database, client: transaction } } as HandlerContext;
+      await assertViewerMayReplyToPost(transactionContext, command.authorId, currentPost);
       const silent = parent !== null && (await isHiddenOrUnderHidden(transaction, parent));
       if (!silent) await postRepository.incrementCounter(transaction, post.id, "commentCount", 1);
       const comment = await commentRepository.create(transaction, {

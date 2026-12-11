@@ -207,7 +207,7 @@ export function PostDetailScreen({ navigation, route }: MainScreenProps<"PostDet
             focusRequest={commentThread.replyFocusRequest}
             onCancelReply={commentThread.cancelReplyingToComment}
             onSubmit={commentThread.submitCommentOrReplyText}
-            replyRestriction={post.data?.viewerCanReply === false ? (post.data.replyRestriction ?? null) : null}
+            replyRestriction={post.data?.viewerCanReply === false ? post.data.replyRestriction ?? { reason: "REPLIES_OFF", message: "The author has limited replies for this post." } : null}
           />
           <ReshareSheet post={reshareTarget} onClose={() => setReshareTarget(null)} />
           {sendInChatElement}
