@@ -145,8 +145,10 @@ session ID and expected reference before returning a payment ID; the payment
 lookup also exposes a valid checkout ID when present. Its scoping
 behavior still needs sandbox verification. An isolated exact-settlement check
 rejects mismatched checkout/payment IDs, references, currency, amounts and
-statuses, including underpayments and overpayments. It is not connected to
-fulfillment or ledger posting; account scope still needs independent validation.
+statuses, including underpayments and overpayments, and requires the same
+explicitly configured account scope for both reads. It is not connected to
+fulfillment or ledger posting; effective provider account scope still needs
+independent sandbox validation.
 Other mapped
 provider-pinning gaps remain open.
 

@@ -41,7 +41,7 @@ func TestBachsPaymentReaderUsesScopedLookupAndExactAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payment.ID != "pay_123" || payment.CheckoutID != "chk_123" || payment.Reference != "order_123" || payment.Status != "underpaid" || payment.Currency != "NGN" ||
+	if payment.Scope.AccountID != "acct_123" || payment.ID != "pay_123" || payment.CheckoutID != "chk_123" || payment.Reference != "order_123" || payment.Status != "underpaid" || payment.Currency != "NGN" ||
 		payment.AmountMinor != 7_500 || payment.PaidMinor == nil || *payment.PaidMinor != 7_499 ||
 		payment.RemainingMinor == nil || *payment.RemainingMinor != 1 {
 		t.Fatalf("unexpected payment: %+v", payment)
@@ -92,7 +92,7 @@ func TestBachsCheckoutLookupRequiresMatchingReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkout, err := reader.GetCheckout(context.Background(), "chk_123", "order_123")
-	if err != nil || checkout.Reference != "order_123" || checkout.Status != "completed" || checkout.PaymentStatus != "succeeded" || checkout.PaymentID != "pay_123" {
+	if err != nil || checkout.Scope.AccountID != "acct_123" || checkout.Reference != "order_123" || checkout.Status != "completed" || checkout.PaymentStatus != "succeeded" || checkout.PaymentID != "pay_123" {
 		t.Fatalf("unexpected checkout: %+v err=%v", checkout, err)
 	}
 	response = `{"checkout_id":"chk_123","reference":"order_123","status":"open","payment_status":null,"charge":null}`
@@ -124,12 +124,15 @@ func TestBachsCheckoutLookupRequiresMatchingReference(t *testing.T) {
 
 func TestBachsSettlementRequiresExactMatchingPayment(t *testing.T) {
 	paid, zero, under, over := int64(7_500), int64(0), int64(7_499), int64(7_501)
-	checkout := integrations.BachsCheckout{ID: "chk_123", Reference: "order_123", Status: "completed", PaymentID: "pay_123"}
-	payment := integrations.BachsPayment{ID: "pay_123", CheckoutID: "chk_123", Reference: "order_123", Status: "succeeded", Currency: "NGN", AmountMinor: paid, PaidMinor: &paid, RemainingMinor: &zero}
+	scope := integrations.BachsAccountScope{AccountID: "acct_123"}
+	checkout := integrations.BachsCheckout{Scope: scope, ID: "chk_123", Reference: "order_123", Status: "completed", PaymentID: "pay_123"}
+	payment := integrations.BachsPayment{Scope: scope, ID: "pay_123", CheckoutID: "chk_123", Reference: "order_123", Status: "succeeded", Currency: "NGN", AmountMinor: paid, PaidMinor: &paid, RemainingMinor: &zero}
 	if err := payment.ConfirmExactSettlement(checkout, "NGN", paid); err != nil {
 		t.Fatalf("matching settled payment should pass: %v", err)
 	}
 	for name, modify := range map[string]func(*integrations.BachsPayment, *integrations.BachsCheckout){
+		"wrong scope":      func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.Scope.AccountID = "acct_other" },
+		"invalid scope":    func(_ *integrations.BachsPayment, c *integrations.BachsCheckout) { c.Scope.Platform = true },
 		"wrong checkout":   func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.CheckoutID = "chk_other" },
 		"missing checkout": func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.CheckoutID = "" },
 		"wrong payment":    func(_ *integrations.BachsPayment, c *integrations.BachsCheckout) { c.PaymentID = "pay_other" },

@@ -25,8 +25,8 @@ const (
 var bachsPaymentIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,120}$`)
 
 type BachsPaymentReader struct {
-	http      *providerhttp.Client
-	accountID string
+	http  *providerhttp.Client
+	scope BachsAccountScope
 }
 
 type BachsAccountScope struct {
@@ -35,6 +35,7 @@ type BachsAccountScope struct {
 }
 
 type BachsPayment struct {
+	Scope          BachsAccountScope
 	ID             string
 	CheckoutID     string
 	Reference      string
@@ -46,6 +47,7 @@ type BachsPayment struct {
 }
 
 type BachsCheckout struct {
+	Scope         BachsAccountScope
 	ID            string
 	Reference     string
 	Status        string
@@ -58,7 +60,8 @@ func (payment BachsPayment) ConfirmExactSettlement(checkout BachsCheckout, curre
 	if amountMinor <= 0 || (currency != "NGN" && currency != "USD") {
 		return errors.New("bachs: invalid expected settlement amount or currency")
 	}
-	if checkout.ID == "" || checkout.Reference == "" || checkout.PaymentID == "" ||
+	if !checkout.Scope.valid() || payment.Scope != checkout.Scope ||
+		checkout.ID == "" || checkout.Reference == "" || checkout.PaymentID == "" ||
 		payment.ID != checkout.PaymentID || payment.CheckoutID != checkout.ID || payment.Reference != checkout.Reference {
 		return errors.New("bachs: checkout and payment do not match")
 	}
@@ -71,6 +74,11 @@ func (payment BachsPayment) ConfirmExactSettlement(checkout BachsCheckout, curre
 		return errors.New("bachs: settlement amount or currency does not match")
 	}
 	return nil
+}
+
+func (scope BachsAccountScope) valid() bool {
+	return scope.Platform != (scope.AccountID != "") &&
+		(scope.AccountID == "" || bachsPaymentIDPattern.MatchString(scope.AccountID))
 }
 
 // NewBachsPaymentReader creates a read-only client; it is not a registered payment provider.
@@ -87,7 +95,7 @@ func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope Ba
 	if secret == "" {
 		return nil, interfaces.ErrProviderNotConfigured
 	}
-	if scope.Platform == (scope.AccountID != "") || (scope.AccountID != "" && !bachsPaymentIDPattern.MatchString(scope.AccountID)) {
+	if !scope.valid() {
 		return nil, errors.New("bachs: specify exactly one valid account scope")
 	}
 	client := http.Client{Timeout: 35 * time.Second}
@@ -100,7 +108,7 @@ func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope Ba
 	client.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return errors.New("bachs: redirects are not permitted")
 	}
-	return &BachsPaymentReader{accountID: scope.AccountID, http: &providerhttp.Client{
+	return &BachsPaymentReader{scope: scope, http: &providerhttp.Client{
 		Provider: "bachs", BaseUrl: baseURL, HttpClient: &client,
 		ReadAttempts: 1, Breaker: providerhttp.NewBreaker(),
 		Authorize: func(request *http.Request) { request.Header.Set("Authorization", "Bearer "+secret) },
@@ -148,7 +156,7 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 		return BachsPayment{}, fmt.Errorf("bachs: invalid remaining amount: %w", err)
 	}
 	payment := BachsPayment{
-		ID: body.PaymentID, Status: body.Status, Currency: body.Currency,
+		Scope: reader.scope, ID: body.PaymentID, Status: body.Status, Currency: body.Currency,
 		AmountMinor: amount, PaidMinor: paid, RemainingMinor: remaining,
 	}
 	if body.Reference != nil {
@@ -187,7 +195,7 @@ func (reader *BachsPaymentReader) GetCheckout(ctx context.Context, checkoutID, e
 	if body.ID != checkoutID || body.Reference == nil || *body.Reference != expectedReference || body.Status == "" {
 		return BachsCheckout{}, errors.New("bachs: mismatched or incomplete checkout response")
 	}
-	checkout := BachsCheckout{ID: body.ID, Reference: *body.Reference, Status: body.Status}
+	checkout := BachsCheckout{Scope: reader.scope, ID: body.ID, Reference: *body.Reference, Status: body.Status}
 	if body.PaymentStatus != nil {
 		checkout.PaymentStatus = *body.PaymentStatus
 	}
@@ -202,8 +210,8 @@ func (reader *BachsPaymentReader) GetCheckout(ctx context.Context, checkoutID, e
 
 func (reader *BachsPaymentReader) get(ctx context.Context, path string) ([]byte, error) {
 	headers := make(http.Header)
-	if reader.accountID != "" {
-		headers.Set("X-Account-Id", reader.accountID)
+	if reader.scope.AccountID != "" {
+		headers.Set("X-Account-Id", reader.scope.AccountID)
 	}
 	response, err := reader.http.Do(ctx, providerhttp.Request{Method: http.MethodGet, Path: path, Headers: headers})
 	if err != nil {
