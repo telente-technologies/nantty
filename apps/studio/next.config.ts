@@ -30,11 +30,11 @@ const embedPreviewOrigin = readOriginOrEmpty(process.env.NEXT_PUBLIC_WEBAPP_URL 
 
 const contentSecurityPolicyDirectives: Record<string, string[]> = {
   "default-src": ["'self'"],
-  "script-src": ["'self'", "'unsafe-inline'", ...(isDevelopmentBuild ? ["'unsafe-eval'"] : [])],
+  "script-src": ["'self'", "'unsafe-inline'", "'wasm-unsafe-eval'", "https://cdn.jsdelivr.net", ...(isDevelopmentBuild ? ["'unsafe-eval'"] : [])],
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "font-src": ["'self'"],
-  "connect-src": ["'self'", readRealtimeConnectOrigin(), ...whipIngestOrigins].filter(Boolean),
+  "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://storage.googleapis.com", readRealtimeConnectOrigin(), ...whipIngestOrigins].filter(Boolean),
   "media-src": ["'self'", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],

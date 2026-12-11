@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { ArrowLeft24Icon, DotsThreeVertical24Icon, Eye16Icon, PhoneDisconnect24Icon } from "@/components/icons";
+import { ArrowLeft24Icon, DotsThreeVertical24Icon, Eye16Icon, StopFill20Icon } from "@/components/icons";
 import { FollowPill } from "@/components/clips/followPill";
 import { VerificationBadge } from "@/components/profile/verificationBadge";
 import { useOpenUserProfile } from "@/hooks/useOpenUserProfile.hook";
@@ -63,8 +63,8 @@ export function LiveHeader(props: LiveHeaderProps) {
   return (
     <View style={styles.bar}>
       <View style={styles.left}>
-        <Pressable accessibilityRole="button" accessibilityLabel={props.isHost ? "End broadcast" : "Leave live"} hitSlop={12} onPress={props.onBack} style={[styles.iconButton, { backgroundColor: foreground.chip }]}>
-          {props.isHost ? <PhoneDisconnect24Icon size={20} color={liveAccent.red} /> : <ArrowLeft24Icon size={20} color={foreground.ink} />}
+        <Pressable accessibilityRole="button" accessibilityLabel={props.isHost ? "End live" : "Leave live"} hitSlop={12} onPress={props.onBack} style={[styles.iconButton, { backgroundColor: foreground.chip }]}>
+          {props.isHost ? <StopFill20Icon size={20} color={liveAccent.red} /> : <ArrowLeft24Icon size={20} color={foreground.ink} />}
         </Pressable>
         <Pressable
           accessibilityRole="button"

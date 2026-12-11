@@ -6,7 +6,7 @@ import {
   StorefrontIcon, TagIcon as PhTag, TrashIcon as PhTrash, UserIcon as PhUser, WarningIcon as PhWarning, XIcon,
   ArrowBendUpLeftIcon, ArrowSquareOutIcon, CalendarBlankIcon, CaretUpDownIcon, CellSignalHighIcon, CellSignalLowIcon, CellSignalMediumIcon, CellSignalXIcon, ChartLineUpIcon,
   ChatsCircleIcon, ClockIcon as PhClock, EyeSlashIcon, ListIcon, MicrophoneIcon, MicrophoneSlashIcon, MonitorIcon, PlayIcon as PhPlay, PushPinIcon, QuestionIcon,
-  VideoCameraIcon, VideoCameraSlashIcon,
+  VideoCameraIcon, VideoCameraSlashIcon, StopIcon,
 } from "@phosphor-icons/react/dist/ssr";
 import type { Icon, IconProps as PhosphorIconProps } from "@phosphor-icons/react";
 
@@ -33,6 +33,7 @@ export const ChevronDownIcon = createIcon(CaretDownIcon);
 export const ArrowLeftIcon = createIcon(PhArrowLeft);
 export const PlusIcon = createIcon(PhPlus);
 export const CloseIcon = createIcon(XIcon);
+export const StopIconGlyph = createIcon(StopIcon);
 export const ShareIcon = createIcon(ShareNetworkIcon);
 export const MoreIcon = createIcon(DotsThreeIcon);
 export const CheckIcon = createIcon(PhCheck);

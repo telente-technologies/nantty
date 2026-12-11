@@ -48,7 +48,7 @@ export function LiveStageControlRail({ buttons }: { buttons: readonly LiveStageR
 
 const styles = StyleSheet.create({
   rail: { gap: 8, alignItems: "center" },
-  button: { width: 58, paddingVertical: 7, borderRadius: 16, backgroundColor: liveGlass.background, borderWidth: StyleSheet.hairlineWidth, borderColor: liveGlass.border, alignItems: "center", gap: 2 },
+  button: { width: 72, paddingVertical: 7, borderRadius: 16, backgroundColor: liveGlass.background, borderWidth: StyleSheet.hairlineWidth, borderColor: liveGlass.border, alignItems: "center", gap: 2 },
   disabled: { opacity: 0.5 },
   pressed: { backgroundColor: liveGlass.backgroundStrong },
   badge: {
