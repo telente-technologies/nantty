@@ -42,6 +42,11 @@ func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 	if refund.ProviderRefundID == "" {
 		t.Fatal("expected the provider refund id")
 	}
+	refund.Update().SetStatus(paymentrefund.StatusAwaitingBankDetails).SaveX(ctx)
+	status, err = gateway.RefundSubscriptionPayment(ctx, request)
+	if status != paymentservices.BillingChargePending || !errors.Is(err, paymentservices.ErrBillingRefundPending) {
+		t.Fatalf("refund awaiting bank details must remain pending: status=%q err=%v", status, err)
+	}
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{ProviderObjectId: refund.ProviderRefundID, EventType: "refund.processed"}); err != nil {
 		t.Fatal(err)
 	}
