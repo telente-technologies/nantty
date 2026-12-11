@@ -19,6 +19,14 @@ not been established:** unlinked or dynamically rendered content may also be
 missing. Revalidate request and response schemas and resolve contradictory
 refund guidance with Bachs before enabling financial operations.
 
+The archive also contains apparent replacements for the six broken API links:
+the account, product-unarchive, transfer and platform-fee retrieval pages use
+the current `/accounts/get-an-account`, `/products/unarchive-a-product`,
+`/transfers/get-a-transfer` and `/platform-fees/get-a-platform-fee` paths under
+`/api-reference`; the webhook pages use `/webhooks/retrieve-an-endpoint-event`
+and `/webhooks/retrieve-a-webhook-event`. Confirm these replacements against
+the relevant integration before relying on them.
+
 Official sources to retrieve and archive when reachable:
 
 | Topic | Official source | Observed contract or unresolved question |
@@ -29,7 +37,7 @@ Official sources to retrieve and archive when reachable:
 | Checkout | <https://docs.bachs.io/guides/checkout/checkout-sessions> | Hosted sessions support product carts or decimal-string `pricing`; redirects are not settlement evidence |
 | Checkout API | <https://docs.bachs.io/api-reference/payments/create-checkout-session> | POST `/v1/checkout-sessions`; complete response, expiry, reference correlation and hosted hostname still need verification |
 | Payment | <https://docs.bachs.io/api-reference/payments/get-payment> | `succeeded`, `accepted`, under/overpayments and refund states differ; examples include `amount_paid` and `fee_usd` |
-| Refunds | <https://docs.bachs.io/guides/refunds> | POST `/v1/refunds`; asynchronous; the guide says one refund per payment and lists NGN bank transfer as unsupported, but also gives bank-transfer timing |
+| Refunds | <https://docs.bachs.io/guides/refunds> | POST `/v1/refunds`; asynchronous; a successful partial refund prevents later refunds on that payment. The guide lists NGN bank transfer as unsupported but also gives bank-transfer timing |
 | Refund API | <https://docs.bachs.io/api-reference/refunds/create-refund> | Decimal-string amount; `processing`, `success`, `failed`; verify settled currency, fee treatment and retry rules |
 | Accounts | <https://docs.bachs.io/connect/overview> | Platform-owned connected accounts have separate balances, requirements and capabilities |
 | Virtual accounts | <https://docs.bachs.io/guides/virtual-accounts/overview> | One permanent NGN account per Bachs account, not per customer; deposits must be matched to the sender |
