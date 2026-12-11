@@ -25,7 +25,13 @@ const (
 var bachsPaymentIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,120}$`)
 
 type BachsPaymentReader struct {
-	http *providerhttp.Client
+	http      *providerhttp.Client
+	accountID string
+}
+
+type BachsAccountScope struct {
+	Platform  bool
+	AccountID string
 }
 
 type BachsPayment struct {
@@ -39,7 +45,7 @@ type BachsPayment struct {
 }
 
 // NewBachsPaymentReader creates a read-only client; it is not a registered payment provider.
-func NewBachsPaymentReader(environment BachsEnvironment, secret string, httpClient *http.Client) (*BachsPaymentReader, error) {
+func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope BachsAccountScope, httpClient *http.Client) (*BachsPaymentReader, error) {
 	var baseURL string
 	switch environment {
 	case BachsSandbox:
@@ -52,6 +58,9 @@ func NewBachsPaymentReader(environment BachsEnvironment, secret string, httpClie
 	if secret == "" {
 		return nil, interfaces.ErrProviderNotConfigured
 	}
+	if scope.Platform == (scope.AccountID != "") || (scope.AccountID != "" && !bachsPaymentIDPattern.MatchString(scope.AccountID)) {
+		return nil, errors.New("bachs: specify exactly one valid account scope")
+	}
 	client := http.Client{Timeout: 35 * time.Second}
 	if httpClient != nil {
 		client = *httpClient
@@ -62,7 +71,7 @@ func NewBachsPaymentReader(environment BachsEnvironment, secret string, httpClie
 	client.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return errors.New("bachs: redirects are not permitted")
 	}
-	return &BachsPaymentReader{http: &providerhttp.Client{
+	return &BachsPaymentReader{accountID: scope.AccountID, http: &providerhttp.Client{
 		Provider: "bachs", BaseUrl: baseURL, HttpClient: &client,
 		ReadAttempts: 1, Breaker: providerhttp.NewBreaker(),
 		Authorize: func(request *http.Request) { request.Header.Set("Authorization", "Bearer "+secret) },
@@ -74,7 +83,11 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 	if !bachsPaymentIDPattern.MatchString(paymentID) {
 		return BachsPayment{}, errors.New("bachs: invalid payment ID")
 	}
-	response, err := reader.http.Do(ctx, providerhttp.Request{Method: http.MethodGet, Path: "/v1/payments/" + paymentID})
+	headers := make(http.Header)
+	if reader.accountID != "" {
+		headers.Set("X-Account-Id", reader.accountID)
+	}
+	response, err := reader.http.Do(ctx, providerhttp.Request{Method: http.MethodGet, Path: "/v1/payments/" + paymentID, Headers: headers})
 	if err != nil {
 		return BachsPayment{}, err
 	}

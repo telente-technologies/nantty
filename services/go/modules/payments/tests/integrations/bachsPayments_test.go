@@ -26,11 +26,14 @@ func TestBachsPaymentReaderUsesScopedLookupAndExactAmounts(t *testing.T) {
 		if request.Header.Get("Authorization") != "Bearer test-secret" {
 			t.Fatal("payment lookup must authenticate with the configured secret")
 		}
+		if request.Header.Get("X-Account-Id") != "acct_123" {
+			t.Fatal("connected-account lookup must identify the account")
+		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(
 			`{"payment_id":"pay_123","reference":"order_123","status":"underpaid","amount":"75.00","amount_paid":"74.99","amount_remaining":"0.01","currency":"NGN"}`,
 		))}, nil
 	})}
-	reader, err := integrations.NewBachsPaymentReader(integrations.BachsSandbox, "test-secret", client)
+	reader, err := integrations.NewBachsPaymentReader(integrations.BachsSandbox, "test-secret", integrations.BachsAccountScope{AccountID: "acct_123"}, client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +64,7 @@ func TestBachsPaymentReaderFailsClosedOnInvalidResponses(t *testing.T) {
 			client := &http.Client{Transport: bachsRoundTrip(func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(response))}, nil
 			})}
-			reader, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "secret", client)
+			reader, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "secret", integrations.BachsAccountScope{Platform: true}, client)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,18 +76,30 @@ func TestBachsPaymentReaderFailsClosedOnInvalidResponses(t *testing.T) {
 }
 
 func TestBachsPaymentReaderRejectsInvalidConfigurationAndRedirects(t *testing.T) {
-	if _, err := integrations.NewBachsPaymentReader("unknown", "secret", nil); err == nil {
+	if _, err := integrations.NewBachsPaymentReader("unknown", "secret", integrations.BachsAccountScope{Platform: true}, nil); err == nil {
 		t.Fatal("unknown environments must be rejected")
 	}
-	if _, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "", nil); !errors.Is(err, interfaces.ErrProviderNotConfigured) {
+	if _, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "", integrations.BachsAccountScope{Platform: true}, nil); !errors.Is(err, interfaces.ErrProviderNotConfigured) {
 		t.Fatalf("missing credentials must fail explicitly: %v", err)
 	}
+	for _, scope := range []integrations.BachsAccountScope{
+		{},
+		{Platform: true, AccountID: "acct_123"},
+		{AccountID: "acct_123\r\nX-Account-Id: other"},
+	} {
+		if _, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "secret", scope, nil); err == nil {
+			t.Fatalf("ambiguous or invalid account scope must be rejected: %+v", scope)
+		}
+	}
 	calls := 0
-	client := &http.Client{Transport: bachsRoundTrip(func(*http.Request) (*http.Response, error) {
+	client := &http.Client{Transport: bachsRoundTrip(func(request *http.Request) (*http.Response, error) {
 		calls++
+		if request.Header.Get("X-Account-Id") != "" {
+			t.Fatal("platform lookup must not set a connected-account header")
+		}
 		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {"https://example.com/"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
 	})}
-	reader, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "secret", client)
+	reader, err := integrations.NewBachsPaymentReader(integrations.BachsLive, "secret", integrations.BachsAccountScope{Platform: true}, client)
 	if err != nil {
 		t.Fatal(err)
 	}

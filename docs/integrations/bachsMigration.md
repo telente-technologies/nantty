@@ -40,6 +40,7 @@ Official sources to retrieve and archive when reachable:
 | Refunds | <https://docs.bachs.io/guides/refunds> | POST `/v1/refunds`; asynchronous; a successful partial refund prevents later refunds on that payment. The guide lists NGN bank transfer as unsupported but also gives bank-transfer timing |
 | Refund API | <https://docs.bachs.io/api-reference/refunds/create-refund> | Decimal-string amount; `processing`, `success`, `failed`; verify settled currency, fee treatment and retry rules |
 | Accounts | <https://docs.bachs.io/connect/overview> | Platform-owned connected accounts have separate balances, requirements and capabilities |
+| Account scope | <https://docs.bachs.io/connect/acting-as-an-account> | `X-Account-Id` selects a connected account. A missing or unrecognized header silently operates on the platform account; validate scope and test it in the sandbox |
 | Virtual accounts | <https://docs.bachs.io/guides/virtual-accounts/overview> | One permanent NGN account per Bachs account, not per customer; deposits must be matched to the sender |
 | Virtual account API | <https://docs.bachs.io/api-reference/virtual-accounts/create-a-virtual-account> | POST `/v1/virtual-accounts`; issued only in NGN; returns an existing account for the currency |
 | Virtual account object | <https://docs.bachs.io/api-reference/virtual-accounts/object> | Permanent platform/connected-account bank number; each deposit becomes a payment |
@@ -135,10 +136,10 @@ reconciliation; this change cannot establish their real outcomes.
 The draft also routes existing web-subscription charge verification and
 cancellation through the provider stored on the subscription, with regression
 coverage for default changes and missing original adapters. The unregistered
-Bachs reader uses the documented payment-by-ID endpoint with platform
-credentials, checks the returned ID and parses NGN and USD decimal amounts
-exactly; it rejects other currencies and does not yet support connected-account
-scoping. Its results are not settlement
+Bachs reader uses the documented payment-by-ID endpoint with explicit platform
+or connected-account scope, checks the returned ID and parses NGN and USD decimal
+amounts exactly; it rejects other currencies. Its scoping behavior still needs
+sandbox verification. Its results are not settlement
 evidence until the caller also verifies the expected reference, currency, amount,
 paid amount, status and account scope. Other mapped
 provider-pinning gaps remain open.
