@@ -5,15 +5,12 @@ import (
 	"testing"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
-	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	paymentservices "nantty/modules/payments/src/modules/gateway/services"
 )
 
 func TestCheckmarkShareRefundPostsOneLedgerEntryAcrossRetries(t *testing.T) {
 	skipIntegrationWhenShort(t)
-	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
-	harness.Flutterwave.SeedSuccessfulCharge("sub-charge-1", 1_500_000, "NGN")
-	gateway := harness.Payments.Application.Gateway
+	harness, gateway := startBillingRefundHarness(t)
 	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-1", AmountMinor: 450_000, Currency: "NGN", Reason: "Checkmark verification rejected"}
 	ctx := context.Background()
 
