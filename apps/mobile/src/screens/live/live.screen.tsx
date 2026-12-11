@@ -29,6 +29,10 @@ import { LiveHostStatusBanner } from "@/components/live/liveHostStatusBanner";
 import { LiveCoinSupportControl } from "@/components/live/liveCoinSupportControl";
 import { pickLiveHostNotice } from "@/services/live/liveMediaPolicy.util";
 import { useLiveMedia } from "@/components/live/media/liveMedia.hook";
+import { LiveEndSheet } from "@/components/live/liveEndSheet";
+import { BottomSheet } from "@/components/ui/bottomSheet";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 import { LiveHostControls } from "@/components/live/media/liveHostControls";
 import { LiveViewerMediaControls } from "@/components/live/media/liveKitStage";
 import { ApiError } from "@/errors/api.error";
@@ -46,7 +50,6 @@ import { ReportSheet, type ReportTarget } from "@/components/moderation/reportSh
 import { openCreatorProgramOrSettings, useCreatorEntry, useCreatorStatus } from "@/hooks/useCreatorStatus.hook";
 import type { MainScreenProps } from "@/navigation/navigation.types";
 import { liveService } from "@/services/live/live.service";
-import { showAlertWithButtons } from "@/utils/crossPlatformAlert.util";
 import { shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
 import { requireAuthAfterClosingModal, requireAuthThen } from "@/utils/requireAuth.util";
 import { makeThemedStyles, useTheme } from "@/theme";
@@ -69,6 +72,11 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const [showTipSheet, setShowTipSheet] = useState(false);
   const [showPinProducts, setShowPinProducts] = useState(false);
   const [showViewerLiveOptions, setShowViewerLiveOptions] = useState(false);
+  const [showHostOptions, setShowHostOptions] = useState(false);
+  const [showBackgroundInfo, setShowBackgroundInfo] = useState(false);
+  const [showEndLive, setShowEndLive] = useState(false);
+  const [endingLive, setEndingLive] = useState(false);
+  const [endError, setEndError] = useState(false);
   const [liveReportTarget, setLiveReportTarget] = useState<LiveReportTarget | null>(null);
   const [hostReportTarget, setHostReportTarget] = useState<ReportTarget | null>(null);
   const [appealLiveId, setAppealLiveId] = useState<string | null>(null);
@@ -84,7 +92,8 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   refetchSessionRef.current = live.session.refetch;
   const hasLeftForSummary = useRef(false);
   const isEndingLive = useRef(false);
-  const isEndConfirmationOpen = useRef(false);
+  const endSheetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (endSheetTimer.current) clearTimeout(endSheetTimer.current); }, []);
   const allowNavigationAfterEnd = useRef(false);
   const openLiveSummary = useCallback(() => {
     if (hasLeftForSummary.current) return;
@@ -155,29 +164,24 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const endLiveAsHost = useCallback(() => {
     if (isEndingLive.current) return;
     isEndingLive.current = true;
+    setEndingLive(true);
+    setEndError(false);
     liveService
       .endLiveSession(liveId)
       .then(() => {
         openLiveSummary();
-      }, () => showToast("Couldn't end your live. Check your connection and try again."))
+      }, () => setEndError(true))
       .finally(() => {
         isEndingLive.current = false;
+        setEndingLive(false);
       });
   }, [liveId, openLiveSummary]);
 
   const confirmEndLive = useCallback(() => {
-    if (isEndConfirmationOpen.current || isEndingLive.current) return;
-    isEndConfirmationOpen.current = true;
-    showAlertWithButtons(
-      "End your broadcast?",
-      "Viewers will be disconnected. Your saved recap will appear when the live ends.",
-      [
-        { text: "Cancel", style: "cancel", onPress: () => { isEndConfirmationOpen.current = false; } },
-        { text: "End broadcast", style: "destructive", onPress: () => { isEndConfirmationOpen.current = false; endLiveAsHost(); } },
-      ],
-      { intent: "stop" },
-    );
-  }, [endLiveAsHost]);
+    if (isEndingLive.current) return;
+    setEndError(false);
+    setShowEndLive(true);
+  }, []);
 
   useEffect(() => {
     if (!shouldRequireLiveExitConfirmation(isHost, session?.status, false)) return;
@@ -192,7 +196,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   }, [confirmEndLive, isHost, navigation, session?.status]);
 
   const openLiveOptions = () => {
-    if (isHost) confirmEndLive();
+    if (isHost) setShowHostOptions(true);
     else setShowViewerLiveOptions(true);
   };
 
@@ -310,7 +314,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         showTitle={showsTitle}
         isHost={isHost}
         isFollowingHost={live.isFollowingHost}
-        onBack={isHost ? openLiveOptions : () => navigation.goBack()}
+        onBack={isHost ? confirmEndLive : () => navigation.goBack()}
         onToggleFollow={() => {
           if (!live.isFollowingHost) livePoints.awardFollowPoints();
           live.followHost();
@@ -370,7 +374,18 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         />
       ) : null}
       <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} onShared={livePoints.awardSharePoints} />
-      {isHost ? null : viewerLiveOptionsSheet}
+      {isHost ? (
+        <>
+          <LiveEndSheet visible={showEndLive} startedAt={session.startedAt} viewers={session.viewers} loading={endingLive} error={endError} onEnd={endLiveAsHost} onClose={() => setShowEndLive(false)} />
+          <BottomSheet visible={showHostOptions} onClose={() => setShowHostOptions(false)} title="Live options">
+            <View style={styles.hostOptions}>
+              <Button title="Background" variant="neutral" onPress={() => setShowBackgroundInfo((shown) => !shown)} />
+              {showBackgroundInfo ? <Text size={14} color={colors.textMuted}>Camera background effects are available in Studio on desktop, not on mobile.</Text> : null}
+              <Button title="End live" variant="danger" onPress={() => { setShowHostOptions(false); endSheetTimer.current = setTimeout(confirmEndLive, 400); }} />
+            </View>
+          </BottomSheet>
+        </>
+      ) : viewerLiveOptionsSheet}
       {isHost ? (
         <LiveSafetyAppealSheet
           liveId={appealLiveId}
@@ -403,6 +418,7 @@ const useStyles = makeThemedStyles((colors, scheme) => StyleSheet.create({
   joinTop: { height: 48, paddingHorizontal: 12, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8 },
   topButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: scheme === "dark" ? "#26282D" : "#F0F2FA" },
   commentBarArea: { backgroundColor: colors.background, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
+  hostOptions: { gap: 12, paddingBottom: 8 },
   bottomRow: { paddingHorizontal: 12, paddingBottom: 8, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
   loading: { flex: 1, alignItems: "center", justifyContent: "center" },
 }));

@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputInstance } from "react-native";
 
-import { Cancel20Icon, LockSimple24Icon } from "@/components/icons";
+import { Cancel20Icon } from "@/components/icons";
 import { useMentionComposer } from "@/components/mentions/mentionComposer.hook";
 import { MentionCountLabel, MentionSuggestionList } from "@/components/mentions/mentionSuggestionList";
 import { Avatar } from "@/components/ui/avatar";
@@ -19,6 +19,7 @@ import type { MentionEntity } from "@/types/mention.type";
 import { shiftMentionsAfterTrimmingStart } from "@/utils/mentions.util";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 import { hasSendableContent } from "@/utils/sendableContent.util";
+import { ReplyRestrictionNotice } from "./replyRestrictionNotice";
 
 const MAXIMUM_REPLY_LENGTH = 1000;
 
@@ -27,7 +28,7 @@ export interface ThreadComposerProps {
   readonly replyTarget: Comment | null;
   readonly onCancelReply: () => void;
   readonly onSubmit: (text: string, mentions: readonly MentionEntity[], quote?: CommentQuoteOptions) => void;
-  readonly replyRestriction?: ReplyRestriction | null;
+  readonly replyRestriction?: Pick<ReplyRestriction, "message" | "reason"> | null;
   readonly focusRequest?: number;
 }
 
@@ -78,14 +79,8 @@ export const ThreadComposer = forwardRef<TextInputInstance, ThreadComposerProps>
     <>
       {mentionComposer.suggestions ? <MentionSuggestionList suggestions={mentionComposer.suggestions} /> : null}
       <View style={styles.root}>
-        {isSignedIn && replyRestriction ? (
-          <View style={styles.restricted} accessible accessibilityRole="text" accessibilityLabel={`Who can reply? ${replyRestriction.message}`}>
-            <LockSimple24Icon size={18} color={colors.textMuted} />
-            <View style={styles.flex}>
-              <Text size={14} weight={600} lineHeight={18}>Who can reply?</Text>
-              <Text size={13} lineHeight={18} color={colors.textMuted}>{replyRestriction.message}</Text>
-            </View>
-          </View>
+        {replyRestriction ? (
+          <ReplyRestrictionNotice message={replyRestriction.message} actionLabel={!isSignedIn && replyRestriction.reason === "SIGN_IN_REQUIRED" ? "Sign in to reply" : undefined} onAction={!isSignedIn && replyRestriction.reason === "SIGN_IN_REQUIRED" ? () => requireAuthThen(() => undefined, undefined, "reply") : undefined} />
         ) : null}
         {isSignedIn && replyingToUsername && !replyRestriction ? (
           <View style={styles.replyingTo}>
@@ -102,7 +97,7 @@ export const ThreadComposer = forwardRef<TextInputInstance, ThreadComposerProps>
             ) : null}
           </View>
         ) : null}
-        {isSignedIn && replyRestriction ? null : isSignedIn ? (
+        {replyRestriction ? null : isSignedIn ? (
           <View style={styles.inputRow}>
             <Avatar uri={viewerAvatarUrl} size={32} />
             <TextInput
@@ -173,7 +168,6 @@ const useStyles = makeThemedStyles((colors) =>
       color: colors.text,
     },
     send: { minHeight: 36, paddingHorizontal: 16, borderRadius: 18, backgroundColor: colors.primarySolid, alignItems: "center", justifyContent: "center" },
-    restricted: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
     guestPrompt: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
     quotePreview: { paddingLeft: 44 },
   }),

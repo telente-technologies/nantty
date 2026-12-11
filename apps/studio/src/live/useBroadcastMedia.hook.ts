@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useCameraBackground } from "./useCameraBackground.hook";
+
 export type MediaPermission = "idle" | "requesting" | "granted" | "denied" | "unavailable";
 
 export interface DeviceOption {
@@ -46,7 +48,8 @@ export function describeMediaError(error: unknown): { permission: MediaPermissio
 const toOptions = (devices: readonly MediaDeviceInfo[], kind: MediaDeviceKind, fallback: string): DeviceOption[] =>
   devices.filter((device) => device.kind === kind && device.deviceId).map((device, index) => ({ id: device.deviceId, label: device.label || `${fallback} ${index + 1}` }));
 
-export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia {
+export function useBroadcastMedia(liveId: string, onTrackChange: TrackListener) {
+  const [cameraTrack, setCameraTrack] = useState<MediaStreamTrack | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [permission, setPermission] = useState<MediaPermission>("idle");
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,6 +62,7 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
   const [screenSharing, setScreenSharing] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraTrackRef = useRef<MediaStreamTrack | null>(null);
+  const outputTrackRef = useRef<MediaStreamTrack | null>(null);
   const screenTrackRef = useRef<MediaStreamTrack | null>(null);
   const listenerRef = useRef(onTrackChange);
   const stateRef = useRef({ cameraOn: true, microphoneOn: true });
@@ -79,7 +83,7 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
     const current = streamRef.current ?? new MediaStream();
     for (const old of kind === "audio" ? current.getAudioTracks() : current.getVideoTracks()) {
       current.removeTrack(old);
-      if (old !== screenTrackRef.current && old !== cameraTrackRef.current && old !== track) old.stop();
+      if (old !== screenTrackRef.current && old !== cameraTrackRef.current && old !== outputTrackRef.current && old !== track) old.stop();
     }
     track.enabled = kind === "audio" ? stateRef.current.microphoneOn : stateRef.current.cameraOn || track === screenTrackRef.current;
     current.addTrack(track);
@@ -88,11 +92,21 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
     listenerRef.current(kind, track);
   }, []);
 
+  const setBackgroundTrack = useCallback((track: MediaStreamTrack) => {
+    outputTrackRef.current = track;
+    if (!screenTrackRef.current) swapTrack("video", track);
+  }, [swapTrack]);
+  const background = useCameraBackground(liveId, cameraTrack, setBackgroundTrack);
+
   const watchForUnplug = useCallback((track: MediaStreamTrack, kind: "audio" | "video") => {
     track.addEventListener("ended", () => {
       if (track === screenTrackRef.current) return;
       setProblem(kind === "video" ? "Your camera was disconnected. Pick another camera below." : "Your microphone was disconnected. Pick another microphone below.");
-      if (kind === "video") cameraTrackRef.current = null;
+      if (kind === "video" && cameraTrackRef.current === track) {
+        cameraTrackRef.current = null;
+        outputTrackRef.current = null;
+        setCameraTrack(null);
+      }
       void refreshDevices();
     });
   }, [refreshDevices]);
@@ -124,6 +138,8 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
       if (audio) watchForUnplug(audio, "audio");
       streamRef.current = opened;
       cameraTrackRef.current = video;
+      outputTrackRef.current = video;
+      setCameraTrack(video);
       setStream(opened);
       setCameraId(video?.getSettings().deviceId ?? "");
       setMicrophoneId(audio?.getSettings().deviceId ?? "");
@@ -141,14 +157,18 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
       const track = await openDevice("video", deviceId);
       const previous = cameraTrackRef.current;
       cameraTrackRef.current = track;
+      setCameraTrack(track);
       if (previous && previous !== track) previous.stop();
       setCameraId(deviceId);
       setProblem(null);
-      if (!screenTrackRef.current) swapTrack("video", track);
+      if (background.choice === "none" || !background.supported) {
+        outputTrackRef.current = track;
+        if (!screenTrackRef.current) swapTrack("video", track);
+      }
     } catch (error) {
       setProblem(describeMediaError(error).message);
     }
-  }, [openDevice, swapTrack]);
+  }, [openDevice, swapTrack, background.choice, background.supported]);
 
   const chooseMicrophone = useCallback(async (deviceId: string) => {
     try {
@@ -165,6 +185,7 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
     const next = !stateRef.current.cameraOn;
     stateRef.current = { ...stateRef.current, cameraOn: next };
     if (cameraTrackRef.current) cameraTrackRef.current.enabled = next;
+    if (outputTrackRef.current) outputTrackRef.current.enabled = next;
     setCameraOn(next);
   }, []);
 
@@ -180,7 +201,7 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
     screenTrackRef.current = null;
     setScreenSharing(false);
     screen?.stop();
-    if (cameraTrackRef.current) swapTrack("video", cameraTrackRef.current);
+    if (outputTrackRef.current) swapTrack("video", outputTrackRef.current);
   }, [swapTrack]);
 
   const toggleScreenShare = useCallback(async () => {
@@ -214,6 +235,8 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
     screenTrackRef.current?.stop();
     streamRef.current = null;
     cameraTrackRef.current = null;
+    outputTrackRef.current = null;
+    setCameraTrack(null);
     screenTrackRef.current = null;
     setStream(null);
     setScreenSharing(false);
@@ -231,7 +254,7 @@ export function useBroadcastMedia(onTrackChange: TrackListener): BroadcastMedia 
   useEffect(() => release, [release]);
 
   return {
-    stream, permission, problem, cameras, microphones, cameraId, microphoneId, cameraOn, microphoneOn, screenSharing,
+    stream, permission, problem, cameras, microphones, cameraId, microphoneId, cameraOn, microphoneOn, screenSharing, background,
     requestAccess, chooseCamera, chooseMicrophone, toggleCamera, toggleMicrophone, toggleScreenShare, release,
   };
 }

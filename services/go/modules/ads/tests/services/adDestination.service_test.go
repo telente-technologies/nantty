@@ -2,6 +2,7 @@ package services_test
 
 import (
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,24 @@ func TestCarouselClickResolvesPerCardAndRejectsBadIndex(t *testing.T) {
 		if _, err := adservices.ResolveClickTarget(creative, index, "web"); !errors.Is(err, adservices.ErrCardOutOfRange) {
 			t.Fatalf("index %d must be refused, got %v", index, err)
 		}
+	}
+}
+
+func TestCarouselExternalClickPreservesDestinationAndCardAttribution(t *testing.T) {
+	creative := types.Creative{Type: "carousel", Cards: []types.CreativeCard{
+		{Destination: types.CreativeDestination{Type: "url", Url: ptr("https://one.example/sale?utm_source=partner&ref=ad#details"), Utm: &types.CreativeUtm{Campaign: "spring sale"}}},
+		{Destination: types.CreativeDestination{Type: "url", Url: ptr("https://two.example/offer")}},
+	}}
+	target, err := adservices.ResolveClickTarget(creative, 0, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := url.Parse(target)
+	if err != nil || parsed.Host != "one.example" || parsed.Path != "/sale" || parsed.Fragment != "details" || parsed.Query().Get("ref") != "ad" || parsed.Query().Get("utm_source") != "partner" || parsed.Query().Get("utm_medium") != "paid" || parsed.Query().Get("utm_campaign") != "spring sale" {
+		t.Fatalf("unexpected first card target %q: %v", target, err)
+	}
+	if target, err := adservices.ResolveClickTarget(creative, 1, "web"); err != nil || target != "https://two.example/offer" {
+		t.Fatalf("unexpected second card target %q: %v", target, err)
 	}
 }
 

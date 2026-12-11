@@ -35,9 +35,9 @@ export function BrowserBroadcaster({ liveId, liveState, canHost, onStats, onLive
   const [error, setError] = useState<string | null>(null);
   const [connectionLost, setConnectionLost] = useState(false);
   const onTrackChange = useCallback((kind: "audio" | "video", track: MediaStreamTrack | null) => {
-    void sessionRef.current?.replaceTrack(kind, track);
+    void sessionRef.current?.replaceTrack(kind, track).catch(() => setError("Could not update your broadcast. Try reconnecting."));
   }, []);
-  const media = useBroadcastMedia(onTrackChange);
+  const media = useBroadcastMedia(liveId, onTrackChange);
   const ended = liveState === "ended";
 
   useEffect(() => {
@@ -160,13 +160,23 @@ export function BrowserBroadcaster({ liveId, liveState, canHost, onStats, onLive
               {media.cameras.length === 0 ? <option value="">No camera found</option> : null}
               {media.cameras.map((camera) => <option key={camera.id} value={camera.id}>{camera.label}</option>)}
             </SelectField>
+            <SelectField label="Background" value={media.background.choice} onChange={(event) => media.background.choose(event.target.value as typeof media.background.choice)} disabled={!media.background.ready || media.background.busy}
+              hint={!media.background.ready ? "Checking browser support…" : !media.background.supported ? "Background effects are not supported in this browser. Try a recent Chrome or Edge." : media.background.busy ? "Applying background…" : "Changes apply to your camera before and during your live."}
+              error={media.background.error}>
+              <option value="none">None</option>
+              <option value="blur" disabled={!media.background.supported}>Blur</option>
+              <option value="studio" disabled={!media.background.supported}>Studio</option>
+              <option value="concert" disabled={!media.background.supported}>Concert</option>
+              <option value="desk" disabled={!media.background.supported}>Desk</option>
+            </SelectField>
+            {media.background.error && media.background.supported ? <Button variant="ghost" onClick={media.background.retry}>Retry background</Button> : null}
             <SelectField label="Microphone" value={media.microphoneId} onChange={(event) => void media.chooseMicrophone(event.target.value)} disabled={media.microphones.length === 0}>
               {media.microphones.length === 0 ? <option value="">No microphone found</option> : null}
               {media.microphones.map((microphone) => <option key={microphone.id} value={microphone.id}>{microphone.label}</option>)}
             </SelectField>
             {encoderActive && !onAir ? <p className={styles.alert} role="alert">OBS or another encoder is streaming to this live. Stop it before going live from the browser.</p> : null}
             {!onAir || connectionLost ? (
-              <Button busy={phase === "connecting"} disabled={!canHost || encoderActive || phase === "ending"} onClick={() => void goLive()}>
+              <Button busy={phase === "connecting"} disabled={!canHost || encoderActive || phase === "ending" || !media.background.ready || media.background.busy || (media.background.choice !== "none" && !!media.background.error)} onClick={() => void goLive()}>
                 {connectionLost || liveState === "live" ? "Reconnect" : "Go live"}
               </Button>
             ) : null}

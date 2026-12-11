@@ -24,6 +24,9 @@ const buildClipFromVideoSeed = (seed: ClipVideoSeed): Clip => {
     author,
     createdAt: isoDateHoursAgo(seed.hoursAgo),
     text: seed.caption,
+    replyPolicy: "everyone",
+    viewerCanReply: true,
+    replyRestriction: null,
     media: [
       {
         id: `m_${seed.id}`,

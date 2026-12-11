@@ -9,13 +9,21 @@ import { ErrorState } from "@/components/ui/feedback";
 import { ChatMessagesSkeleton } from "@/components/ui/pageSkeletons";
 import { chatSettingsService } from "@/services/chatGroups.service";
 import { readErrorMessageForDisplay } from "@/services/clientApi.service";
-import type { ChatNotificationSettings, ChatSettings, MessageRequestAudience } from "@/types";
+import type { ChatNotificationSettings, ChatSettings, CommentAudience, MessageRequestAudience } from "@/types";
 
 const audienceOptions: readonly { readonly value: MessageRequestAudience; readonly label: string }[] = [
   { value: "everyone", label: "Everyone" },
   { value: "following", label: "People I follow" },
   { value: "followers", label: "Followers" },
   { value: "nobody", label: "Nobody" },
+];
+
+const commentAudienceOptions: readonly { readonly value: CommentAudience; readonly label: string; readonly description: string }[] = [
+  { value: "everyone", label: "Everyone", description: "Anyone signed in, unless an individual post or reel is more restrictive." },
+  { value: "following", label: "People I follow", description: "Only accounts you follow, unless an individual post or reel is more restrictive." },
+  { value: "followers", label: "People who follow me", description: "Only your followers, unless an individual post or reel is more restrictive." },
+  { value: "mentioned", label: "People I mention", description: "Only people mentioned in each post, unless that post is more restrictive." },
+  { value: "off", label: "Nobody", description: "Comments are off for your posts and reels." },
 ];
 
 const notificationRows: readonly { readonly key: keyof ChatNotificationSettings; readonly label: string; readonly description: string }[] = [
@@ -35,7 +43,7 @@ export default function ChatSettingsPage() {
     mutationFn: chatSettingsService.update,
     onMutate: async (change) => {
       const previous = queryClient.getQueryData<ChatSettings>(settingsKey);
-      if (previous) queryClient.setQueryData<ChatSettings>(settingsKey, { ...previous, messageRequestsFrom: change.messageRequestsFrom ?? previous.messageRequestsFrom, notifications: { ...previous.notifications, ...change.notifications } });
+      if (previous) queryClient.setQueryData<ChatSettings>(settingsKey, { ...previous, messageRequestsFrom: change.messageRequestsFrom ?? previous.messageRequestsFrom, commentAudience: change.commentAudience ?? previous.commentAudience, notifications: { ...previous.notifications, ...change.notifications } });
       return { previous };
     },
     onError: (_error, _change, context) => {
@@ -60,8 +68,21 @@ export default function ChatSettingsPage() {
           <legend className="visuallyHidden">Who can send you message requests</legend>
           {audienceOptions.map((option) => (
             <label key={option.value} className={settingsStyles.radioRow}>
-              <input type="radio" name="messageRequestsFrom" checked={data.messageRequestsFrom === option.value} onChange={() => update.mutate({ messageRequestsFrom: option.value })} />
+              <input type="radio" name="messageRequestsFrom" checked={data.messageRequestsFrom === option.value} disabled={update.isPending} onChange={() => update.mutate({ messageRequestsFrom: option.value })} />
               <span>{option.label}</span>
+            </label>
+          ))}
+        </fieldset>
+      </section>
+      <section className={settingsStyles.block}>
+        <h2 className={settingsStyles.blockHeading}>Who can comment on your posts and reels</h2>
+        <p className={settingsStyles.muted}>This applies to existing and future posts and reels. Each post’s reply setting can make this more restrictive, never broader.</p>
+        <fieldset className={settingsStyles.radioGroup}>
+          <legend className="visuallyHidden">Who can comment on your posts and reels</legend>
+          {commentAudienceOptions.map((option) => (
+            <label key={option.value} className={settingsStyles.radioRow} title={option.description}>
+              <input type="radio" name="commentAudience" checked={data.commentAudience === option.value} disabled={update.isPending} onChange={() => update.mutate({ commentAudience: option.value })} />
+              <span>{option.label}<span className={settingsStyles.muted}> — {option.description}</span></span>
             </label>
           ))}
         </fieldset>

@@ -39,3 +39,11 @@ For iOS and Android, this backend price book configures channel-specific offers 
 `contentType` currently supports `original` and `ai_generated`. Active Admin `monetization.policy` rows override defaults; absent, malformed, out-of-range, or inactive values use Ads runtime defaults. Multipliers are accepted only in the Admin-supported 0–30000 basis-point range. Effective share is `min(baseShareBps * multiplierBps / 10000, 10000)` using integer arithmetic, matching Ads settlement behavior. Effective share applies to eligible delivered and settled revenue, not a guaranteed amount per view.
 
 The response is informational and contains no permission to change settings or initiate payouts. Current policy audit history remains owned by Admin platform settings; per-impression applied rates remain the immutable historical inputs for settlement.
+
+## Social comment and messaging privacy
+
+| Method and route | Owner | Auth / authorization | Request and response | Status / evidence |
+|---|---|---|---|---|
+| `GET /api/v1/chat/settings` | TypeScript Social | Authenticated account; returns only that account's settings. | Returns `messageRequestsFrom` and `commentAudience`, plus direct-group and notification preferences. | Message-request audience remains separate from commenting. `commentAudience` defaults to `everyone`; focused route and Social type tests pass. |
+| `PATCH /api/v1/chat/settings` | TypeScript Social | Authenticated account; server derives owner from principal. | Partial patch. `commentAudience` accepts `everyone`, `following`, `followers`, `mentioned`, or `off`. | Additive `chat_settings.commentAudience` migration. Comment creation intersects this account rule with each post/reel `replyPolicy`; disallowed views disclose a reason. Mobile/Web controls and restriction notices are implemented and locally tested; migration runtime verification and current-head PR CI remain pending. |
+| `GET /api/v1/posts/{postId}` and feed/list responses | TypeScript Social | Existing post visibility and viewer authorization. | `PostView` includes `commentAudience`, `replyPolicy`, `viewerCanReply`, and nullable `replyRestriction`. | View restriction is explanatory, not an authorization substitute; `POST /api/v1/posts/{postId}/comments` rechecks on the server inside the comment transaction. |

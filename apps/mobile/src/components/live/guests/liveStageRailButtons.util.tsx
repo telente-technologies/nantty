@@ -2,7 +2,7 @@ import type { LiveStage } from "@/types/liveStage.type";
 
 import type { LiveStageRailButton } from "./liveStageControlRail";
 import type { LiveStageController } from "./liveStage.hook";
-import { Camera24Icon, Hand24Icon, Microphone24Icon, MicrophoneSlash24Icon, PhoneDisconnect24Icon, Users24Icon, VideoCamera24Icon } from "@/components/icons";
+import { Camera24Icon, Hand24Icon, Microphone24Icon, MicrophoneSlash24Icon, SignOut24Icon, Users24Icon, VideoCamera24Icon } from "@/components/icons";
 import { liveGlass } from "../liveSurface.constant";
 import { showAlertWithButtons } from "@/utils/crossPlatformAlert.util";
 
@@ -26,7 +26,7 @@ export function buildAudienceStageRailButtons(stage: LiveStage, controller: Live
     return [
       { key: "mic", glyph: me.audioMuted ? <MicrophoneSlash24Icon size={20} color={RAIL_INK} /> : <Microphone24Icon size={20} color={RAIL_INK} />, label: me.audioMuted ? "Unmute" : "Mute", onPress: () => controller.setStreamerAudioMuted("me", !me.audioMuted) },
       { key: "camera", glyph: me.videoMuted ? <Camera24Icon size={20} color={RAIL_INK} /> : <VideoCamera24Icon size={20} color={RAIL_INK} />, label: me.videoMuted ? "Cam on" : "Cam off", onPress: () => controller.setStreamerVideoMuted("me", !me.videoMuted) },
-      { key: "leave", glyph: <PhoneDisconnect24Icon size={20} color={RAIL_INK} />, label: "Leave stage", onPress: () => confirmLeavingStage(controller) },
+      { key: "leave", glyph: <SignOut24Icon size={20} color={RAIL_INK} />, label: "Leave stage", onPress: () => confirmLeavingStage(controller) },
     ];
   }
   const isRequestPending = stage.myJoinRequest?.state === "pending";
