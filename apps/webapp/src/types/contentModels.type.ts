@@ -50,10 +50,10 @@ export interface Post {
   readonly quotes?: number;
   readonly resharedFrom?: Post | null;
   readonly resharedFromUnavailable?: boolean;
-  readonly replyPolicy?: ReplyPolicy;
-  readonly viewerCanReply?: boolean;
+  readonly replyPolicy: ReplyPolicy;
+  readonly viewerCanReply: boolean;
   readonly viewerCanDownload?: boolean;
-  readonly replyRestriction?: ReplyRestriction | null;
+  readonly replyRestriction: ReplyRestriction | null;
   readonly sensitive?: SensitiveContent | null;
   readonly taggedUsers?: readonly TaggedUser[];
   readonly taggedUsersCount?: number;

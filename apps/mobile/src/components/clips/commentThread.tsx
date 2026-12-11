@@ -72,6 +72,7 @@ export function CommentThread({ comment, nestingDepth, previewReplies = [] }: Co
           onDelete={() => thread.deleteOwnComment(comment)}
           onTogglePin={() => thread.togglePinOnComment(commentWithLocalChanges)}
           canHide={thread.canHideComment(commentWithLocalChanges)}
+          canReply={thread.canReply}
           onHide={() => thread.hideComment(commentWithLocalChanges)}
           onReplyWithVideo={thread.canReplyWithVideoTo(comment) ? () => thread.startVideoReplyTo(comment) : undefined}
           isPickingForVideoReply={thread.isPickingVideoReplyComment}
@@ -124,6 +125,7 @@ function CommentChain({ comment, previewReplies, onShowMore }: { readonly commen
         onDelete={() => thread.deleteOwnComment(node)}
         onTogglePin={() => thread.togglePinOnComment(withLocalChanges)}
         canHide={thread.canHideComment(withLocalChanges)}
+        canReply={thread.canReply}
         onHide={() => thread.hideComment(withLocalChanges)}
         onReplyWithVideo={thread.canReplyWithVideoTo(node) ? () => thread.startVideoReplyTo(node) : undefined}
         isPickingForVideoReply={thread.isPickingVideoReplyComment}

@@ -10,6 +10,7 @@ const accountId = "01a12b3d-d5cc-7e11-bc61-000000000001";
 const route = createRouteFactory({ run: async (_request, execute) => ({ ...(await execute()), replayed: false }) });
 const settings: ChatSettingsView = {
   messageRequestsFrom: "everyone",
+  commentAudience: "everyone",
   preventDirectGroupAdds: false,
   notifications: { messages: true, requests: true, groups: true, streakReminders: false, showMessagePreview: true, sound: true, vibration: true, bubbles: false, bubbleMode: "selected", bubbleConversationIds: [], bubbleExcludedConversationIds: [] },
   timezone: "Africa/Lagos",
@@ -21,6 +22,7 @@ function chatSettingsRouter() {
     updateChatSettings: vi.fn(async (command) => ({
       ...settings,
       messageRequestsFrom: command.messageRequestsFrom ?? settings.messageRequestsFrom,
+      commentAudience: command.commentAudience ?? settings.commentAudience,
       preventDirectGroupAdds: command.preventDirectGroupAdds ?? settings.preventDirectGroupAdds,
     })),
   };
@@ -67,6 +69,7 @@ describe("chat settings routes", () => {
     expect(handlers.updateChatSettings).toHaveBeenCalledWith({
       accountId,
       messageRequestsFrom: "followers",
+      commentAudience: undefined,
       preventDirectGroupAdds: undefined,
       notifications: undefined,
       timezone: undefined,
@@ -80,7 +83,22 @@ describe("chat settings routes", () => {
     expect(handlers.updateChatSettings).toHaveBeenCalledWith({
       accountId,
       messageRequestsFrom: undefined,
+      commentAudience: undefined,
       preventDirectGroupAdds: true,
+      notifications: undefined,
+      timezone: undefined,
+    });
+  });
+
+  it("accepts only supported account-wide comment audiences", async () => {
+    const { router, handlers } = chatSettingsRouter();
+    expect((await dispatch(router, "PATCH", { commentAudience: "nobody" })).response.status).toBe(400);
+    expect((await dispatch(router, "PATCH", { commentAudience: "followers" })).response.status).toBe(200);
+    expect(handlers.updateChatSettings).toHaveBeenCalledWith({
+      accountId,
+      messageRequestsFrom: undefined,
+      commentAudience: "followers",
+      preventDirectGroupAdds: undefined,
       notifications: undefined,
       timezone: undefined,
     });

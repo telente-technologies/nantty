@@ -137,13 +137,15 @@ describe("encrypted chat in mock mode", () => {
   });
 
   it("saves chat settings and mutes", async () => {
-    const saved = (await send("PATCH", "/api/v1/chat/settings", { messageRequestsFrom: "followers", notifications: { showMessagePreview: false } })) as ChatSettings;
+    const saved = (await send("PATCH", "/api/v1/chat/settings", { messageRequestsFrom: "followers", commentAudience: "following", notifications: { showMessagePreview: false } })) as ChatSettings;
     assert.equal(saved.messageRequestsFrom, "followers");
+    assert.equal(saved.commentAudience, "following");
     assert.equal(saved.notifications.showMessagePreview, false);
     assert.equal(saved.notifications.messages, true);
     const privacy = (await send("PATCH", "/api/v1/chat/settings", { preventDirectGroupAdds: true })) as ChatSettings;
     assert.equal(privacy.preventDirectGroupAdds, true);
     assert.equal(privacy.messageRequestsFrom, "followers");
+    assert.equal(privacy.commentAudience, "following");
     assert.equal(privacy.notifications.showMessagePreview, false);
     const unchanged = (await send("GET", "/api/v1/chat/settings")) as ChatSettings;
     assert.equal(unchanged.preventDirectGroupAdds, true);

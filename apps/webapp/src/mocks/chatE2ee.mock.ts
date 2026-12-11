@@ -1,11 +1,12 @@
 import { ApiError } from "@/errors/api.error";
-import type { ChatMuteDuration, ChatSettings, SharedContentCard, SharedContentKind } from "@/types";
+import { COMMENT_AUDIENCE_VALUES, type ChatMuteDuration, type ChatSettings, type SharedContentCard, type SharedContentKind } from "@/types";
 
 import { mockConversations } from "./chats.mock";
 import { createMockRoute, type MockRoute } from "./registry.mock";
 
 let mockChatSettings: ChatSettings = {
   messageRequestsFrom: "everyone",
+  commentAudience: "everyone",
   preventDirectGroupAdds: false,
   notifications: { messages: true, requests: true, groups: true, streakReminders: true, showMessagePreview: true },
 };
@@ -37,8 +38,10 @@ function muteUntil(duration: ChatMuteDuration, now: Date): string | null {
 export const chatE2eeMocks: MockRoute[] = [
   createMockRoute("GET", "/api/v1/chat/settings", () => mockChatSettings),
   createMockRoute("PATCH", "/api/v1/chat/settings", ({ body }) => {
-    const update = (body ?? {}) as { messageRequestsFrom?: ChatSettings["messageRequestsFrom"]; preventDirectGroupAdds?: boolean; notifications?: Partial<ChatSettings["notifications"]> };
-    mockChatSettings = { messageRequestsFrom: update.messageRequestsFrom ?? mockChatSettings.messageRequestsFrom, preventDirectGroupAdds: update.preventDirectGroupAdds ?? mockChatSettings.preventDirectGroupAdds, notifications: { ...mockChatSettings.notifications, ...update.notifications } };
+    const rawUpdate = body && typeof body === "object" ? body as Record<string, unknown> : {};
+    const update = rawUpdate as { messageRequestsFrom?: ChatSettings["messageRequestsFrom"]; commentAudience?: ChatSettings["commentAudience"]; preventDirectGroupAdds?: boolean; notifications?: Partial<ChatSettings["notifications"]> };
+    if ("commentAudience" in rawUpdate && !COMMENT_AUDIENCE_VALUES.includes(update.commentAudience as ChatSettings["commentAudience"])) throw new ApiError(400, "Choose a valid comment audience.", "VALIDATION_FAILED");
+    mockChatSettings = { messageRequestsFrom: update.messageRequestsFrom ?? mockChatSettings.messageRequestsFrom, commentAudience: update.commentAudience ?? mockChatSettings.commentAudience, preventDirectGroupAdds: update.preventDirectGroupAdds ?? mockChatSettings.preventDirectGroupAdds, notifications: { ...mockChatSettings.notifications, ...update.notifications } };
     return mockChatSettings;
   }),
   createMockRoute("GET", "/api/v1/chat/content", ({ query }) => {

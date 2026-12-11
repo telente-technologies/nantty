@@ -91,6 +91,8 @@ export async function forwardRequestToUpstream(upstreamBaseUrl: string, request:
   if (request.allowRedirect === true && redirectStatuses.has(response.status) && location !== null) {
     if (!isSafeRedirectLocation(location)) return { status: 502, headers: { "content-type": "application/json" }, body: new TextEncoder().encode(JSON.stringify({ message: "The link could not be opened.", code: "UNSAFE_REDIRECT" })) };
     headers["location"] = location;
+    const referrerPolicy = response.headers.get("referrer-policy");
+    if (referrerPolicy !== null) headers["referrer-policy"] = referrerPolicy;
   }
   return { status: response.status, headers, body: new Uint8Array(await response.arrayBuffer()) };
 }

@@ -63,7 +63,7 @@ export default function CommentThreadPage({ params }: { readonly params: Promise
       ) : focus && firstPage ? (
         <section aria-label="Replies in this thread">
           {firstPage.ancestors.map((ancestor, index) => (
-            <ThreadReplyBranch key={ancestor.id} reply={asThreadReply(ancestor, postAuthorId, index > 0)} postId={postId} postAuthorId={postAuthorId} hasParentAbove={index > 0} showReplyingTo onReply={setReplyTarget} onOpenThread={(reply) => router.push(`/post/${encodeURIComponent(postId)}/comment/${encodeURIComponent(reply.id)}`)} />
+            <ThreadReplyBranch key={ancestor.id} reply={asThreadReply(ancestor, postAuthorId, index > 0)} postId={postId} postAuthorId={postAuthorId} hasParentAbove={index > 0} showReplyingTo canReply={post.data?.viewerCanReply !== false} onReply={setReplyTarget} onOpenThread={(reply) => router.push(`/post/${encodeURIComponent(postId)}/comment/${encodeURIComponent(reply.id)}`)} />
           ))}
           <ThreadReplyBranch
             key={focus.id}
@@ -72,17 +72,18 @@ export default function CommentThreadPage({ params }: { readonly params: Promise
             postAuthorId={postAuthorId}
             hasParentAbove={firstPage.ancestors.length > 0}
             showReplyingTo
+            canReply={post.data?.viewerCanReply !== false}
             onReply={setReplyTarget}
             onOpenThread={(reply) => router.push(`/post/${encodeURIComponent(postId)}/comment/${encodeURIComponent(reply.id)}`)}
           />
           <div ref={sentinelRef} />
-          {post.data && post.data.viewerCanReply !== false ? (
+          {post.data ? (
             <ThreadComposer
               postId={postId}
               postAuthorUsername={post.data.author.username}
               replyTarget={replyTarget ?? focus}
               onCancelReply={() => setReplyTarget(null)}
-              replyRestriction={null}
+              replyRestriction={post.data.viewerCanReply === false ? post.data.replyRestriction ?? { reason: "REPLIES_OFF", message: "The author has limited replies for this post." } : null}
               onPosted={(created) => {
                 if (created.parentCommentId === focus.id) setPostedReplies((current) => [...current, asThreadReply(created, postAuthorId, true)]);
                 setReplyTarget(null);
