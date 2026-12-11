@@ -16,6 +16,12 @@ indexed official documentation excerpts, not a complete OpenAPI contract.
 Revalidate the full request/response schemas and resolve contradictory refund
 guidance with Bachs before implementing financial operations.
 
+The draft includes a GitHub-hosted snapshot workflow that attempts to archive
+the index and its linked same-origin documentation pages and images. Its
+manifest records failures and unfinished work; a successful run does not prove
+that unlinked or dynamically rendered documentation has been captured. The
+artifact is retained for seven days and must be retrieved before it expires.
+
 Official sources to retrieve and archive when reachable:
 
 | Topic | Official source | Observed contract or unresolved question |

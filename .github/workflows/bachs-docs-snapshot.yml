@@ -1,0 +1,28 @@
+name: Bachs documentation snapshot
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/bachs-docs-snapshot.yml"
+      - "scripts/snapshotBachsDocs.py"
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Download indexed documentation
+        run: python3 scripts/snapshotBachsDocs.py
+      - name: Preserve the snapshot and manifest
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: bachs-documentation
+          path: bachs-docs-snapshot/
+          if-no-files-found: warn
+          retention-days: 7
