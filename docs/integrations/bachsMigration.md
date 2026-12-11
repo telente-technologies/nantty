@@ -35,9 +35,9 @@ Official sources to retrieve and archive when reachable:
 | --- | --- | --- |
 | Index | <https://docs.bachs.io/llms.txt> | Retrieved documentation index; some linked pages returned 404 |
 | API | <https://docs.bachs.io/api-reference/overview> | Production `https://api.bachs.io`; sandbox `https://sandbox-api.bachs.io`; Bearer secret keys |
-| Standards | <https://docs.bachs.io/api-reference/api-standards> | Public POST/PATCH `/v1/` supports `Idempotency-Key`; resource objects are direct responses; lists have `items` and `pagination` |
+| Standards | <https://docs.bachs.io/guides/idempotency> | Public POST/PATCH `/v1/` supports `Idempotency-Key`, scoped to the API key and acting account; only successful JSON responses are cached, for 24 hours |
 | Checkout | <https://docs.bachs.io/guides/checkout/checkout-sessions> | Hosted sessions support product carts or decimal-string `pricing`; redirects are not settlement evidence |
-| Checkout API | <https://docs.bachs.io/api-reference/payments/create-checkout-session> | POST `/v1/checkout-sessions`; complete response, expiry, reference correlation and hosted hostname still need verification |
+| Checkout API | <https://docs.bachs.io/api-reference/payments/create-checkout-session> | POST `/v1/checkout-sessions`; complete response, expiry, reference correlation and hosted hostname still need verification. The captured OpenAPI describes lookup by checkout ID but no checkout list or reference-search endpoint |
 | Payment | <https://docs.bachs.io/api-reference/payments/get-payment> | `succeeded`, `accepted`, under/overpayments and refund states differ; examples include `amount_paid` and `fee_usd` |
 | Refunds | <https://docs.bachs.io/guides/refunds> | POST `/v1/refunds`; asynchronous; a successful partial refund prevents later refunds on that payment. The guide lists NGN bank transfer as unsupported but also gives bank-transfer timing |
 | Refund API | <https://docs.bachs.io/api-reference/refunds/create-refund> | Decimal-string amount; `processing`, `success`, `failed`; verify settled currency, fee treatment and retry rules |
@@ -114,6 +114,10 @@ same financial semantics**.
 5. Use stable `Idempotency-Key` values and database uniqueness. A valid webhook
    signature does not prevent replay or make an event final; the inbox, verified
    provider lookup and ledger journal idempotency remain mandatory.
+   Bachs caches only successful JSON responses for 24 hours, without extending
+   the lifetime on replay. A timeout or 5xx can have an uncached side effect;
+   even the same key is not proof that an ambiguous write can safely be resent.
+   Preserve the exact request and account scope and reconcile first.
 6. Never auto-failover an ambiguous write from Bachs to Flutterwave, or vice
    versa. Keep balances, credentials, IDs and customer authorizations separate.
 7. Unsupported capabilities return explicit errors; no fake success, guessed
