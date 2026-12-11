@@ -2,10 +2,10 @@
 
 **Status: groundwork only, not a working or launch-ready Bachs adapter.**
 Flutterwave remains the only registered fiat provider. Do not set
-`PAYMENTS_PROVIDER=bachs` yet. The isolated reader retrieves a checkout and its
-payment ID or a payment by ID without interpreting settlement status, and the
-signature verifier is not connected to a public webhook route. Neither can
-fulfill payments or move money.
+`PAYMENTS_PROVIDER=bachs` yet. The isolated reader retrieves a checkout, payment
+or refund by ID without interpreting the provider's status, and the signature
+verifier is not connected to a public webhook route. Neither can fulfill
+payments or move money.
 
 ## Documentation availability
 
@@ -151,6 +151,12 @@ fulfillment or ledger posting; effective provider account scope still needs
 independent sandbox validation.
 Other mapped
 provider-pinning gaps remain open.
+
+The read-only refund lookup requires matching refund, charge and reference IDs.
+It preserves processing status, requested and returned amounts, fee and fee
+bearer separately; its currency must come from the independently verified
+settlement currency of the charge. It cannot issue or reconcile refunds and
+does not determine whether a refund succeeded.
 
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy
 and V2 headers with exact raw-body HMAC, constant-time comparison, rotation
