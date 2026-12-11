@@ -68,6 +68,34 @@ func TestPendingFullBillingRefundCanResolveToFailure(t *testing.T) {
 	}
 }
 
+func TestPendingBillingRefundRejectsMismatchedProviderRefundID(t *testing.T) {
+	skipIntegrationWhenShort(t)
+	harness, gateway := startBillingRefundHarness(t)
+	harness.Flutterwave.RefundStatus = "pending"
+	ctx := context.Background()
+	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-mismatch", AmountMinor: 450_000, Currency: "NGN"}
+
+	result, err := gateway.RefundBillingSubscriptionPartially(ctx, request)
+	if !errors.Is(err, paymentservices.ErrBillingRefundPending) || result.ProviderRefundId == "" {
+		t.Fatalf("expected a pending refund with an ID: %+v err=%v", result, err)
+	}
+	originalID := harness.Flutterwave.Refunds[0]["id"]
+	harness.Flutterwave.Refunds[0]["id"] = 987654321
+	harness.Flutterwave.Refunds[0]["status"] = "successful"
+	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err == nil {
+		t.Fatal("a different provider refund must not resolve the pending refund")
+	}
+	harness.Flutterwave.Refunds[0]["id"] = originalID
+	result, err = gateway.RefundBillingSubscriptionPartially(ctx, request)
+	if err != nil || result.Outcome != interfaces.OutcomeSucceeded || result.ProviderRefundId == "" {
+		t.Fatalf("the original refund should still reconcile: %+v err=%v", result, err)
+	}
+	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 {
+		t.Fatalf("the mismatched lookup must not trigger another refund, got %d calls", calls)
+	}
+	assertLedgerHealthy(t, harness)
+}
+
 func TestMissingAmbiguousBillingRefundIsNotResent(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness, gateway := startBillingRefundHarness(t)

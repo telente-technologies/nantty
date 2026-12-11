@@ -156,6 +156,9 @@ func (gateway *PaymentGateway) finishBillingRefund(ctx context.Context, referenc
 		if intent.State == billingRefundSucceeded || intent.State == billingRefundFailed {
 			return nil
 		}
+		if callErr == nil && intent.ProviderRefundId != "" && result.ProviderRefundId != intent.ProviderRefundId {
+			return errors.New("billing refund lookup returned a different provider refund ID")
+		}
 		switch {
 		case callErr != nil && IsDefinitiveProviderRejection(callErr):
 			intent.State, intent.FailureReason = billingRefundFailed, truncateReason(callErr.Error())
