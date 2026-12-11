@@ -125,6 +125,11 @@ reconciliation; this change cannot establish their real outcomes.
 
 ## Included groundwork and remaining acceptance gates
 
+The draft also routes existing web-subscription charge verification and
+cancellation through the provider stored on the subscription, with regression
+coverage for default changes and missing original adapters. Other mapped
+provider-pinning gaps remain open.
+
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy
 and V2 headers with exact raw-body HMAC, constant-time comparison, rotation
 signatures, a five-minute window and no downgrade from malformed V2 to legacy.
