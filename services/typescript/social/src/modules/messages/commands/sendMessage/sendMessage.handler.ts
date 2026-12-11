@@ -5,8 +5,11 @@ import type { Prisma } from "../../../../generated/prisma/client.js";
 import type { Handler, HandlerContext } from "../../../../types/handlerContext.type.js";
 import { isUniqueConstraintViolationError } from "../../../../utils/prismaError.util.js";
 import { blockRepository } from "../../../blocks/repositories/block.repository.js";
+import { chatSettingsRepository } from "../../../chatSettings/repositories/chatSettings.repository.js";
+import { followRepository } from "../../../follows/repositories/follow.repository.js";
 import { findDirectPeerId, requireConversationMember } from "../../../conversations/services/conversationAccess.service.js";
 import { conversationRepository } from "../../../conversations/repositories/conversation.repository.js";
+import { isRequestVisibleToRecipient } from "../../../conversations/services/messageRequestRules.service.js";
 import { prepareMentionsForWrite } from "../../../mentions/services/mentionWrite.service.js";
 import { deviceKeyRepository } from "../../../messagingKeys/repositories/deviceKey.repository.js";
 import type { MessageView } from "../../models/message.model.js";
@@ -53,6 +56,16 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
       const created = await context.database.transaction(async (transaction) => {
         const priorMessageCount = await transaction.message.count({ where: { conversationId: conversation.id, kind: { not: "control" } } });
         const peerMember = peerId === undefined ? null : await transaction.conversationMember.findUnique({ where: { conversationId_accountId: { conversationId: conversation.id, accountId: peerId } } });
+        if (peerId !== undefined && peerMember !== null && peerMember.leftAt === null && (peerMember.inboxFolder === "requests" || peerMember.inboxFolder === "spam")) {
+          const [settings, recipientFollow, senderFollow] = await Promise.all([
+            chatSettingsRepository.find(transaction, peerId),
+            followRepository.find(transaction, peerId, command.senderId),
+            followRepository.find(transaction, command.senderId, peerId),
+          ]);
+          if (!isRequestVisibleToRecipient(settings?.messageRequestsFrom ?? "everyone", recipientFollow?.state === "accepted", senderFollow?.state === "accepted")) {
+            throw forbidden("MESSAGE_REQUESTS_CLOSED", "This account isn't accepting message requests from you.");
+          }
+        }
         if (validated.kind === "control" && priorMessageCount === 0) throw unprocessable("NOTHING_TO_UPDATE", "There's no message here to react to or update yet.");
         if (validated.kind !== "control" && peerMember !== null && peerMember.leftAt !== null) await conversationRepository.upsertMember(transaction, conversation.id, peerId as string, "member", "requests");
         const message = await messageRepository.create(transaction, {

@@ -38,11 +38,12 @@ interface ThreadReplyRowProps {
   readonly hasParentAbove: boolean;
   readonly hasChildBelow: boolean;
   readonly showReplyingTo: boolean;
+  readonly canReply: boolean;
   readonly onReply: (reply: ThreadReplyModel) => void;
   readonly onRepostReply?: (reply: ThreadReplyModel) => void;
 }
 
-function ThreadReplyRow({ reply, postId, postAuthorId, hasParentAbove, hasChildBelow, showReplyingTo, onReply, onRepostReply }: ThreadReplyRowProps) {
+function ThreadReplyRow({ reply, postId, postAuthorId, hasParentAbove, hasChildBelow, showReplyingTo, onReply, onRepostReply, canReply }: ThreadReplyRowProps) {
   const { viewer } = useSession();
   const queryClient = useQueryClient();
   const [isLiked, setIsLiked] = useState(reply.liked);
@@ -187,12 +188,12 @@ function ThreadReplyRow({ reply, postId, postAuthorId, hasParentAbove, hasChildB
         ) : null}
         <div className={styles.actions}>
           <div className={styles.primaryActions}>
-            <button type="button" className={[styles.action, styles.replyTone].join(" ")} aria-label={`Reply, ${describeCount(reply.replyCount, "reply", "replies")}`} onClick={() => requireAuthThen(() => onReply(reply), "Sign in to reply.")}>
+            {canReply ? <button type="button" className={[styles.action, styles.replyTone].join(" ")} aria-label={`Reply, ${describeCount(reply.replyCount, "reply", "replies")}`} onClick={() => requireAuthThen(() => onReply(reply), "Sign in to reply.")}>
               <span className={styles.halo}>
                 <ReplyActionIcon size={ACTION_ICON_SIZE} />
               </span>
               {reply.replyCount > 0 ? <span className={styles.count}>{formatCompactCount(reply.replyCount)}</span> : null}
-            </button>
+            </button> : null}
             {onRepostReply ? (
               <button type="button" className={[styles.action, styles.replyTone].join(" ")} aria-label="Repost" onClick={() => requireAuthThen(() => onRepostReply(reply), "Sign in to repost.")}>
                 <span className={styles.halo}>
@@ -259,6 +260,7 @@ interface ThreadReplyBranchProps {
   readonly postAuthorId?: string;
   readonly hasParentAbove: boolean;
   readonly showReplyingTo: boolean;
+  readonly canReply?: boolean;
   readonly onReply: (reply: ThreadReplyModel) => void;
   readonly onRepostReply?: (reply: ThreadReplyModel) => void;
   readonly nestingLevel?: number;
@@ -269,7 +271,7 @@ interface ThreadReplyBranchProps {
 
 export const MAXIMUM_THREAD_INDENT_LEVELS = 3;
 
-export function ThreadReplyBranch({ reply, postId, postAuthorId, hasParentAbove, showReplyingTo, onReply, onRepostReply, nestingLevel = 0, startExpanded = false, onOpenThread, localRepliesFor }: ThreadReplyBranchProps) {
+export function ThreadReplyBranch({ reply, postId, postAuthorId, hasParentAbove, showReplyingTo, onReply, onRepostReply, canReply = true, nestingLevel = 0, startExpanded = false, onOpenThread, localRepliesFor }: ThreadReplyBranchProps) {
   const [isExpanded, setIsExpanded] = useState(startExpanded);
   const { query, replies } = useThreadReplies(reply.id, isExpanded);
   const serverChildren = isExpanded && query.data ? replies : reply.inlineReplies;
@@ -283,7 +285,7 @@ export function ThreadReplyBranch({ reply, postId, postAuthorId, hasParentAbove,
 
   return (
     <>
-      <ThreadReplyRow reply={reply} postId={postId} postAuthorId={postAuthorId} hasParentAbove={hasParentAbove} hasChildBelow={children.length > 0 || canShowMore || opensThreadInstead} showReplyingTo={showReplyingTo} onReply={onReply} onRepostReply={onRepostReply} />
+      <ThreadReplyRow reply={reply} postId={postId} postAuthorId={postAuthorId} hasParentAbove={hasParentAbove} hasChildBelow={children.length > 0 || canShowMore || opensThreadInstead} showReplyingTo={showReplyingTo} onReply={onReply} onRepostReply={onRepostReply} canReply={canReply} />
       {children.length > 0 ? (
         <div className={childrenAreIndented ? styles.nested : undefined}>
           {children.map((child, index) => (
@@ -295,6 +297,7 @@ export function ThreadReplyBranch({ reply, postId, postAuthorId, hasParentAbove,
               hasParentAbove={index === 0}
               showReplyingTo={!continuesAsChain && (!childrenAreIndented || index > 0)}
               onReply={onReply}
+              canReply={canReply}
               onRepostReply={onRepostReply}
               nestingLevel={continuesAsChain ? nestingLevel : nestingLevel + 1}
               onOpenThread={onOpenThread}

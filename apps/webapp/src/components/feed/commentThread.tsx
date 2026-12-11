@@ -32,11 +32,12 @@ interface CommentRowProps {
   readonly postAuthorId?: string;
   readonly isReply: boolean;
   readonly connectBelow?: boolean;
+  readonly canReply: boolean;
   readonly onReply: (comment: Comment) => void;
   readonly onReplyWithVideo?: (comment: Comment) => void;
 }
 
-function CommentRow({ comment, postId, postAuthorId, isReply, connectBelow = false, onReply, onReplyWithVideo }: CommentRowProps) {
+function CommentRow({ comment, postId, postAuthorId, isReply, connectBelow = false, onReply, canReply, onReplyWithVideo }: CommentRowProps) {
   const { viewer } = useSession();
   const queryClient = useQueryClient();
   const [isLiked, setIsLiked] = useState(comment.liked);
@@ -143,10 +144,10 @@ function CommentRow({ comment, postId, postAuthorId, isReply, connectBelow = fal
           >
             <HeartIcon size={14} /> {likeCount > 0 ? formatCountWithThousandsSuffix(likeCount) : null}
           </button>
-          <button type="button" className={styles.commentAction} onClick={() => requireAuthThen(() => onReply(comment), "Sign in to reply.")}>
+          {canReply ? <button type="button" className={styles.commentAction} onClick={() => requireAuthThen(() => onReply(comment), "Sign in to reply.")}>
             Reply
-          </button>
-          {onReplyWithVideo && comment.postId === postId && !comment.id.startsWith("pending_") && !comment.videoReplyBlocked ? (
+          </button> : null}
+          {canReply && onReplyWithVideo && comment.postId === postId && !comment.id.startsWith("pending_") && !comment.videoReplyBlocked ? (
             <button type="button" className={styles.commentAction} onClick={() => onReplyWithVideo(comment)}>
               Reply with video
             </button>
@@ -183,6 +184,7 @@ function CommentBranch({
   postAuthorId,
   previewPool,
   nestingLevel,
+  canReply,
   onReplyWithVideo,
 }: {
   readonly comment: Comment;
@@ -190,6 +192,7 @@ function CommentBranch({
   readonly postAuthorId?: string;
   readonly previewPool: readonly Comment[];
   readonly nestingLevel: number;
+  readonly canReply: boolean;
   readonly onReplyWithVideo?: (comment: Comment) => void;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -213,7 +216,7 @@ function CommentBranch({
 
   return (
     <div className={styles.thread} style={branchIndent ? { marginLeft: branchIndent } : undefined}>
-      <CommentRow comment={comment} postId={postId} postAuthorId={postAuthorId} isReply={nestingLevel === 1} connectBelow={replies.length > 0} onReply={setReplyTarget} onReplyWithVideo={onReplyWithVideo} />
+      <CommentRow comment={comment} postId={postId} postAuthorId={postAuthorId} isReply={nestingLevel === 1} connectBelow={replies.length > 0} onReply={setReplyTarget} canReply={canReply} onReplyWithVideo={onReplyWithVideo} />
       {replies.length > 0 ? (
         <div className={styles.replyGroup} role="group" aria-label={`Replies to ${displayName}`}>
           {replies.map((reply) => (
@@ -224,6 +227,7 @@ function CommentBranch({
               postAuthorId={postAuthorId}
               previewPool={previewPool}
               nestingLevel={nestingLevel + 1}
+              canReply={canReply}
               onReplyWithVideo={onReplyWithVideo}
             />
           ))}
@@ -243,7 +247,7 @@ function CommentBranch({
           {showMoreLabel}
         </button>
       ) : null}
-      {replyTarget ? (
+      {canReply && replyTarget ? (
         <CommentComposer
           key={replyTarget.id}
           postId={postId}
@@ -260,7 +264,7 @@ function CommentBranch({
   );
 }
 
-export function CommentThread({ comment, postId, postAuthorId, onReplyWithVideo }: { readonly comment: CommentWithReplies; readonly postId: string; readonly postAuthorId?: string; readonly onReplyWithVideo?: (comment: Comment) => void }) {
+export function CommentThread({ comment, postId, postAuthorId, canReply = true, onReplyWithVideo }: { readonly comment: CommentWithReplies; readonly postId: string; readonly postAuthorId?: string; readonly canReply?: boolean; readonly onReplyWithVideo?: (comment: Comment) => void }) {
   return (
     <CommentBranch
       comment={comment}
@@ -268,6 +272,7 @@ export function CommentThread({ comment, postId, postAuthorId, onReplyWithVideo 
       postAuthorId={postAuthorId}
       previewPool={comment.previewReplies}
       nestingLevel={0}
+      canReply={canReply}
       onReplyWithVideo={onReplyWithVideo}
     />
   );

@@ -6,7 +6,7 @@ import type { MentionEntity } from "../../mentions/models/mention.model.js";
 
 export const replyPolicies = ["everyone", "following", "followers", "mentioned", "off"] as const satisfies readonly ReplyPolicy[];
 
-export type ReplyRestrictionReason = "SIGN_IN_REQUIRED" | "REPLIES_OFF" | "AUTHOR_FOLLOWS_ONLY" | "FOLLOWERS_ONLY" | "MENTIONED_ONLY" | "SUBSCRIBERS_ONLY";
+export type ReplyRestrictionReason = "SIGN_IN_REQUIRED" | "REPLIES_OFF" | "AUTHOR_FOLLOWS_ONLY" | "FOLLOWERS_ONLY" | "MENTIONED_ONLY" | "SUBSCRIBERS_ONLY" | "ACCOUNT_COMMENTS_OFF" | "ACCOUNT_FOLLOWING_ONLY" | "ACCOUNT_FOLLOWERS_ONLY" | "ACCOUNT_MENTIONED_ONLY";
 
 export interface ReplyPermissionInput {
   readonly policy: ReplyPolicy;
@@ -28,9 +28,25 @@ const restrictionMessages: Readonly<Record<ReplyRestrictionReason, string>> = {
   FOLLOWERS_ONLY: "Only the author's followers can reply.",
   MENTIONED_ONLY: "Only people mentioned in this post can reply.",
   SUBSCRIBERS_ONLY: "Only subscribers can reply to this post.",
+  ACCOUNT_COMMENTS_OFF: "This account does not accept comments.",
+  ACCOUNT_FOLLOWING_ONLY: "Only people this account follows can comment.",
+  ACCOUNT_FOLLOWERS_ONLY: "Only this account's followers can comment.",
+  ACCOUNT_MENTIONED_ONLY: "Only people mentioned in this post can comment.",
 };
 
 const denied = (reason: ReplyRestrictionReason): ReplyPermission => ({ allowed: false, reason, message: restrictionMessages[reason] });
+
+export function accountRestriction(permission: ReplyPermission): ReplyPermission {
+  if (permission.allowed) return permission;
+  const reasonByPostReason = {
+    REPLIES_OFF: "ACCOUNT_COMMENTS_OFF",
+    AUTHOR_FOLLOWS_ONLY: "ACCOUNT_FOLLOWING_ONLY",
+    FOLLOWERS_ONLY: "ACCOUNT_FOLLOWERS_ONLY",
+    MENTIONED_ONLY: "ACCOUNT_MENTIONED_ONLY",
+  } as const;
+  const reason = reasonByPostReason[permission.reason as keyof typeof reasonByPostReason];
+  return reason === undefined ? permission : denied(reason);
+}
 
 export function decideReplyPermission(input: ReplyPermissionInput): ReplyPermission {
   if (input.viewerId !== undefined && input.viewerId === input.authorId) return { allowed: true };
@@ -62,22 +78,38 @@ export interface ReplyablePost {
 }
 
 export async function evaluateReplyPermissionForViewer(context: HandlerContext, viewerId: string | undefined, post: ReplyablePost): Promise<ReplyPermission> {
-  if (viewerId === undefined || viewerId === post.authorId || post.replyPolicy === "off") {
+  if (viewerId === post.authorId) return { allowed: true };
+  const settings = await context.database.client.chatSettings.findUnique({ where: { accountId: post.authorId }, select: { commentAudience: true } });
+  const commentAudience = settings?.commentAudience ?? "everyone";
+  if (commentAudience === "off") return denied("ACCOUNT_COMMENTS_OFF");
+  if (viewerId === undefined || post.replyPolicy === "off") {
     return decideReplyPermission({ policy: post.replyPolicy, viewerId, authorId: post.authorId, viewerFollowsAuthor: false, authorFollowsViewer: false, mentionedUserIds: [], subscriberOnly: false, viewerHasSubscriberAccess: false });
   }
   const db = context.database.client;
   const [viewerFollow, authorFollow, subscribed] = await Promise.all([
-    post.replyPolicy === "followers" ? followRepository.find(db, viewerId, post.authorId) : null,
-    post.replyPolicy === "following" ? followRepository.find(db, post.authorId, viewerId) : null,
+    post.replyPolicy === "followers" || commentAudience === "followers" || commentAudience === "mentioned" ? followRepository.find(db, viewerId, post.authorId) : null,
+    post.replyPolicy === "following" || commentAudience === "following" ? followRepository.find(db, post.authorId, viewerId) : null,
     post.visibility === "subscribers" ? context.premium.hasSubscribedToCreator(viewerId, post.authorId) : true,
   ]);
+  const mentionedUserIds = mentionedUserIdsFromEntities(post.mentions);
+  const accountPermission = accountRestriction(decideReplyPermission({
+    policy: commentAudience,
+    viewerId,
+    authorId: post.authorId,
+    viewerFollowsAuthor: viewerFollow?.state === "accepted",
+    authorFollowsViewer: authorFollow?.state === "accepted",
+    mentionedUserIds,
+    subscriberOnly: false,
+    viewerHasSubscriberAccess: true,
+  }));
+  if (!accountPermission.allowed) return accountPermission;
   return decideReplyPermission({
     policy: post.replyPolicy,
     viewerId,
     authorId: post.authorId,
     viewerFollowsAuthor: viewerFollow?.state === "accepted",
     authorFollowsViewer: authorFollow?.state === "accepted",
-    mentionedUserIds: mentionedUserIdsFromEntities(post.mentions),
+    mentionedUserIds,
     subscriberOnly: post.visibility === "subscribers",
     viewerHasSubscriberAccess: subscribed,
   });

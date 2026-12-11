@@ -159,7 +159,7 @@ function SuggestedVideosViewer() {
         </button>
       </header>
       {renderBody()}
-      <ClipCommentsSheet postId={commentsForClip?.id ?? null} postAuthorId={commentsForClip?.author.id} totalComments={commentsForClip?.comments ?? 0} quoteCount={commentsForClip?.quotes} onClose={() => setCommentsForClip(null)} />
+      <ClipCommentsSheet postId={commentsForClip?.id ?? null} postAuthorId={commentsForClip?.author.id} totalComments={commentsForClip?.comments ?? 0} quoteCount={commentsForClip?.quotes} viewerCanReply={commentsForClip?.viewerCanReply} replyRestriction={commentsForClip?.replyRestriction} onClose={() => setCommentsForClip(null)} />
     </main>
   );
 }

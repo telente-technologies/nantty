@@ -40,6 +40,12 @@
 - Locally reconciled PR #79 with `origin/main` `e84ededcb13a70ae5e4230b6285ba6b9c9090c27`, preserving the newer creator approval/suspension authorization. Full Wallet tests pass on the integrated tree. The merge commit is not yet created or pushed; remote PR remains conflicting until that happens. Next: inspect the final staged diff, verify remote head unchanged, then push the reconciliation and wait for current-head checks/review. No merge yet.
 - PR #79 still does not provide Apple refund verification or cumulative quantity-based partial-refund accounting; Google Play partial-quantity refunds remain fail-closed pending authoritative implementation. The coin-provenance integration should not be described as complete store refund support.
 
+## Current continuation — 2026-11-27
+
+- PR #80 is already squash-merged at `e84ededcb13a70ae5e4230b6285ba6b9c9090c27`; do not repeat its implementation or treat older open/pending notes below as current.
+- PR #86 (`owl/creator-minimum-payout`) changes only the NGN earned-coin conversion floor to ₦20,000 and fails closed for an unconfigured currency. Its original remote head conflicted with current main; reconciliation commit `506cd6f1f389b4115dd6aadc2539836f43eae67d` is now pushed. The focused Wallet PostgreSQL boundary tests pass after the fixtures explicitly approve Creator Program membership. GitHub reports mergeable; current-head CI is rerunning and reviewDecision is empty. Next: monitor required CI and obtain/verify review before any squash merge.
+- Do not implement forfeiture or claim a fortnightly payout cadence. Preserve earnings; get explicit period semantics and legal/product approval before any production policy change.
+
 ## 2026-11-27 — Creator policy, wallet authorization and staging continuation
 
 - Added source-identified creator metric and standing snapshots, server-side adult-age gate, freshness-aware requirement progress, and Admin policy floors/legacy projections in PR #80 (`aa42c7cf`); added progress surfaces/mocks in Admin, Web, Mobile and Studio. Missing/stale snapshots remain unavailable; no analytics/moderation producer exists to generate verified values.
@@ -1136,6 +1142,13 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 
 - Review found the mobile transfer sheet discarded its idempotency key on every error. A timeout after server commit could therefore be retried as a second transfer. The client now persists the exact request in account-scoped device secure storage before sending, restores it after app restart, locks recipient/amount edits while outcome is uncertain, and replays with the same key. Secure-store read failure blocks new sends; known no-commit errors and stale-fee conflicts take an explicit reconfirmation path.
 - Focused Jest tests (6/6), mobile TypeScript check, and targeted ESLint passed locally. Installed-device process interruption/restart testing and updated GitHub PR checks remain unverified; this is not a complete wallet release.
+
+
+# 2026-11-30 — Add account-wide feed/reel comment privacy
+
+- Added an additive `chat_settings.commentAudience` field with a backward-compatible `everyone` default, accepted only the supported `everyone|following|followers|mentioned|off` audience values, and returned the selected account audience in chat settings and post/reel views.
+- Comment creation rechecks the currently stored post and account preference inside the comment transaction. The account audience and per-post/reel reply policy intersect; neither setting can widen the other. Ineligible viewers receive a specific reason; `messageRequestsFrom` remains separate and unchanged.
+- Focused verification: Social chat-settings routes, reply policy, and account-wide comment/comment-write tests passed; Prisma schema validation and Social typecheck passed. Mobile passed 3 suites/12 tests and typecheck; web passed 13 focused client tests, full contract suite 177/177, and typecheck. Node 24.19.0 is below the repository target >=26.13.0. The additive migration has not been run against a disposable PostgreSQL instance or deployed; current-head CI remains pending before verification.
 
 # 2026-11-27 — Gate creator coin conversion and payout on program standing
 

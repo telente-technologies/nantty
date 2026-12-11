@@ -12,13 +12,21 @@ import { ListSkeleton } from "@/components/ui/listSkeleton";
 import { Text } from "@/components/ui/text";
 import { useTheme } from "@/theme";
 import { useChatLockStore } from "@/store/chatLock.store";
-import type { MessageRequestAudience } from "@/types";
+import type { CommentAudience, MessageRequestAudience } from "@/types";
 
 const AUDIENCE_OPTIONS: readonly { readonly value: MessageRequestAudience; readonly label: string }[] = [
   { value: "everyone", label: "Everyone" },
   { value: "following", label: "People I follow" },
   { value: "followers", label: "Followers" },
   { value: "nobody", label: "Nobody" },
+];
+
+const COMMENT_AUDIENCE_OPTIONS: readonly { readonly value: CommentAudience; readonly label: string; readonly hint: string }[] = [
+  { value: "everyone", label: "Everyone", hint: "Anyone signed in, subject to each post's reply setting." },
+  { value: "following", label: "People I follow", hint: "Only accounts you follow, subject to each post's reply setting." },
+  { value: "followers", label: "People who follow me", hint: "Only your followers, subject to each post's reply setting." },
+  { value: "mentioned", label: "People I mention", hint: "Only people mentioned in each post, subject to that post's reply setting." },
+  { value: "off", label: "Nobody", hint: "Comments are off for your posts and reels." },
 ];
 
 export function ChatSettingsScreen() {
@@ -48,10 +56,32 @@ export function ChatSettingsScreen() {
                   key={option.value}
                   label={option.label}
                   trailing={settings.data.messageRequestsFrom === option.value ? { text: "Selected" } : "none"}
+                  disabled={updateSettings.isPending}
                   onPress={() => updateSettings.mutate({ messageRequestsFrom: option.value })}
                 />
               ))}
             </SettingsGroup>
+            <SettingsGroup>
+              <Text size={13} weight={600} lineHeight={18} style={styles.groupTitle}>Who can comment on your posts and reels</Text>
+              <Text size={12} lineHeight={17} color={colors.textMuted} style={styles.groupDescription}>
+                This applies to existing and future posts and reels. A post’s own reply setting can make this more restrictive, never broader.
+              </Text>
+              {COMMENT_AUDIENCE_OPTIONS.map((option) => (
+                <SettingsRow
+                  key={option.value}
+                  label={option.label}
+                  trailing={settings.data.commentAudience === option.value ? { text: "Selected" } : "none"}
+                  accessibilityHint={option.hint}
+                  disabled={updateSettings.isPending}
+                  onPress={() => updateSettings.mutate({ commentAudience: option.value })}
+                />
+              ))}
+            </SettingsGroup>
+            {updateSettings.isError ? (
+              <Text size={12} lineHeight={17} color={colors.error} accessibilityRole="alert">
+                Couldn’t save that chat setting. Your previous choice is still active. Try again.
+              </Text>
+            ) : null}
             <SettingsGroup>
               <GroupInvitationPrivacyRow
                 enabled={settings.data.preventDirectGroupAdds}
@@ -78,4 +108,7 @@ export function ChatSettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({ groupTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 } });
+const styles = StyleSheet.create({
+  groupTitle: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  groupDescription: { paddingHorizontal: 16, paddingBottom: 8 },
+});

@@ -60,6 +60,7 @@ export function createTabLeader(options: TabLeaderOptions) {
   const channel = options.channel ?? null;
   const timeoutMs = options.timeoutMs ?? 30_000;
   const pending = new Map<string, PendingCall>();
+  const receivedCalls = new Map<string, { readonly result: Promise<Frame>; expiresAt: number }>();
   const broadcastListeners = new Map<string, Set<Listener>>();
   const notifyListeners = new Map<string, Set<Listener>>();
   const leadershipListeners = new Set<(isLeader: boolean, leaderId: string | null) => void>();
@@ -113,10 +114,22 @@ export function createTabLeader(options: TabLeaderOptions) {
     const frame = event.data as Frame | null;
     if (closed || frame === null || typeof frame !== "object") return;
     if (frame.t === "call" && leader) {
-      runLocally(frame.method, frame.args).then(
-        (value) => post({ t: "result", id: frame.id, ok: true, value }),
-        (error: unknown) => post({ t: "result", id: frame.id, ok: false, error: serializeError(error) }),
-      );
+      const now = Date.now();
+      receivedCalls.forEach((call, id) => {
+        if (call.expiresAt <= now) receivedCalls.delete(id);
+      });
+      let call = receivedCalls.get(frame.id);
+      if (call === undefined) {
+        const result = runLocally(frame.method, frame.args).then<Frame, Frame>(
+          (value) => ({ t: "result", id: frame.id, ok: true, value }),
+          (error: unknown) => ({ t: "result", id: frame.id, ok: false, error: serializeError(error) }),
+        );
+        const received = { result, expiresAt: Number.POSITIVE_INFINITY };
+        receivedCalls.set(frame.id, received);
+        void result.then(() => { received.expiresAt = Date.now() + timeoutMs; });
+        call = received;
+      }
+      void call.result.then((result) => { if (!closed) post(result); });
     } else if (frame.t === "result") {
       settle(frame.id, frame.ok, frame.value, frame.error);
     } else if (frame.t === "who" && leader) {
@@ -180,6 +193,7 @@ export function createTabLeader(options: TabLeaderOptions) {
       releaseLock?.();
       pending.forEach((call) => clearTimeout(call.timer));
       pending.clear();
+      receivedCalls.clear();
       channel?.close();
     },
   };

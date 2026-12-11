@@ -191,6 +191,8 @@ export default function ClipsPage() {
         postAuthorId={commentsForClip?.author.id}
         totalComments={commentsForClip?.comments ?? 0}
         quoteCount={commentsForClip?.quotes}
+        viewerCanReply={commentsForClip?.viewerCanReply}
+        replyRestriction={commentsForClip?.replyRestriction}
         onClose={() => setCommentsForClip(null)}
       />
     </div>

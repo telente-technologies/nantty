@@ -117,7 +117,7 @@ export const groupInvitationsService = {
 
 export const chatSettingsService = {
   fetch: () => sendRequestToWebappServer<ChatSettings>("/api/v1/chat/settings"),
-  update: (update: { readonly messageRequestsFrom?: ChatSettings["messageRequestsFrom"]; readonly preventDirectGroupAdds?: boolean; readonly notifications?: Partial<ChatSettings["notifications"]> }) =>
+  update: (update: { readonly messageRequestsFrom?: ChatSettings["messageRequestsFrom"]; readonly commentAudience?: ChatSettings["commentAudience"]; readonly preventDirectGroupAdds?: boolean; readonly notifications?: Partial<ChatSettings["notifications"]> }) =>
     sendRequestToWebappServer<ChatSettings>("/api/v1/chat/settings", { method: "PATCH", body: update }),
   resolveSharedContent: (reference: SharedContentReference) => sendRequestToWebappServer<SharedContentCard>("/api/v1/chat/content", { query: { kind: reference.kind, id: reference.id } }),
 };
