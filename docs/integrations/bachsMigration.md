@@ -2,31 +2,28 @@
 
 **Status: groundwork only, not a working or launch-ready Bachs adapter.**
 Flutterwave remains the only registered fiat provider. Do not set
-`PAYMENTS_PROVIDER=bachs` yet. This document maps the replacement work; the
-signature verifier added alongside it is not connected to a public webhook route
-and does not parse events or move money.
+`PAYMENTS_PROVIDER=bachs` yet. The isolated payment reader retrieves a payment
+by ID without interpreting its settlement status, and the signature verifier is
+not connected to a public webhook route. Neither can fulfill payments or move
+money.
 
 ## Documentation availability
 
-Direct retrieval of `https://docs.bachs.io/`, the documentation index, and the
-requested virtual-account and billing guides failed DNS resolution in the agent
-environment. Browser and command-line attempts also failed. **The complete
-documentation has not been downloaded.** The observations below come from
-indexed official documentation excerpts, not a complete OpenAPI contract.
-Revalidate the full request/response schemas and resolve contradictory refund
-guidance with Bachs before implementing financial operations.
-
-The draft includes a GitHub-hosted snapshot workflow that attempts to archive
-the index and its linked same-origin documentation pages and images. Its
-manifest records failures and unfinished work; a successful run does not prove
-that unlinked or dynamically rendered documentation has been captured. The
-artifact is retained for seven days and must be retrieved before it expires.
+Direct retrieval failed DNS resolution in the agent environment, but a
+GitHub-hosted snapshot retrieved 294 linked resources, including the index and
+both requested guides. Ten links returned 404, including six API-reference
+pages and four placeholder links. The snapshot is preserved as the
+`bachs-documentation` artifact of Actions run `48775550672` until 18 December
+2026; its manifest records the missing URLs. **The complete documentation has
+not been established:** unlinked or dynamically rendered content may also be
+missing. Revalidate request and response schemas and resolve contradictory
+refund guidance with Bachs before enabling financial operations.
 
 Official sources to retrieve and archive when reachable:
 
 | Topic | Official source | Observed contract or unresolved question |
 | --- | --- | --- |
-| Index | <https://docs.bachs.io/llms.txt> | Advertised documentation index; not retrieved |
+| Index | <https://docs.bachs.io/llms.txt> | Retrieved documentation index; some linked pages returned 404 |
 | API | <https://docs.bachs.io/api-reference/overview> | Production `https://api.bachs.io`; sandbox `https://sandbox-api.bachs.io`; Bearer secret keys |
 | Standards | <https://docs.bachs.io/api-reference/api-standards> | Public POST/PATCH `/v1/` supports `Idempotency-Key`; resource objects are direct responses; lists have `items` and `pagination` |
 | Checkout | <https://docs.bachs.io/guides/checkout/checkout-sessions> | Hosted sessions support product carts or decimal-string `pricing`; redirects are not settlement evidence |
@@ -35,11 +32,13 @@ Official sources to retrieve and archive when reachable:
 | Refunds | <https://docs.bachs.io/guides/refunds> | POST `/v1/refunds`; asynchronous; the guide says one refund per payment and lists NGN bank transfer as unsupported, but also gives bank-transfer timing |
 | Refund API | <https://docs.bachs.io/api-reference/refunds/create-refund> | Decimal-string amount; `processing`, `success`, `failed`; verify settled currency, fee treatment and retry rules |
 | Accounts | <https://docs.bachs.io/connect/overview> | Platform-owned connected accounts have separate balances, requirements and capabilities |
-| Virtual accounts | <https://docs.bachs.io/guides/virtual-accounts/overview> | Requested guide not retrieved |
+| Virtual accounts | <https://docs.bachs.io/guides/virtual-accounts/overview> | One permanent NGN account per Bachs account, not per customer; deposits must be matched to the sender |
 | Virtual account API | <https://docs.bachs.io/api-reference/virtual-accounts/create-a-virtual-account> | POST `/v1/virtual-accounts`; issued only in NGN; returns an existing account for the currency |
 | Virtual account object | <https://docs.bachs.io/api-reference/virtual-accounts/object> | Permanent platform/connected-account bank number; each deposit becomes a payment |
 | Transfers | <https://docs.bachs.io/connect/transfers> | Internal platform/connected-account balance movement, **not an external bank payout** |
-| Billing | <https://docs.bachs.io/guides/billing/overview> | Requested guide not retrieved in full; recurring products and hosted customer portal described in indexed excerpts |
+| Payouts | <https://docs.bachs.io/connect/payouts> | External payouts debit the account's available balance and require an eligible account and approved destination; no cancellation endpoint |
+| Connect migration | <https://docs.bachs.io/connect/migrate/overview> | Old Connect API stops on 17 December 2026 at 22:59 UTC; target the new capabilities and onboarding model |
+| Billing | <https://docs.bachs.io/guides/billing/overview> | Recurring checkout products, saved-card renewals and a hosted customer portal |
 | Subscriptions | <https://docs.bachs.io/guides/subscriptions/overview> | Subscriptions begin with recurring checkout products; no POST `/v1/subscriptions`; verified events control entitlements |
 | Webhooks | <https://docs.bachs.io/guides/webhooks/overview> | HMAC-SHA256 of timestamp, dot and raw body; legacy headers and V2 rotation signatures; 300-second tolerance |
 
@@ -61,7 +60,7 @@ same financial semantics**.
 | Provider wallets and virtual accounts | `interfaces/walletProvider.interface.go`, Flutterwave wallets/reversals; `modules/providerWallets` | Map users to connected accounts before issuing a permanent NGN bank number; confirm ownership, balances, statements, closure, funding reversal and account capabilities |
 | Seller/creator connected accounts | `interfaces/payeeProvider.interface.go`; `modules/connectedAccounts` | Do not reuse Flutterwave recipient or subaccount IDs; implement connected-account creation, requirements, capability activation and account-scoped requests |
 | Bank directory and payout identity | `interfaces/identityVerifier.interface.go`; `modules/{banks,payoutOnboarding}` | Verify Bachs bank/account resolution and identity/onboarding APIs; do not treat a Bachs account ID as completed BVN consent |
-| External withdrawals | `interfaces/payoutProvider.interface.go`; Flutterwave transfers; `modules/gateway/services/walletPayouts.service.go` | Verify actual external-bank payout endpoints, fees, outcomes and reconciliation; internal Connect transfers cannot satisfy this interface by themselves |
+| External withdrawals | `interfaces/payoutProvider.interface.go`; Flutterwave transfers; `modules/gateway/services/walletPayouts.service.go` | Implement account-scoped payout destinations and payouts with verified fees, outcomes and reconciliation; internal Connect transfers cannot satisfy this interface by themselves |
 | Internal money moves and donation revenue | Wallet movements; wallet/creator/live modules | Move between the correct provider accounts exactly once; preserve coin donations, creator eligibility and earned-coin conversion; do not reintroduce gifts or games |
 | Chargebacks and disputes | `interfaces/disputeAndSubscriptionProvider.interface.go`; `modules/gateway/services/chargebackLedger.service.go` | Fetch authoritative dispute state, reserve exposure, submit evidence and compensate final losses; current withholding code explicitly checks Flutterwave |
 | Saved cards and recurring charges | `interfaces/savedCardProvider.interface.go`; `modules/savedCards` | Verify consent, customer ownership, reusable authorization and off-session charging; never pass Flutterwave card tokens to Bachs |
@@ -127,7 +126,13 @@ reconciliation; this change cannot establish their real outcomes.
 
 The draft also routes existing web-subscription charge verification and
 cancellation through the provider stored on the subscription, with regression
-coverage for default changes and missing original adapters. Other mapped
+coverage for default changes and missing original adapters. The unregistered
+Bachs reader uses the documented payment-by-ID endpoint with platform
+credentials, checks the returned ID and parses NGN and USD decimal amounts
+exactly; it rejects other currencies and does not yet support connected-account
+scoping. Its results are not settlement
+evidence until the caller also verifies the expected reference, currency, amount,
+paid amount, status and account scope. Other mapped
 provider-pinning gaps remain open.
 
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy
