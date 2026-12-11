@@ -35,6 +35,12 @@
 - Integrated PR #82 with `origin/main` `e84ededcb13a70ae5e4230b6285ba6b9c9090c27` in a separate worktree. Full Wallet tests, targeted Admin backend integration tests and backend line-length/whitespace gates pass. Admin TypeScript did not run: pnpm auto-install was interrupted to avoid exhausting the nearly-full root volume; its partial generated dependencies were removed. Next: verify remote PR head unchanged, push the integration and wait for fresh checks/review. Do not merge before those gates clear.
 - PR #83 depends on this package API. Validate its store purchase request/response contract against the integrated pricing implementation and ensure native storefront prices are authoritative, not inferred from web currency tables.
 
+## Current continuation — 2026-11-27
+
+- PR #80 is already squash-merged at `e84ededcb13a70ae5e4230b6285ba6b9c9090c27`; do not repeat its implementation or treat older open/pending notes below as current.
+- PR #86 (`owl/creator-minimum-payout`) changes only the NGN earned-coin conversion floor to ₦20,000 and fails closed for an unconfigured currency. Its original remote head conflicted with current main; reconciliation commit `506cd6f1f389b4115dd6aadc2539836f43eae67d` is now pushed. The focused Wallet PostgreSQL boundary tests pass after the fixtures explicitly approve Creator Program membership. GitHub reports mergeable; current-head CI is rerunning and reviewDecision is empty. Next: monitor required CI and obtain/verify review before any squash merge.
+- Do not implement forfeiture or claim a fortnightly payout cadence. Preserve earnings; get explicit period semantics and legal/product approval before any production policy change.
+
 ## 2026-11-27 — Creator policy, wallet authorization and staging continuation
 
 - Added source-identified creator metric and standing snapshots, server-side adult-age gate, freshness-aware requirement progress, and Admin policy floors/legacy projections in PR #80 (`aa42c7cf`); added progress surfaces/mocks in Admin, Web, Mobile and Studio. Missing/stale snapshots remain unavailable; no analytics/moderation producer exists to generate verified values.
