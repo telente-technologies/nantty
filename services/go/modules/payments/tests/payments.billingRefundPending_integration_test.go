@@ -67,3 +67,28 @@ func TestPendingFullBillingRefundCanResolveToFailure(t *testing.T) {
 		t.Fatalf("expected exactly one provider refund, got %d", calls)
 	}
 }
+
+func TestMissingAmbiguousBillingRefundIsNotResent(t *testing.T) {
+	skipIntegrationWhenShort(t)
+	harness, gateway := startBillingRefundHarness(t)
+	harness.Flutterwave.LoseNextRefundReply = true
+	ctx := context.Background()
+	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-unknown", AmountMinor: 450_000, Currency: "NGN"}
+
+	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err == nil {
+		t.Fatal("a lost provider response must remain unresolved")
+	}
+	refunds := harness.Flutterwave.Refunds
+	harness.Flutterwave.Refunds = nil
+	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err == nil {
+		t.Fatal("an absent lookup cannot prove the original refund was not accepted")
+	}
+	harness.Flutterwave.Refunds = refunds
+	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 {
+		t.Fatalf("ambiguous refund must not be sent twice, got %d calls", calls)
+	}
+	result, err := gateway.RefundBillingSubscriptionPartially(ctx, request)
+	if err != nil || result.Outcome != interfaces.OutcomeSucceeded {
+		t.Fatalf("later reconciliation must adopt the original refund: %+v err=%v", result, err)
+	}
+}

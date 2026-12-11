@@ -32,7 +32,7 @@ var (
 	ErrRefundInFlight        = httpserver.NewApiError(http.StatusConflict, "REFUND_IN_FLIGHT", "This refund is already being sent. Try again shortly.")
 	ErrBillingRefundPending  = httpserver.NewApiError(http.StatusConflict, "BILLING_REFUND_PENDING", "The refund has not yet been confirmed by the payment provider.")
 	errBillingRefundRejected = errors.New("the provider rejected this refund")
-	errRefundNeedsManualLook = errors.New("the refund outcome is unknown and this provider cannot be asked; confirm it by hand")
+	errRefundNeedsManualLook = errors.New("the refund outcome is unknown; confirm it with the provider before retrying")
 )
 
 type billingRefundIntent struct {
@@ -67,7 +67,7 @@ func billingRefundHash(request interfaces.RefundRequest) string {
 }
 
 func (gateway *PaymentGateway) refundBillingChargeOnce(ctx context.Context, provider interfaces.PaymentProvider, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error) (interfaces.RefundResult, error) {
-	step, intent, err := gateway.claimBillingRefund(ctx, request, postLedger, -1)
+	step, intent, err := gateway.claimBillingRefund(ctx, request, postLedger)
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}
@@ -89,21 +89,13 @@ func (gateway *PaymentGateway) refundBillingChargeOnce(ctx context.Context, prov
 		if intent.State == billingRefundAwaiting {
 			return intent.storedResult()
 		}
-		if step, intent, err = gateway.claimBillingRefund(ctx, request, nil, intent.Attempts); err != nil {
-			return interfaces.RefundResult{}, err
-		}
-		if step == billingRefundStepDone {
-			return intent.storedResult()
-		}
-		if step != billingRefundStepSend {
-			return interfaces.RefundResult{}, ErrRefundInFlight
-		}
+		return interfaces.RefundResult{}, errRefundNeedsManualLook
 	}
 	result, callErr := provider.RefundCharge(ctx, request)
 	return gateway.finishBillingRefund(ctx, request.RefundReference, result, callErr)
 }
 
-func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error, resendAfterAttempts int) (billingRefundStep, billingRefundIntent, error) {
+func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error) (billingRefundStep, billingRefundIntent, error) {
 	var step billingRefundStep
 	var intent billingRefundIntent
 	err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
@@ -136,7 +128,7 @@ func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request i
 					return err
 				}
 			}
-		case resendAfterAttempts != intent.Attempts:
+		default:
 			step = billingRefundStepLookup
 			if intent.State == billingRefundSubmitted && now.Sub(intent.SubmittedAt) < billingRefundStaleSubmitted {
 				return ErrRefundInFlight
