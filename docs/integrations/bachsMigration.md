@@ -105,6 +105,16 @@ same financial semantics**.
 8. Confirm fund ownership, account scope, regulatory responsibilities and refund
    obligations before replacing the PSA custody model with Connect accounts.
 
+## Billing refund safety finding
+
+The existing verification-billing refund path currently records any provider
+outcome other than explicit failure as successful, including a pending refund.
+Its callers can consequently mark a verification refund complete before the
+provider confirms it. PR #119 proposes keeping those outcomes pending and
+reconciling them without resending a known pending refund. It is not yet
+validated or merged. Historical refunds previously recorded as successful need
+provider-side reconciliation; this change cannot establish their real outcomes.
+
 ## Included groundwork and remaining acceptance gates
 
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy
