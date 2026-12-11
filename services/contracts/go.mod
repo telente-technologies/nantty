@@ -1,6 +1,6 @@
 module nantty/contracts
 
-go 1.26.11
+go 1.26.12
 
 require (
 	google.golang.org/grpc v1.86.0-dev
