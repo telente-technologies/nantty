@@ -1,0 +1,38 @@
+name: Prepare Go network security update
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/prepare-x-net-update.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.event.pull_request.head.ref == 'dependabot/go_modules/services/go/modules/live/go_modules-c23f16109c' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/go/platform/go.mod
+          cache: false
+      - name: Update affected Go modules
+        run: |
+          for mod in services/contracts/go.mod services/go/platform/go.mod services/go/deployables/go.mod services/go/modules/*/go.mod; do
+            if grep -q 'golang.org/x/net ' "$mod"; then
+              GOWORK=off go -C "$(dirname "$mod")" get golang.org/x/net@v0.64.0
+            fi
+          done
+          go -C services/go work sync
+          git diff --binary -- services/contracts services/go > "$RUNNER_TEMP/go-x-net.patch"
+          test -s "$RUNNER_TEMP/go-x-net.patch"
+      - name: Preserve generated module changes
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: go-x-net-update
+          path: ${{ runner.temp }}/go-x-net.patch
+          if-no-files-found: error
+          retention-days: 7
