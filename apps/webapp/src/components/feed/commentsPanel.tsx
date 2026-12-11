@@ -6,14 +6,17 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/feedback";
 import { UnderlineTabs } from "@/components/ui/underlineTabs";
 import { isQuoteThreadItem, type CommentSectionFilter } from "@/types/postThread.type";
 import { formatCountWithThousandsSuffix } from "@/utils/formatDate.util";
+import type { ReplyRestriction } from "@/types/postAudience.type";
+import { requireAuthThen } from "@/components/auth/authPrompt.store";
 
 import { CommentComposer } from "./commentComposer";
 import { commentSectionFilterOptions, useCommentSection } from "./commentSection.hook";
 import { CommentThread } from "./commentThread";
+import { ReplyRestrictionNotice } from "./thread/replyRestrictionNotice";
 import { QuoteThreadItemRow } from "./thread/quoteThreadItem";
 import styles from "./commentsPanel.module.css";
 
-export function CommentsPanel({ postId, postAuthorId, totalComments, quoteCount }: { readonly postId: string; readonly postAuthorId?: string; readonly totalComments: number; readonly quoteCount?: number }) {
+export function CommentsPanel({ postId, postAuthorId, totalComments, quoteCount, replyRestriction }: { readonly postId: string; readonly postAuthorId?: string; readonly totalComments: number; readonly quoteCount?: number; readonly replyRestriction?: Pick<ReplyRestriction, "reason" | "message"> | null }) {
   const panelRef = useRef<HTMLElement | null>(null);
   const [chosenFilter, setFilter] = useState<CommentSectionFilter>("all");
   const hasQuotes = (quoteCount ?? 0) > 0;
@@ -26,7 +29,9 @@ export function CommentsPanel({ postId, postAuthorId, totalComments, quoteCount 
       <h2 id={`comments-${postId}`} className={styles.title}>
         Comments <span className={styles.count}>{formatCountWithThousandsSuffix(totalComments)}</span>
       </h2>
-      <CommentComposer postId={postId} />
+      {replyRestriction ? (
+        <ReplyRestrictionNotice restriction={replyRestriction} actionLabel={replyRestriction.reason === "SIGN_IN_REQUIRED" ? "Sign in to comment" : undefined} onAction={replyRestriction.reason === "SIGN_IN_REQUIRED" ? () => requireAuthThen(() => undefined, "Sign in to join the conversation.") : undefined} />
+      ) : <CommentComposer postId={postId} />}
       {hasQuotes ? <UnderlineTabs options={commentSectionFilterOptions(quoteCount)} value={filter} onChange={setFilter} label="Show replies or quotes" panelId={listId} /> : null}
       {commentsQuery.isLoading ? (
         <div className={styles.list}>
@@ -41,7 +46,7 @@ export function CommentsPanel({ postId, postAuthorId, totalComments, quoteCount 
       ) : (
         <div className={styles.list} id={listId} role="tabpanel">
           {orderedComments.map((item) =>
-            isQuoteThreadItem(item) ? <QuoteThreadItemRow key={`quote-${item.id}`} item={item} /> : <CommentThread key={item.id} comment={item} postId={postId} postAuthorId={postAuthorId} />,
+            isQuoteThreadItem(item) ? <QuoteThreadItemRow key={`quote-${item.id}`} item={item} /> : <CommentThread key={item.id} comment={item} postId={postId} postAuthorId={postAuthorId} canReply={!replyRestriction} />,
           )}
           {commentsQuery.hasNextPage ? (
             <button type="button" className={styles.more} onClick={() => commentsQuery.fetchNextPage()} disabled={commentsQuery.isFetchingNextPage}>

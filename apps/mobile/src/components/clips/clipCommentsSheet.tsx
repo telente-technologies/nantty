@@ -16,7 +16,9 @@ import { CommentComposer } from "./commentComposer";
 import { CommentThreadContext, useCommentThreadController } from "./commentThreadController.hook";
 import { buildVideoReplyTarget } from "./videoReply/videoReply.util";
 import { ThreadedCommentList } from "./threadedCommentList";
+import { ReplyRestrictionNotice } from "@/components/feed/thread/replyRestrictionNotice";
 import { FrameAwareModal } from "@/components/ui/frameAwareModal";
+import { requireAuthThen } from "@/utils/requireAuth.util";
 
 const SHEET_HEIGHT = 566;
 const SHEET_TOP_GAP = 12;
@@ -41,7 +43,7 @@ export function ClipCommentsSheet({ postId, myAvatarUrl, clip, highlightCommentI
       onClose();
       navigation.navigate("CreatePost", { mode: "clip", videoReply: buildVideoReplyTarget(comment, clip) });
     },
-  }, clip?.author.id);
+  }, clip?.author.id, clip?.viewerCanReply !== false);
   const signedInUserId = useAuthStore((state) => state.user?.id ?? null);
   const isClipAuthor = !!clip && !!signedInUserId && clip.author.id === signedInUserId;
 
@@ -95,14 +97,20 @@ export function ClipCommentsSheet({ postId, myAvatarUrl, clip, highlightCommentI
             ) : (
               <View style={styles.flexFill} />
             )}
-            <CommentComposer
-              avoidKeyboard={false}
-              myAvatarUrl={myAvatarUrl}
-              replyTarget={commentThread.replyTarget}
-              focusRequest={commentThread.replyFocusRequest}
-              onCancelReply={commentThread.cancelReplyingToComment}
-              onSubmit={commentThread.submitCommentOrReplyText}
-            />
+            {clip?.viewerCanReply === false ? (
+              <View style={styles.commentNotice}>
+                <ReplyRestrictionNotice message={clip.replyRestriction?.message ?? "The author has limited replies for this clip."} actionLabel={!signedInUserId && clip.replyRestriction?.reason === "SIGN_IN_REQUIRED" ? "Sign in to comment" : undefined} onAction={!signedInUserId && clip.replyRestriction?.reason === "SIGN_IN_REQUIRED" ? () => requireAuthThen(() => undefined, undefined, "comment") : undefined} />
+              </View>
+            ) : (
+              <CommentComposer
+                avoidKeyboard={false}
+                myAvatarUrl={myAvatarUrl}
+                replyTarget={commentThread.replyTarget}
+                focusRequest={commentThread.replyFocusRequest}
+                onCancelReply={commentThread.cancelReplyingToComment}
+                onSubmit={commentThread.submitCommentOrReplyText}
+              />
+            )}
           </View>
           <KeyboardSpacer style={styles.keyboardArea} />
         </View>
@@ -132,6 +140,7 @@ const useStyles = makeThemedStyles((colors, scheme) => {
   closeButton: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: palette.inset },
   videoReplyButton: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", marginHorizontal: 16, marginTop: 12, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: colors.chip },
   keyboardArea: { backgroundColor: palette.surface },
+  commentNotice: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, backgroundColor: palette.surface },
   titleRow: { paddingHorizontal: 16, paddingTop: 10, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   list: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16 },
   });

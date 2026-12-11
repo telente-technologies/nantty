@@ -39,6 +39,9 @@ export function PostAudienceSettings({ value, onChange }: PostAudienceSettingsPr
         </View>
         <Text size={14} weight={500} lineHeight={16.8} color={colors.primary}>{replyPolicyLabel(value.replyPolicy)}</Text>
       </Pressable>
+      <Text size={12} lineHeight={16.8} color={colors.textMuted}>
+        Your account-wide Chat Settings may narrow this audience. A post’s reply setting can’t make it broader.
+      </Text>
       <View style={styles.row}>
         <EyeSlash24Icon size={20} color={colors.textMuted} />
         <View style={styles.texts}>

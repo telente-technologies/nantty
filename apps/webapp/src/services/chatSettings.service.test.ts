@@ -10,11 +10,12 @@ afterEach(() => {
 });
 
 describe("chat settings service", () => {
-  it("PATCHes only the group privacy preference and returns the server settings", async () => {
+  it("PATCHes comment audience with other chat preferences and returns server settings", async () => {
     let requestUrl = "";
     let requestInit: RequestInit = {};
     const serverSettings = {
       messageRequestsFrom: "followers",
+      commentAudience: "following",
       preventDirectGroupAdds: true,
       notifications: { messages: true, requests: true, groups: true, streakReminders: false, showMessagePreview: true },
     };
@@ -24,11 +25,12 @@ describe("chat settings service", () => {
       return new Response(JSON.stringify(serverSettings), { status: 200, headers: { "Content-Type": "application/json" } });
     }) as typeof fetch;
 
-    const saved = await chatSettingsService.update({ preventDirectGroupAdds: true });
+    const saved = await chatSettingsService.update({ commentAudience: "mentioned", preventDirectGroupAdds: true });
 
     assert.equal(requestUrl, "/bff/api/v1/chat/settings");
     assert.equal(requestInit.method, "PATCH");
-    assert.deepEqual(JSON.parse(String(requestInit.body)), { preventDirectGroupAdds: true });
+    assert.deepEqual(JSON.parse(String(requestInit.body)), { commentAudience: "mentioned", preventDirectGroupAdds: true });
     assert.deepEqual(saved, serverSettings);
+    assert.equal(saved.commentAudience, "following");
   });
 });

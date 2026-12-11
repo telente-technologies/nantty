@@ -28,9 +28,10 @@ Each choice is saved on its own and you can change it any time. We record which 
 
 ## Chat settings
 
-Open **Messages**, tap the menu and choose **Chat settings**:
+On mobile, open **Messages**, tap the menu and choose **Chat settings**. On desktop web, open **Messages > Chat settings** or go to `/chats/settings`:
 
 - **Who can send you message requests**: **Everyone**, **People I follow**, **Followers** or **Nobody**. See [Message requests](/help/chat/chat-requests-and-spam).
+- **Who can comment on your posts and reels**: **Everyone**, **People I follow**, **People who follow me**, **People I mention** or **Nobody**. This account-wide limit applies to existing and future posts and reels. An individual post's reply setting can narrow it further, but cannot let a wider audience comment. See [Reply controls](/help/posts-and-feed/reply-controls).
 - **Chat passcode** and **Blocked accounts**. See [Chat passcode](/help/chat/chat-passcode-and-notifications).
 
 ## Blocking

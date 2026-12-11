@@ -37,6 +37,7 @@ export function ComposerSettings({ draft, onChange, isApprovedCreator, isAdult }
           <option key={option.value} value={option.value}>{option.label}</option>
         ))}
       </SelectField>
+      <p className={styles.replyPolicyHint}>Your account-wide Chat Settings may narrow this audience. A post’s reply setting can’t make it broader.</p>
       {isApprovedCreator ? (
         <ConsentToggleRow
           label="Subscribers only"

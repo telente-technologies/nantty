@@ -106,7 +106,7 @@ export function ConversationPanel({ post }: { readonly post: Post }) {
       <div id={panelId} role="tabpanel" className={panelStyles.list}>
         {focusedReply ? (
           <div className={panelStyles.conversation}>
-            <ThreadReplyBranch key={focusedReply.id} reply={{ ...focusedReply, inlineReplies: [] }} postId={post.id} postAuthorId={post.author.id} hasParentAbove={false} showReplyingTo onReply={setReplyTarget} startExpanded onOpenThread={setFocusedReply} localRepliesFor={localRepliesFor} />
+            <ThreadReplyBranch key={focusedReply.id} reply={{ ...focusedReply, inlineReplies: [] }} postId={post.id} postAuthorId={post.author.id} hasParentAbove={false} showReplyingTo canReply={post.viewerCanReply !== false} onReply={setReplyTarget} startExpanded onOpenThread={setFocusedReply} localRepliesFor={localRepliesFor} />
           </div>
         ) : query.isLoading ? (
           <ThreadSkeleton rows={4} />
@@ -124,7 +124,7 @@ export function ConversationPanel({ post }: { readonly post: Post }) {
               </div>
             ) : (
               <div key={row.key} className={panelStyles.conversation}>
-                <ThreadReplyBranch reply={row.reply} postId={post.id} postAuthorId={post.author.id} hasParentAbove={false} showReplyingTo={false} onReply={setReplyTarget} onOpenThread={setFocusedReply} localRepliesFor={localRepliesFor} />
+                <ThreadReplyBranch reply={row.reply} postId={post.id} postAuthorId={post.author.id} hasParentAbove={false} showReplyingTo={false} canReply={post.viewerCanReply !== false} onReply={setReplyTarget} onOpenThread={setFocusedReply} localRepliesFor={localRepliesFor} />
               </div>
             ),
           )
@@ -137,7 +137,7 @@ export function ConversationPanel({ post }: { readonly post: Post }) {
         postAuthorUsername={post.author.username}
         replyTarget={replyTarget}
         onCancelReply={() => setReplyTarget(null)}
-        replyRestriction={post.viewerCanReply === false ? (post.replyRestriction ?? null) : null}
+        replyRestriction={post.viewerCanReply === false ? post.replyRestriction ?? { reason: "REPLIES_OFF", message: "The author has limited replies for this post." } : null}
         onPosted={rememberPostedReply}
       />
     </section>

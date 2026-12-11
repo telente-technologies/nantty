@@ -1,5 +1,11 @@
 # Nantty blockers and verification gaps
 
+## Account-wide comment privacy — 2026-11-30
+
+| Blocker | Impact | Evidence | Resolution gate |
+|---|---|---|---|
+| Database migration runtime and deployed verification pending | The additive migration and new API have not yet been applied to a disposable PostgreSQL schema or deployed. Existing per-post/reel server controls remain intact. | Social backend focused tests pass (13 across route/policy/account audience in the current run; an earlier combined run passed 18), Prisma schema validates and Social typecheck passes. UI agent verified mobile (3 suites/12 tests), web (13 tests), both app typechecks; local web contract suite passed 177 tests. | Apply the migration to an isolated PostgreSQL schema and verify upgrade/runtime behavior, then require the new PR's current-head CI before marking verified. |
+
 ## Livestream policy implementation — 2026-11-28
 
 The changes are on `owl/livestream-chat-policy` at current PR head `463c7c8bdd07172963ed1599693418bdfbffe19e` in [PR #87](https://github.com/telente-technologies/nantty/pull/87); they are not deployed. The first observed PR Mobile run failed two existing positive go-live mock flows because the new resolver read `useAuthStore.user.isCreator` while the mock tests use the signed-in fixture session and approved Creator fixture. The pushed correction derives mock status from that explicit Creator fixture; the demo fan and suspended demo account are denied. Focused mobile tests and TypeScript/lint checks pass locally. Fresh Backend, Frontend, and Security workflows for this head are pending/queued/in progress; no review has been submitted. A full local Mobile run still has three unrelated failures in orders pagination, a return-form timeout, and the web-space-audio hook's duplicate React runtime. PostgreSQL-backed live integration tests skip because the configured `nantty_live_test` database at localhost:15432 cannot be reached/authenticated. Mobile native-device, Web browser-runtime, and multi-client delivery behavior remain unverified. Historical gift/battle rows are preserved and settlement workers remain mounted so existing held balances are not stranded. No database migration or production deployment has been run.

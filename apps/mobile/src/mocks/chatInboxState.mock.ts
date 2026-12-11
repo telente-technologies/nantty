@@ -1,7 +1,8 @@
-import type { ChatSettings, Conversation, InboxFolder, MessageRequestAudience } from "@/types";
+import { COMMENT_AUDIENCE_VALUES, type ChatSettings, type Conversation, type InboxFolder, type MessageRequestAudience } from "@/types";
 
 import { readStreakForViewer } from "./chatStreakEngine.mock";
 import { followedUserIds, followerUserIds } from "./socialGraph.mock";
+import { ApiError } from "@/errors/api.error";
 
 export interface SenderBehaviorMetadata {
   readonly recipientsLastHour: number;
@@ -11,6 +12,7 @@ export interface SenderBehaviorMetadata {
 
 export let chatSettingsState: ChatSettings = {
   messageRequestsFrom: "everyone",
+  commentAudience: "everyone",
   preventDirectGroupAdds: false,
   notifications: {
     messages: true,
@@ -28,6 +30,7 @@ export let chatSettingsState: ChatSettings = {
 };
 
 export const updateChatSettingsState = (update: Partial<ChatSettings>) => {
+  if (update.commentAudience !== undefined && !COMMENT_AUDIENCE_VALUES.includes(update.commentAudience)) throw new ApiError(400, "Choose a valid comment audience.", "VALIDATION_FAILED");
   chatSettingsState = { ...chatSettingsState, ...update, notifications: { ...chatSettingsState.notifications, ...update.notifications } };
   return chatSettingsState;
 };

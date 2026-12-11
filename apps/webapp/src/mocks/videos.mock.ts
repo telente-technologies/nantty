@@ -61,6 +61,9 @@ const buildVideoPostFromSeed = (seed: VideoSeed): Post => {
     author: userSummaryById(seed.authorId),
     createdAt: isoDateHoursAgo(seed.hoursAgo),
     text: seed.caption,
+    replyPolicy: "everyone",
+    viewerCanReply: true,
+    replyRestriction: null,
     media: [
       {
         type: "video",
