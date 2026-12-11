@@ -23,6 +23,7 @@ SEEDS = (
     f"{ORIGIN}/",
     f"{ORIGIN}/guides/virtual-accounts/overview",
     f"{ORIGIN}/guides/billing/overview",
+    f"{ORIGIN}/docs/openapi/openapi.json",
 )
 
 

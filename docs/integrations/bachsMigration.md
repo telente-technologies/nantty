@@ -16,7 +16,9 @@ pages and four placeholder links. The snapshot is preserved as the
 `bachs-documentation` artifact of Actions run `48775550672` until 18 December
 2026; its manifest records the missing URLs. **The complete documentation has
 not been established:** unlinked or dynamically rendered content may also be
-missing. Revalidate request and response schemas and resolve contradictory
+missing. The snapshot script now also requests the OpenAPI specification
+referenced by the captured API pages; that additional request has not yet been
+verified. Revalidate request and response schemas and resolve contradictory
 refund guidance with Bachs before enabling financial operations.
 
 The archive also contains apparent replacements for the six broken API links:
