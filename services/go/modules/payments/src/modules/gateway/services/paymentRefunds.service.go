@@ -162,6 +162,11 @@ func (gateway *PaymentGateway) settleRefundSentEarlier(ctx context.Context, prov
 			Outcome: interfaces.OutcomePending, FailureReason: "provider call failed; earlier refund not found; confirm before retrying",
 		})
 	}
+	if claimed.ProviderRefundID != "" && claimed.ProviderRefundID != found.ProviderRefundId {
+		return true, gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{
+			Outcome: interfaces.OutcomePending, FailureReason: "provider call failed; refund identifier mismatch; confirm before retrying",
+		})
+	}
 	if found.NeedsCustomerDetail {
 		if err := gateway.Container.Client(gateway.Container.Resources.Database).PaymentRefund.UpdateOneID(claimed.ID).SetProviderRefundID(found.ProviderRefundId).Exec(ctx); err != nil {
 			return true, err
@@ -181,7 +186,8 @@ func (gateway *PaymentGateway) RetryPendingRefunds(ctx context.Context, limit in
 	client := gateway.Container.Client(gateway.Container.Resources.Database)
 	cutoff := gateway.Container.Now().Add(-10 * time.Minute)
 	_ = client.PaymentRefund.Update().
-		Where(paymentrefund.StatusEQ(paymentrefund.StatusProcessing), paymentrefund.FailureReasonHasPrefix("provider call failed"),
+		Where(paymentrefund.StatusEQ(paymentrefund.StatusProcessing),
+			paymentrefund.Or(paymentrefund.FailureReasonHasPrefix("provider call failed"), paymentrefund.ProviderRefundIDNEQ("")),
 			paymentrefund.UpdatedAtLT(cutoff)).
 		SetStatus(paymentrefund.StatusPending).Exec(ctx)
 	// A crash after the processing claim leaves no failure text. Recover only
