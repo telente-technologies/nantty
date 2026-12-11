@@ -47,6 +47,39 @@ function createBrowser() {
 const conversationId = "0192a4f0-0000-7000-8000-00000000cccc";
 
 describe("two dashboard tabs share one secure chat device", () => {
+  it("executes a retransmitted call only once and replays its result", async () => {
+    let receive: ((event: { data: unknown }) => void) | undefined;
+    const results: unknown[] = [];
+    const channel: LeaderChannel = {
+      postMessage: (frame) => void results.push(frame),
+      addEventListener: (_type, listener) => { receive = listener; },
+      close: () => undefined,
+    };
+    let release!: (value: string) => void;
+    let executions = 0;
+    const result = new Promise<string>((resolve) => { release = resolve; });
+    const leader = createTabLeader({
+      name: "engine", channel, tabId: "A",
+      handlers: { work: () => { executions += 1; return result; } },
+    });
+    try {
+      const frame = { t: "call", id: "same-call", method: "work", args: [] };
+      receive?.({ data: frame });
+      receive?.({ data: frame });
+      assert.equal(executions, 1);
+      release("encrypted");
+      await flush();
+      receive?.({ data: frame });
+      await flush();
+      assert.equal(executions, 1);
+      assert.deepEqual(results.filter((value) => (value as { t: string }).t === "result"), Array(3).fill({
+        t: "result", id: "same-call", ok: true, value: "encrypted",
+      }));
+    } finally {
+      leader.close();
+    }
+  });
+
   it("lets only the leader tab touch ratchet state; the other tab follows and takes over cleanly", async () => {
     const directory = new InMemoryKeyDirectory();
     const sharedBrowserStorage = { secrets: new MemoryKeyValueStore(), records: new MemoryKeyValueStore() };
