@@ -32,6 +32,17 @@ type unexpectedBillingRefundProvider struct {
 	interfaces.PaymentProvider
 }
 
+type trackedBillingRefundProvider struct {
+	interfaces.PaymentProvider
+	interfaces.SubscriptionProvider
+	disabled []string
+}
+
+func (provider *trackedBillingRefundProvider) DisableSubscription(_ context.Context, code, _ string) error {
+	provider.disabled = append(provider.disabled, code)
+	return nil
+}
+
 func (provider unexpectedBillingRefundProvider) RefundCharge(context.Context, interfaces.RefundRequest) (interfaces.RefundResult, error) {
 	return interfaces.RefundResult{}, errors.New("refund sent to the current default provider")
 }
@@ -47,7 +58,14 @@ func TestBillingRefundUsesOriginalProviderAfterDefaultChanges(t *testing.T) {
 
 			var err error
 			if full {
+				original := &trackedBillingRefundProvider{PaymentProvider: container.Providers["flutterwave"]}
+				container.Providers["flutterwave"] = original
+				container.Client(harness.Database).BillingSubscription.Query().OnlyX(context.Background()).
+					Update().SetProviderSubscriptionID("original-subscription").ExecX(context.Background())
 				_, err = gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:pinned", "rejected")
+				if len(original.disabled) != 1 || original.disabled[0] != "original-subscription" {
+					t.Fatalf("the original provider must cancel the subscription: %v", original.disabled)
+				}
 			} else {
 				_, err = gateway.RefundBillingSubscriptionPartially(context.Background(), paymentservices.PartialBillingRefund{
 					BillingReference: "sub-charge-1", Reference: "verification-share:pinned", AmountMinor: 450_000, Currency: "NGN",
