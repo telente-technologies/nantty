@@ -143,9 +143,11 @@ or connected-account scope, checks the returned ID and parses NGN and USD decima
 amounts exactly; it rejects other currencies. The checkout lookup checks the
 session ID and expected reference before returning a payment ID; the payment
 lookup also exposes a valid checkout ID when present. Its scoping
-behavior still needs sandbox verification. Its results are not settlement
-evidence until the caller also verifies the expected reference, currency, amount,
-paid amount, status, checkout linkage and account scope. Other mapped
+behavior still needs sandbox verification. An isolated exact-settlement check
+rejects mismatched checkout/payment IDs, references, currency, amounts and
+statuses, including underpayments and overpayments. It is not connected to
+fulfillment or ledger posting; account scope still needs independent validation.
+Other mapped
 provider-pinning gaps remain open.
 
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy

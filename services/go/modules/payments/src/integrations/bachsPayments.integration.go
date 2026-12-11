@@ -53,6 +53,26 @@ type BachsCheckout struct {
 	PaymentID     string
 }
 
+// ConfirmExactSettlement checks correlation and exact amounts; it does not post funds.
+func (payment BachsPayment) ConfirmExactSettlement(checkout BachsCheckout, currency string, amountMinor int64) error {
+	if amountMinor <= 0 || (currency != "NGN" && currency != "USD") {
+		return errors.New("bachs: invalid expected settlement amount or currency")
+	}
+	if checkout.ID == "" || checkout.Reference == "" || checkout.PaymentID == "" ||
+		payment.ID != checkout.PaymentID || payment.CheckoutID != checkout.ID || payment.Reference != checkout.Reference {
+		return errors.New("bachs: checkout and payment do not match")
+	}
+	if checkout.Status != "completed" || payment.Status != "succeeded" ||
+		(checkout.PaymentStatus != "" && checkout.PaymentStatus != "succeeded") {
+		return errors.New("bachs: checkout or payment is not fully settled")
+	}
+	if payment.Currency != currency || payment.AmountMinor != amountMinor || payment.PaidMinor == nil ||
+		*payment.PaidMinor != amountMinor || (payment.RemainingMinor != nil && *payment.RemainingMinor != 0) {
+		return errors.New("bachs: settlement amount or currency does not match")
+	}
+	return nil
+}
+
 // NewBachsPaymentReader creates a read-only client; it is not a registered payment provider.
 func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope BachsAccountScope, httpClient *http.Client) (*BachsPaymentReader, error) {
 	var baseURL string

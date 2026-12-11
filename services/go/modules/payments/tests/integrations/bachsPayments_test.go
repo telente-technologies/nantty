@@ -122,6 +122,42 @@ func TestBachsCheckoutLookupRequiresMatchingReference(t *testing.T) {
 	}
 }
 
+func TestBachsSettlementRequiresExactMatchingPayment(t *testing.T) {
+	paid, zero, under, over := int64(7_500), int64(0), int64(7_499), int64(7_501)
+	checkout := integrations.BachsCheckout{ID: "chk_123", Reference: "order_123", Status: "completed", PaymentID: "pay_123"}
+	payment := integrations.BachsPayment{ID: "pay_123", CheckoutID: "chk_123", Reference: "order_123", Status: "succeeded", Currency: "NGN", AmountMinor: paid, PaidMinor: &paid, RemainingMinor: &zero}
+	if err := payment.ConfirmExactSettlement(checkout, "NGN", paid); err != nil {
+		t.Fatalf("matching settled payment should pass: %v", err)
+	}
+	for name, modify := range map[string]func(*integrations.BachsPayment, *integrations.BachsCheckout){
+		"wrong checkout":   func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.CheckoutID = "chk_other" },
+		"missing checkout": func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.CheckoutID = "" },
+		"wrong payment":    func(_ *integrations.BachsPayment, c *integrations.BachsCheckout) { c.PaymentID = "pay_other" },
+		"wrong reference":  func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.Reference = "order_other" },
+		"open checkout":    func(_ *integrations.BachsPayment, c *integrations.BachsCheckout) { c.Status = "open" },
+		"checkout failure": func(_ *integrations.BachsPayment, c *integrations.BachsCheckout) { c.PaymentStatus = "failed" },
+		"accepted":         func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.Status = "accepted" },
+		"refunded":         func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.Status = "refunded" },
+		"wrong currency":   func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.Currency = "USD" },
+		"wrong amount":     func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.AmountMinor = under },
+		"missing paid":     func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.PaidMinor = nil },
+		"underpaid":        func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.PaidMinor = &under },
+		"overpaid":         func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.PaidMinor = &over },
+		"remaining":        func(p *integrations.BachsPayment, _ *integrations.BachsCheckout) { p.RemainingMinor = &under },
+	} {
+		t.Run(name, func(t *testing.T) {
+			otherPayment, otherCheckout := payment, checkout
+			modify(&otherPayment, &otherCheckout)
+			if err := otherPayment.ConfirmExactSettlement(otherCheckout, "NGN", paid); err == nil {
+				t.Fatal("unconfirmed or mismatched settlement must fail")
+			}
+		})
+	}
+	if err := payment.ConfirmExactSettlement(checkout, "NGN", 0); err == nil {
+		t.Fatal("zero expected amount must fail")
+	}
+}
+
 func TestBachsPaymentReaderRejectsInvalidConfigurationAndRedirects(t *testing.T) {
 	if _, err := integrations.NewBachsPaymentReader("unknown", "secret", integrations.BachsAccountScope{Platform: true}, nil); err == nil {
 		t.Fatal("unknown environments must be rejected")
