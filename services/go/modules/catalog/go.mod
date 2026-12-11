@@ -1,6 +1,6 @@
 module nantty/modules/catalog
 
-go 1.26.11
+go 1.26.12
 
 require (
 	ariga.io/atlas v1.3.0
