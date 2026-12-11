@@ -30,7 +30,7 @@ func TestBachsPaymentReaderUsesScopedLookupAndExactAmounts(t *testing.T) {
 			t.Fatal("connected-account lookup must identify the account")
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(
-			`{"payment_id":"pay_123","reference":"order_123","status":"underpaid","amount":"75.00","amount_paid":"74.99","amount_remaining":"0.01","currency":"NGN"}`,
+			`{"payment_id":"pay_123","checkout_id":"chk_123","reference":"order_123","status":"underpaid","amount":"75.00","amount_paid":"74.99","amount_remaining":"0.01","currency":"NGN"}`,
 		))}, nil
 	})}
 	reader, err := integrations.NewBachsPaymentReader(integrations.BachsSandbox, "test-secret", integrations.BachsAccountScope{AccountID: "acct_123"}, client)
@@ -41,7 +41,7 @@ func TestBachsPaymentReaderUsesScopedLookupAndExactAmounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payment.ID != "pay_123" || payment.Reference != "order_123" || payment.Status != "underpaid" || payment.Currency != "NGN" ||
+	if payment.ID != "pay_123" || payment.CheckoutID != "chk_123" || payment.Reference != "order_123" || payment.Status != "underpaid" || payment.Currency != "NGN" ||
 		payment.AmountMinor != 7_500 || payment.PaidMinor == nil || *payment.PaidMinor != 7_499 ||
 		payment.RemainingMinor == nil || *payment.RemainingMinor != 1 {
 		t.Fatalf("unexpected payment: %+v", payment)
@@ -57,6 +57,7 @@ func TestBachsPaymentReaderFailsClosedOnInvalidResponses(t *testing.T) {
 		`{"payment_id":"pay_123","status":"succeeded","amount":"75.00","amount_paid":"-1.00","currency":"NGN"}`,
 		`{"payment_id":"pay_123","status":"succeeded","amount":"75.00","currency":"ngn"}`,
 		`{"payment_id":"pay_123","status":"succeeded","amount":"75.00","currency":"CLP"}`,
+		`{"payment_id":"pay_123","checkout_id":"../bad","status":"succeeded","amount":"75.00","currency":"NGN"}`,
 		`{"payment_id":"pay_123","status":"succeeded","amount":75,"currency":"NGN"}`,
 		`{`,
 	} {

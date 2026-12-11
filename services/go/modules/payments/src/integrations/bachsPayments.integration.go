@@ -36,6 +36,7 @@ type BachsAccountScope struct {
 
 type BachsPayment struct {
 	ID             string
+	CheckoutID     string
 	Reference      string
 	Status         string
 	Currency       string
@@ -96,13 +97,14 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 		return BachsPayment{}, err
 	}
 	var body struct {
-		PaymentID string  `json:"payment_id"`
-		Reference *string `json:"reference"`
-		Status    string  `json:"status"`
-		Currency  string  `json:"currency"`
-		Amount    string  `json:"amount"`
-		Paid      *string `json:"amount_paid"`
-		Remaining *string `json:"amount_remaining"`
+		PaymentID  string  `json:"payment_id"`
+		CheckoutID *string `json:"checkout_id"`
+		Reference  *string `json:"reference"`
+		Status     string  `json:"status"`
+		Currency   string  `json:"currency"`
+		Amount     string  `json:"amount"`
+		Paid       *string `json:"amount_paid"`
+		Remaining  *string `json:"amount_remaining"`
 	}
 	if err := json.Unmarshal(bodyBytes, &body); err != nil {
 		return BachsPayment{}, fmt.Errorf("bachs: invalid payment response: %w", err)
@@ -131,6 +133,12 @@ func (reader *BachsPaymentReader) GetPayment(ctx context.Context, paymentID stri
 	}
 	if body.Reference != nil {
 		payment.Reference = *body.Reference
+	}
+	if body.CheckoutID != nil {
+		if !bachsPaymentIDPattern.MatchString(*body.CheckoutID) {
+			return BachsPayment{}, errors.New("bachs: invalid payment checkout ID")
+		}
+		payment.CheckoutID = *body.CheckoutID
 	}
 	return payment, nil
 }

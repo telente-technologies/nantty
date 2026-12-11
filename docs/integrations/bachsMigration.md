@@ -10,15 +10,15 @@ fulfill payments or move money.
 ## Documentation availability
 
 Direct retrieval failed DNS resolution in the agent environment, but a
-GitHub-hosted snapshot retrieved 294 linked resources, including the index and
-both requested guides. Ten links returned 404, including six API-reference
+GitHub-hosted snapshot retrieved 295 resources, including the index, both
+requested guides and the OpenAPI 3.0.3 specification with 80 paths. Ten links
+returned 404, including six API-reference
 pages and four placeholder links. The snapshot is preserved as the
-`bachs-documentation` artifact of Actions run `48775550672` until 18 December
+`bachs-documentation` artifact of Actions run `48781746211` until 18 December
 2026; its manifest records the missing URLs. **The complete documentation has
 not been established:** unlinked or dynamically rendered content may also be
-missing. The snapshot script now also requests the OpenAPI specification
-referenced by the captured API pages; that additional request has not yet been
-verified. Revalidate request and response schemas and resolve contradictory
+missing. Revalidate request and response schemas against the provider sandbox
+and resolve contradictory
 refund guidance with Bachs before enabling financial operations.
 
 The archive also contains apparent replacements for the six broken API links:
@@ -141,10 +141,11 @@ coverage for default changes and missing original adapters. The unregistered
 Bachs reader uses the documented payment-by-ID endpoint with explicit platform
 or connected-account scope, checks the returned ID and parses NGN and USD decimal
 amounts exactly; it rejects other currencies. The checkout lookup checks the
-session ID and expected reference before returning a payment ID. Its scoping
+session ID and expected reference before returning a payment ID; the payment
+lookup also exposes a valid checkout ID when present. Its scoping
 behavior still needs sandbox verification. Its results are not settlement
 evidence until the caller also verifies the expected reference, currency, amount,
-paid amount, status and account scope. Other mapped
+paid amount, status, checkout linkage and account scope. Other mapped
 provider-pinning gaps remain open.
 
 `VerifyBachsWebhookSignature` implements authentication of the documented legacy
