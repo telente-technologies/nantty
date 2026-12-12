@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { LocalVideoTrack } from "livekit-client";
 import type { TrackReference } from "@livekit/react-native";
 
@@ -18,7 +18,7 @@ export interface LiveCameraBackgroundState {
 const APPLY_ERROR = "Couldn't apply this background. Try again or choose another one.";
 
 export function useLiveCameraBackground(cameraTrackRef: TrackReference | undefined): LiveCameraBackgroundState {
-  const support = useMemo(detectLiveCameraEffectsSupport, []);
+  const [support] = useState(detectLiveCameraEffectsSupport);
   const [choice, setChoice] = useState<LiveCameraBackground>("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
