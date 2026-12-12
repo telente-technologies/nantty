@@ -108,7 +108,7 @@ After rolling back running containers, **prevent the next `main` push from re-de
 Because `migrationSnapshotGate.sh` creates an encrypted pre-migration snapshot (`nantty-<env>-pre-migration-...`) before every `go-money` migration and prod Aurora keeps 35-day PITR (`disaster-recovery.md`):
 1. **Halt money writes immediately**: Scale `go-money` desired count to `0` (`aws ecs update-service --cluster nantty-prod --service go-money --desired-count 0`).
 2. **Restore point-in-time or pre-migration snapshot** into a **new** Aurora cluster (`T-1` before bad migration/deploy or `nantty-<env>-pre-migration-...`).
-3. **Compare & reconcile**: Inspect delta rows in `ledger`, `payments`, `webhook_events`, and `outbox` against provider (Flutterwave) settlement statements.
+3. **Compare & reconcile**: Inspect delta rows in `ledger`, `payments`, `webhook_events`, and `outbox` against provider (Bachs) settlement statements.
 4. **Promote / repair**: Either perform targeted row repair or swap the Aurora endpoint / Secrets Manager connection target and update ECS tasks.
 5. **Replay outbox & verify invariants**:
    - Confirm `SUM(debits) == SUM(credits)` (trial balance = `0`).

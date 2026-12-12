@@ -31,7 +31,7 @@ Production replicates to a disaster-recovery (DR) region.
 | **VPC** (subnets, IGW, NAT, route tables, endpoints) | Public, private and data subnets. NAT is a single gateway, or one per AZ in prod. S3 gateway endpoint plus interface endpoints. | In Terraform (`network`) |
 | **VPC Flow Logs** | Logs rejected traffic | In Terraform |
 | **Application Load Balancer** (public + internal) | Public: `/ws*` → realtime, `/*` → gateway. Internal: host-based routing to each service. | In Terraform (`edge`) |
-| **AWS WAF v2** | ALB (regional): managed rule sets, rate rules for auth and global traffic, `verif-hash` header required and a rate limit on `/webhooks/flutterwave`, `/internal` blocked. The admin IP allow-list can also be an IP set. CloudFront (us-east-1): IP reputation, anonymous IP (count mode until tuned), common, known bad inputs and SQLi rule groups, plus a per-IP rate limit (`cdn_rate_limit_per_five_minutes`, default 10,000). Both log to KMS-encrypted `aws-waf-logs-*` groups with `authorization`, `cookie` and `x-step-up-token` redacted (the CloudFront ACL logs only blocked and counted requests). | In Terraform (`edge`, `cloudfront-waf`) |
+| **AWS WAF v2** | ALB (regional): managed rule sets, rate rules for auth and global traffic, `verif-hash` header required and a rate limit on `/webhooks/bachs`, `/internal` blocked. The admin IP allow-list can also be an IP set. CloudFront (us-east-1): IP reputation, anonymous IP (count mode until tuned), common, known bad inputs and SQLi rule groups, plus a per-IP rate limit (`cdn_rate_limit_per_five_minutes`, default 10,000). Both log to KMS-encrypted `aws-waf-logs-*` groups with `authorization`, `cookie` and `x-step-up-token` redacted (the CloudFront ACL logs only blocked and counted requests). | In Terraform (`edge`, `cloudfront-waf`) |
 | **Route 53** | Public zone, private zone, alias records, API health check | In Terraform (`dns`) |
 | **ACM** | TLS certificates: regional for the ALB, plus us-east-1 for CloudFront | In Terraform (`dns`) |
 | **CloudFront** | Public media CDN with Origin Access Control and the CloudFront WAF web ACL. Signed URLs (key group + public key) for private media. OAC decrypts KMS-encrypted media through a key-policy grant scoped to the distribution ARN. | In Terraform (`storage`) |
@@ -61,7 +61,7 @@ Production replicates to a disaster-recovery (DR) region.
 | Service | Used for | Status |
 | --- | --- | --- |
 | **KMS** | One rotated key per purpose: data, secrets, logs, kyc, ecr, backup, sns. A media key (plus a DR-region one) encrypts the media buckets, and a us-east-1 key encrypts the CloudFront WAF logs. The kyc and media keys only let the task roles that use those buckets call them through S3. The logs bucket stays SSE-S3, because S3 access logs and ALB access logs can't be delivered to an SSE-KMS bucket. | In Terraform (`kms`, `storage`, `cloudfront-waf`) |
-| **Secrets Manager** | Every service secret: DB URLs, Flutterwave keys, internal tokens, signing keys, LiveKit, Apple and Google keys, and more. Each service reads only its own secrets. | In Terraform |
+| **Secrets Manager** | Every service secret: DB URLs, Bachs keys, internal tokens, signing keys, LiveKit, Apple and Google keys, and more. Each service reads only its own secrets. | In Terraform |
 | **IAM** (+ **GitHub OIDC**) | One task role per service (least privilege), execution roles, a CI push role (main branch only) and a deploy role (per environment) | In Terraform (`github-oidc`) |
 | **AWS Backup** | Aurora backups, with a cross-region copy | In Terraform (`aurora`) |
 | **GuardDuty, Security Hub, CloudTrail, AWS Config** | Threat detection, audit trail, compliance posture | **Needed, not in Terraform.** Turn on per account; Organizations-level is best. |
@@ -103,7 +103,7 @@ Documented in `docs/architecture` with a trigger; none is built or in Terraform.
 
 | Provider | Used for | What you need | Docs |
 | --- | --- | --- | --- |
-| **Flutterwave** (the only payment provider, owner 2026-10-11) | Per-user payout subaccounts (wallets), card and transfer checkout, escrow locks, payouts, BVN and bank verification, webhooks | Live and test keys, the webhook secret, payout subaccounts enabled on the account | `docs/integrations/flutterwaveMigration.md` |
+| **Bachs** (the only payment provider, owner 2026-10-11) | Per-user payout subaccounts (wallets), card and transfer checkout, escrow locks, payouts, BVN and bank verification, webhooks | Live and test keys, the webhook secret, payout subaccounts enabled on the account | `docs/integrations/bachsMigration.md` |
 | **Apple App Store** (in-app purchase) | Creator subscriptions (70 slot products); coins and Premium later | Paid Apps agreement, the products, an In-App Purchase API key (`.p8`), the Server Notifications V2 URL | `docs/integrations/appStoreProducts.md` |
 | **Google Play Billing** | The same products on Android | Play payments profile, the products, a service account with the Android Publisher API, Pub/Sub real-time notifications with authenticated push | `docs/integrations/appStoreProducts.md` |
 | **Google Cloud Pub/Sub** | Delivers Google Play's real-time developer notifications to our webhook | A topic with an authenticated push subscription | same |
@@ -163,7 +163,7 @@ Documented in `docs/architecture` with a trigger; none is built or in Terraform.
 | ClickHouse (`analytics` profile) | Analytics store |
 | LiveKit server | LiveKit Cloud |
 | OTel collector + Jaeger | X-Ray or another tracing backend |
-| Fake Flutterwave (`127.0.0.1:18998`, Go test server) | Flutterwave |
+| Fake Bachs (`127.0.0.1:18998`, Go test server) | Bachs |
 
 ## 4. Before the first production deploy
 
@@ -177,7 +177,7 @@ Documented in `docs/architecture` with a trigger; none is built or in Terraform.
    - the missing S3 buckets and CORS rules
 2. **Request SES production access,** then move DMARC from `p=none` to `quarantine` and then `reject` once the reports are clean.
 3. **Fill every Secrets Manager placeholder:**
-   - Flutterwave live keys (`FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_HASH`, `FLUTTERWAVE_MERCHANT_ID`)
+   - Bachs live keys (`BACHS_SECRET_KEY`, `BACHS_WEBHOOK_SECRET`, `BACHS_ACCOUNT_ID`)
    - Smile ID, LiveKit
    - Apple: IAP key and root certificates, Sign in with Apple
    - Google: Play service account, OAuth client ids
@@ -188,4 +188,4 @@ Documented in `docs/architecture` with a trigger; none is built or in Terraform.
    - `PAYMENT_ADS_RETURN_ORIGINS` and the CORS origins.
    - `ADMIN_IP_ALLOWLIST`.
 5. **Finish the store setup:** create the IAP products and notification URLs in App Store Connect and the Play Console (see `appStoreProducts.md`).
-6. **Get Flutterwave ready for production:** go live with the business account, enable payout subaccounts, BVN consent, tokenized charges and transfers via API, register `https://api.nantty.com/webhooks/flutterwave` (v3 webhooks with the PSA funding hook), whitelist the NAT IPs (`terraform output nat_public_ips`), and get Flutterwave's written answers (`docs/integrations/flutterwaveMigration.md` §8).
+6. **Get Bachs ready for production:** go live with the business account, enable payout subaccounts, BVN consent, tokenized charges and transfers via API, register `https://api.nantty.com/webhooks/bachs` (v3 webhooks with the PSA funding hook), whitelist the NAT IPs (`terraform output nat_public_ips`), and get Bachs' written answers (`docs/integrations/bachsMigration.md` §8).

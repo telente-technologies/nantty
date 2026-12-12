@@ -64,7 +64,7 @@ Status column is for the team to fill in.
 | Copyright notice-and-takedown | Copyright Act 2022 ss.54–58 | Designate the notice channel; forward counter-notices; repeat infringer suspension of at least one month (s.56). | |
 | ARCON | ARCON Act 2022; Nigerian Code of Advertising Practice | Ads and influencer content need pre-exposure vetting; check whether Nantty must register as a platform/media and whether boosts count as ads. | |
 | Consumer protection | FCCPA 2018 (incl. ss.120, 122, 127) | No blanket no-refund terms; plain-language terms; complaints to FCCPC. | |
-| Payments licensing | CBN regulations; partner licences | Nantty must never hold customer funds. Get written confirmation from counsel and Flutterwave that the PSA model needs no CBN licence for Nantty. | |
+| Payments licensing | CBN regulations; partner licences | Nantty must never hold customer funds. Get written confirmation from counsel and Bachs that the PSA model needs no CBN licence for Nantty. | |
 | VAT and tax | Nigeria Tax Act 2025; Nigeria Tax Administration Act 2025 | Register for VAT and charge 7.5% on Nantty fees unless small-company relief applies; check marketplace collection/reporting duties and e-invoicing. | |
 | Employment | Labour Act; National Minimum Wage (Amendment) Act 2024 (₦70,000); Pension Reform Act 2014; NHF Act; Employee's Compensation Act 2010; ITF Act | Register with PFA/PenCom, NSITF, ITF, state tax authority (PAYE). | |
 | Company records | CAMA 2020 | Keep accounting records at least 6 years; file annual returns. | |
@@ -127,12 +127,12 @@ Status column is for the team to fill in.
 4. **Counter-notice wait:** the service waits 10 business days (Copyright Act allows restoring after 7 days). Lawful, but confirm.
 5. **Minor ad controls:** the product decision allows ads to all ages, but no personalized/behavioral ads for minors. Verify age-aware ad decisions enforce contextual-only inventory and do not leak minor signals into targeting or measurement.
 6. **Data-rights request log and 72-hour acknowledgment** are described in the Data rights page; the support service should track them.
-7. **Direct payment in Nigeria** is mentioned for verified stores (existing help content). Confirm it still exists in the Flutterwave design.
-8. **Code vs policy mismatches** found in the October 2026 benchmark are listed in `platformBenchmark-2026-10.md`. Two were resolved in code on 2026-10-19: undelivered escrows now move to staff review at payment + 30 days instead of auto-releasing, and post-payout refunds recover only the seller's portion while keeping platform fees. Current gaps still include no CSAM detection/reporting pipeline (provider disabled; authorities and evidence handling require counsel's instructions), incomplete minor-ad/paid-feature enforcement, web coin chargebacks not debited, the ad balance withdrawal fee and destination, Gold ad load, and the offer-link limit. Paystack is resolved: Flutterwave only.
+7. **Direct payment in Nigeria** is mentioned for verified stores (existing help content). Confirm it still exists in the Bachs design.
+8. **Code vs policy mismatches** found in the October 2026 benchmark are listed in `platformBenchmark-2026-10.md`. Two were resolved in code on 2026-10-19: undelivered escrows now move to staff review at payment + 30 days instead of auto-releasing, and post-payout refunds recover only the seller's portion while keeping platform fees. Current gaps still include no CSAM detection/reporting pipeline (provider disabled; authorities and evidence handling require counsel's instructions), incomplete minor-ad/paid-feature enforcement, web coin chargebacks not debited, the ad balance withdrawal fee and destination, Gold ad load, and the offer-link limit. Paystack is resolved: Bachs only.
 
 ## 5. Questions for a Nigerian lawyer
 
-1. Does the Flutterwave payout-subaccount model (wallets in each user's name, Nantty only instructing transfers and taking fees, escrow as a ledger lock) keep Nantty outside CBN licensing (PSSP, switching, mobile money, or escrow regulation)? Do we need any CBN or NIBSS approval for the escrow wording?
+1. Does the Bachs payout-subaccount model (wallets in each user's name, Nantty only instructing transfers and taking fees, escrow as a ledger lock) keep Nantty outside CBN licensing (PSSP, switching, mobile money, or escrow regulation)? Do we need any CBN or NIBSS approval for the escrow wording?
 2. Which NDPC tier will Nantty fall into at launch, what are the current registration and CAR fees, and must the DPO be in Nigeria?
 3. Is our biometric verification flow (explicit consent, no face template stored, Smile ID as processor) compliant with NDPA s.30 and the GAID? Do we need a DPIA filed with the NDPC?
 4. Does the owner-selected 13+ minimum with parent/guardian responsibility for under-18s meet NDPA s.31, and what is the simplest lawful parental-consent and age-assurance method for launch?

@@ -28,7 +28,7 @@ This catalog records all automated security regression suites across the reposit
 
 - **Prisma TS Services** (`@nantty/social`, `@nantty/media`, `@nantty/notifications`, `@nantty/search`, `@nantty/support`): Blocked locally because `prisma generate` requires outbound access to `binaries.prisma.sh`. Includes `scheduledPosts.test.ts` (`SEC-2026-003`).
 - **Sandbox DB Integration Tests**: `credentialControl.integration.test.ts` and `webhookControl.integration.test.ts` (skipped without PostgreSQL).
-- **Go Modules & Deployables**: Includes `blackGovernmentBilling_integration_test.go` (`SEC-2026-001`), `storeSubscriptionsSecurity_integration_test.go` (`SEC-2026-002`), `usersBlackOtpDelivery.integration_test.go` (`SEC-0027`), `flutterwaveFlows`, `sellerDevelopers`, `staffauth` — blocked locally (`go` binary absent).
+- **Go Modules & Deployables**: Includes `blackGovernmentBilling_integration_test.go` (`SEC-2026-001`), `storeSubscriptionsSecurity_integration_test.go` (`SEC-2026-002`), `usersBlackOtpDelivery.integration_test.go` (`SEC-0027`), `bachsFlows`, `sellerDevelopers`, `staffauth` — blocked locally (`go` binary absent).
 - **Elixir (`realtime`) & Python (`intelligence`)**: Blocked locally (`mix` and `pytest` binaries absent).
 - **Pre-existing Unrelated Non-Security Failures Observed in Frontend Contract Glob**:
   - `apps/webapp/src/services/smileIdWebIntegration.service.test.ts:105` (copy mismatch)
