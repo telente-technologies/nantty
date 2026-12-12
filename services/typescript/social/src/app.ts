@@ -23,6 +23,7 @@ import { createIntelligenceClipRanker } from "./integrations/intelligenceClipRan
 import { createIntelligenceFeedRanker } from "./integrations/intelligenceFeedRanker.integration.js";
 import type { FeedRanker } from "./interfaces/feedRanker.interface.js";
 import { createHttpStoreInboxTeam } from "./integrations/httpStoreInboxTeam.integration.js";
+import { createHttpStoreOwnerDirectory } from "./integrations/httpStoreOwnerDirectory.integration.js";
 import { createHttpShareCardResolver } from "./integrations/httpShareCardResolver.integration.js";
 import { createHttpLinkPreviewImageStore } from "./integrations/httpLinkPreviewImageStore.integration.js";
 import { createSafeHttpFetcher } from "./integrations/safeHttpFetcher.integration.js";
@@ -76,7 +77,7 @@ export async function createSocialApp(config: SocialConfig, internalToken: strin
     authorRanking: createIdentityAuthorRankingDirectory(identityClient, logger, config.moneyInternal === undefined ? undefined : premium),
     rankingSettings: config.adminInternal === undefined ? staticRankingSettings : createAdminRankingSettingsSource(config.adminInternal),
     ...(config.intelligence === undefined ? {} : { intelligenceExplore: createIntelligenceExploreClient({ baseUrl: config.intelligence.baseUrl, sharedSecret: config.intelligence.sharedSecret, timeoutMs: config.intelligence.exploreTimeoutMs, hasher: intelligenceHasher(config.intelligence) }) }),
-    ...(config.commerceInternal === undefined ? {} : { products: createHttpProductCatalog(config.commerceInternal), storeInboxTeam: createHttpStoreInboxTeam(config.commerceInternal) }),
+    ...(config.commerceInternal === undefined ? {} : { products: createHttpProductCatalog(config.commerceInternal), storeInboxTeam: createHttpStoreInboxTeam(config.commerceInternal), storeOwners: createHttpStoreOwnerDirectory(config.commerceInternal) }),
     reportTargets: createHttpReportTargetResolver({ commerce: config.commerceInternal, live: config.liveInternal }),
     ...(config.adsInternal === undefined ? {} : { ads: createHttpAdDecisionClient(config.adsInternal) }),
     ...(config.intelligence === undefined ? {} : { socialProof: createIntelligenceSocialProofSelector({ baseUrl: config.intelligence.baseUrl, sharedSecret: config.intelligence.sharedSecret, hasher: intelligenceHasher(config.intelligence) }) }),

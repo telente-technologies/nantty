@@ -7,6 +7,7 @@ import type { ProductCatalog } from "../interfaces/productCatalog.interface.js";
 import type { SocialProofSelector } from "../interfaces/socialProof.interface.js";
 import type { ChatMediaAccess } from "../interfaces/chatMediaAccess.interface.js";
 import type { StoreInboxTeam } from "../interfaces/storeInboxTeam.interface.js";
+import type { StoreOwnerDirectory } from "../interfaces/storeOwnerDirectory.interface.js";
 import type { Clock } from "../interfaces/clock.interface.js";
 import type { FeedRanker } from "../interfaces/feedRanker.interface.js";
 import type { LinkUnfurler } from "../interfaces/linkUnfurler.interface.js";
@@ -32,6 +33,7 @@ export interface HandlerContext {
   readonly media?: MediaDescriptorResolver;
   readonly chatMedia?: ChatMediaAccess;
   readonly storeInboxTeam?: StoreInboxTeam;
+  readonly storeOwners?: StoreOwnerDirectory;
   readonly postMedia?: PostMediaCleaner;
   readonly reportTargets?: ReportTargetResolver;
   readonly products?: ProductCatalog;
