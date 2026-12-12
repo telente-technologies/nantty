@@ -5,9 +5,9 @@ import { callApi, describeResponse, uniqueSuffix, waitFor } from "../src/apiClie
 import { addToCart, approveSellerApplication, checkout, createBuyerWithAddress, createStoreWithProduct, psql, shipAndDeliver, type SmokeStore } from "../src/commerceFixtures.util.js";
 import { uploadSampleImage } from "../src/mediaUpload.util.js";
 import {
-  deliverFlutterwaveWebhook, finishTransfer, payCardCheckout, readFakeFlutterwaveState, readWallet, settle, signFunding,
+  deliverBachsWebhook, finishTransfer, payCardCheckout, providerPayout, readFakeBachsState, readWallet, signFunding,
   userStepUp, verifyNigerianUserToLevelOne,
-} from "../src/fakeFlutterwave.util.js";
+} from "../src/fakeBachs.util.js";
 import { verifySellerBusiness } from "../src/sellerVerification.util.js";
 
 const slow = 300_000;
@@ -20,7 +20,7 @@ async function placeOrder(buyer: UserActor, addressId: string, store: SmokeStore
   return { orderId: placed.orderIds[0]!, reference: initialized.body.reference };
 }
 
-describe("Flutterwave money journeys through the gateway", () => {
+describe("Bachs money journeys through the gateway", () => {
   let staff: StaffActor;
   let store: SmokeStore;
   let buyer: UserActor;
@@ -35,15 +35,15 @@ describe("Flutterwave money journeys through the gateway", () => {
   it("verifies a Nigerian buyer to L1, opens the wallet, rejects forged and replayed deposits, sweeps the fee and releases the hold", async () => {
     staff = await createSuperadmin();
     restoreEscrowPolicy = await releaseSellerCreditImmediately(staff);
-    store = await createStoreWithProduct("fwseller", 250_000);
+    store = await createStoreWithProduct("bxseller", 250_000);
     await verifyNigerianUserToLevelOne(store.seller);
     await verifySellerBusiness(staff, store.seller);
     ({ buyer, addressId } = await createBuyerWithAddress());
     ({ accountNumber: buyerAccountNumber } = await verifyNigerianUserToLevelOne(buyer));
-    const signed = await signFunding(buyerAccountNumber, 1_000_000, `PSA_SMOKE${uniqueSuffix()}`);
-    const forged = await deliverFlutterwaveWebhook(signed, "forged-forged-forged-forged-forged-0000");
+    const signed = await signFunding(buyerAccountNumber, 1_000_000, `dep_smoke${uniqueSuffix()}`);
+    const forged = await deliverBachsWebhook(signed, "0".repeat(64));
     expect(forged.status, describeResponse(forged)).toBe(401);
-    const replays = await Promise.all(Array.from({ length: 6 }, () => deliverFlutterwaveWebhook(signed)));
+    const replays = await Promise.all(Array.from({ length: 6 }, () => deliverBachsWebhook(signed)));
     expect(replays.every((response) => response.status === 200), replays.map(describeResponse).join(" | ")).toBe(true);
     const swept = await waitFor(async () => {
       const balances = await readWallet(buyer);
@@ -81,16 +81,16 @@ describe("Flutterwave money journeys through the gateway", () => {
     const run = await callApi("POST", "/api/v1/admin/payouts/run", { token: staff.accessToken, headers: { "x-step-up-token": await stepUpStaffForMoneyAction(staff) }, body: {} });
     expect([200, 202], describeResponse(run)).toContain(run.status);
     const reference: string = withdrawal.body.reference;
-    const transfer = (await readFakeFlutterwaveState()).transfers[reference];
-    expect(transfer?.DebitSubaccount, "withdrawal must debit the seller's own wallet").toMatch(/^PSA/);
-    expect(transfer?.SkipBeneficiary).toBe(true);
+    const state = await readFakeBachsState();
+    expect(providerPayout(state, reference), "the withdrawal must be paid out").toBeDefined();
+    expect((state.transfers ?? []).some((transfer) => transfer.Reference === reference && transfer.Leg === "collect" && transfer.Source !== "acct_platform"), "withdrawal must be funded from the seller's own wallet").toBe(true);
     await finishTransfer(reference, "successful");
     const done = await waitFor(async () => {
       const list = await callApi("GET", "/api/v1/wallets/me/withdrawals", { token: store.seller.accessToken });
       return list.body.data?.find((row: { reference: string; withdrawalStatus: string }) => row.reference === reference && row.withdrawalStatus === "paid");
     }, 30_000, 1000);
     expect(done, "withdrawal never completed").toBeDefined();
-    expect((await readFakeFlutterwaveState()).requests.some((line) => line.includes("/retries"))).toBe(false);
+    expect((await readFakeBachsState()).requests.filter((line) => line === "POST /v1/payouts").length).toBeGreaterThan(0);
   }, slow);
 
   it("refunds a card buyer before settlement back to the card", async () => {
@@ -100,11 +100,10 @@ describe("Flutterwave money journeys through the gateway", () => {
     const refunded = await callApi("POST", `/api/v1/admin/orders/${order.orderId}/escrow/refund`, { token: staff.accessToken, headers: { "x-step-up-token": await stepUpStaffForMoneyAction(staff) }, body: { reason: "Smoke card refund" } });
     expect(refunded.status, describeResponse(refunded)).toBe(200);
     const providerRefund = await waitFor(async () => {
-      const state = await readFakeFlutterwaveState();
+      const state = await readFakeBachsState();
       return (state.refunds ?? []).length > 0 ? state.refunds : undefined;
     }, 60_000, 2000);
     expect(providerRefund, "the refund never reached the card").toBeDefined();
-    await settle("NGN");
   }, slow);
 
   it("blocks an unverified Ghanaian seller from publishing and lets a verified one sell directly with no escrow", async () => {

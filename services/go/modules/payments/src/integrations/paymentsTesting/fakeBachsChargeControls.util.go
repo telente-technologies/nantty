@@ -202,3 +202,14 @@ func (fake *FakeBachs) DisputeWebhook(id string) ([]byte, http.Header) {
 	fake.mutex.Unlock()
 	return SignedBachsWebhook("dispute.updated", data)
 }
+
+func (fake *FakeBachs) ReferenceForCheckout(checkoutId string) string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	for _, charge := range fake.Charges {
+		if charge.CheckoutId == checkoutId && checkoutId != "" {
+			return charge.Reference
+		}
+	}
+	return ""
+}

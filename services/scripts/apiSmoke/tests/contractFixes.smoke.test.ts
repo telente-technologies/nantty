@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { registerUser, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse } from "../src/apiClient.util.js";
-import { verifyNigerianUserToLevelOne } from "../src/fakeFlutterwave.util.js";
+import { verifyNigerianUserToLevelOne } from "../src/fakeBachs.util.js";
 import { expectClearError } from "../src/journeyChecks.util.js";
 
 describe("contract fixes: theme preference and ads invites by email or username", () => {

@@ -1,35 +1,31 @@
 import type { Page, Route } from "@playwright/test";
 
-import { payCardCheckout } from "../../../apiSmoke/src/fakeFlutterwave.util.js";
+import { payCardCheckout } from "../../../apiSmoke/src/fakeBachs.util.js";
+import { fakeBachsUrl } from "../environment.js";
 
-// go-money returns the fake's hosted link (http://127.0.0.1:18998/hosted/pay/<tx_ref>). The webapp only opens https links on
-// Flutterwave's own hosts, so the BFF response is rewritten to the sandbox checkout host, and that host is served here:
-// the charge completes through the fake (signed webhook to go-money), then the browser lands on the return page,
-// which polls GET /api/v1/payments/{reference}.
-const sandboxCheckoutOrigin = "https://checkout-testing.flutterwave.com";
-const fakeHostedLink = /https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/hosted\/pay\//g;
+const sandboxCheckoutOrigin = "https://sandbox-checkout.bachs.io";
 
-export interface FakeFlutterwaveHandle {
+export interface FakeBachsCheckoutHandle {
   readonly references: string[];
 }
 
-export async function routeFlutterwaveToFake(page: Page, returnPath: string, outcome: "successful" | "abandoned" = "successful"): Promise<FakeFlutterwaveHandle> {
-  const handle: FakeFlutterwaveHandle = { references: [] };
-  await page.route(/\/(bff|api)\/.*/, async (route: Route) => {
-    if (route.request().method() === "GET") return route.fallback();
-    const response = await route.fetch().catch(() => null);
-    const text = response === null ? null : await response.text().catch(() => null);
-    if (response === null || text === null) return route.abort().catch(() => undefined);
-    return route.fulfill({ response, body: text.replace(fakeHostedLink, `${sandboxCheckoutOrigin}/hosted/pay/`) });
-  });
-  await page.route(`${sandboxCheckoutOrigin}/**`, async (route) => {
-    const reference = decodeURIComponent(new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-1) ?? "");
+async function referenceForCheckout(checkoutId: string): Promise<string> {
+  const response = await fetch(`${fakeBachsUrl}/__smoke/checkouts/${encodeURIComponent(checkoutId)}`);
+  if (response.status !== 200) throw new Error(`fake Bachs checkout ${checkoutId} ${response.status}`);
+  return ((await response.json()) as { reference: string }).reference;
+}
+
+export async function routeBachsCheckoutToFake(page: Page, returnPath: string, outcome: "successful" | "abandoned" = "successful"): Promise<FakeBachsCheckoutHandle> {
+  const handle: FakeBachsCheckoutHandle = { references: [] };
+  await page.route(`${sandboxCheckoutOrigin}/**`, async (route: Route) => {
+    const checkoutId = decodeURIComponent(new URL(route.request().url()).pathname.split("/").filter(Boolean).at(-1) ?? "");
+    const reference = await referenceForCheckout(checkoutId);
     handle.references.push(reference);
     if (outcome === "successful") await payCardCheckout(reference);
     const origin = new URL(page.url()).origin;
     const separator = returnPath.includes("?") ? "&" : "?";
-    const status = outcome === "successful" ? "successful" : "cancelled";
-    await route.fulfill({ status: 302, headers: { location: `${origin}${returnPath}${separator}status=${status}&tx_ref=${encodeURIComponent(reference)}` } });
+    const query = outcome === "successful" ? `reference=${encodeURIComponent(reference)}&checkout_id=${encodeURIComponent(checkoutId)}` : `reference=${encodeURIComponent(reference)}&status=cancelled`;
+    await route.fulfill({ status: 302, headers: { location: `${origin}${returnPath}${separator}${query}` } });
   });
   return handle;
 }

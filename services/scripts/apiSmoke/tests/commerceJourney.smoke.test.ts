@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { registerUser, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, uniqueSuffix, waitFor } from "../src/apiClient.util.js";
 import { onboardPayoutAccount } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState, readWallet, settleCardPaymentsFor, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState, readWallet, settleCardPaymentsFor, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeBachs.util.js";
 import { uploadSampleImage } from "../src/mediaUpload.util.js";
 import { isListEnvelope } from "../src/smokeReport.util.js";
 
@@ -138,7 +138,7 @@ describe("commerce journey: seller onboarding → product → cart → checkout 
     expect(released, "escrow was never released").toBeDefined();
   });
 
-  it("pays the released funds into the seller's Flutterwave wallet", { timeout: 180_000 }, async () => {
+  it("pays the released funds into the seller's Bachs wallet", { timeout: 180_000 }, async () => {
     const wallet = await waitFor(async () => {
       const balances = await readWallet(seller);
       return balances.availableMinor + balances.depositHoldMinor > 0 ? balances : undefined;
@@ -148,6 +148,6 @@ describe("commerce journey: seller onboarding → product → cart → checkout 
     expect(accounts.status, describeResponse(accounts)).toBe(200);
     const state = await readProviderState();
     expect(state.transactions).toBeGreaterThan(0);
-    for (const transfer of Object.values(state.transfers)) if (isOpenProviderTransfer(transfer)) await settleTransferThroughProvider(transfer.Reference);
+    for (const transfer of (state.transfers ?? [])) if (isOpenProviderTransfer(transfer)) await settleTransferThroughProvider(transfer.Reference);
   });
 });
