@@ -223,11 +223,8 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 		t.Fatalf("pending applicant: %v", pending)
 	}
 	_, rules := harness.call(http.MethodGet, "/api/v1/creators/revenue-rules", fanToken, "", nil)
-	if rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) {
-		t.Fatalf("rules: %v", rules)
-	}
-	if policy, ok := rules["adRevenuePolicy"].(map[string]any); !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
-		t.Fatalf("ad policy breakdown: %v", rules["adRevenuePolicy"])
+	if policy, ok := rules["adRevenuePolicy"].(map[string]any); rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) || !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
+		t.Fatalf("rules and ad policy breakdown: %v", rules)
 	}
 	if status, body := tip(fanToken, "tip-live-again", "live", liveId, 10); status != http.StatusCreated {
 		t.Fatalf("repeat donation: %d %v", status, body)

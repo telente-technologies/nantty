@@ -24,3 +24,24 @@ func TestLiveViewerWatchSecondsStaysWithinTheBroadcast(t *testing.T) {
 		t.Fatalf("a viewer seen only after the end watched nothing, got %d", seconds)
 	}
 }
+
+func TestLiveViewerPresenceSecondsMergesIntervalsWithinTheBroadcast(t *testing.T) {
+	start := time.Date(2026, 12, 1, 18, 0, 0, 0, time.UTC)
+	end := start.Add(time.Hour)
+	at := func(minutes int) *time.Time {
+		moment := start.Add(time.Duration(minutes) * time.Minute)
+		return &moment
+	}
+	intervals := []liveservices.PresenceInterval{
+		{JoinedAt: start.Add(-5 * time.Minute), LeftAt: at(10)},
+		{JoinedAt: *at(30), LeftAt: at(40)},
+		{JoinedAt: *at(35), LeftAt: at(45)},
+		{JoinedAt: *at(55), LeftAt: nil},
+	}
+	if seconds := liveservices.LiveViewerPresenceSeconds(start, end, intervals); seconds != (10+15+5)*60 {
+		t.Fatalf("got %d", seconds)
+	}
+	if seconds := liveservices.LiveViewerPresenceSeconds(start, end, nil); seconds != 0 {
+		t.Fatalf("no intervals means no watch time, got %d", seconds)
+	}
+}
