@@ -257,35 +257,13 @@ variable "service_internet_egress_cidrs" {
   }
 }
 
-variable "payments_provider" {
-  description = "Default fiat payment provider for new payments (flutterwave or bachs). Existing records keep the provider they were created with."
-  type        = string
-  default     = "flutterwave"
-  validation {
-    condition     = contains(["flutterwave", "bachs"], var.payments_provider)
-    error_message = "payments_provider must be flutterwave or bachs."
-  }
-}
-
-variable "bachs_enabled" {
-  description = "Register the Bachs adapter in go-money. Add BACHS_SECRET_KEY and BACHS_WEBHOOK_SECRET to the go-money secret before enabling."
-  type        = bool
-  default     = false
-}
-
 variable "bachs_environment" {
-  description = "Bachs API environment: sandbox outside production, live in production."
+  description = "Bachs API environment override (sandbox or live). Empty means live in prod and sandbox elsewhere."
   type        = string
-  default     = "sandbox"
+  default     = ""
   validation {
-    condition     = contains(["sandbox", "live"], var.bachs_environment)
-    error_message = "bachs_environment must be sandbox or live."
+    condition     = contains(["", "sandbox", "live"], var.bachs_environment)
+    error_message = "bachs_environment must be empty, sandbox or live."
   }
 }
 
-check "bachs_default_requires_adapter" {
-  assert {
-    condition     = var.payments_provider != "bachs" || var.bachs_enabled
-    error_message = "payments_provider = bachs requires bachs_enabled = true; go-money refuses to start otherwise."
-  }
-}
