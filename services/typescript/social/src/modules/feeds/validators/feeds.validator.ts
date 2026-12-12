@@ -24,6 +24,12 @@ export function resolveFeedbackKind(body: { readonly kind?: FeedbackKind | undef
   return body.type === "not_interested" ? "notInterested" : body.type;
 }
 
+export const topicFeedbackBodySchema = schema.object({
+  postId: schema.string().uuid(),
+  topic: schema.string().trim().min(1).max(64),
+  sentiment: schema.enum(["interested", "notInterested", "dismissed"]),
+});
+
 export const feedInteractionBodySchema = schema.object({
   postId: schema.string().uuid(),
   kind: schema.enum(["view", "dwell", "watch", "link_click", "profile_click", "follow"]),
