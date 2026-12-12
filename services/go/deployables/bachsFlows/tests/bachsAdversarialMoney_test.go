@@ -66,9 +66,10 @@ func TestWithdrawalWhoseReplyWasLostIsConfirmedByReferenceAndPaidOnce(t *testing
 	harness.fake.LoseNextWriteReply(paymentstesting.FakeWriteTransfer)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 5)
 	reference := requested.Body["reference"].(string)
-	harness.fake.SetPayoutOutcome(reference, interfaces.OutcomeSucceeded)
 	harness.advance(time.Hour)
-	for range 3 {
+	harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), time.Minute)
+	harness.fake.SetPayoutOutcome(reference, interfaces.OutcomeSucceeded)
+	for range 2 {
 		harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), time.Minute)
 	}
 	transfers, payouts := 0, 0
