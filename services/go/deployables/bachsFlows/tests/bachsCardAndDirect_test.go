@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	escrowoutbox "nantty/modules/escrow/src/generated/ent/outboxevent"
 	"nantty/modules/escrow/src/modules/escrows/services"
@@ -50,6 +51,7 @@ func TestCardBuyerRefundedBeforeSettlementGetsTheCardRefundAndAfterSettlementGet
 	if held := harness.escrowFor(early); held.WalletFundedAt != nil || string(held.Custody) != "buyerWalletLock" {
 		t.Fatalf("a card escrow waits for settlement before it reaches the buyer's wallet: %+v", held)
 	}
+	harness.fake.FundMainBalance("NGN", 1_000_000)
 	if err := harness.refundEscrow(early, "seller cancelled"); err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,6 @@ func TestCardBuyerRefundedBeforeSettlementGetsTheCardRefundAndAfterSettlementGet
 	late := harness.registerOrder(buyer, seller, 150_000, "NGN", "escrow")
 	harness.initialize(buyer, &late)
 	harness.payByCard(late, 2_250)
-	harness.fake.FundMainBalance("NGN", 1_000_000)
 	harness.settleCard("NGN")
 	held := harness.escrowFor(late)
 	if held.WalletFundedAt == nil {
@@ -92,15 +93,16 @@ func TestGhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSet
 	harness.markIdentityVerified(seller)
 	harness.markSellerBusinessVerified(seller)
 	harness.OnboardConnectedAccount(seller, true)
-	placed := harness.registerOrder(buyer, seller, 50_000, "GHS", "escrow")
+	placed := harness.registerOrder(buyer, seller, 50_000, "USD", "escrow")
 	harness.initialize(buyer, &placed)
 	harness.payByCard(placed, 1_000)
 	held := harness.escrowFor(placed)
 	if held.PaymentMode != "direct" || held.Status != "released" {
 		t.Fatalf("outside Nigeria orders are direct with no escrow: %+v", held)
 	}
-	harness.fake.FundMainBalance("GHS", 100_000)
-	harness.settleCard("GHS")
+	harness.fake.FundMainBalance("USD", 100_000)
+	harness.advance(73 * time.Hour)
+	harness.settleCard("USD")
 	if sent := harness.escrow.Application.Escrows.PayDirectSellersAfterSettlement(context.Background(), 10); sent != 1 {
 		t.Fatalf("seller payout after settlement: %d", sent)
 	}
@@ -110,7 +112,7 @@ func TestGhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSet
 	if response := harness.deliver(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("transfer webhook: %d %s", response.Status, response.Raw)
 	}
-	if owed := harness.balance(ledgermodels.DirectSellerPayableAccount(seller, "GHS")); owed != 0 {
+	if owed := harness.balance(ledgermodels.DirectSellerPayableAccount(seller, "USD")); owed != 0 {
 		t.Fatalf("the platform must owe the seller nothing after payout, owes %d", owed)
 	}
 	harness.AssertLedgerHealthy()
@@ -119,7 +121,7 @@ func TestGhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSet
 func TestUnverifiedGhanaSellerCannotSell(t *testing.T) {
 	harness := startFlowHarness(t)
 	buyer, seller := harness.newUser("GH"), harness.newUser("GH")
-	err := harness.gateway.RegisterCheckoutPayables(context.Background(), harness.payablesFor(buyer, seller, 50_000, "GHS"))
+	err := harness.gateway.RegisterCheckoutPayables(context.Background(), harness.payablesFor(buyer, seller, 50_000, "USD"))
 	var apiError *httpserver.ApiError
 	if !errors.As(err, &apiError) || apiError.Code != "VERIFICATION_REQUIRED" || apiError.VerifyUrl == "" {
 		t.Fatalf("an unverified seller outside Nigeria must be refused with VERIFICATION_REQUIRED: %v", err)

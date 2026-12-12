@@ -72,17 +72,17 @@ func TestWithdrawalWhoseReplyWasLostIsConfirmedByReferenceAndPaidOnce(t *testing
 	for range 2 {
 		harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), time.Minute)
 	}
-	transfers, payouts := 0, 0
-	for _, request := range harness.fake.RequestLog() {
-		switch request {
-		case "POST /v1/transfers":
-			transfers++
-		case "POST /v1/payouts":
+	collects, payouts := 0, 0
+	for _, moved := range harness.fake.Transfers {
+		switch {
+		case moved.Reference == reference && moved.Kind == "payout":
 			payouts++
+		case moved.Reference == reference && moved.Leg == "collect":
+			collects++
 		}
 	}
-	if transfers != 1 || payouts != 1 {
-		t.Fatalf("one collect transfer and one payout, never a retry; got %d transfers and %d payouts", transfers, payouts)
+	if collects != 1 || payouts != 1 {
+		t.Fatalf("one collect leg and one payout, never a second movement; got %d collects and %d payouts", collects, payouts)
 	}
 	if reserved := harness.balance(ledgermodels.WalletReservedPayoutAccount(user, "NGN")); reserved != 0 {
 		t.Fatalf("withdrawal must be settled from the GET, reserved %d", reserved)

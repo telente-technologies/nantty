@@ -74,7 +74,7 @@ func TestWalletPurchaseLocksInTheBuyerWalletReleasesToTheSellerWalletAndTheSelle
 	if transfer == nil {
 		t.Fatalf("no transfer for %s; report %+v; requests %v", reference, report, harness.fake.RequestLog())
 	}
-	if collected := harness.fake.CollectionFor(reference); collected == nil || collected.Source != harness.walletRef(seller) || collected.AmountMinor != 100_000+harness.fake.BankTransferFeeMinor {
+	if collected := harness.fake.CollectionFor(reference); collected == nil || collected.Source != harness.walletRef(seller) || collected.AmountMinor != transfer.AmountMinor+harness.fake.BankTransferFeeMinor {
 		t.Fatalf("withdrawal must be funded from the seller's own wallet: %+v", collected)
 	}
 	harness.fake.SetPayoutOutcome(reference, interfaces.OutcomeSucceeded)

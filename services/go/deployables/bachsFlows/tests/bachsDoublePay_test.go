@@ -66,6 +66,7 @@ func (harness *flowHarness) paidBuyerAndOrder(walletDeposit int64) (string, orde
 	harness.runWorkers()
 	placed := harness.registerOrder(buyer, seller, 300_000, "NGN", "escrow")
 	harness.initialize(buyer, &placed)
+	harness.fake.FundMainBalance("NGN", 1_000_000)
 	return buyer, placed
 }
 
