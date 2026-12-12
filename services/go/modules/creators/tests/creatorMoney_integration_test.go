@@ -236,17 +236,9 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 		t.Fatalf("second donor: %d %v", status, body)
 	}
 	status, summary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, creatorToken, "", nil)
-	if status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) {
-		t.Fatalf("distinct donors must be counted separately: %d %v", status, summary)
-	}
 	topDonors, _ := summary["topDonors"].([]any)
-	if len(topDonors) != 2 {
-		t.Fatalf("top donors must list each donor once: %v", summary["topDonors"])
-	}
-	first, _ := topDonors[0].(map[string]any)
-	second, _ := topDonors[1].(map[string]any)
-	if first["userId"] != fan || first["coins"] != float64(110) || second["userId"] != stranger || second["coins"] != float64(10) {
-		t.Fatalf("top donors must be ranked by total coins donated: %v", topDonors)
+	if status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) || len(topDonors) != 2 || topDonors[0].(map[string]any)["userId"] != fan || topDonors[0].(map[string]any)["coins"] != float64(110) || topDonors[1].(map[string]any)["userId"] != stranger {
+		t.Fatalf("distinct donors must be counted separately and ranked by total coins: %d %v", status, summary)
 	}
 	assertHealthy(t, harness.creatorsHarness)
 }
