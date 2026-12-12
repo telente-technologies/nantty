@@ -118,6 +118,10 @@ and the identity verification card); nothing reports a fake success.
   charge is now looked up by its idempotent reference before any retry.
 - Escrow direct payouts waited forever for a settlement record that Bachs never
   sends; settlement is now marked after the per-currency lag.
+- A duplicate card charge (a late or racing card payment on an already-paid
+  checkout) is recorded under a derived `-late-` reference, but the Bachs payment
+  keeps the original reference; the refund check refused it, so the buyer stayed
+  charged twice. Refunds and refund lookups now use the original reference.
 - PR #119 separately keeps verification-billing refunds pending until the
   provider confirms them.
 
