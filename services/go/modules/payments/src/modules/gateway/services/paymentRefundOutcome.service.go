@@ -34,7 +34,7 @@ func (gateway *PaymentGateway) recordRefundOutcome(ctx context.Context, refundId
 func (gateway *PaymentGateway) recordRefundOutcomeInTransaction(ctx context.Context, transaction *sql.Tx, refundId uuid.UUID, result interfaces.RefundResult) error {
 	client := gateway.Container.Client(transaction)
 	refund, err := client.PaymentRefund.Query().Where(paymentrefund.ID(refundId)).ForUpdate().Only(ctx)
-	if err != nil || (refund.Status != paymentrefund.StatusProcessing && refund.Status != paymentrefund.StatusPending) {
+	if err != nil || (refund.Status != paymentrefund.StatusProcessing && refund.Status != paymentrefund.StatusPending && refund.Status != paymentrefund.StatusAwaitingBankDetails) {
 		return err
 	}
 	update := refund.Update().SetFailureReason(truncateReason(result.FailureReason))

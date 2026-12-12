@@ -122,7 +122,11 @@ func (gateway *PaymentGateway) CancelBillingSubscription(ctx context.Context, re
 	if err != nil || row.ProviderSubscriptionID == "" {
 		return err
 	}
-	return gateway.DisableProviderSubscription(ctx, row.ProviderSubscriptionID, row.EmailToken)
+	provider, err := gateway.Container.Subscriptions(row.Provider)
+	if err != nil {
+		return err
+	}
+	return convertProviderError(provider.DisableSubscription(ctx, row.ProviderSubscriptionID, row.EmailToken))
 }
 
 func (gateway *PaymentGateway) HandleSubscriptionChargeNotification(ctx context.Context, notification interfaces.WebhookNotification) error {

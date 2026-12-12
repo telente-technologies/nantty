@@ -200,6 +200,10 @@ func TestFlutterwaveWebhookHashIsOnlyATrigger(t *testing.T) {
 		{"pending-bank-transfer", "pending"},
 		{"pending-mpgs", "pending"},
 		{"processing", "pending"},
+		{"succeeded", "pending"},
+		{"cancelled", "pending"},
+		{"declined", "pending"},
+		{"successful", "processed"},
 		{"failed", "failed"},
 	} {
 		body := []byte(`{"id":77,"AmountRefunded":10,"status":"` + testCase.status + `","FlwRef":"F","TransactionId":9}`)

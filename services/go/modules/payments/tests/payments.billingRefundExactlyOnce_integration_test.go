@@ -14,13 +14,104 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	"nantty/modules/payments/src/generated/ent/paymentrefund"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
+	"nantty/modules/payments/src/interfaces"
 	paymentservices "nantty/modules/payments/src/modules/gateway/services"
 )
 
 func startBillingRefundHarness(t *testing.T) (*paymentstesting.MoneyHarness, *paymentservices.PaymentGateway) {
+	t.Helper()
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 	harness.Flutterwave.SeedSuccessfulCharge("sub-charge-1", 1_500_000, "NGN")
+	harness.Payments.Application.Container.Client(harness.Database).BillingSubscription.Create().
+		SetOwnerUserID(uuid.NewString()).SetPlanCode("plan").SetProvider("flutterwave").
+		SetReference("sub-charge-1").SetProviderProductID("product").SaveX(context.Background())
 	return harness, harness.Payments.Application.Gateway
+}
+
+type unexpectedBillingRefundProvider struct {
+	interfaces.PaymentProvider
+}
+
+type trackedBillingRefundProvider struct {
+	interfaces.PaymentProvider
+	interfaces.SubscriptionProvider
+	disabled []string
+}
+
+func (provider *trackedBillingRefundProvider) DisableSubscription(_ context.Context, code, _ string) error {
+	provider.disabled = append(provider.disabled, code)
+	return nil
+}
+
+func (provider unexpectedBillingRefundProvider) RefundCharge(context.Context, interfaces.RefundRequest) (interfaces.RefundResult, error) {
+	return interfaces.RefundResult{}, errors.New("refund sent to the current default provider")
+}
+
+func TestBillingRefundUsesOriginalProviderAfterDefaultChanges(t *testing.T) {
+	skipIntegrationWhenShort(t)
+	for _, full := range []bool{false, true} {
+		t.Run(map[bool]string{false: "partial", true: "full"}[full], func(t *testing.T) {
+			harness, gateway := startBillingRefundHarness(t)
+			container := gateway.Container
+			container.Providers["other"] = unexpectedBillingRefundProvider{PaymentProvider: container.Providers["flutterwave"]}
+			container.Settings.DefaultProvider = "other"
+
+			var err error
+			if full {
+				original := &trackedBillingRefundProvider{PaymentProvider: container.Providers["flutterwave"]}
+				container.Providers["flutterwave"] = original
+				container.Client(harness.Database).BillingSubscription.Query().OnlyX(context.Background()).
+					Update().SetProviderSubscriptionID("original-subscription").ExecX(context.Background())
+				_, err = gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:pinned", "rejected")
+				if len(original.disabled) != 1 || original.disabled[0] != "original-subscription" {
+					t.Fatalf("the original provider must cancel the subscription: %v", original.disabled)
+				}
+			} else {
+				_, err = gateway.RefundBillingSubscriptionPartially(context.Background(), paymentservices.PartialBillingRefund{
+					BillingReference: "sub-charge-1", Reference: "verification-share:pinned", AmountMinor: 450_000, Currency: "NGN",
+				})
+			}
+			if err != nil || len(harness.Flutterwave.Refunds) != 1 {
+				t.Fatalf("refund must use the original provider: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+			}
+		})
+	}
+}
+
+func TestBillingRefundFailsClosedWithoutOriginalProvider(t *testing.T) {
+	skipIntegrationWhenShort(t)
+	for _, full := range []bool{false, true} {
+		t.Run(map[bool]string{false: "partial", true: "full"}[full], func(t *testing.T) {
+			harness, gateway := startBillingRefundHarness(t)
+			container := gateway.Container
+			container.Providers["other"] = container.Providers["flutterwave"]
+			container.Settings.DefaultProvider = "other"
+			delete(container.Providers, "flutterwave")
+
+			var err error
+			if full {
+				_, err = gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:unavailable", "rejected")
+			} else {
+				_, err = gateway.RefundBillingSubscriptionPartially(context.Background(), paymentservices.PartialBillingRefund{
+					BillingReference: "sub-charge-1", Reference: "verification-share:unavailable", AmountMinor: 450_000, Currency: "NGN",
+				})
+			}
+			if err == nil || len(harness.Flutterwave.Refunds) != 0 {
+				t.Fatalf("refund must not fall back to another provider: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+			}
+		})
+	}
+}
+
+func TestBillingRefundFailsClosedWithoutSubscription(t *testing.T) {
+	skipIntegrationWhenShort(t)
+	harness, gateway := startBillingRefundHarness(t)
+	_, err := gateway.RefundBillingSubscriptionPartially(context.Background(), paymentservices.PartialBillingRefund{
+		BillingReference: "missing", Reference: "verification-share:missing", AmountMinor: 450_000, Currency: "NGN",
+	})
+	if !errors.Is(err, paymentservices.ErrPaymentNotFound) || len(harness.Flutterwave.Refunds) != 0 {
+		t.Fatalf("refund must require the original subscription: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+	}
 }
 
 func assertLedgerHealthy(t *testing.T, harness *paymentstesting.MoneyHarness) {
