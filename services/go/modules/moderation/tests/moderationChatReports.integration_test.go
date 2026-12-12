@@ -163,11 +163,14 @@ func TestChatReportActionsUseUserActionsPermissionsStepUpAndNotifyTheReporter(t 
 			t.Fatalf("%s must be audited on the report", action)
 		}
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && !hasEvent(harness, "report.closed") {
+	outcomeEventsPublished := func() bool {
+		return hasEvent(harness, "report.closed") && hasEvent(harness, "chatReport.escalatedToLegal") && hasEvent(harness, "user.warned") && hasEvent(harness, "chatGroup.removalRequested")
+	}
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) && !outcomeEventsPublished() {
 		time.Sleep(100 * time.Millisecond)
 	}
-	if !hasEvent(harness, "report.closed") || !hasEvent(harness, "chatReport.escalatedToLegal") || !hasEvent(harness, "user.warned") || !hasEvent(harness, "chatGroup.removalRequested") {
+	if !outcomeEventsPublished() {
 		t.Fatalf("outcome events missing: %v", harness.publisher.PublishedEventTypes())
 	}
 }
