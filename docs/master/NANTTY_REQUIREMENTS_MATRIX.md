@@ -38,6 +38,11 @@ Legacy live gifts, gift goals, live gift leaderboards and battles in older plan 
 |---|---|---|
 | Country and channel-specific coin package prices | IMPLEMENTED_UNVERIFIED | Admin country overrides and Go wallet package selection/persistence are implemented on PR #82. Currency/country aliases are canonicalized; conflicting aliases reject instead of selecting nondeterministically. Current-main integrated full Wallet tests and targeted Admin backend integration passed; current-head CI, review and Admin frontend checks remain pending. Native Apple/Google storefront prices must come from StoreKit/Play Billing and have not been live-verified. |
 
+## Coin provenance and transfer safeguards — PR #79 reconciliation, 2026-11-27
+
+- PR #79 adds source-lot accounting for coin reversals, serialized sender/recipient provenance locking, and a fail-closed guard for Google Play quantity-based partial refunds. The feature branch also includes the mobile secure retry follow-up that persists the original account, quote, and idempotency key before sending.
+- The original PR head `5e9a80cc707a4ca0c4f23fb6aacb1e1a30c8faf6` conflicts with main. During local reconciliation, creator conversion authorization and test fixtures must retain main's approved-and-unsuspended membership check. The integrated branch has not yet been tested or pushed.
+- Refund status remains PARTIAL: Apple refund verification and authoritative quantity/cumulative partial-refund accounting are not implemented. Google partial refund requests are rejected before ledger mutation. Cross-device store/provider workflows remain unverified. Do not mark this requirement verified based on source inspection alone.
 ## Creator Studio ad-share breakdown — PR #81 reconciliation, 2026-11-28
 
 | Requirement | Status | Current evidence / remaining boundary |
