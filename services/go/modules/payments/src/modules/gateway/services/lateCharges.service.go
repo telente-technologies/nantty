@@ -31,6 +31,14 @@ func lateChargeReference(intentReference, chargeId string) string {
 	return intentReference + "-late-" + hex.EncodeToString(digest[:6])
 }
 
+func providerChargeReference(intent *ent.PaymentIntent) string {
+	var metadata map[string]string
+	if json.Unmarshal(intent.Metadata, &metadata) == nil && metadata["lateChargeOf"] != "" {
+		return metadata["lateChargeOf"]
+	}
+	return intent.Reference
+}
+
 func (gateway *PaymentGateway) refundLateChargeOnClosedIntent(ctx context.Context, intent *ent.PaymentIntent, chargeId string) (models.PaymentIntentView, error) {
 	unchanged := ConvertPaymentIntentToView(intent)
 	if chargeId == "" || chargeId == intent.ProviderTransactionID || (intent.Status != paymentintent.StatusSucceeded && intent.Status != paymentintent.StatusFailed) {

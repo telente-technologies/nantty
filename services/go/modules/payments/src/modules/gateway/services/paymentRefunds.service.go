@@ -127,7 +127,7 @@ func (gateway *PaymentGateway) SendPendingRefundToProvider(ctx context.Context, 
 		}
 	}
 	result, err := provider.RefundCharge(ctx, interfaces.RefundRequest{
-		ProviderChargeId: intent.ProviderTransactionID, ChargeReference: intent.Reference, RefundReference: claimed.Reference,
+		ProviderChargeId: intent.ProviderTransactionID, ChargeReference: providerChargeReference(intent), RefundReference: claimed.Reference,
 		AmountMinor: claimed.AmountMinor, Currency: claimed.Currency, FullRefund: claimed.FullRefund, Reason: claimed.Reason,
 	})
 	if err == nil && result.NeedsCustomerDetail {
@@ -157,7 +157,7 @@ func (gateway *PaymentGateway) settleRefundSentEarlier(ctx context.Context, prov
 		return true, gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{Outcome: interfaces.OutcomePending, FailureReason: "outcome unknown and the provider cannot be asked; confirm it by hand"})
 	}
 	found, exists, err := lookup.FindRefundByReference(ctx, interfaces.RefundLookup{
-		ProviderChargeId: intent.ProviderTransactionID, ChargeReference: intent.Reference, RefundReference: claimed.Reference, SubmittedAfter: claimed.CreatedAt,
+		ProviderChargeId: intent.ProviderTransactionID, ChargeReference: providerChargeReference(intent), RefundReference: claimed.Reference, SubmittedAfter: claimed.CreatedAt,
 	})
 	if err != nil {
 		return true, gateway.returnRefundToPendingQueue(ctx, claimed.ID, "provider call failed; could not confirm an earlier attempt")
