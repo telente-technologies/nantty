@@ -71,14 +71,17 @@ func TestWithdrawalWhoseReplyWasLostIsConfirmedByReferenceAndPaidOnce(t *testing
 	for range 3 {
 		harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), time.Minute)
 	}
-	transfers := 0
+	transfers, payouts := 0, 0
 	for _, request := range harness.fake.RequestLog() {
-		if request == "POST /v3/transfers" {
+		switch request {
+		case "POST /v1/transfers":
 			transfers++
+		case "POST /v1/payouts":
+			payouts++
 		}
 	}
-	if transfers != 2 {
-		t.Fatalf("one sweep transfer and one withdrawal transfer, never a retry; got %d", transfers)
+	if transfers != 1 || payouts != 1 {
+		t.Fatalf("one collect transfer and one payout, never a retry; got %d transfers and %d payouts", transfers, payouts)
 	}
 	if reserved := harness.balance(ledgermodels.WalletReservedPayoutAccount(user, "NGN")); reserved != 0 {
 		t.Fatalf("withdrawal must be settled from the GET, reserved %d", reserved)
@@ -114,7 +117,7 @@ func TestChargebackAfterReleaseClawsBackFromTheSellerThenRecordsDebt(t *testing.
 	if _, err := harness.gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	harness.fake.ResolveChargeback(chargeback["id"].(string), false)
+	harness.fake.ResolveChargeback(chargeback["dispute_id"].(string), false)
 	if _, err := harness.gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}

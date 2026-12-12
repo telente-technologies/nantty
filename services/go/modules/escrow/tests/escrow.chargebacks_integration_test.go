@@ -33,7 +33,7 @@ func TestAChargebackFreezesEscrowAndALostChargebackIsTakenFromTheSellerAccount(t
 	if released, _ := harness.escrow.Application.Escrows.ReleaseEscrowsWhoseInspectionPeriodEnded(context.Background(), 10); released != 0 {
 		t.Fatal("a charged-back escrow was auto-released")
 	}
-	harness.Bachs.ResolveChargeback(fmt.Sprint(chargeback["id"]), false)
+	harness.Bachs.ResolveChargeback(fmt.Sprint(chargeback["dispute_id"]), false)
 	if _, err := harness.Payments.Application.Gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}

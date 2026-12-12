@@ -163,8 +163,8 @@ func TestBachsBankDirectoryAndAccountResolution(t *testing.T) {
 	if _, err := provider.ResolveBankAccountName(context.Background(), "058", "0123456789"); !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
 		t.Fatalf("an unsupported lookup must say so: %v", err)
 	}
-	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{}); !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
-		t.Fatalf("identity checks are not offered: %v", err)
+	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{}); err == nil || errors.Is(err, interfaces.ErrCapabilityNotSupported) {
+		t.Fatalf("an identity check without a user must be rejected before any call: %v", err)
 	}
 }
 

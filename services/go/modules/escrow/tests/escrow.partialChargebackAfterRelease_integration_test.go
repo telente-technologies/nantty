@@ -24,7 +24,7 @@ func TestAPartialChargebackOnAReleasedWalletEscrowRecoversOnlyTheDisputedShare(t
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	harness.Bachs.ResolveChargeback(fmt.Sprint(chargeback["id"]), false)
+	harness.Bachs.ResolveChargeback(fmt.Sprint(chargeback["dispute_id"]), false)
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}

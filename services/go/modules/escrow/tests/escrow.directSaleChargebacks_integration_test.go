@@ -40,7 +40,7 @@ func (sale directSaleChargebackCase) loseChargeback(amountMinor int64) string {
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		sale.harness.T.Fatal(err)
 	}
-	disputeId := fmt.Sprint(chargeback["id"])
+	disputeId := fmt.Sprint(chargeback["dispute_id"])
 	sale.harness.Bachs.ResolveChargeback(disputeId, false)
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		sale.harness.T.Fatal(err)
