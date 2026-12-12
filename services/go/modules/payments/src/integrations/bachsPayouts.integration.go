@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"nantty/modules/payments/src/interfaces"
 	"nantty/platform/money"
@@ -207,8 +206,4 @@ func (provider *BachsProvider) QuotePayoutFee(currency string, amountMinor int64
 		return min(max((amountMinor+99)/100, 100), 1_500), nil
 	}
 	return (amountMinor*3 + 999) / 1_000, nil
-}
-
-func (provider *BachsProvider) RequestPayoutIdentityCheck(context.Context, interfaces.PayoutIdentityRequest) (string, error) {
-	return "", interfaces.ErrCapabilityNotSupported
 }

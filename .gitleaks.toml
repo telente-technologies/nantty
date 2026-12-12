@@ -26,3 +26,12 @@ regexes = ['''"NanttyRatchetv1"''']
 description = "Default guest login of the throwaway RabbitMQ CI service container"
 regexTarget = "match"
 regexes = ['''-u guest:guest''']
+
+[[allowlists]]
+description = "Mirrored Bachs documentation with placeholder example keys"
+paths = ['''^docs/integrations/bachs/reference/''']
+
+[[allowlists]]
+description = "Fake Bachs credentials used only by the loopback test fake and sandbox smoke stack"
+regexTarget = "match"
+regexes = ['''sk_sandbox_fakebachs0+''', '''whsec_fake_bachs_webhook_secret_0123456789''']
