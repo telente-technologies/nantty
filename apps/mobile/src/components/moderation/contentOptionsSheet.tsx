@@ -10,7 +10,7 @@ import { ActionSheet } from "@/components/ui/actionSheet";
 import { BottomSheet } from "@/components/ui/bottomSheet";
 import { Text } from "@/components/ui/text";
 import { AuthorActionsSheet } from "./authorActionsSheet";
-import { feedFeedbackService, hidePostFromAllCachedFeeds, type FeedFeedbackType } from "@/services/feed/feedFeedback.service";
+import { sendFeedFeedbackAndHidePost, type FeedFeedbackType } from "@/services/feed/feedFeedback.service";
 import type { ReportTargetType } from "@/services/moderation/reports.service";
 import { useAuthStore } from "@/store/auth.store";
 import { showToast } from "@/store/toast.store";
@@ -71,11 +71,12 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
   const canPromote = !!target && isOwnContent && target.targetType === "post";
   const canClaimCopyright = !!target && (target.targetType === "post" || target.targetType === "clip" || target.targetType === "live");
 
-  const hideContentAndSendFeedback = (type: FeedFeedbackType, source: ContentOptionsTarget | null = target) => {
-    if (!source) return;
-    const restoreFeeds = hidePostFromAllCachedFeeds(queryClient, source.targetId);
-    onContentHidden?.(source.targetId);
-    feedFeedbackService.sendFeedFeedbackForPost(source.targetId, type).then(() => showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.")).catch(() => { restoreFeeds(); showToast("Couldn't update your feed. Try again.", { tone: "error" }); });
+  const hideContentAndSendFeedback = (type: FeedFeedbackType, targetId = target?.targetId) => {
+    if (!targetId) return;
+    sendFeedFeedbackAndHidePost(queryClient, targetId, type).then(() => {
+      onContentHidden?.(targetId);
+      showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.");
+    }).catch(() => showToast("Couldn't update your feed. Try again.", { tone: "error" }));
     onClose();
   };
 
@@ -133,7 +134,7 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
         ]}
       />
       <ReportSheet key={`${reportTarget?.targetType ?? "none"}-${reportTarget?.targetId ?? "none"}-${reportTarget?.initialReason ?? "default"}`} target={reportTarget} onClose={() => setReportTarget(null)} onSubmitted={(reason, submittedTarget) => {
-        if (reason === "spam" && (submittedTarget.targetType === "post" || submittedTarget.targetType === "clip")) hideContentAndSendFeedback("not_interested", held);
+        if (reason === "spam" && (submittedTarget.targetType === "post" || submittedTarget.targetType === "clip")) hideContentAndSendFeedback("not_interested", submittedTarget.targetId);
       }} />
       <AuthorActionsSheet key={`${held?.authorId ?? "none"}-${held?.isFollowingAuthor ?? false}`} accountId={authorActionsOpen ? held?.authorId ?? null : null} username={held?.authorUsername} isFollowing={held?.isFollowingAuthor} onClose={() => setAuthorActionsOpen(false)} />
       <BottomSheet visible={interactionsOpen} onClose={() => setInteractionsOpen(false)} title="Post interactions" subtitle="Available engagement details">

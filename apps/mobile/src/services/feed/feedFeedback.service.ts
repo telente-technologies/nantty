@@ -10,7 +10,7 @@ export const feedFeedbackService = {
   sendFeedFeedbackForPost: (postId: ID, type: FeedFeedbackType) => api.post<void>("/api/v1/feeds/feedback", { postId, kind: type === "not_interested" ? "notInterested" : "hide" }),
 };
 
-const FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS = [["feed"], ["clips"]] as const;
+const FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS = [["feed"], ["clips", "forYou"], ["clips", "following"]] as const;
 
 type CachedFeedData = InfiniteData<Page<Post>> | Page<Post> | readonly Post[] | undefined;
 
@@ -22,10 +22,9 @@ const removePostFromCachedFeedData = (data: CachedFeedData, postId: ID): CachedF
   return data;
 };
 
-export function hidePostFromAllCachedFeeds(queryClient: QueryClient, postId: ID) {
-  const snapshots = FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS.flatMap((prefix) => queryClient.getQueriesData<CachedFeedData>({ queryKey: prefix }));
+export async function sendFeedFeedbackAndHidePost(queryClient: QueryClient, postId: ID, type: FeedFeedbackType) {
+  await feedFeedbackService.sendFeedFeedbackForPost(postId, type);
   FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS.forEach((prefix) =>
     queryClient.setQueriesData<CachedFeedData>({ queryKey: prefix }, (data) => removePostFromCachedFeedData(data, postId)),
   );
-  return () => snapshots.forEach(([queryKey, data]) => queryClient.setQueryData(queryKey, data));
 }
