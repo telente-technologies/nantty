@@ -26,12 +26,14 @@ func TestBachsSettingsAreValidatedAgainstTheAppEnvironment(t *testing.T) {
 		t.Fatalf("a sandbox bachs setup is valid outside production: %v", problems)
 	}
 	for name, change := range map[string]func(*configs.PaymentsSettings){
-		"BACHS_SECRET_KEY": func(settings *configs.PaymentsSettings) { settings.Bachs.SecretKey = "" },
+		"BACHS_SECRET_KEY": func(settings *configs.PaymentsSettings) {
+			settings.Bachs.SecretKey, settings.Money.Environment = "", "staging"
+		},
 		"BACHS_SECRET_KEY_AND_ENVIRONMENT_MUST_MATCH_APP_ENV": func(settings *configs.PaymentsSettings) { settings.Bachs.SecretKey = "sk_live_abc" },
 		"BACHS_ENVIRONMENT_SANDBOX_OR_LIVE":                   func(settings *configs.PaymentsSettings) { settings.Bachs.Environment = "staging" },
 		"BACHS_WEBHOOK_SECRET_AT_LEAST_16_CHARACTERS":         func(settings *configs.PaymentsSettings) { settings.Bachs.WebhookSecret = "short" },
 		"BACHS_ACCOUNT_ID":                                    func(settings *configs.PaymentsSettings) { settings.Bachs.AccountId = "acct\r\nX" },
-		"PAYMENTS_PROVIDER_FLUTTERWAVE_OR_BACHS":              func(settings *configs.PaymentsSettings) { settings.DefaultProvider = "stripe" },
+		"PAYMENTS_PROVIDER_MUST_BE_BACHS":                     func(settings *configs.PaymentsSettings) { settings.DefaultProvider = "stripe" },
 	} {
 		changed := settings
 		change(&changed)
@@ -41,29 +43,29 @@ func TestBachsSettingsAreValidatedAgainstTheAppEnvironment(t *testing.T) {
 	}
 }
 
-func TestProvidersAreRegisteredFromConfigurationWithoutFailover(t *testing.T) {
-	settings := readPaymentsSettings(t, map[string]string{"PAYMENTS_PROVIDER": "bachs"})
-	if _, err := container.NewProvidersFromSettings(settings); err == nil {
-		t.Fatal("an unconfigured default provider must fail fast")
+func TestBachsIsTheOnlyRegisteredProvider(t *testing.T) {
+	settings := readPaymentsSettings(t, map[string]string{"BACHS_SECRET_KEY": "sk_sandbox_abc", "BACHS_WEBHOOK_SECRET": "whsec_0123456789abcdef"})
+	if settings.DefaultProvider != "bachs" {
+		t.Fatalf("bachs is the default provider, got %q", settings.DefaultProvider)
 	}
-	settings.Bachs.SecretKey, settings.Bachs.WebhookSecret = "sk_sandbox_abc", "whsec_0123456789abcdef"
 	providers, err := container.NewProvidersFromSettings(settings)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(providers) != 1 || providers["bachs"] == nil {
+		t.Fatalf("only bachs is registered: %v %v", providers, err)
 	}
-	if _, found := providers["bachs"]; !found {
-		t.Fatal("bachs must be registered when configured")
+	settings.DefaultProvider = "stripe"
+	if _, err := container.NewProvidersFromSettings(settings); err == nil {
+		t.Fatal("an unknown provider must fail fast")
 	}
-	if _, found := providers["flutterwave"]; found {
-		t.Fatal("an unconfigured flutterwave must not be registered when it is not the default")
+}
+
+func TestBachsCredentialsAreRequiredOutsideLocalEnvironments(t *testing.T) {
+	settings := readPaymentsSettings(t, map[string]string{})
+	settings.Money.Environment = "staging"
+	if problems := configs.ProviderKeyEnvironmentMismatches(settings); !slices.Contains(problems, "BACHS_SECRET_KEY") {
+		t.Fatalf("staging without bachs credentials must fail fast: %v", problems)
 	}
-	settings.Flutterwave.SecretKey = "FLWSECK_TEST-abc"
-	if providers, err = container.NewProvidersFromSettings(settings); err != nil || len(providers) != 2 {
-		t.Fatalf("both configured providers serve their own records: %v %v", providers, err)
-	}
-	settings.DefaultProvider = "flutterwave"
-	settings.Bachs.SecretKey = ""
-	if providers, err = container.NewProvidersFromSettings(settings); err != nil || providers["flutterwave"] == nil || providers["bachs"] != nil {
-		t.Fatalf("flutterwave alone: %v %v", providers, err)
+	settings.Money.Environment = "development"
+	if problems := configs.ProviderKeyEnvironmentMismatches(settings); slices.Contains(problems, "BACHS_SECRET_KEY") {
+		t.Fatalf("local development may run without credentials: %v", problems)
 	}
 }

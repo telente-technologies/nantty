@@ -6,7 +6,7 @@ import (
 	"nantty/modules/payments/src/modules/gateway/models"
 )
 
-func TestFlutterwaveLocalFeeEstimate(t *testing.T) {
+func TestLocalFeeEstimate(t *testing.T) {
 	cases := map[int64]int64{100_000: 1_400, 250_000: 3_500, 10_000_000: 140_000, 14_285_715: 200_000, 50_000_000: 200_000}
 	for amount, want := range cases {
 		if got := models.EstimateLocalCheckoutFee(amount); got != want {

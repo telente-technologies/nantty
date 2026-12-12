@@ -32,7 +32,10 @@ const (
 	BachsSandboxCheckoutHost = "sandbox-checkout.bachs.io"
 )
 
-var bachsPaymentIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,120}$`)
+var (
+	bachsPaymentIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,120}$`)
+	countryCodePattern    = regexp.MustCompile(`^[A-Z]{2}$`)
+)
 
 type BachsAccountScope struct {
 	Platform  bool
@@ -64,17 +67,21 @@ type BachsProvider struct {
 }
 
 var (
-	_ interfaces.PaymentProvider      = (*BachsProvider)(nil)
-	_ interfaces.RefundLookupProvider = (*BachsProvider)(nil)
-	_ interfaces.PayoutProvider       = (*BachsProvider)(nil)
-	_ interfaces.IdentityVerifier     = (*BachsProvider)(nil)
-	_ interfaces.PayeeProvider        = (*BachsProvider)(nil)
-	_ interfaces.DisputeProvider      = (*BachsProvider)(nil)
-	_ interfaces.SubscriptionProvider = (*BachsProvider)(nil)
-	_ interfaces.SavedCardProvider    = (*BachsProvider)(nil)
+	_ interfaces.PaymentProvider             = (*BachsProvider)(nil)
+	_ interfaces.RefundLookupProvider        = (*BachsProvider)(nil)
+	_ interfaces.PayoutProvider              = (*BachsProvider)(nil)
+	_ interfaces.IdentityVerifier            = (*BachsProvider)(nil)
+	_ interfaces.PayeeProvider               = (*BachsProvider)(nil)
+	_ interfaces.DisputeProvider             = (*BachsProvider)(nil)
+	_ interfaces.SubscriptionProvider        = (*BachsProvider)(nil)
+	_ interfaces.SavedCardProvider           = (*BachsProvider)(nil)
+	_ interfaces.WalletProvider              = (*BachsProvider)(nil)
+	_ interfaces.AccountVerificationProvider = (*BachsProvider)(nil)
+	_ interfaces.ComplianceDocumentProvider  = (*BachsProvider)(nil)
 )
 
 type BachsPaymentReader struct {
+	configured bool
 	http       *providerhttp.Client
 	scope      BachsAccountScope
 	currencies map[string]bool
@@ -104,13 +111,13 @@ func NewBachsPaymentReader(environment BachsEnvironment, secret string, scope Ba
 	if err != nil {
 		return nil, err
 	}
+	if secret == "" {
+		return nil, interfaces.ErrProviderNotConfigured
+	}
 	return newBachsReader(baseUrl, secret, scope, httpClient, 35*time.Second, 1, 0, []string{"NGN", "USD"})
 }
 
 func newBachsReader(baseUrl, secret string, scope BachsAccountScope, httpClient *http.Client, timeout time.Duration, attempts int, retryDelay time.Duration, currencies []string) (*BachsPaymentReader, error) {
-	if secret == "" {
-		return nil, interfaces.ErrProviderNotConfigured
-	}
 	if !scope.valid() {
 		return nil, errors.New("bachs: specify exactly one valid account scope")
 	}
@@ -141,7 +148,7 @@ func newBachsReader(baseUrl, secret string, scope BachsAccountScope, httpClient 
 	if len(allowed) == 0 {
 		return nil, errors.New("bachs: at least one supported currency is required")
 	}
-	return &BachsPaymentReader{scope: scope, currencies: allowed, http: &providerhttp.Client{
+	return &BachsPaymentReader{configured: secret != "", scope: scope, currencies: allowed, http: &providerhttp.Client{
 		Provider: BachsProviderName, BaseUrl: strings.TrimRight(baseUrl, "/"), HttpClient: &client,
 		ReadAttempts: max(attempts, 1), RetryBaseDelay: retryDelay, Breaker: providerhttp.NewBreaker(),
 		Authorize: func(request *http.Request) { request.Header.Set("Authorization", "Bearer "+secret) },
@@ -180,6 +187,9 @@ func (reader *BachsPaymentReader) supports(currency string) bool {
 }
 
 func (reader *BachsPaymentReader) send(ctx context.Context, call bachsCall, destination any) error {
+	if !reader.configured {
+		return interfaces.ErrProviderNotConfigured
+	}
 	headers := make(http.Header)
 	account := reader.scope.AccountID
 	if call.accountId != "" {
@@ -226,7 +236,7 @@ func (reader *BachsPaymentReader) send(ctx context.Context, call bachsCall, dest
 	if destination == nil {
 		return nil
 	}
-	if err := json.Unmarshal(response.Body, destination); err != nil {
+	if err := decodeBachsJson(response.Body, destination); err != nil {
 		return fmt.Errorf("%w: decode bachs response: %v", interfaces.ErrProviderUnavailable, err)
 	}
 	return nil
@@ -234,59 +244,4 @@ func (reader *BachsPaymentReader) send(ctx context.Context, call bachsCall, dest
 
 func (reader *BachsPaymentReader) get(ctx context.Context, path string, destination any) error {
 	return reader.send(ctx, bachsCall{method: http.MethodGet, path: path}, destination)
-}
-
-func isBachsNotFound(err error) bool {
-	var requestError *ProviderRequestError
-	return errors.As(err, &requestError) && requestError.StatusCode == http.StatusNotFound
-}
-
-func bachsOptionalAmount(value *string, currency string) (*int64, error) {
-	if value == nil {
-		return nil, nil
-	}
-	amount, err := bachsAmount(*value, currency)
-	if err != nil {
-		return nil, err
-	}
-	return &amount, nil
-}
-
-func bachsAmount(value, currency string) (int64, error) {
-	if strings.TrimSpace(value) != value || strings.Contains(value, ",") {
-		return 0, money.ErrInvalidDecimalAmount
-	}
-	return money.ParseMajorUnits(value, currency)
-}
-
-func bachsDecimal(amountMinor int64, currency string) (string, error) {
-	if amountMinor <= 0 {
-		return "", errors.New("bachs: amounts must be positive")
-	}
-	return money.FormatMajorUnits(amountMinor, currency)
-}
-
-func bachsTime(raw *string) *time.Time {
-	if raw == nil || *raw == "" {
-		return nil
-	}
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999-07:00", "2006-01-02"} {
-		if parsed, err := time.Parse(layout, *raw); err == nil {
-			parsed = parsed.UTC()
-			return &parsed
-		}
-	}
-	return nil
-}
-
-func validBachsId(id string) bool {
-	return bachsPaymentIDPattern.MatchString(id)
-}
-
-func bachsPath(segments ...string) string {
-	escaped := make([]string, len(segments))
-	for index, segment := range segments {
-		escaped[index] = url.PathEscape(segment)
-	}
-	return "/v1/" + strings.Join(escaped, "/")
 }

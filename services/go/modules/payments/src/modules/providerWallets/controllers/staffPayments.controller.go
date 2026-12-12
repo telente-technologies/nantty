@@ -44,7 +44,7 @@ func (controller ProviderWalletsController) ListDeadLetters(writer http.Response
 	query := request.URL.Query()
 	provider := query.Get("provider")
 	if provider != "" && !constants.IsKnownProvider(provider) {
-		controller.fail(writer, request, httpserver.NewApiError(http.StatusBadRequest, "INVALID_PROVIDER", "provider must be flutterwave or bachs."))
+		controller.fail(writer, request, httpserver.NewApiError(http.StatusBadRequest, "INVALID_PROVIDER", "provider must be bachs."))
 		return
 	}
 	limit, _ := strconv.Atoi(query.Get("limit"))

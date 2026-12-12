@@ -77,13 +77,14 @@ type ChargeVerification struct {
 }
 
 type RefundRequest struct {
-	ProviderChargeId string
-	ChargeReference  string
-	RefundReference  string
-	AmountMinor      int64
-	Currency         string
-	FullRefund       bool
-	Reason           string
+	ProviderChargeId   string
+	ProviderCheckoutId string
+	ChargeReference    string
+	RefundReference    string
+	AmountMinor        int64
+	Currency           string
+	FullRefund         bool
+	Reason             string
 }
 
 type RefundResult struct {

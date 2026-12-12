@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/integrations/providerHttp"
@@ -142,9 +141,6 @@ func TestBachsBalancesAndPayoutFees(t *testing.T) {
 		if fee, err := provider.QuotePayoutFee(testCase.currency, testCase.amount); err != nil || fee != testCase.fee {
 			t.Fatalf("%s %d: fee=%d err=%v", testCase.currency, testCase.amount, fee, err)
 		}
-	}
-	if _, err := provider.ListSettlements(context.Background(), "", time.Now(), time.Now()); !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
-		t.Fatalf("settlement listing is not offered by bachs: %v", err)
 	}
 }
 

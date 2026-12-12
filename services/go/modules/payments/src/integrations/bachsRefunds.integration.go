@@ -85,6 +85,13 @@ func (provider *BachsProvider) RefundCharge(ctx context.Context, request interfa
 	if request.AmountMinor < 0 || (!request.FullRefund && request.AmountMinor <= 0) {
 		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: a refund needs a positive amount"))
 	}
+	if request.ProviderChargeId == "" {
+		resolved, err := provider.paymentForCheckout(ctx, request.ProviderCheckoutId, request.ChargeReference)
+		if err != nil {
+			return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(err)
+		}
+		request.ProviderChargeId = resolved
+	}
 	if !validBachsId(request.ProviderChargeId) {
 		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: a refund needs the verified payment id"))
 	}
@@ -159,6 +166,13 @@ func (provider *BachsProvider) findRefundForCharge(ctx context.Context, chargeId
 }
 
 func (provider *BachsProvider) FindRefundByReference(ctx context.Context, lookup interfaces.RefundLookup) (interfaces.RefundResult, bool, error) {
+	if lookup.ProviderChargeId == "" {
+		resolved, err := provider.paymentForCheckout(ctx, lookup.ProviderCheckoutId, lookup.ChargeReference)
+		if err != nil {
+			return interfaces.RefundResult{}, false, errors.Join(interfaces.ErrProviderUnavailable, err)
+		}
+		lookup.ProviderChargeId = resolved
+	}
 	if !validBachsId(lookup.ProviderChargeId) || lookup.RefundReference == "" {
 		return interfaces.RefundResult{}, false, errors.Join(interfaces.ErrProviderUnavailable, errors.New("bachs refund reconciliation requires the verified payment id and refund reference"))
 	}
@@ -177,4 +191,18 @@ func (provider *BachsProvider) ReadRefund(ctx context.Context, providerRefundId 
 		return interfaces.RefundResult{}, errors.New("bachs: mismatched refund response")
 	}
 	return bachsRefundResult(refund), nil
+}
+
+func (provider *BachsProvider) paymentForCheckout(ctx context.Context, checkoutId, reference string) (string, error) {
+	if !validBachsId(checkoutId) || reference == "" {
+		return "", errors.New("bachs: a refund needs the verified payment or its checkout")
+	}
+	checkout, err := provider.reader.GetCheckout(ctx, checkoutId, reference)
+	if err != nil {
+		return "", err
+	}
+	if checkout.PaymentID == "" {
+		return "", errors.New("bachs: the checkout has no payment to refund")
+	}
+	return checkout.PaymentID, nil
 }

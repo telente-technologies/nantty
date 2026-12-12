@@ -32,7 +32,7 @@ func startDirectSale(t *testing.T, amountMinor int64) directSaleChargebackCase {
 
 func (sale directSaleChargebackCase) loseChargeback(amountMinor int64) string {
 	sale.harness.T.Helper()
-	chargeback, opened := sale.harness.Flutterwave.OpenChargeback(sale.reference, amountMinor)
+	chargeback, opened := sale.harness.Bachs.OpenChargeback(sale.reference, amountMinor)
 	if !opened {
 		sale.harness.T.Fatal("no chargeback opened")
 	}
@@ -41,7 +41,7 @@ func (sale directSaleChargebackCase) loseChargeback(amountMinor int64) string {
 		sale.harness.T.Fatal(err)
 	}
 	disputeId := fmt.Sprint(chargeback["id"])
-	sale.harness.Flutterwave.ResolveChargeback(disputeId, false)
+	sale.harness.Bachs.ResolveChargeback(disputeId, false)
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		sale.harness.T.Fatal(err)
 	}
@@ -53,7 +53,7 @@ func (sale directSaleChargebackCase) escrowRow() *ent.Escrow {
 }
 
 func (sale directSaleChargebackCase) providerBalances() (ledger, provider int64) {
-	return sale.harness.balance(ledgermodels.PlatformProviderBalanceAccount("flutterwave", "NGN")), sale.harness.Flutterwave.MainBalanceOf("NGN")
+	return sale.harness.balance(ledgermodels.PlatformProviderBalanceAccount("bachs", "NGN")), sale.harness.Bachs.MainBalanceOf("NGN")
 }
 
 func (sale directSaleChargebackCase) assertProviderBalanceMovedLikeTheProvider(ledgerBefore, providerBefore int64) {
@@ -70,7 +70,7 @@ func TestALostChargebackOnADirectSaleBecomesSellerDebtAndClosesTheWithholdingOnc
 	disputeId := sale.loseChargeback(0)
 	sale.assertProviderBalanceMovedLikeTheProvider(ledgerBefore, providerBefore)
 	harness := sale.harness
-	if debt, receivable := harness.balance(ledgermodels.SellerDebtAccount(sale.seller, "NGN")), harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); debt != 200_000 || receivable != 0 {
+	if debt, receivable := harness.balance(ledgermodels.SellerDebtAccount(sale.seller, "NGN")), harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); debt != 200_000 || receivable != 0 {
 		t.Fatalf("the seller owes the disputed amount and the withholding is closed: debt %d receivable %d %v", debt, receivable, harness.NonZeroBalances())
 	}
 	held := sale.escrowRow()
@@ -103,7 +103,7 @@ func TestALostChargebackAfterADirectSaleWasRefundedDoesNotChargeTheSellerTwice(t
 	if debt := harness.balance(ledgermodels.SellerDebtAccount(sale.seller, "NGN")); debt != debtAfterRefund {
 		t.Fatalf("the seller already repaid the buyer through the refund: debt %d, was %d", debt, debtAfterRefund)
 	}
-	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); receivable != 200_000 {
+	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); receivable != 200_000 {
 		t.Fatalf("a chargeback on a refunded payment stays a claim against the provider: %d", receivable)
 	}
 	if held := sale.escrowRow(); held.Status != escrow.StatusRefunded || held.RefundedMinor != held.SellerAmountMinor {
@@ -122,7 +122,7 @@ func TestASecondLostChargebackAfterAPartialOneJournalsOnlyTheUnrecoveredRest(t *
 	}
 	sale.loseChargeback(150_000)
 	sale.assertProviderBalanceMovedLikeTheProvider(ledgerBefore, providerBefore)
-	if debt, receivable := harness.balance(ledgermodels.SellerDebtAccount(sale.seller, "NGN")), harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); debt != 200_000 || receivable != 0 {
+	if debt, receivable := harness.balance(ledgermodels.SellerDebtAccount(sale.seller, "NGN")), harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); debt != 200_000 || receivable != 0 {
 		t.Fatalf("both withholdings become seller debt: debt %d receivable %d %v", debt, receivable, harness.NonZeroBalances())
 	}
 	if held := sale.escrowRow(); held.Status != escrow.StatusRefunded || held.RefundedMinor != 200_000 {

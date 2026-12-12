@@ -82,7 +82,7 @@ func TestCombinedGoldLifecycleAddRemoveRenewRejectAndPremiumLapse(t *testing.T) 
 		t.Fatalf("the removed business loses Gold at the renewal: %v", revoked)
 	}
 
-	refundsBefore := len(harness.Flutterwave.RefundAmountsMinor())
+	refundsBefore := len(harness.Bachs.RefundAmountsMinor())
 	reject := billingservices.VerificationRefundRequest{CaseId: uuid.NewString(), SubscriptionId: row.ID.String(), AccountId: owner.userId, ProfileId: b[2], Reason: "Documents didn't match"}
 	if err := harness.module.Billing.HandleVerificationRefundRequested(ctx, reject); err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestCombinedGoldLifecycleAddRemoveRenewRejectAndPremiumLapse(t *testing.T) 
 	if err := harness.module.Billing.HandleVerificationRefundRequested(ctx, reject); err != nil {
 		t.Fatal(err)
 	}
-	refunds := harness.Flutterwave.RefundAmountsMinor()
+	refunds := harness.Bachs.RefundAmountsMinor()
 	if len(refunds) != refundsBefore+1 || refunds[len(refunds)-1] != 264_000 {
 		t.Fatalf("only the rejected business's share comes back, once: %v", refunds)
 	}

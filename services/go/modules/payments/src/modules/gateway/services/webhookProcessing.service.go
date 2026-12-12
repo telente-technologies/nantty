@@ -72,12 +72,10 @@ func (gateway *PaymentGateway) processVerifiedWebhook(ctx context.Context, provi
 		return gateway.HandleProviderDisputeNotification(ctx, providerName, notification)
 	case interfaces.WebhookKindSubscription, interfaces.WebhookKindInvoice:
 		return gateway.HandleSubscriptionNotification(ctx, notification)
-	case interfaces.WebhookKindIdentification:
-		return gateway.HandleCustomerIdentificationNotification(ctx, notification)
 	case interfaces.WebhookKindWalletFunding:
 		return gateway.HandleWalletFundingNotification(ctx, notification)
-	case interfaces.WebhookKindBvnConsent:
-		return gateway.HandleBvnConsentNotification(ctx, notification.Reference)
+	case interfaces.WebhookKindAccount:
+		return gateway.HandleAccountVerificationNotification(ctx, notification.ProviderObjectId)
 	}
 	return nil
 }

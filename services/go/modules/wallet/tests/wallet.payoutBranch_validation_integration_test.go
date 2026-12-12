@@ -28,7 +28,7 @@ func TestPayoutDispatchIncludesTheCurrentRequiredBranchCode(t *testing.T) {
 	}
 	reference := created.Body["reference"].(string)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	transfer := harness.Flutterwave.TransferByReference(reference)
+	transfer := harness.Bachs.TransferByReference(reference)
 	if transfer == nil || transfer.DestinationBranchCode != "BR-001" {
 		t.Fatalf("provider transfer must carry the validated branch code: %+v", transfer)
 	}
@@ -44,8 +44,8 @@ func TestPayoutWithLegacyMissingBranchIsNotSent(t *testing.T) {
 	}
 	reference := created.Body["reference"].(string)
 	report := harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	if report.Errors != 1 || harness.Flutterwave.TransferByReference(reference) != nil {
-		t.Fatalf("a payout with missing branch details must not reach the provider: report=%+v transfer=%+v", report, harness.Flutterwave.TransferByReference(reference))
+	if report.Errors != 1 || harness.Bachs.TransferByReference(reference) != nil {
+		t.Fatalf("a payout with missing branch details must not reach the provider: report=%+v transfer=%+v", report, harness.Bachs.TransferByReference(reference))
 	}
 	var status, reason string
 	schema := harness.wallet.Payouts.Container.Settings.Money.DatabaseSchema

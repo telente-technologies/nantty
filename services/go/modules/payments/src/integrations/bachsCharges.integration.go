@@ -9,9 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
-	"nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
 )
 
@@ -162,6 +160,16 @@ func (provider *BachsProvider) VerifyCharge(ctx context.Context, lookup interfac
 			paymentId = found.PaymentID
 		}
 	}
+	if paymentId == "" && checkout == nil {
+		found, conclusive, err := provider.findPaymentByReference(ctx, lookup.Reference)
+		if err != nil {
+			return interfaces.ChargeVerification{}, err
+		}
+		if found == "" && conclusive {
+			return interfaces.ChargeVerification{}, &ProviderRequestError{Provider: BachsProviderName, StatusCode: http.StatusNotFound, Message: "no payment with this reference"}
+		}
+		paymentId = found
+	}
 	if paymentId == "" {
 		if checkout != nil && (checkout.Status == "expired" || checkout.Status == "cancelled") {
 			pending.Outcome, pending.FailureReason = interfaces.OutcomeFailed, "checkout "+checkout.Status
@@ -235,83 +243,29 @@ func bachsVerification(reference string, payment BachsPayment, checkout *BachsCh
 	return verification
 }
 
-func bachsSavedCard(payment BachsPayment, checkout *BachsCheckout) *interfaces.CardAuthorization {
-	if checkout == nil || checkout.CustomerID == "" || !validBachsId(checkout.CustomerID) || !strings.EqualFold(payment.PaymentMethod, "CARD") {
-		return nil
-	}
-	if purpose, _ := checkout.Metadata["purpose"].(string); purpose != bachsCardVerificationPurpose {
-		return nil
-	}
-	card := &interfaces.CardAuthorization{
-		AuthorizationCode: bachsSavedCustomerPrefix + checkout.CustomerID, Signature: "bachs:" + checkout.CustomerID, Reusable: true, Channel: "card",
-	}
-	details := payment.Card
-	if nested, found := details["card"].(map[string]any); found {
-		details = nested
-	}
-	card.Brand = truncate(bachsDetailText(details, "card_brand", "brand"), 30)
-	card.Last4 = truncate(bachsDetailText(details, "card_last4", "last4"), 4)
-	card.ExpiryMonth, _ = strconv.Atoi(bachsDetailText(details, "card_exp_month", "exp_month"))
-	card.ExpiryYear, _ = strconv.Atoi(bachsDetailText(details, "card_exp_year", "exp_year"))
-	return card
-}
-
-func bachsDetailText(details map[string]any, keys ...string) string {
-	for _, key := range keys {
-		switch value := details[key].(type) {
-		case string:
-			return value
-		case float64:
-			return strconv.FormatInt(int64(value), 10)
+func (provider *BachsProvider) findPaymentByReference(ctx context.Context, reference string) (string, bool, error) {
+	for offset := 0; offset < 500; offset += 100 {
+		var page struct {
+			Items []struct {
+				ID        string  `json:"id"`
+				Reference *string `json:"reference"`
+			} `json:"items"`
+			Pagination struct {
+				HasMore bool `json:"has_more"`
+			} `json:"pagination"`
+		}
+		query := url.Values{"limit": {"100"}, "offset": {strconv.Itoa(offset)}}
+		if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/payments", query: query}, &page); err != nil {
+			return "", false, err
+		}
+		for _, item := range page.Items {
+			if item.Reference != nil && *item.Reference == reference && validBachsId(item.ID) {
+				return item.ID, true, nil
+			}
+		}
+		if !page.Pagination.HasMore || len(page.Items) == 0 {
+			return "", true, nil
 		}
 	}
-	return ""
-}
-
-func (provider *BachsProvider) ChargeAuthorization(ctx context.Context, request interfaces.AuthorizationChargeRequest) (interfaces.AuthorizationChargeResult, error) {
-	customer, found := strings.CutPrefix(request.AuthorizationCode, bachsSavedCustomerPrefix)
-	if !found || !validBachsId(customer) || request.Reference == "" || len(request.Reference) > 128 || request.AmountMinor <= 0 {
-		return interfaces.AuthorizationChargeResult{}, interfaces.ErrSavedCardNotForCustomer
-	}
-	currency := strings.ToUpper(strings.TrimSpace(request.Currency))
-	if !provider.SupportsCurrency(currency) {
-		return interfaces.AuthorizationChargeResult{}, interfaces.ErrCurrencyNotSupported
-	}
-	if err := bachsSplitIsPlatformOnly(interfaces.ChargeRequest{SettlementAccount: request.SettlementAccount, SplitShares: request.SplitShares}); err != nil {
-		return interfaces.AuthorizationChargeResult{}, err
-	}
-	amount, err := bachsDecimal(request.AmountMinor, currency)
-	if err != nil {
-		return interfaces.AuthorizationChargeResult{}, err
-	}
-	body := map[string]any{"customer": customer, "amount": amount, "currency": currency, "reference": request.Reference, "metadata": bachsMetadata(request.Metadata)}
-	var response bachsPaymentBody
-	err = provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/charges", body: body, idempotencyKey: "charge:" + request.Reference}, &response)
-	var requestError *ProviderRequestError
-	switch {
-	case errors.Is(err, providerhttp.ErrOutcomeUnknown):
-		return interfaces.AuthorizationChargeResult{Outcome: interfaces.OutcomePending}, nil
-	case errors.As(err, &requestError) && requestError.StatusCode == http.StatusConflict:
-		return interfaces.AuthorizationChargeResult{Outcome: interfaces.OutcomePending}, nil
-	case err != nil && errors.As(err, &requestError) && requestError.IsDefinitiveRejection():
-		return interfaces.AuthorizationChargeResult{}, errors.Join(interfaces.ErrSavedCardNotForCustomer, err)
-	case err != nil:
-		return interfaces.AuthorizationChargeResult{}, err
-	}
-	payment, err := provider.reader.convertPayment(response, "")
-	if err != nil || payment.Reference != request.Reference {
-		return interfaces.AuthorizationChargeResult{Outcome: interfaces.OutcomePending}, nil
-	}
-	result := interfaces.AuthorizationChargeResult{ProviderChargeId: payment.ID, Outcome: interfaces.OutcomePending}
-	if payment.Status == "failed" {
-		result.Outcome, result.FailureReason = interfaces.OutcomeFailed, truncate(firstNonEmptyString(payment.FailureMessage, "card declined"), 200)
-	}
-	return result, nil
-}
-
-func (provider *BachsProvider) clock() time.Time {
-	if provider.Now != nil {
-		return provider.Now()
-	}
-	return time.Now()
+	return "", false, nil
 }

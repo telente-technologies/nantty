@@ -74,7 +74,7 @@ func (gateway *PaymentGateway) refundBillingChargeOnce(ctx context.Context, prov
 		if !supported {
 			return interfaces.RefundResult{}, errRefundNeedsManualLook
 		}
-		found, exists, err := lookup.FindRefundByReference(ctx, interfaces.RefundLookup{ChargeReference: request.ChargeReference, RefundReference: request.RefundReference, SubmittedAfter: intent.SubmittedAt})
+		found, exists, err := lookup.FindRefundByReference(ctx, interfaces.RefundLookup{ChargeReference: request.ChargeReference, ProviderCheckoutId: request.ProviderCheckoutId, RefundReference: request.RefundReference, SubmittedAfter: intent.SubmittedAt})
 		if err != nil {
 			return interfaces.RefundResult{}, err
 		}

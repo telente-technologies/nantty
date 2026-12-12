@@ -36,7 +36,7 @@ func (sale walletChargebackCase) walletMoney(userId string) int64 {
 
 func (sale walletChargebackCase) loseChargeback() string {
 	sale.harness.T.Helper()
-	chargeback, opened := sale.harness.Flutterwave.OpenChargeback(sale.reference, 0)
+	chargeback, opened := sale.harness.Bachs.OpenChargeback(sale.reference, 0)
 	if !opened {
 		sale.harness.T.Fatal("no chargeback opened")
 	}
@@ -45,7 +45,7 @@ func (sale walletChargebackCase) loseChargeback() string {
 		sale.harness.T.Fatal(err)
 	}
 	disputeId := fmt.Sprint(chargeback["id"])
-	sale.harness.Flutterwave.ResolveChargeback(disputeId, false)
+	sale.harness.Bachs.ResolveChargeback(disputeId, false)
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		sale.harness.T.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestALostChargebackAfterAPartialWalletRefundRecoversTheRefundFromTheBuyerAn
 	harness.RunMoneyWorkers()
 	buyerBefore, sellerBefore := sale.walletMoney(sale.buyer), sale.walletMoney(sale.seller)
 	disputeId := sale.loseChargeback()
-	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); receivable != 0 {
+	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); receivable != 0 {
 		t.Fatalf("the whole withholding is journaled: receivable %d %v", receivable, harness.NonZeroBalances())
 	}
 	if buyerTaken, sellerTaken := buyerBefore-sale.walletMoney(sale.buyer), sellerBefore-sale.walletMoney(sale.seller); buyerTaken != 100_000 || sellerTaken != sellerBefore {
@@ -98,7 +98,7 @@ func TestALostChargebackAfterAFullWalletRefundRecoversItFromTheBuyerOnce(t *test
 	harness.RunMoneyWorkers()
 	buyerBefore := sale.walletMoney(sale.buyer)
 	disputeId := sale.loseChargeback()
-	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); receivable != 0 || buyerBefore-sale.walletMoney(sale.buyer) != 200_000 {
+	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); receivable != 0 || buyerBefore-sale.walletMoney(sale.buyer) != 200_000 {
 		t.Fatalf("the buyer was paid twice and returns the wallet refund: receivable %d, buyer %d -> %d", receivable, buyerBefore, sale.walletMoney(sale.buyer))
 	}
 	buyerAfter := sale.walletMoney(sale.buyer)
@@ -115,7 +115,7 @@ func TestADuplicateLostNoticeAfterAHeldEscrowWasRecoveredMovesNothing(t *testing
 	disputeId := sale.loseChargeback()
 	buyerAfter := sale.walletMoney(sale.buyer)
 	sale.replayLostNotice(disputeId, 200_000)
-	if sale.walletMoney(sale.buyer) != buyerAfter || harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")) != 0 {
+	if sale.walletMoney(sale.buyer) != buyerAfter || harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")) != 0 {
 		t.Fatalf("the recovered escrow must not be recovered again: %v", harness.NonZeroBalances())
 	}
 	harness.AssertLedgerHealthy()

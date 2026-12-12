@@ -3,7 +3,6 @@ package payments_test
 import (
 	"context"
 	"database/sql"
-	"strconv"
 	"testing"
 	"time"
 
@@ -24,13 +23,14 @@ func TestRetryRecoversRefundClaimInterruptedBeforeProviderCall(t *testing.T) {
 	ctx := context.Background()
 	container := harness.Payments.Application.Container
 	client := container.Client(harness.Database)
-	charge := harness.Flutterwave.SeedSuccessfulCharge("charge-"+uuid.NewString(), 5_000, "NGN")
-	intent := client.PaymentIntent.Create().SetReference("zm_ord_" + uuid.NewString()[:18]).SetPurpose(paymentintent.PurposeOrderCheckout).
-		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("flutterwave").SetProviderTransactionID(strconv.FormatInt(charge.Id, 10)).
+	intentReference := "zm_ord_" + uuid.NewString()[:18]
+	charge := harness.Bachs.SeedSuccessfulCharge(intentReference, 5_000, "NGN")
+	intent := client.PaymentIntent.Create().SetReference(intentReference).SetPurpose(paymentintent.PurposeOrderCheckout).
+		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").SetProviderTransactionID(charge.Id).
 		SetAmountMinor(5_000).SetRefundInFlightMinor(5_000).SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).
 		SetMetadata([]byte(`{}`)).SaveX(ctx)
 	refund := client.PaymentRefund.Create().SetPaymentIntentID(intent.ID).SetReference("refund-" + uuid.NewString()[:12]).
-		SetProvider("flutterwave").SetAmountMinor(5_000).SetCurrency("NGN").SetFullRefund(true).
+		SetProvider("bachs").SetAmountMinor(5_000).SetCurrency("NGN").SetFullRefund(true).
 		SetStatus(paymentrefund.StatusProcessing).SetAttemptCount(1).SetCreatedAt(container.Now().Add(-time.Hour)).
 		SetUpdatedAt(container.Now().Add(-11 * time.Minute)).SaveX(ctx)
 
@@ -45,10 +45,10 @@ func TestRetryRecoversRefundClaimInterruptedBeforeProviderCall(t *testing.T) {
 	if intent.RefundedMinor != 5_000 || intent.RefundInFlightMinor != 0 {
 		t.Fatalf("refund accounting mismatch after recovery: refunded=%d inFlight=%d", intent.RefundedMinor, intent.RefundInFlightMinor)
 	}
-	if refunds := harness.Flutterwave.RefundAmountsMinor(); len(refunds) != 1 || refunds[0] != 5_000 {
+	if refunds := harness.Bachs.RefundAmountsMinor(); len(refunds) != 1 || refunds[0] != 5_000 {
 		t.Fatalf("recovery should issue exactly one provider refund, got %v", refunds)
 	}
-	if lookups := harness.Flutterwave.CallCount("GET /refunds"); lookups != 1 {
+	if lookups := harness.Bachs.CallCount("GET /refunds"); lookups != 1 {
 		t.Fatalf("recovery must reconcile against the provider before submission, got %d lookups", lookups)
 	}
 }
@@ -59,25 +59,25 @@ func TestRetryReconcilesProviderRefundAcceptedBeforeProcessCrash(t *testing.T) {
 	ctx := context.Background()
 	container := harness.Payments.Application.Container
 	client := container.Client(harness.Database)
-	charge := harness.Flutterwave.SeedSuccessfulCharge("charge-"+uuid.NewString(), 5_000, "NGN")
 	intentReference := "zm_ord_" + uuid.NewString()[:18]
+	charge := harness.Bachs.SeedSuccessfulCharge(intentReference, 5_000, "NGN")
 	intent := client.PaymentIntent.Create().SetReference(intentReference).SetPurpose(paymentintent.PurposeOrderCheckout).
-		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("flutterwave").SetProviderTransactionID(strconv.FormatInt(charge.Id, 10)).
+		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").SetProviderTransactionID(charge.Id).
 		SetAmountMinor(5_000).SetRefundInFlightMinor(5_000).SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).
 		SetMetadata([]byte(`{}`)).SaveX(ctx)
 	refundReference := "refund-" + uuid.NewString()[:12]
-	provider, err := container.Provider("flutterwave")
+	provider, err := container.Provider("bachs")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := provider.RefundCharge(ctx, interfaces.RefundRequest{
-		ProviderChargeId: strconv.FormatInt(charge.Id, 10), ChargeReference: intentReference,
+		ProviderChargeId: charge.Id, ChargeReference: intentReference,
 		RefundReference: refundReference, AmountMinor: 5_000, Currency: "NGN", FullRefund: true,
 	}); err != nil {
 		t.Fatalf("simulate provider accepting the refund before the process crashes: %v", err)
 	}
 	refund := client.PaymentRefund.Create().SetPaymentIntentID(intent.ID).SetReference(refundReference).
-		SetProvider("flutterwave").SetAmountMinor(5_000).SetCurrency("NGN").SetFullRefund(true).
+		SetProvider("bachs").SetAmountMinor(5_000).SetCurrency("NGN").SetFullRefund(true).
 		SetStatus(paymentrefund.StatusProcessing).SetAttemptCount(1).SetCreatedAt(container.Now().Add(-time.Hour)).
 		SetUpdatedAt(container.Now().Add(-11 * time.Minute)).SaveX(ctx)
 
@@ -92,13 +92,13 @@ func TestRetryReconcilesProviderRefundAcceptedBeforeProcessCrash(t *testing.T) {
 	if intent.RefundedMinor != 5_000 || intent.RefundInFlightMinor != 0 {
 		t.Fatalf("refund accounting mismatch after recovery: refunded=%d inFlight=%d", intent.RefundedMinor, intent.RefundInFlightMinor)
 	}
-	if refunds := harness.Flutterwave.RefundAmountsMinor(); len(refunds) != 1 || refunds[0] != 5_000 {
+	if refunds := harness.Bachs.RefundAmountsMinor(); len(refunds) != 1 || refunds[0] != 5_000 {
 		t.Fatalf("recovery must not submit a duplicate provider refund, got %v", refunds)
 	}
-	if lookups := harness.Flutterwave.CallCount("GET /refunds"); lookups != 1 {
+	if lookups := harness.Bachs.CallCount("GET /refunds"); lookups != 1 {
 		t.Fatalf("recovery must reconcile against the provider before resubmission, got %d lookups", lookups)
 	}
-	if submissions := harness.Flutterwave.CallCount("POST /transactions"); submissions != 1 {
+	if submissions := harness.Bachs.CallCount("POST /refunds"); submissions != 1 {
 		t.Fatalf("provider refund should have been submitted only once, got %d submissions", submissions)
 	}
 }
@@ -109,7 +109,7 @@ func TestConcurrentRefundReferenceReplaysAfterPaymentLock(t *testing.T) {
 	ctx := context.Background()
 	intent, err := harness.Payments.Application.Container.Client(harness.Database).PaymentIntent.Create().
 		SetReference("zm_ord_" + uuid.NewString()[:18]).SetPurpose(paymentintent.PurposeOrderCheckout).
-		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("flutterwave").
+		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").
 		SetAmountMinor(5_000).SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).
 		SetMetadata([]byte(`{}`)).Save(ctx)
 	if err != nil {

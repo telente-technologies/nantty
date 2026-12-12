@@ -12,9 +12,10 @@ import (
 )
 
 type bachsEventEnvelope struct {
-	ID   string          `json:"id"`
-	Type string          `json:"type"`
-	Data json.RawMessage `json:"data"`
+	ID      string          `json:"id"`
+	Type    string          `json:"type"`
+	Account string          `json:"account"`
+	Data    json.RawMessage `json:"data"`
 }
 
 type bachsEventCustomer struct {
@@ -41,6 +42,9 @@ type bachsEventData struct {
 	InvoicePeriod  *string             `json:"period_end"`
 	TrialEnd       *string             `json:"trial_end"`
 	InvoiceID      string              `json:"invoice_id"`
+	Account        string              `json:"account"`
+	TransferID     string              `json:"transfer_id"`
+	TransferGroup  string              `json:"transfer_group"`
 	Customer       *bachsEventCustomer `json:"customer"`
 	Subscription   *struct {
 		SubscriptionID string `json:"subscription_id"`
@@ -132,6 +136,19 @@ func ParseBachsWebhook(rawBody []byte) (interfaces.WebhookNotification, error) {
 		}
 		notification.Kind, notification.Reference, notification.ProviderObjectId = interfaces.WebhookKindTransfer, data.Reference, data.WithdrawalID
 		notification.FailureReason = truncate(data.Reason, 200)
+	case envelope.Type == "transfer.created":
+		reference := firstNonEmptyString(data.TransferGroup, bachsMetadataText(data.Metadata, "reference"))
+		if reference == "" || !validBachsId(data.TransferID) {
+			notification.Kind = interfaces.WebhookKindOther
+			break
+		}
+		notification.Kind, notification.Reference, notification.ProviderObjectId = interfaces.WebhookKindTransfer, reference, data.TransferID
+	case envelope.Type == "account.updated" || envelope.Type == "capability.updated" || envelope.Type == "account.tasks_requested":
+		account := firstNonEmptyString(data.Account, envelope.Account)
+		if !validBachsId(account) {
+			return interfaces.WebhookNotification{}, interfaces.ErrMalformedWebhookPayload
+		}
+		notification.Kind, notification.ProviderObjectId, notification.ProviderCustomerId = interfaces.WebhookKindAccount, account, account
 	case strings.HasPrefix(envelope.Type, "dispute."):
 		if !validBachsId(data.DisputeID) {
 			return interfaces.WebhookNotification{}, interfaces.ErrMalformedWebhookPayload
@@ -196,4 +213,9 @@ func bachsPermanentVirtualAccount(data bachsEventData) string {
 		return ""
 	}
 	return account.AccountNumber
+}
+
+func bachsMetadataText(metadata map[string]any, key string) string {
+	text, _ := metadata[key].(string)
+	return text
 }

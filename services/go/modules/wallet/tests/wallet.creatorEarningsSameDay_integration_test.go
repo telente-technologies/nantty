@@ -38,9 +38,9 @@ func TestASecondCreatorEarningsRunOnTheSameDayMovesNewEarningsButNeverMovesTheSa
 		t.Fatalf("first run: %+v", report)
 	}
 	creators.TransferCreatorEarningsToConnectedAccounts(ctx, "2026-10-11")
-	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	harness.RunMoneyWorkers()
-	if moved := harness.Flutterwave.WalletBalance(harness.WalletRef(creator), "NGN"); moved != 180_000 {
+	if moved := harness.Bachs.WalletBalance(harness.WalletRef(creator), "NGN"); moved != 180_000 {
 		t.Fatalf("a repeated run must not move the same balance twice: wallet holds %d", moved)
 	}
 	if services.CreatorEarningsMoveReference(creator, "NGN", 180_000) != services.CreatorEarningsMoveReference(creator, "NGN", 180_000) ||

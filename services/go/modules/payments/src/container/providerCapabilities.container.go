@@ -17,23 +17,13 @@ var ErrProviderCapabilityMissing = httpserver.NewApiError(http.StatusUnprocessab
 
 func NewProvidersFromSettings(settings configs.PaymentsSettings) (map[string]interfaces.PaymentProvider, error) {
 	if !constants.IsKnownProvider(settings.DefaultProvider) {
-		return nil, fmt.Errorf("PAYMENTS_PROVIDER must be flutterwave or bachs, got %q", settings.DefaultProvider)
+		return nil, fmt.Errorf("PAYMENTS_PROVIDER must be bachs, got %q", settings.DefaultProvider)
 	}
-	providers := map[string]interfaces.PaymentProvider{}
-	if settings.Flutterwave.Configured() || settings.DefaultProvider == constants.ProviderFlutterwave {
-		providers[constants.ProviderFlutterwave] = NewFlutterwaveProviderFromSettings(settings)
+	bachs, err := NewBachsProviderFromSettings(settings)
+	if err != nil {
+		return nil, fmt.Errorf("bachs payment provider: %w", err)
 	}
-	if settings.Bachs.Configured() {
-		bachs, err := NewBachsProviderFromSettings(settings)
-		if err != nil {
-			return nil, fmt.Errorf("bachs payment provider: %w", err)
-		}
-		providers[constants.ProviderBachs] = bachs
-	}
-	if _, registered := providers[settings.DefaultProvider]; !registered {
-		return nil, fmt.Errorf("PAYMENTS_PROVIDER=%s is not configured", settings.DefaultProvider)
-	}
-	return providers, nil
+	return map[string]interfaces.PaymentProvider{constants.ProviderBachs: bachs}, nil
 }
 
 func NewBachsProviderFromSettings(settings configs.PaymentsSettings) (*integrations.BachsProvider, error) {
@@ -41,16 +31,7 @@ func NewBachsProviderFromSettings(settings configs.PaymentsSettings) (*integrati
 	return integrations.NewBachsProvider(integrations.BachsSettings{
 		Environment: integrations.BachsEnvironment(bachs.Environment), SecretKey: bachs.SecretKey, WebhookSecret: bachs.WebhookSecret,
 		SupportedCurrencies: bachs.SupportedCurrencies, AccountId: bachs.AccountId, MaximumAttempts: bachs.MaximumAttempts,
-		RetryBaseDelay: 250 * time.Millisecond,
-	})
-}
-
-func NewFlutterwaveProviderFromSettings(settings configs.PaymentsSettings) *integrations.FlutterwaveProvider {
-	flutterwave := settings.Flutterwave
-	return integrations.NewFlutterwaveProvider(integrations.FlutterwaveSettings{
-		BaseUrl: flutterwave.BaseUrl, SecretKey: flutterwave.SecretKey, WebhookHash: flutterwave.WebhookHash, MerchantId: flutterwave.MerchantId,
-		SupportedCurrencies: flutterwave.SupportedCurrencies, TransferCallbackUrl: flutterwave.TransferCallbackUrl, MaximumAttempts: flutterwave.MaximumAttempts,
-		RetryBaseDelay: 250 * time.Millisecond, RenewalRedirectUrl: firstAllowedReturnUrl(settings), CheckoutTitle: "Nantty",
+		BaseUrl: bachs.BaseUrl, RetryBaseDelay: 250 * time.Millisecond,
 	})
 }
 
@@ -66,12 +47,6 @@ func (container *Container) DefaultWallets() (interfaces.WalletProvider, error) 
 }
 
 func (container *Container) WalletProviderName() string {
-	if _, err := container.Wallets(container.Settings.DefaultProvider); err == nil {
-		return container.Settings.DefaultProvider
-	}
-	if _, err := container.Wallets(constants.ProviderFlutterwave); err == nil {
-		return constants.ProviderFlutterwave
-	}
 	return container.Settings.DefaultProvider
 }
 

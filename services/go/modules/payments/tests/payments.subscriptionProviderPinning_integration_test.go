@@ -32,15 +32,15 @@ func TestSubscriptionOperationsUseStoredProvider(t *testing.T) {
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 	gateway := harness.Payments.Application.Gateway
 	container := gateway.Container
-	original := &trackedSubscriptionProvider{PaymentProvider: container.Providers["flutterwave"]}
-	replacement := &trackedSubscriptionProvider{PaymentProvider: container.Providers["flutterwave"]}
-	container.Providers["flutterwave"] = original
+	original := &trackedSubscriptionProvider{PaymentProvider: container.Providers["bachs"]}
+	replacement := &trackedSubscriptionProvider{PaymentProvider: container.Providers["bachs"]}
+	container.Providers["bachs"] = original
 	container.Providers["replacement"] = replacement
 	container.Settings.DefaultProvider = "replacement"
 	ctx := context.Background()
 	client := container.Client(harness.Database)
 	row, err := client.BillingSubscription.Create().
-		SetOwnerUserID(uuid.NewString()).SetPlanCode("plan").SetProvider("flutterwave").
+		SetOwnerUserID(uuid.NewString()).SetPlanCode("plan").SetProvider("bachs").
 		SetReference("sub-provider-pinned").SetProviderProductID("product").
 		SetProviderSubscriptionID("subscription-original").SetEmailToken("token").Save(ctx)
 	if err != nil {
@@ -64,7 +64,7 @@ func TestSubscriptionOperationsUseStoredProvider(t *testing.T) {
 		t.Fatalf("verified customer must be saved: %+v err=%v", updated, err)
 	}
 
-	delete(container.Providers, "flutterwave")
+	delete(container.Providers, "bachs")
 	if err := gateway.CancelBillingSubscription(ctx, row.Reference); err == nil {
 		t.Fatal("an unavailable original provider must fail rather than use the default")
 	}

@@ -13,10 +13,9 @@ const (
 	PurposeCardVerification    = "card_verification"
 	PurposeSubscriptionRenewal = "subscription_renewal"
 
-	ProviderFlutterwave = "flutterwave"
-	ProviderBachs       = "bachs"
-	StoreAppleIap       = "apple_iap"
-	StoreGooglePlay     = "google_play"
+	ProviderBachs   = "bachs"
+	StoreAppleIap   = "apple_iap"
+	StoreGooglePlay = "google_play"
 
 	ConnectedAccountRoleSeller  = "seller"
 	ConnectedAccountRoleCreator = "creator"
@@ -34,30 +33,20 @@ var ReferencePrefixByPurpose = map[string]string{
 	PurposeSubscriptionRenewal: "ren-",
 }
 
-var providerTraits = map[string]struct {
-	collectsIntoPendingBalance bool
-	withholdsDisputedFunds     bool
-	holdsEscrowInBuyerWallets  bool
-}{
-	ProviderFlutterwave: {collectsIntoPendingBalance: true, withholdsDisputedFunds: true, holdsEscrowInBuyerWallets: true},
-	ProviderBachs:       {withholdsDisputedFunds: true},
-}
-
 func IsKnownProvider(provider string) bool {
-	_, known := providerTraits[provider]
-	return known
+	return provider == ProviderBachs
 }
 
-func ProviderCollectsIntoPendingBalance(provider string) bool {
-	return providerTraits[provider].collectsIntoPendingBalance
+func ProviderCollectsIntoPendingBalance(string) bool {
+	return false
 }
 
 func ProviderWithholdsDisputedFunds(provider string) bool {
-	return providerTraits[provider].withholdsDisputedFunds
+	return IsKnownProvider(provider)
 }
 
 func ProviderHoldsEscrowInBuyerWallets(provider string) bool {
-	return providerTraits[provider].holdsEscrowInBuyerWallets
+	return IsKnownProvider(provider)
 }
 
 func ProviderCollectsDirectSharesOnPlatform(provider string) bool {
@@ -65,11 +54,5 @@ func ProviderCollectsDirectSharesOnPlatform(provider string) bool {
 }
 
 func ProvidersHoldingEscrowInBuyerWallets() []string {
-	var providers []string
-	for _, provider := range []string{ProviderFlutterwave, ProviderBachs} {
-		if ProviderHoldsEscrowInBuyerWallets(provider) {
-			providers = append(providers, provider)
-		}
-	}
-	return providers
+	return []string{ProviderBachs}
 }
