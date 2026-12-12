@@ -1,6 +1,6 @@
 import { addDefaultAddress, seedStoreWithProduct, type SeededStore } from "../../src/data/commerce.data.js";
 import { doubleClickSubmit } from "../../src/helpers/abuse.helper.js";
-import { routeFlutterwaveToFake } from "../../src/helpers/flutterwave.helper.js";
+import { routeBachsCheckoutToFake } from "../../src/helpers/bachsCheckout.helper.js";
 import { expectReadableMessages } from "../../src/helpers/rendering.helper.js";
 import { logInThroughLoginPage } from "../../src/helpers/webappAuth.helper.js";
 import { callApi, registerUser, waitFor, type UserActor } from "../../src/smokeBridge.js";
@@ -43,9 +43,9 @@ test("add to cart, quantity abuse, refresh keeps the cart", async ({ page }) => 
   await expect(page.getByText(store.productName).first()).toBeVisible();
 });
 
-test("checkout through fake Flutterwave hosted checkout with a double-tapped Pay", async ({ page }) => {
+test("checkout through fake Bachs hosted checkout with a double-tapped Pay", async ({ page }) => {
   await logInThroughLoginPage(page, buyer.email);
-  const flutterwave = await routeFlutterwaveToFake(page, "/pay/return");
+  const bachs = await routeBachsCheckoutToFake(page, "/pay/return");
   await page.goto("/cart");
   await page.getByRole("button", { name: "Proceed to checkout" }).click();
   await expect(page.getByRole("heading", { name: "Checkout" })).toBeVisible();
@@ -54,8 +54,8 @@ test("checkout through fake Flutterwave hosted checkout with a double-tapped Pay
   const checkouts = await doubleClickSubmit(page, pay, /\/orders\/checkout$/, 500);
   expect(checkouts, "double-tapping Pay creates one checkout").toBeLessThanOrEqual(1);
   await expect(page.getByRole("heading", { name: "Payment confirmed" }), "the return page confirms the payment").toBeVisible({ timeout: 60_000 });
-  expect(flutterwave.references, "exactly one hosted checkout").toHaveLength(1);
-  const reference = flutterwave.references[0] ?? "";
+  expect(bachs.references, "exactly one hosted checkout").toHaveLength(1);
+  const reference = bachs.references[0] ?? "";
   const settled = await waitFor(async () => {
     const status = await callApi("GET", `/api/v1/payments/${encodeURIComponent(reference)}`, { token: buyer.accessToken });
     return status.body?.status === "succeeded" ? true : undefined;
@@ -76,7 +76,7 @@ test("checkout through fake Flutterwave hosted checkout with a double-tapped Pay
 
 test("refresh and back during payment do not double charge", async ({ page }) => {
   await logInThroughLoginPage(page, buyer.email);
-  const flutterwave = await routeFlutterwaveToFake(page, "/pay/return");
+  const bachs = await routeBachsCheckoutToFake(page, "/pay/return");
   await page.goto(`/product/${store.productId}`);
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Added to cart." })).toBeVisible();
@@ -89,12 +89,12 @@ test("refresh and back during payment do not double charge", async ({ page }) =>
   await page.goBack().catch(() => null);
   await page.reload().catch(() => null);
   await page.waitForTimeout(2000);
-  expect(new Set(flutterwave.references).size, "going back to checkout does not start a second payment").toBe(1);
+  expect(new Set(bachs.references).size, "going back to checkout does not start a second payment").toBe(1);
 });
 
 test("an abandoned hosted checkout leaves the order unpaid with a readable message", async ({ page }) => {
   await logInThroughLoginPage(page, buyer.email);
-  await routeFlutterwaveToFake(page, "/pay/return", "abandoned");
+  await routeBachsCheckoutToFake(page, "/pay/return", "abandoned");
   await page.goto(`/product/${store.productId}`);
   await page.getByRole("button", { name: "Add to cart" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Added to cart." })).toBeVisible();

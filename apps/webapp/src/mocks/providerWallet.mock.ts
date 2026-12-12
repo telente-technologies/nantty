@@ -16,7 +16,7 @@ export const mockProviderWalletState = {
 
 const buildWallet = (): ProviderWalletResponse => ({
   wallet: {
-    provider: "flutterwave",
+    provider: "bachs",
     currency: "NGN",
     status: "active",
     accountName: "ADAEZE NNAMDI OKONKWO",

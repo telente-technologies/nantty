@@ -131,11 +131,11 @@ sequenceDiagram
     participant A as Admin
     participant I as go-identity
     participant M as go-money
-    participant P as Flutterwave / Google Play
+    participant P as Bachs / Google Play
     A->>I: POST /admin/verification-cases/{id}/reject (reason, step-up)
     I->>I: case rejected, audit entry, verification.rejectedRefunded
     I->>M: verificationCase.refundRequested
-    alt web (Flutterwave)
+    alt web (Bachs)
         M->>P: POST /v3/transactions/{id}/refund (full) and disable subscription
     else Google Play
         M->>P: subscriptionsv2.revoke with fullRefund
@@ -201,7 +201,7 @@ Retention: set Smile ID's image retention to the shortest period the contract al
 | `SMILE_ID_HOSTED_LINK_CALLBACK_URL` | Terraform `wiring.tf` | Public HTTPS URL ending in `/api/v1/webhooks/smile-id/hosted-link`; configure it for Smile Link callbacks in Smile's partner environment |
 | `SMILE_ID_CALLBACK_URL` | Terraform `wiring.tf` (legacy fallback) | Retained for existing captures and deployments; new captures prefer the integration-specific callback URLs |
 | `SMILE_ID_BASE_URL` | Optional service configuration | Defaults to `https://testapi.smileidentity.com` in sandbox and `https://api.smileidentity.com` in production. Legacy `/v1` suffixes are stripped. |
-| `PAYMENT_RETURN_URLS` | Terraform `wiring.tf` (go-money) | includes `<webapp>/settings/verification` for the Flutterwave checkout return |
+| `PAYMENT_RETURN_URLS` | Terraform `wiring.tf` (go-money) | includes `<webapp>/settings/verification` for the Bachs checkout return |
 
 Local development: see `services/go/.env.example`. Without Smile ID keys the capture endpoint answers `503 IDENTITY_CHECK_UNAVAILABLE`; without the intelligence URL every profile is offered "Request verification".
 

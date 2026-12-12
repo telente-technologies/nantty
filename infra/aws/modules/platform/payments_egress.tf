@@ -1,5 +1,5 @@
 # go-money runs in its own security group instead of the shared task group. Inside the VPC it
-# may reach only the stores and services it uses; on the internet only HTTPS (Flutterwave,
+# may reach only the stores and services it uses; on the internet only HTTPS (Bachs,
 # Apple App Store and Google Play APIs). Security groups cannot filter by hostname, so the
 # internet rule is limited by CIDR (payments_internet_egress_cidrs) and is the documented gap.
 
@@ -42,7 +42,7 @@ resource "aws_vpc_security_group_egress_rule" "payments_to_s3" {
 resource "aws_vpc_security_group_egress_rule" "payments_to_internet" {
   for_each          = toset(var.payments_internet_egress_cidrs)
   security_group_id = aws_security_group.payments.id
-  description       = "HTTPS to Flutterwave, App Store and Google Play APIs through NAT"
+  description       = "HTTPS to Bachs, App Store and Google Play APIs through NAT"
   ip_protocol       = "tcp"
   from_port         = 443
   to_port           = 443

@@ -38,7 +38,7 @@ func disputedAmount(intent *ent.PaymentIntent, dispute interfaces.ProviderDisput
 }
 
 func (gateway *PaymentGateway) postChargebackWithholdingInTransaction(ctx context.Context, transaction *sql.Tx, intent *ent.PaymentIntent, dispute interfaces.ProviderDispute, opened bool) error {
-	if intent.Provider != constants.ProviderFlutterwave {
+	if !constants.ProviderWithholdsDisputedFunds(intent.Provider) {
 		return nil
 	}
 	amount := disputedAmount(intent, dispute)
@@ -67,7 +67,7 @@ func (gateway *PaymentGateway) postChargebackWithholdingInTransaction(ctx contex
 }
 
 func (gateway *PaymentGateway) writeOffUnrecoverableChargebackInTransaction(ctx context.Context, transaction *sql.Tx, intent *ent.PaymentIntent, dispute interfaces.ProviderDispute) error {
-	if intent.Provider != constants.ProviderFlutterwave || dispute.Status != "lost" {
+	if !constants.ProviderWithholdsDisputedFunds(intent.Provider) || dispute.Status != "lost" {
 		return nil
 	}
 	_, err := gateway.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{

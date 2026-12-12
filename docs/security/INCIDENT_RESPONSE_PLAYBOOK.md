@@ -30,7 +30,7 @@
 3. For Black Government abuse or institutional compromise: revoke Black verification (`status = "revoked"`), disable `privateCheckoutEnabled`, and verify `renewalSettlement` blocks late settlement (`SEC-2026-001`).
 
 ### D. External Webhook Secret / Smile ID / Kwikpik Compromise
-1. Rotate `FLW_SECRET_HASH` / `SMILE_ID_API_KEY` / `KWIKPIK_WEBHOOK_SECRET` in AWS Secrets Manager and provider portals.
+1. Rotate `BACHS_WEBHOOK_SECRET` / `SMILE_ID_API_KEY` / `KWIKPIK_WEBHOOK_SECRET` in AWS Secrets Manager and provider portals.
 2. Confirm AWS WAF / Security Group IP allowlist for Smile ID callbacks (`infra/aws/modules/platform`) has no unauthorized CIDR additions.
 3. Replay only verified missed events after signature rotation; quarantine tampered `webhook_events` rows.
 

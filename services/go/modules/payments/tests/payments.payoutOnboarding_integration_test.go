@@ -36,7 +36,7 @@ func TestPayoutAccountCreationIsQueuedAndNeverDuplicatedAcrossRetries(t *testing
 	if saved.Status != http.StatusOK || saved.Body["accountStatus"] != "pending_creation" || saved.Body["idLast4"] != "5678" || saved.Body["currentStep"] != "bank" {
 		t.Fatalf("identity: %d %s", saved.Status, saved.Raw)
 	}
-	harness.Flutterwave.BankAccountNames["058:1112223334"] = "CHIDI OKAFOR"
+	harness.Bachs.BankAccountNames["058:1112223334"] = "CHIDI OKAFOR"
 	if mismatch := harness.Call(http.MethodPut, "/api/v1/payments/payout-onboarding/me/bank", token, "", map[string]any{"bankCode": "058", "bankName": "GTBank", "accountNumber": "1112223334"}, harness.StepUpFor(token)); mismatch.Status != http.StatusUnprocessableEntity || mismatch.Body["code"] != "NAME_MISMATCH" {
 		t.Fatalf("name mismatch: %d %s", mismatch.Status, mismatch.Raw)
 	}
@@ -45,7 +45,7 @@ func TestPayoutAccountCreationIsQueuedAndNeverDuplicatedAcrossRetries(t *testing
 	if bank.Status != http.StatusOK || bank.Body["syncByStep"].(map[string]any)["bank"] != "sending" || bank.Body["withdrawalsEnabled"] != false {
 		t.Fatalf("bank: %d %s", bank.Status, bank.Raw)
 	}
-	harness.Flutterwave.FailNextRequests = 3
+	harness.Bachs.FailNextRequests = 3
 	gateway.ProcessDueConnectedAccountJobs(context.Background(), 1)
 	if err := gateway.RequirePayoutAccountVerified(context.Background(), seller); err == nil {
 		t.Fatal("withdrawals must stay refused until the payout account exists")
@@ -60,8 +60,8 @@ func TestPayoutAccountCreationIsQueuedAndNeverDuplicatedAcrossRetries(t *testing
 	if err := gateway.RequirePayoutAccountVerified(context.Background(), seller); err == nil {
 		t.Fatal("withdrawals stay refused until the BVN consent gives the seller a wallet")
 	}
-	harness.Flutterwave.FailNextRequests = 0
-	harness.CompleteBvnConsent(seller)
+	harness.Bachs.FailNextRequests = 0
+	harness.CompletePayoutVerification(seller)
 	state := harness.Call(http.MethodGet, "/api/v1/payments/payout-onboarding/me", token, "", nil)
 	if state.Body["accountStatus"] != "verified" || state.Body["withdrawalsEnabled"] != true || state.Body["syncByStep"].(map[string]any)["bank"] != "done" {
 		t.Fatalf("state after the worker: %s", state.Raw)
@@ -73,7 +73,7 @@ func TestPayoutAccountCreationIsQueuedAndNeverDuplicatedAcrossRetries(t *testing
 		t.Fatalf("document link: %d %s", link.Status, link.Raw)
 	}
 	fees := harness.Call(http.MethodGet, "/api/v1/payments/payout-fees", "", "", nil)
-	if fees.Status != http.StatusOK || fees.Body["fee"].(map[string]any)["amountMinor"].(float64) != 1075 {
+	if fees.Status != http.StatusOK || fees.Body["fee"].(map[string]any)["amountMinor"].(float64) != 5000 {
 		t.Fatalf("fees: %d %s", fees.Status, fees.Raw)
 	}
 }
@@ -117,9 +117,11 @@ func TestSavedCardAuthorizationNeverLeavesTheServerAndChargesUseTheOwnersSavedCa
 	}
 	reference := started.Body["reference"].(string)
 	transaction := harness.PayCheckout(reference, 75, "card")
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
+	cardAuthorization := "bachs-cust:" + transaction.CustomerId
 	completed := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", nil)
 	savedCardId, _ := completed.Body["savedCardId"].(string)
-	if completed.Status != http.StatusOK || savedCardId == "" || completed.Body["last4"] != "8381" || strings.Contains(string(completed.Raw), transaction.CardToken) || completed.Body["authorizationCode"] != nil {
+	if completed.Status != http.StatusOK || savedCardId == "" || completed.Body["last4"] != "8381" || strings.Contains(string(completed.Raw), cardAuthorization) || completed.Body["authorizationCode"] != nil {
 		t.Fatalf("complete must return our saved card id, never the provider authorization: %d %s", completed.Status, completed.Raw)
 	}
 	if again := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", nil); again.Status != http.StatusOK || again.Body["savedCardId"] != savedCardId {
@@ -130,15 +132,15 @@ func TestSavedCardAuthorizationNeverLeavesTheServerAndChargesUseTheOwnersSavedCa
 	if stolen := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/charges", strangerToken, "stolen-card-charge-1", map[string]any{"paymentReference": otherReference, "savedCardId": savedCardId}); stolen.Status != http.StatusConflict || stolen.Body["code"] != "BILLING_CARD_MISSING" {
 		t.Fatalf("another account cannot charge this saved card: %d %s", stolen.Status, stolen.Raw)
 	}
-	if legacy := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/charges", strangerToken, "legacy-card-charge-1", map[string]any{"paymentReference": otherReference, "authorizationCode": transaction.CardToken}); legacy.Status != http.StatusBadRequest {
+	if legacy := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/charges", strangerToken, "legacy-card-charge-1", map[string]any{"paymentReference": otherReference, "authorizationCode": cardAuthorization}); legacy.Status != http.StatusBadRequest {
 		t.Fatalf("a provider authorization from a client is refused: %d %s", legacy.Status, legacy.Raw)
 	}
 	harness.Payments.Application.Gateway.RetryPendingRefunds(context.Background(), 10)
-	if len(harness.Flutterwave.Refunds) != 1 {
-		t.Fatalf("the verification charge must be refunded: %+v", harness.Flutterwave.Refunds)
+	if len(harness.Bachs.Refunds) != 1 {
+		t.Fatalf("the verification charge must be refunded: %+v", harness.Bachs.Refunds)
 	}
-	assertNoColumnContains(t, harness.Database, harness.Payments.Application.Container.Settings.Money.DatabaseSchema, transaction.CardToken)
-	if strings.Contains(logs.String(), transaction.CardToken) || strings.Contains(logs.String(), "flw-t1nf") {
+	assertNoColumnContains(t, harness.Database, harness.Payments.Application.Container.Settings.Money.DatabaseSchema, cardAuthorization)
+	if strings.Contains(logs.String(), cardAuthorization) || strings.Contains(logs.String(), "bachs-cust:") {
 		t.Fatal("the provider authorization must never be logged")
 	}
 	harness.AssertLedgerHealthy()

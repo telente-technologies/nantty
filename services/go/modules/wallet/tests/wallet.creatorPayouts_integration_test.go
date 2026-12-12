@@ -120,7 +120,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	}
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
 	stepUp := staff.StepUp
-	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	if report := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, stepUp()); report.Body["creatorTransfers"].(float64) != 1 {
 		t.Fatalf("creator earnings: %v", report.Body)
 	}
@@ -147,10 +147,10 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	}
 	harness.Call(http.MethodPost, "/api/v1/wallets/me/withdrawals/"+second.Body["id"].(string)+"/cancel", token, "", nil)
 	harness.Call(http.MethodPost, "/api/v1/admin/withdrawals/"+first.Body["id"].(string)+"/review", staff.AccessToken, "review-key-1", map[string]any{"decision": "approve"}, stepUp())
-	transfersBefore := harness.Flutterwave.Calls("POST /transfers")
+	transfersBefore := harness.Bachs.Calls("POST /payouts")
 	report := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, stepUp())
 	harness.RunMoneyWorkers()
-	if report.Body["processing"].(float64) != 1 || harness.Flutterwave.Calls("POST /transfers")-transfersBefore != 1 {
+	if report.Body["processing"].(float64) != 1 || harness.Bachs.Calls("POST /payouts")-transfersBefore != 1 {
 		t.Fatalf("payout run: %v", report.Body)
 	}
 	if harness.balance(ledgermodels.WalletReservedPayoutAccount(creator, "NGN")) != 100_000 {

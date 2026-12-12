@@ -50,8 +50,8 @@ func TestCheckoutNeedsAReadySellerAndAVerifiedBuyerEmail(t *testing.T) {
 	if started.Status != http.StatusCreated || started.Body["checkoutUrl"] == "" {
 		t.Fatalf("checkout: %d %s", started.Status, started.Raw)
 	}
-	transaction := harness.Flutterwave.TransactionByReference(started.Body["reference"].(string))
+	transaction := harness.Bachs.TransactionByReference(started.Body["reference"].(string))
 	if transaction == nil || transaction.AmountMinor != 250_000 || transaction.Email != "user-"+buyer[:8]+"@nantty.test" {
-		t.Fatalf("one hosted Flutterwave checkout for the order, in the buyer's name: %+v", transaction)
+		t.Fatalf("one hosted Bachs checkout for the order, in the buyer's name: %+v", transaction)
 	}
 }

@@ -1,0 +1,148 @@
+package integrations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	"nantty/modules/payments/src/interfaces"
+)
+
+type bachsTransferBody struct {
+	ID            string            `json:"id"`
+	Source        string            `json:"source"`
+	Destination   string            `json:"destination"`
+	Amount        string            `json:"amount"`
+	Currency      string            `json:"currency"`
+	Status        string            `json:"status"`
+	TransferGroup *string           `json:"transfer_group"`
+	Metadata      map[string]string `json:"metadata"`
+	CreatedAt     *string           `json:"created_at"`
+}
+
+func bachsTransferReference(transfer bachsTransferBody) string {
+	if transfer.TransferGroup != nil && *transfer.TransferGroup != "" {
+		return *transfer.TransferGroup
+	}
+	return firstNonEmptyString(transfer.Metadata["reference"], transfer.ID)
+}
+
+func (provider *BachsProvider) listTransfers(ctx context.Context, accountRef string, since time.Time) ([]bachsTransferBody, error) {
+	var transfers []bachsTransferBody
+	for offset, pages := 0, 0; ; offset, pages = offset+100, pages+1 {
+		if pages == 20 {
+			return nil, errors.Join(interfaces.ErrProviderUnavailable, errors.New("bachs transfer history exceeded the pagination limit"))
+		}
+		query := url.Values{"limit": {"100"}, "offset": {strconv.Itoa(offset)}}
+		if accountRef != "" {
+			query.Set("connected_account_id", accountRef)
+		}
+		var page struct {
+			Items      []bachsTransferBody `json:"items"`
+			Pagination struct {
+				HasMore bool `json:"has_more"`
+			} `json:"pagination"`
+		}
+		if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/transfers", query: query}, &page); err != nil {
+			return nil, err
+		}
+		reachedStart := false
+		for _, transfer := range page.Items {
+			if created := bachsTime(transfer.CreatedAt); created != nil && created.Before(since) {
+				reachedStart = true
+				continue
+			}
+			transfers = append(transfers, transfer)
+		}
+		if reachedStart || !page.Pagination.HasMore || len(page.Items) == 0 {
+			return transfers, nil
+		}
+	}
+}
+
+func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, destination, reference, leg string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
+	amount, err := bachsDecimal(amountMinor, currency)
+	if err != nil {
+		return bachsTransferBody{}, bachsRefusal("INVALID_TRANSFER", err.Error())
+	}
+	body := map[string]any{"destination": destination, "amount": amount, "currency": currency, "transfer_group": reference, "metadata": map[string]string{"reference": reference, "leg": leg, "final": strconv.FormatBool(final)}}
+	var transfer bachsTransferBody
+	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/transfers", body: body, idempotencyKey: reference + ":" + leg, accountId: sourceAccount}, &transfer); err != nil {
+		return bachsTransferBody{}, err
+	}
+	if !validBachsId(transfer.ID) || transfer.Currency != currency || transfer.Amount != amount {
+		return bachsTransferBody{}, fmt.Errorf("%w: bachs returned a transfer that does not match the request", interfaces.ErrProviderUnavailable)
+	}
+	return transfer, nil
+}
+
+func (provider *BachsProvider) findTransferLeg(ctx context.Context, accountRef, reference, leg string) (bachsTransferBody, bool, error) {
+	transfers, err := provider.listTransfers(ctx, accountRef, provider.clock().Add(-30*24*time.Hour))
+	if err != nil {
+		return bachsTransferBody{}, false, err
+	}
+	for _, transfer := range transfers {
+		if bachsTransferReference(transfer) == reference && transfer.Metadata["leg"] == leg {
+			return transfer, true, nil
+		}
+	}
+	return bachsTransferBody{}, false, nil
+}
+
+func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRef, reference string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
+	if existing, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect"); err != nil || found {
+		return existing, err
+	}
+	return provider.postTransfer(ctx, accountRef, "self", reference, "collect", final, currency, amountMinor)
+}
+
+func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move interfaces.WalletMove) (interfaces.TransferResult, error) {
+	currency := strings.ToUpper(move.Currency)
+	if move.Reference == "" || move.AmountMinor <= 0 || (move.FromAccountRef == "" && !move.FromPlatformBalance) || (move.FromPlatformBalance && move.ToPlatformBalance) ||
+		(!move.ToPlatformBalance && !validBachsId(move.ToBarterId)) || (!move.FromPlatformBalance && !validBachsId(move.FromAccountRef)) {
+		return interfaces.TransferResult{}, bachsRefusal("INVALID_TRANSFER", "a wallet move needs a source, a destination, a reference and a positive amount")
+	}
+	if !provider.SupportsCurrency(currency) {
+		return interfaces.TransferResult{}, interfaces.ErrCurrencyNotSupported
+	}
+	if !move.FromPlatformBalance {
+		collected, err := provider.collectFromAccount(ctx, move.FromAccountRef, move.Reference, move.ToPlatformBalance, currency, move.AmountMinor)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		if move.ToPlatformBalance {
+			return interfaces.TransferResult{ProviderTransferId: collected.ID, Outcome: interfaces.OutcomePending}, nil
+		}
+	}
+	transfer, err := provider.postTransfer(ctx, "", move.ToBarterId, move.Reference, "deliver", true, currency, move.AmountMinor)
+	if err != nil {
+		return interfaces.TransferResult{}, err
+	}
+	return interfaces.TransferResult{ProviderTransferId: transfer.ID, Outcome: interfaces.OutcomePending}, nil
+}
+
+func (provider *BachsProvider) verifyTransferGroup(ctx context.Context, reference string) (interfaces.TransferResult, bool, error) {
+	transfers, err := provider.listTransfers(ctx, "", provider.clock().Add(-30*24*time.Hour))
+	if err != nil {
+		return interfaces.TransferResult{}, false, err
+	}
+	var final *bachsTransferBody
+	for index := range transfers {
+		if bachsTransferReference(transfers[index]) == reference && transfers[index].Metadata["final"] == "true" {
+			final = &transfers[index]
+		}
+	}
+	if final == nil {
+		return interfaces.TransferResult{}, false, nil
+	}
+	result := interfaces.TransferResult{ProviderTransferId: final.ID, Outcome: interfaces.OutcomePending}
+	if strings.EqualFold(final.Status, "paid") {
+		result.Outcome = interfaces.OutcomeSucceeded
+	}
+	return result, true, nil
+}

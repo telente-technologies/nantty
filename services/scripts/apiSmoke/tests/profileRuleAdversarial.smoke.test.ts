@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { registerUser, stepUpUser, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, uniqueSuffix, waitFor, type ApiResponse } from "../src/apiClient.util.js";
 import { addToCart, checkout, createBuyerWithAddress, createStoreWithProduct, psql, shipAndDeliver, stockStoreWithProduct, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider } from "../src/fakeBachs.util.js";
 import { expectClearError } from "../src/journeyChecks.util.js";
 
 const limitCode = "PROFILE_LIMIT_STORE_OR_BUSINESS";

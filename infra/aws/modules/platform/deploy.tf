@@ -144,7 +144,7 @@ locals {
       LIVE_SAFETY_FRAMES_QUEUE     = "jobs-live-frames"
       LIVE_SAFETY_AUDIO_QUEUE      = "jobs-live-audio"
     }
-    go-money = { MONEY_GRPC_ADDRESS = "127.0.0.1:9103", PAYMENTS_PROVIDER = "flutterwave" }
+    go-money = { MONEY_GRPC_ADDRESS = "127.0.0.1:9103", PAYMENTS_PROVIDER = "bachs", BACHS_ENVIRONMENT = var.bachs_environment != "" ? var.bachs_environment : (var.environment == "prod" ? "live" : "sandbox") }
   }
 
   runtime_of = { for name, definition in local.services : name => (

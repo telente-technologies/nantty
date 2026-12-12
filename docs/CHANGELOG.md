@@ -59,7 +59,7 @@ All notable changes to Nantty are documented here. Format follows
   Main-site screenshot refresh and publication remain in progress.
 - Added Search and Support to deployment builds/rollouts and shared-package
   triggers. Set default platform sales commission to zero and aligned demo
-  order fixtures. Flutterwave processing/withdrawal charges remain separate.
+  order fixtures. legacy provider processing/withdrawal charges remain separate.
 - Required production admin network configuration and added mandatory restore
   evidence and encrypted snapshot checks before migration tasks. Internal
   service ingress is segmented; final internal TLS verification remains open.
@@ -244,26 +244,26 @@ All notable changes to Nantty are documented here. Format follows
 
 ## [Unreleased] — 2026-10-11
 
-### Payments — Flutterwave only
+### Payments — legacy provider only
 
-- 2026-10-11: the previous provider was removed; Flutterwave is the sole
-  provider. Defaults (`PAYMENTS_PROVIDER=flutterwave`), Terraform secrets and
-  WAF rules, the sandbox stack, smoke journeys and docs now cover Flutterwave
+- 2026-10-11: the previous provider was removed; legacy provider is the sole
+  provider. Defaults (`PAYMENTS_PROVIDER=legacy provider`), Terraform secrets and
+  WAF rules, the sandbox stack, smoke journeys and docs now cover legacy provider
   only; the old adapter, webhook route, IP allowlist and secrets are gone.
-  Production go-live still needs live Flutterwave keys, IP whitelisting and
-  Flutterwave's written answers (`integrations/flutterwaveMigration.md`).
+  Production go-live still needs live legacy provider keys, IP whitelisting and
+  the legacy provider's written answers (`integrations/bachsMigration.md`).
 
 ### Docs — cleanup
 
 - Removed finished or superseded docs: `integrations/bachsMigrationCase.md`
-  (decision final: no Bachs; payments move to Flutterwave),
+  (decision final: no Bachs; payments move to legacy provider),
   `verification/finalCheckReport.md`, `verification/darkModeScan.md`,
   `verification/requirementsTraceability.md` (one-off 4–5 Oct reports),
   `architecture/improvementReport.md` (3 Oct snapshot) and
   `verification/securityReview.md` (merged into `security/README.md`).
 - Merged `architecture/awsServicesAndIntegrations.md` into
   `awsAndThirdPartyIntegrations.md`.
-- Docs from before the provider change now describe Flutterwave.
+- Docs from before the provider change now describe legacy provider.
 - New single index: `docs/README.md`; the root README links to it.
 
 ## [Unreleased] — 2026-10-09 (batch 3)

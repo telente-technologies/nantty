@@ -5,8 +5,8 @@ import { SellerWalletPreviewCard } from "../ui/sellerWalletPreviewCard";
 import styles from "./sellersTeaserSection.module.css";
 
 const sellerBenefits = [
-  "A planned store on your profile, alongside posts and clips",
-  "Creator-approved live tools, with video LIVE remaining in beta",
+  "A planned store to showcase products alongside posts and clips",
+  "Conversations that connect businesses with potential buyers",
   "A seller workspace designed for orders, customers and stock",
   "Payment and payout status designed to be clear",
 ] as const;
@@ -22,10 +22,10 @@ export function SellersTeaserSection() {
         <div className={styles.copyColumn}>
           <p className={styles.eyebrow}>For sellers · in development</p>
           <h2 id="sellers-teaser-heading" className={styles.heading}>
-            Turn discovery into a clearer way to shop.
+            Sell with confidence. Build lasting trust.
           </h2>
           <p className={styles.description}>
-            We’re building stores that connect products with the posts and conversations where people discover them. Seller onboarding and payment features are not open to the public yet.
+            We’re building tools to help sellers showcase products, connect with buyers and manage orders while building credibility. Seller onboarding and payment features are not open to the public yet.
           </p>
           <ul className={styles.benefitList}>
             {sellerBenefits.map((sellerBenefit) => (

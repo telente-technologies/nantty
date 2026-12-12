@@ -39,7 +39,7 @@ Use **Nantty** for current product-facing prose. Legacy `nantty` strings in pack
 - [architecture/events.md](architecture/events.md): outbox, event catalog, queues and background jobs.
 - [architecture/marketplace.md](architecture/marketplace.md): catalog, carts by seller, checkout, orders, shipping.
 - [architecture/logisticsV1.md](architecture/logisticsV1.md): optional Kwikpik provider delivery alongside seller-managed fulfillment, request mapping and dynamic pricing; adapter and checkout wiring still pending.
-- [architecture/payments.md](architecture/payments.md): ledger, escrow, wallets, coins, payouts (architecture view; Flutterwave is the only provider).
+- [architecture/payments.md](architecture/payments.md): ledger, escrow, wallets, coins, payouts (architecture view; Bachs is the only provider).
 - [architecture/realtime.md](architecture/realtime.md): Phoenix realtime and the livestream stack.
 - [architecture/liveSafety.md](architecture/liveSafety.md): live reports, frame sampling, safety holds.
 - [architecture/media.md](architecture/media.md): uploads, processing, storage, delivery.
@@ -92,9 +92,9 @@ Use **Nantty** for current product-facing prose. Legacy `nantty` strings in pack
 
 ## Payments, pricing and billing
 
-- [integrations/flutterwaveMigration.md](integrations/flutterwaveMigration.md): payments design and cutover status (Flutterwave is the sole provider since 2026-10-11: payout subaccounts, escrow, payouts, KYC levels).
-- [integrations/flutterwaveApiReference.md](integrations/flutterwaveApiReference.md): Flutterwave v3/v4 API facts we rely on.
-- The spec's appendices hold the [licence analysis and CBN tiers](integrations/flutterwaveMigration.md#appendix-a-licence-analysis-and-cbn-tiers), and the [checkout and payout rules](integrations/flutterwaveMigration.md#appendix-b-checkout-and-payout-rules).
+- [integrations/bachsMigration.md](integrations/bachsMigration.md): payments design and cutover status (Bachs is the sole provider since 2026-10-11: payout subaccounts, escrow, payouts, KYC levels).
+- [integrations/bachs/reference/](integrations/bachs/reference/): Bachs v3/v4 API facts we rely on.
+- The spec's appendices hold the [licence analysis and CBN tiers](integrations/bachsMigration.md#appendix-a-licence-analysis-and-cbn-tiers), and the [checkout and payout rules](integrations/bachsMigration.md#appendix-b-checkout-and-payout-rules).
 - [integrations/appStoreProducts.md](integrations/appStoreProducts.md): App Store and Google Play creator-subscription products.
 - [integrations/smileId.md](integrations/smileId.md): Smile ID identity verification for checkmarks and payouts.
 - [pricing.md](pricing.md): regional prices for every plan, coin pack, boost and ad floor.

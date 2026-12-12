@@ -58,7 +58,7 @@ export function buildDemoGateStores(): MockGateStore[] {
         planId: "business_monthly",
         cancelAtPeriodEnd: false,
         paymentMethodSummary: "Visa •••• 4081",
-        provider: "flutterwave",
+        provider: "bachs",
         invoices: [0, 1, 2].map((monthsAgo) => ({ id: `inv_${monthsAgo}`, number: `ZD-INV-2026-${String(9 - monthsAgo).padStart(4, "0")}`, amount: naira(1_500_000), status: "paid" as const, periodStart: buildIsoDateDaysAgo(12 + monthsAgo * 30), periodEnd: buildIsoDateDaysAgo(-18 + monthsAgo * 30), paidAt: buildIsoDateDaysAgo(12 + monthsAgo * 30) })),
       },
     },
@@ -69,7 +69,7 @@ export function buildDemoGateStores(): MockGateStore[] {
       storeName: "Adire Lab Studio",
       verificationStatus: "verified",
       verificationNote: null,
-      subscription: { subscription: { status: "active", plan: "PRO", currentPeriodEnd: buildIsoDateDaysAgo(-9, 0) }, planId: "pro_monthly", cancelAtPeriodEnd: false, paymentMethodSummary: "Mastercard •••• 2210", provider: "flutterwave", invoices: [] },
+      subscription: { subscription: { status: "active", plan: "PRO", currentPeriodEnd: buildIsoDateDaysAgo(-9, 0) }, planId: "pro_monthly", cancelAtPeriodEnd: false, paymentMethodSummary: "Mastercard •••• 2210", provider: "bachs", invoices: [] },
     },
   ];
 }

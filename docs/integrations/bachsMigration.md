@@ -1,0 +1,157 @@
+# Bachs: the only fiat payment provider
+
+**Status (2026-12-12): implemented and registered; launch is gated on the sandbox
+verification list at the end of this file.** Bachs replaced Bachs across
+checkout, wallets, refunds, disputes, payouts, subscriptions, saved cards and
+seller/creator KYC. Bachs was removed from the code, configuration,
+infrastructure, clients and tests; only applied database migrations still name
+it. Apple App Store and Google Play billing stay as they are for digital goods
+sold inside the mobile apps.
+
+The mirrored Bachs documentation (Markdown per page plus the OpenAPI 3.0.3
+specification) is in [`bachs/reference/`](bachs/reference/) and is the source of
+truth for request and response shapes. Refresh it with
+`scripts/snapshotBachsDocs.py`.
+
+## Configuration
+
+| Variable | Meaning |
+| --- | --- |
+| `PAYMENTS_PROVIDER` | Must be `bachs` (the default). Any other value fails startup with `PAYMENTS_PROVIDER_MUST_BE_BACHS` |
+| `BACHS_ENVIRONMENT` | `sandbox` (with an `sk_sandbox_` key) or `live` (with an `sk_live_` key). A mismatched key prefix fails startup |
+| `BACHS_SECRET_KEY` | API secret key. Required outside development and test; without it every provider call returns `ErrProviderNotConfigured` |
+| `BACHS_WEBHOOK_SECRET` | Signing secret (`whsec_`) of the `https://<api host>/webhooks/bachs` endpoint. Required outside development and test |
+| `BACHS_SUPPORTED_CURRENCIES` | Default `NGN,USD` |
+| `BACHS_ACCOUNT_ID` | Optional platform `X-Account-Id` scope |
+| `BACHS_MAXIMUM_READ_ATTEMPTS` | Read retries in `providerHttp` (writes are never retried automatically) |
+| `BACHS_API_BASE_URL` | Only for local fakes; must stay unset in production |
+
+AWS: go-money reads `BACHS_SECRET_KEY` and `BACHS_WEBHOOK_SECRET` from its
+Secrets Manager entry; `BACHS_ENVIRONMENT` is `live` in prod and `sandbox`
+elsewhere (`bachs_environment` overrides it). The WAF requires an
+`x-bachs-timestamp` header on `/webhooks/bachs`, rate-limits the path and redacts
+the signature headers from its logs. Clients allow only `checkout.bachs.io` and
+`sandbox-checkout.bachs.io` for hosted checkout and only `connect.bachs.io` for
+hosted onboarding.
+
+## Implemented capabilities
+
+Paths are relative to `services/go/modules/payments/src`.
+
+| Surface | Bachs endpoints | Code |
+| --- | --- | --- |
+| Hosted checkout (orders, coins, ads top-ups, wallet funding, verification and plan purchases) | `POST /v1/checkout-sessions` with decimal `pricing`, `reference`, `success_url`, `cancel_url`, `expires_in_minutes`, `payment_method_types`, metadata; destination charges through `transfer_data` and `platform_fee` | `integrations/bachsCharges.integration.go` |
+| Charge verification | `GET /v1/checkout-sessions/{id}`, `GET /v1/payments/{id}`, reference scan of `GET /v1/payments` | `integrations/bachsPayments.integration.go`, `bachsCharges` |
+| Refunds and refund lookup | `POST /v1/refunds` (`Idempotency-Key` = refund reference), `GET /v1/refunds/{id}`, `GET /v1/refunds/by-charge/{id}` | `integrations/bachsRefunds.integration.go` |
+| Saved cards and off-session charges | Checkout with `save_payment_method` and `customer_creation`, then `POST /v1/charges` against the customer's default card | `integrations/bachsSavedCards.integration.go` |
+| Webhooks | HMAC-SHA256 over `timestamp.body`, `X-Bachs-Signature` and `X-Bachs-Signature-V2`, 5-minute tolerance; payment, refund, payout, transfer, dispute, subscription, invoice, virtual-account and account/capability events | `integrations/bachsWebhook*.integration.go`, `modules/webhooks` |
+| Payouts | `POST /v1/payouts/destinations`, `POST /v1/payouts`, `GET /v1/payouts/{id}`, `GET /v1/balances`; fees follow the documented payout fee schedule | `integrations/bachsPayouts.integration.go` |
+| Wallets | One connected account per user (`POST /v1/accounts`), its permanent NGN virtual account (`POST /v1/virtual-accounts` with `X-Account-Id`), balances, two-leg transfers between the platform and accounts | `integrations/bachsWallets.integration.go`, `bachsTransfers` |
+| Seller and creator KYC | Connected accounts, `/v1/accounts/{id}/persons` (BVN), person and company documents, `/v1/files`, `/v1/accounts/{id}/capabilities`, account links (hosted onboarding), business structures, `/v1/reference/banks`, `/v1/misc/bank-accounts/resolve` | `integrations/bachsConnect.integration.go`, `modules/gateway/services/accountVerification.service.go` |
+| Payees | Connected accounts and payout destinations under `X-Account-Id` | `integrations/bachsPayees.integration.go` |
+| Disputes | `GET /v1/disputes/{id}` and dispute listing | `integrations/bachsDisputes.integration.go` |
+| Subscriptions (USD) | Product-cart checkout starts the subscription; `GET`, `PATCH`, `DELETE /v1/subscriptions/{id}` (`cancel_at_period_end`), portal sessions | `integrations/bachsDisputes.integration.go` (subscription half) |
+
+KYC flow: the payout identity step creates (or reuses, with
+`Idempotency-Key: account:<userId>`) the user's connected account and adds the
+representative person with the BVN. `POST /api/v1/payments/payout-onboarding/me/bank-validation`
+returns `{ status, verificationUrl?, requirements? }`; `verificationUrl` is a
+`https://connect.bachs.io` account link, returned only when Bachs needs more than
+we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhooks
+re-read capabilities and requirements: an active `payouts` capability verifies
+the user, `restricted` with no resolution fails them, and outstanding
+requirements keep them pending. The old Bachs BVN consent flow is gone.
+
+Withdrawals: the amount plus the payout fee is first collected from the
+user's connected account to the platform (`leg: collect`), then paid out from the
+platform to the user's verified destination (`leg: deliver`, final). Both legs
+share `transfer_group = reference`, and verification falls back to the final leg.
+
+## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
+
+| Capability | Behaviour |
+| --- | --- |
+| Funding reversal of a wallet deposit | No Bachs API. The gateway releases the deposit hold and returns `422 FUNDING_REVERSAL_NOT_SUPPORTED`; finance handles the return manually |
+| Look up a wallet by virtual-account number | No Bachs API. Deposits are matched by the connected account on the event |
+| Multi-party split charges | Bachs destination charges allow one destination plus a platform fee; other split shapes are rejected before the checkout is created |
+| Settlement and subaccount settlement listings | Bachs settles to balances; settlement lag is tracked in our ledger (`providerSettlements`: NGN immediately, other currencies after 72 hours) |
+| Subscriptions in currencies other than USD | Bachs subscriptions are USD only |
+
+Clients show these as explicit states (for example the funding-reversal error
+and the identity verification card); nothing reports a fake success.
+
+## Loss-prevention invariants
+
+1. Every intent, wallet, movement, refund, transfer, saved authorization and
+   webhook event stores its provider; historical records are never re-routed.
+2. Integer minor units internally, decimal strings at currency precision at the
+   Bachs boundary. `fee_usd` is never booked as an NGN fee.
+3. A charge succeeds only when the settled amount and currency equal the intent
+   and nothing remains due. Underpaid while the checkout is open is pending;
+   underpaid after it closes, overpaid and `accepted` are failures carrying the
+   real paid amount so the gateway records a mismatch instead of fulfilling.
+4. Refunds: `processing` is pending and never success; a `409` conflict is
+   resolved through the by-charge lookup. Failures before the refund POST is sent
+   are wrapped with `interfaces.RefundNotSubmitted` (safe to retry); failures of
+   the POST itself stay ambiguous.
+5. Payouts and transfers: timeouts, 5xx, lost replies and
+   `409 IDEMPOTENCY_IN_PROGRESS` are unknown outcomes that stay pending until a
+   read by reference resolves them; they are never marked failed.
+6. Every POST carries an `Idempotency-Key` derived from our reference. Bachs only
+   caches 2xx replies for 24 hours, so an ambiguous write is reconciled by a read
+   before it is ever resent.
+7. Webhooks are triggers only: the signature is checked on the raw body, the
+   event is stored once in the inbox, and refund and dispute outcomes are
+   re-fetched from Bachs (pinned to the webhook's provider) before posting.
+8. `X-Account-Id` is set explicitly on every connected-account call; a missing
+   header would silently act on the platform account.
+
+## Money bugs fixed during the migration
+
+- Refund webhooks could complete a refund without re-reading the provider; the
+  outcome is now re-fetched through `ReadRefund`.
+- Dispute webhooks were resolved through the default provider instead of the
+  provider that sent them; disputes are now pinned to the webhook's provider.
+- A funding reversal that the provider cannot perform left the deposit stuck in
+  reversal-pending; it now releases the hold and reports the unsupported state.
+- Lost replies of off-session saved-card charges were not recoverable; the
+  charge is now looked up by its idempotent reference before any retry.
+- Escrow direct payouts waited forever for a settlement record that Bachs never
+  sends; settlement is now marked after the per-currency lag.
+- A duplicate card charge (a late or racing card payment on an already-paid
+  checkout) is recorded under a derived `-late-` reference, but the Bachs payment
+  keeps the original reference; the refund check refused it, so the buyer stayed
+  charged twice. Refunds and refund lookups now use the original reference.
+- PR #119 separately keeps verification-billing refunds pending until the
+  provider confirms them.
+
+## Tests
+
+- Adapter tests with an `httptest` server: `tests/integrations/bachs*_test.go`
+  (happy paths, pending, mismatch, under/overpayment, signature failures,
+  idempotency headers, `X-Account-Id` scope).
+- The money harness and integration tests run against the fake Bachs API in
+  `integrations/paymentsTesting/fakeBachs*.util.go`.
+- End-to-end money flows: `services/go/deployables/bachsFlows/tests`.
+- Sandbox smoke stack: `security/regression/startSandboxStack.sh` serves the same
+  fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
+  `services/scripts/apiSmoke` and `services/scripts/browserE2e`.
+
+## Sandbox verification gates before launch
+
+1. Connected accounts can each hold an NGN virtual account, and deposits arrive
+   as payments on that account with the documented event shape.
+2. Webhook payload shapes for payments, refunds (`refund.paid` / `status`),
+   payouts, transfers, disputes, subscriptions and account/capability events.
+3. Destination-charge settlement: `transfer_data` and `platform_fee` amounts and
+   the fee bearer.
+4. Payout fees and the `amount` (net delivered) semantics, plus destination
+   review (`is_usable`).
+5. Transfers back from a connected account (`destination: self` with
+   `X-Account-Id`).
+6. KYC: which requirements a BVN person satisfies, and how restricted
+   capabilities resolve.
+7. Fund ownership of connected-account balances, confirmed in writing by Bachs
+   and reviewed by Nigerian counsel.
+8. Live keys, the webhook endpoint registration and, if used, API-key IP
+   allowlisting of `terraform output nat_public_ips`.

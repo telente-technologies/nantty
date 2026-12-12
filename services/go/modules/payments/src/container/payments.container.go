@@ -51,7 +51,7 @@ type Overrides struct {
 func NewPaymentsContainer(resources loaders.MoneyModuleResources, settings configs.PaymentsSettings, overrides Overrides) (*Container, error) {
 	schema := settings.Money.DatabaseSchema
 	if settings.DefaultProvider == "" {
-		settings.DefaultProvider = constants.ProviderFlutterwave
+		settings.DefaultProvider = constants.ProviderBachs
 	}
 	providers := overrides.Providers
 	if providers == nil {

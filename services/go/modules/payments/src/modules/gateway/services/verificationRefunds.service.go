@@ -27,7 +27,7 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionCharge(ctx context.Conte
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}
-	result, err := gateway.refundBillingChargeOnce(ctx, provider, interfaces.RefundRequest{ChargeReference: billingReference, RefundReference: reference, FullRefund: true, Reason: reason}, nil)
+	result, err := gateway.refundBillingChargeOnce(ctx, provider, interfaces.RefundRequest{ChargeReference: billingReference, ProviderCheckoutId: gateway.billingCheckoutId(ctx, billingReference), RefundReference: reference, FullRefund: true, Reason: reason}, nil)
 	if err != nil {
 		return result, err
 	}
@@ -70,4 +70,12 @@ func (gateway *PaymentGateway) RevokeStoreSubscriptionWithRefund(ctx context.Con
 		return ErrStoreRefundNotSupported
 	}
 	return revoker.RevokeSubscriptionWithFullRefund(ctx, purchaseToken)
+}
+
+func (gateway *PaymentGateway) billingCheckoutId(ctx context.Context, billingReference string) string {
+	row, err := gateway.Container.Client(gateway.Container.Resources.Database).BillingSubscription.Query().Where(billingsubscription.Reference(billingReference)).Only(ctx)
+	if err != nil {
+		return ""
+	}
+	return row.ProviderCheckoutID
 }

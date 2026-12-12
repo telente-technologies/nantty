@@ -1,6 +1,9 @@
 package interfaces
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 type PayoutIdentityRequest struct {
 	UserId        string
@@ -24,31 +27,48 @@ type CountryIdentityVerifier interface {
 	ResolveBankAccountNameInCountry(ctx context.Context, countryCode, bankCode, accountNumber string) (string, error)
 }
 
-type BvnConsentRequest struct {
-	Reference   string
-	Bvn         string
-	FirstName   string
-	LastName    string
-	RedirectUrl string
+type AccountVerificationStatus string
+
+const (
+	AccountVerificationPending  AccountVerificationStatus = "pending"
+	AccountVerificationVerified AccountVerificationStatus = "verified"
+	AccountVerificationRejected AccountVerificationStatus = "rejected"
+)
+
+type AccountVerification struct {
+	AccountId      string
+	Status         AccountVerificationStatus
+	PayoutsEnabled bool
+	Requirements   []string
+	Reason         string
 }
 
-type ConsentSession struct {
-	Reference  string
-	ConsentUrl string
+type OnboardingLink struct {
+	Url       string
+	ExpiresAt *time.Time
 }
 
-type BvnIdentity struct {
-	Reference   string
-	Status      string
-	FirstName   string
-	MiddleName  string
-	LastName    string
-	DateOfBirth string
-	Phone       string
-	Watchlisted bool
+type AccountVerificationProvider interface {
+	CreateOnboardingLink(ctx context.Context, accountId, returnUrl, refreshUrl string) (OnboardingLink, error)
+	ReadAccountVerification(ctx context.Context, accountId string) (AccountVerification, error)
 }
 
-type BvnConsentVerifier interface {
-	StartBvnConsent(ctx context.Context, request BvnConsentRequest) (ConsentSession, error)
-	ReadBvnResult(ctx context.Context, reference string) (BvnIdentity, error)
+type ComplianceFile struct {
+	AccountId   string
+	Purpose     string
+	FileName    string
+	ContentType string
+	Content     []byte
+}
+
+type BusinessStructure struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+type ComplianceDocumentProvider interface {
+	UploadComplianceFile(ctx context.Context, file ComplianceFile) (string, error)
+	AttachPersonDocument(ctx context.Context, accountId, personId, fileId string) error
+	AttachCompanyDocument(ctx context.Context, accountId, document, fileId string) error
+	ListBusinessStructures(ctx context.Context, countryCode string) ([]BusinessStructure, error)
 }

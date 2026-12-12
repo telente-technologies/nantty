@@ -52,7 +52,7 @@ func TestBvnConsentMakesUsersPayoutVerifiedAndSmileIdMakesThemIdentityVerified(t
 	if err := gateway.RequireVerificationLevel(context.Background(), creator, 1); err != services.ErrVerificationRequired {
 		t.Fatalf("L1 actions must be refused: %v", err)
 	}
-	harness.CompleteBvnConsent(creator)
+	harness.CompletePayoutVerification(creator)
 	if repeated := harness.Call(http.MethodGet, "/api/v1/payments/payout-onboarding/me/bank-validation", token, "", nil); repeated.Body["status"] != "verified" {
 		t.Fatalf("polling again keeps the verified result: %s", repeated.Raw)
 	}

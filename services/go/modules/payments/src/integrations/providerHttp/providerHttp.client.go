@@ -97,7 +97,7 @@ func (client *Client) once(ctx context.Context, request Request) (Response, bool
 		httpRequest.Header[name] = values
 	}
 	httpRequest.Header.Set("Accept", "application/json")
-	if request.Body != nil {
+	if request.Body != nil && httpRequest.Header.Get("Content-Type") == "" {
 		httpRequest.Header.Set("Content-Type", "application/json")
 	}
 	if client.Authorize != nil {

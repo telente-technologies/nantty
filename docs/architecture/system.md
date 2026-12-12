@@ -44,7 +44,7 @@ flowchart LR
   VK[("Valkey")]
   S3[("S3 / SeaweedFS")]
 
-  FLW["Flutterwave"]
+  BX["Bachs"]
   LK["LiveKit"]
   EXT["SES, Expo push,<br/>Apple / Google IAP, Smile ID"]
 
@@ -57,7 +57,7 @@ flowchart LR
   Go & TS -- "HMAC HTTP" --> PY
   COM & LIV & ADS -- gRPC --> MON
   MED --> S3
-  MON <--> FLW
+  MON <--> BX
   LIV <--> LK
   OBS --> LK
   MOB & NEXT -- "WebRTC media" --> LK
@@ -92,7 +92,7 @@ Each Go deployable is a binary that mounts several modules (`services/go/deploya
 | gateway | 8080 | none | Routing (`src/routes/upstream.routes.ts`), access-token checks, Valkey rate limits, strict CORS, request size limits, human verification (Turnstile), admin IP allowlist, policy-acceptance gate, widget tokens, signed identity headers |
 | go-identity | 8101, gRPC 9101 | `auth`, `users`, `currency`, `admin` | Accounts, email-only sign-in, one-time codes, sessions, social sign-in, step-up, JWKS and signing keys, realtime and widget tokens; profiles and linked profiles, privacy, consents, data export and deletion, identity verification (Smile ID), creator program, checkmarks; exchange rates and locale; staff accounts, audit log, platform settings. gRPC `AccountDirectoryService` |
 | go-commerce | 8107 | `catalog`, `inventory`, `orders` (`analytics` module is a skeleton) | Stores, brands, products, reviews, seller applications; stock levels, locations, transfers; carts, checkout, seller-managed delivery (rider, ETA, attempts), shipping, product parcel metadata, orders, returns, disputes, promotions, store rewards, seller reports, order widgets |
-| go-money | 8103, gRPC 9103 | `payments`, `wallet`, `ledger`, `escrow`, `subscriptions`, `creators` | Flutterwave and IAP adapters, webhooks, reconciliation, payout onboarding, provider wallets; coins, payouts, ad balances; the double-entry ledger; escrow and disputes; subscriptions and billing; creator earnings, gifts money, affiliates, brand deals. gRPC `LiveMoneyService`, `CheckoutMoneyService`, `AdsMoneyService` |
+| go-money | 8103, gRPC 9103 | `payments`, `wallet`, `ledger`, `escrow`, `subscriptions`, `creators` | Bachs and IAP adapters, webhooks, reconciliation, payout onboarding, provider wallets; coins, payouts, ad balances; the double-entry ledger; escrow and disputes; subscriptions and billing; creator earnings, gifts money, affiliates, brand deals. gRPC `LiveMoneyService`, `CheckoutMoneyService`, `AdsMoneyService` |
 | go-live | 8102 | `live` | Live sessions, stage and guests, battles, gifts, comments, overlays, Nantty Points, Studio, live widgets; LiveKit tokens, ingress (RTMP, WHIP), egress recordings for replays; LiveKit webhooks |
 | go-ads | 8110 | `ads` | Ad accounts, campaigns, audiences, creatives, review, the ad decision engine, tracking, reporting, billing, boosts |
 | go-trust | 8106 | `moderation` | Content and chat reports, copyright and IP claims, strikes, suspensions and appeals, live safety, account health, automation rules |
@@ -142,7 +142,7 @@ More detail: [events.md](events.md).
 
 ## 6. Money flow
 
-Flutterwave is the only payment provider (`PAYMENTS_PROVIDER=flutterwave`); Apple and Google in-app purchase cover digital goods bought inside the mobile apps. **Nantty never holds customer money.** Full design: [../integrations/flutterwaveMigration.md](../integrations/flutterwaveMigration.md).
+Bachs is the only payment provider (`PAYMENTS_PROVIDER=bachs`); Apple and Google in-app purchase cover digital goods bought inside the mobile apps. **Nantty never holds customer money.** Full design: [../integrations/bachsMigration.md](../integrations/bachsMigration.md).
 
 ```mermaid
 flowchart TB
@@ -159,11 +159,11 @@ flowchart TB
   end
 ```
 
-- **Wallets.** In the countries listed in `WALLET_PSA_COUNTRIES` (default `NG`), each user's money is in their own Flutterwave payout subaccount. The ledger mirrors every PSA and reconciles it against Flutterwave daily.
+- **Wallets.** In the countries listed in `WALLET_PSA_COUNTRIES` (default `NG`), each user's money is in their own Bachs payout subaccount. The ledger mirrors every PSA and reconciles it against Bachs daily.
 - **Escrow** is a lock on the buyer's own balance, recorded in the ledger (`escrow.CustodyBuyerWalletLock` in `modules/escrow`). A card payment settles to the main balance and is moved into the buyer's PSA before it is locked. On release the money moves buyer PSA to seller PSA; a refund before release just unlocks it.
 - **Outside Nigeria** sales use direct payment with no escrow and no stored balance, and `ReadSellingEligibility` (`modules/payments/src/modules/gateway/services/sellingEligibility.service.go`) refuses selling until the seller is verified. In Nigeria an unverified seller can sell through escrow only, up to an admin-set cap, and cannot withdraw until verified.
-- **Fees** (admin-configurable): the fresh-install payment environment fallback and platform-settings seed now default platform escrow/sales commission to `0` for standard and Business sellers. Existing persisted `revenue` settings may still contain the old 150/100-bps rates; no database was queried or changed in this documentation/code review. Before staging or launch, inspect and explicitly reconcile the effective setting. Intended policy: no Nantty sales commission; actual Flutterwave processing and withdrawal charges are passed through at cost and disclosed before confirmation. Any provider charge applicable to a buyer's checkout must appear in that quote.
-- **Ledger.** go-money's double-entry ledger is the single financial truth: append-only, balanced per currency, idempotency keys stored in Postgres. Flutterwave balances are reconciliation evidence. Webhooks (`verif-hash`) are hints; every credit is re-verified with Flutterwave by id.
+- **Fees** (admin-configurable): the fresh-install payment environment fallback and platform-settings seed now default platform escrow/sales commission to `0` for standard and Business sellers. Existing persisted `revenue` settings may still contain the old 150/100-bps rates; no database was queried or changed in this documentation/code review. Before staging or launch, inspect and explicitly reconcile the effective setting. Intended policy: no Nantty sales commission; actual Bachs processing and withdrawal charges are passed through at cost and disclosed before confirmation. Any provider charge applicable to a buyer's checkout must appear in that quote.
+- **Ledger.** go-money's double-entry ledger is the single financial truth: append-only, balanced per currency, idempotency keys stored in Postgres. Bachs balances are reconciliation evidence. Webhooks (`verif-hash`) are hints; every credit is re-verified with Bachs by id.
 - A refund after release that the seller's balance cannot cover becomes seller debt. Outstanding debt blocks withdrawals and ads spend, and debt above a per-level limit blocks selling.
 
 More detail: [payments.md](payments.md).
@@ -192,7 +192,7 @@ sequenceDiagram
 - Sign-in is by email only (password or one-time code, or Google and Apple). go-identity issues short-lived EdDSA access tokens and rotating refresh tokens, and publishes its keys at `/.well-known/jwks.json`.
 - Go services verify the access token themselves (`services/go/platform/jwtauth`) and do not trust forwarded headers. TypeScript services accept identity only with a valid gateway HMAC signature (`src/middlewares/gatewayIdentity.middleware.ts`), with a previous secret allowed during rotation.
 - Separate token audiences for staff (password + TOTP, step-up for sensitive actions), realtime (`nantty-realtime`, from `POST /api/v1/auth/realtime-token`) and widgets (`nantty-widgets`, read-only, from `POST /api/v1/auth/widget-token`).
-- Provider webhooks enter through the gateway with the raw body untouched: `/webhooks/*` to go-money (Flutterwave), `/api/v1/webhooks/smile-id` to go-identity, `/api/v1/live/webhooks/*` to go-live (LiveKit).
+- Provider webhooks enter through the gateway with the raw body untouched: `/webhooks/*` to go-money (Bachs), `/api/v1/webhooks/smile-id` to go-identity, `/api/v1/live/webhooks/*` to go-live (LiveKit).
 - Admin routes are limited by an IP allowlist in the gateway and in each service.
 
 ## 8. Profiles
@@ -231,7 +231,7 @@ Contract: [widgetsApiContract.md](widgetsApiContract.md).
 
 - `pnpm mode:mock` / `pnpm mode:backend` rewrite only the mode keys in each app's local env file (`scripts/localMode`), so every app either uses its in-process mocks or calls the gateway on `:8080`. `pnpm mode:status` shows where each app points.
 - `pnpm backend:up` (`scripts/localStack/backend.sh`) starts the core infra (Postgres, Valkey, RabbitMQ, LocalStack for SES, SeaweedFS), applies the Prisma migrations, builds and starts the Go binaries and TS services on 127.0.0.1, starts realtime if Elixir is installed, waits for health and seeds demo data. `pnpm backend:down` stops only what it started.
-- Locally, go-money talks to a fake Flutterwave server, and one-time codes are written to the go-identity log.
+- Locally, go-money talks to a fake Bachs server, and one-time codes are written to the go-identity log.
 - Production builds never contain mocks: `pnpm check:no-mocks` checks the Next builds and the mobile export.
 
 Details: [../runningLocally.md](../runningLocally.md).
@@ -256,12 +256,12 @@ flowchart TB
   end
   SVC --> LK["LiveKit Cloud<br/>or self-hosted"]
   SVC --> SES["SES"]
-  SVC --> FLW["Flutterwave<br/>(fixed NAT IPs allowlisted)"]
+  SVC --> BX["Bachs<br/>(fixed NAT IPs allowlisted)"]
 ```
 
 - Fourteen Fargate services (`infra/aws/modules/platform/services.tf`), each with its own task role and secrets in Secrets Manager, encrypted with per-purpose KMS keys.
 - `.github/workflows/deploy.yml` deploys `main` to staging, then production behind a GitHub environment approval, running the migrate task first when it is configured. go-money uses CodeDeploy blue/green with a canary and automatic rollback on the ledger-imbalance and 5xx alarms; the other services use ECS rolling deploys with a circuit breaker.
-- The WAF blocks `/internal` paths and requires the `verif-hash` header on the Flutterwave webhook path.
+- The WAF blocks `/internal` paths and requires the `verif-hash` header on the Bachs webhook path.
 
 Bootstrap steps and variables: [../../infra/aws/README.md](../../infra/aws/README.md). CI, environments and DR: [devops.md](devops.md), [disaster-recovery.md](disaster-recovery.md).
 

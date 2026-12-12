@@ -70,18 +70,11 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 	if sameBank && (existing.Status == customervalidation.StatusVerified || (existing.Status == customervalidation.StatusPending && gateway.Container.Now().Sub(existing.RequestedAt) < customerValidationRetryAfter)) {
 		return string(existing.Status), nil
 	}
-	existingSubject, err := gateway.FindProviderCustomerId(ctx, userId)
+	existingSubject, err := gateway.findUserProviderAccount(ctx, userId)
 	if err != nil {
 		return "", err
 	}
-	email := ""
-	if existingSubject == "" {
-		contact, found, err := gateway.Container.Accounts.FindAccountContact(ctx, userId)
-		if err != nil || !found || contact.Email == "" {
-			return "", ErrBankValidationUnavailable
-		}
-		email = contact.Email
-	}
+	email := gateway.aliasEmailFor(userId)
 	firstName, lastName := splitLegalName(onboarding.LegalName)
 	customerId, err := verifier.RequestPayoutIdentityCheck(ctx, interfaces.PayoutIdentityRequest{
 		UserId: userId, Email: email, FirstName: firstName, LastName: lastName, Country: "NG", Bvn: identity.IdNumber,
@@ -90,9 +83,6 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 	if err != nil || customerId == "" {
 		gateway.Container.Resources.Logger.WarnContext(ctx, "payout identity check request failed", "userId", userId, "error", err)
 		return "", ErrBankValidationUnavailable
-	}
-	if err := gateway.recordProviderCustomerInTransaction(ctx, gateway.Container.Client(database), userId, gateway.Container.Settings.DefaultProvider, customerId); err != nil {
-		return "", err
 	}
 	return string(customervalidation.StatusPending), gateway.recordPendingValidation(ctx, userId, customerId, bank)
 }
@@ -139,38 +129,6 @@ func (gateway *PaymentGateway) latestPayeeBankAccountWhere(ctx context.Context, 
 		return interfaces.PayeeBankAccount{}, ErrBankAccountRequired
 	}
 	return bank, nil
-}
-
-func (gateway *PaymentGateway) HandleCustomerIdentificationNotification(ctx context.Context, notification interfaces.WebhookNotification) error {
-	if notification.ProviderCustomerId == "" {
-		return nil
-	}
-	succeeded := strings.HasSuffix(notification.EventType, ".success")
-	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-		client := gateway.Container.Client(transaction)
-		validation, err := client.CustomerValidation.Query().
-			Where(customervalidation.Provider(gateway.Container.Settings.DefaultProvider), customervalidation.ProviderCustomerID(notification.ProviderCustomerId)).ForUpdate().Only(ctx)
-		if ent.IsNotFound(err) {
-			gateway.Container.Resources.Logger.WarnContext(ctx, "identification result for an unknown customer", "customer", notification.ProviderCustomerId)
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if validation.Status != customervalidation.StatusPending {
-			return nil
-		}
-		update := validation.Update().SetDecidedAt(gateway.Container.Now().UTC()).AddVersion(1)
-		if succeeded {
-			update.SetStatus(customervalidation.StatusVerified).SetFailureReason("")
-		} else {
-			update.SetStatus(customervalidation.StatusFailed).SetFailureReason(truncate(firstNonEmpty(notification.FailureReason, "The bank account and BVN did not match."), 300))
-		}
-		if err := update.Exec(ctx); err != nil {
-			return err
-		}
-		return gateway.refreshVerificationLevelInTransaction(ctx, transaction, validation.UserID)
-	})
 }
 
 func splitLegalName(legalName string) (string, string) {

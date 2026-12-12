@@ -245,7 +245,7 @@ func (purchases CoinPurchases) HandleProviderDispute(ctx context.Context, transa
 		}
 	}
 
-	if providerIntent.Provider == "flutterwave" {
+	if paymentconstants.ProviderWithholdsDisputedFunds(providerIntent.Provider) {
 		if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
 			Reference: "coin-purchase-chargeback-loss:" + notice.ProviderDisputeId, Kind: "chargeback.lostUnrecovered",
 			ExternalReference: purchase.Reference, Description: "Lost provider chargeback on a coin purchase",

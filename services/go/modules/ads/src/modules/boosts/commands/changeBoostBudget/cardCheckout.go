@@ -32,7 +32,7 @@ func (handler Handler) openCardCheckout(ctx context.Context, command Command, ch
 	}
 	provider := started.Provider
 	if provider == "" {
-		provider = "flutterwave"
+		provider = "bachs"
 	}
 	err = deployed.Client.AdTopUp.Create().SetAccountID(boost.AccountID).SetMoneyTopUpID(started.TopUpId).SetReference(started.Reference).SetAmountMinor(change.AdditionalMinor).
 		SetCurrency(change.Currency).SetProvider(provider).SetAuthorizationURL(started.CheckoutUrl).SetRequestedByUserID(change.UserID).

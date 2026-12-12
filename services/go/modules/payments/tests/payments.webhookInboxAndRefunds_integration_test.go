@@ -21,7 +21,7 @@ import (
 	paymentservices "nantty/modules/payments/src/modules/gateway/services"
 )
 
-func startPaidCardVerification(t *testing.T, harness *paymentstesting.MoneyHarness) (string, *paymentstesting.FakeFlwTransaction) {
+func startPaidCardVerification(t *testing.T, harness *paymentstesting.MoneyHarness) (string, *paymentstesting.FakeBachsCharge) {
 	t.Helper()
 	token := harness.Tokens.UserAccessToken(uuid.NewString())
 	started := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups", token, "", map[string]any{"returnTo": "https://nantty.test/pay/return"})
@@ -29,7 +29,7 @@ func startPaidCardVerification(t *testing.T, harness *paymentstesting.MoneyHarne
 		t.Fatalf("setup: %d %s", started.Status, started.Raw)
 	}
 	reference := started.Body["reference"].(string)
-	return reference, harness.Flutterwave.CompleteCheckout(reference, 0, 0, "card")
+	return reference, harness.Bachs.CompleteCheckout(reference, 0, 0, "card")
 }
 
 func webhookRow(t *testing.T, harness *paymentstesting.MoneyHarness, reference string) *ent.WebhookEvent {
@@ -45,13 +45,13 @@ func TestWebhookDeliveredTwiceAndConcurrentlyIsProcessedOnce(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 	reference, transaction := startPaidCardVerification(t, harness)
-	body, headers := harness.Flutterwave.ChargeWebhook(transaction)
+	body, headers := harness.Bachs.ChargeWebhook(transaction)
 	var group sync.WaitGroup
 	for range 6 {
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			if response := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers); response.Status != http.StatusOK {
+			if response := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers); response.Status != http.StatusOK {
 				t.Errorf("delivery: %d %s", response.Status, response.Raw)
 			}
 		}()
@@ -61,7 +61,7 @@ func TestWebhookDeliveredTwiceAndConcurrentlyIsProcessedOnce(t *testing.T) {
 	if row.ProcessedAt == nil || row.AttemptCount != 1 || row.LeaseToken != "" {
 		t.Fatalf("one claim must process the event exactly once: processed=%v attempts=%d lease=%q", row.ProcessedAt, row.AttemptCount, row.LeaseToken)
 	}
-	if refunds := len(harness.Flutterwave.Refunds); refunds != 1 {
+	if refunds := len(harness.Bachs.Refunds); refunds != 1 {
 		t.Fatalf("the verification charge must be refunded once, got %d refunds", refunds)
 	}
 }
@@ -73,11 +73,11 @@ func TestSweeperRacingARedeliveryNeverDoubleProcesses(t *testing.T) {
 	gateway := harness.Payments.Application.Gateway
 	container.Settings.ProcessWebhooksInBackground = true
 	reference, transaction := startPaidCardVerification(t, harness)
-	body, headers := harness.Flutterwave.ChargeWebhook(transaction)
-	if response := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers); response.Status != http.StatusOK || response.Body["duplicate"] == true {
+	body, headers := harness.Bachs.ChargeWebhook(transaction)
+	if response := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers); response.Status != http.StatusOK || response.Body["duplicate"] == true {
 		t.Fatalf("first delivery: %d %s", response.Status, response.Raw)
 	}
-	verifiesBefore := harness.Flutterwave.CallCount("GET /transactions")
+	verifiesBefore := harness.Bachs.CallCount("GET /checkout-sessions")
 	var group sync.WaitGroup
 	for index := range 8 {
 		group.Add(1)
@@ -87,7 +87,7 @@ func TestSweeperRacingARedeliveryNeverDoubleProcesses(t *testing.T) {
 				gateway.ProcessDueWebhooks(context.Background(), 10)
 				return
 			}
-			if response := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers); response.Body["duplicate"] != true {
+			if response := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers); response.Body["duplicate"] != true {
 				t.Errorf("a redelivery must be recorded as a duplicate: %s", response.Raw)
 			}
 		}()
@@ -97,7 +97,7 @@ func TestSweeperRacingARedeliveryNeverDoubleProcesses(t *testing.T) {
 	if row.ProcessedAt == nil || row.AttemptCount != 1 {
 		t.Fatalf("sweepers and redeliveries must not double-process: processed=%v attempts=%d", row.ProcessedAt, row.AttemptCount)
 	}
-	if verifies := harness.Flutterwave.CallCount("GET /transactions") - verifiesBefore; verifies != 1 {
+	if verifies := harness.Bachs.CallCount("GET /checkout-sessions") - verifiesBefore; verifies != 1 {
 		t.Fatalf("the charge must be verified once, got %d verifications", verifies)
 	}
 	if processed := gateway.ProcessDueWebhooks(context.Background(), 10); processed != 0 {
@@ -112,11 +112,11 @@ func TestFailingWebhookIsRetriedWithBackoffThenDeadLettered(t *testing.T) {
 	gateway := harness.Payments.Application.Gateway
 	container.Settings.ProcessWebhooksInBackground = true
 	reference, transaction := startPaidCardVerification(t, harness)
-	body, headers := harness.Flutterwave.ChargeWebhook(transaction)
-	harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers)
+	body, headers := harness.Bachs.ChargeWebhook(transaction)
+	harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers)
 	client := container.Client(harness.Database)
 	for attempt := 1; attempt <= paymentservices.MaximumWebhookAttempts; attempt++ {
-		harness.Flutterwave.FailNextRequests = 3
+		harness.Bachs.FailNextRequests = 3
 		if claimed := gateway.ProcessDueWebhooks(context.Background(), 10); claimed != 1 {
 			t.Fatalf("attempt %d: claimed %d", attempt, claimed)
 		}
@@ -151,9 +151,9 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 	gateway := harness.Payments.Application.Gateway
 	client := harness.Payments.Application.Container.Client(harness.Database)
 	ctx := context.Background()
-	harness.Flutterwave.RefundStatus = "pending"
+	harness.Bachs.RefundStatus = "processing"
 	reference, transaction := startPaidCardVerification(t, harness)
-	harness.DeliverWebhook(harness.Flutterwave.ChargeWebhook(transaction))
+	harness.DeliverWebhook(harness.Bachs.ChargeWebhook(transaction))
 	intent, err := client.PaymentIntent.Query().Where(paymentintent.Reference(reference)).Only(ctx)
 	if err != nil || intent.Status != paymentintent.StatusSucceeded {
 		t.Fatalf("intent: %+v %v", intent, err)
@@ -162,7 +162,7 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 	if err != nil || first.ProviderRefundID == "" {
 		t.Fatalf("the automatic refund must have been sent: %+v %v", first, err)
 	}
-	harness.Flutterwave.MarkRefundFailed(first.ProviderRefundID)
+	harness.Bachs.MarkRefundFailed(first.ProviderRefundID)
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.failed", Status: "failed", ProviderObjectId: first.ProviderRefundID}); err != nil {
 		t.Fatal(err)
 	}
@@ -190,6 +190,16 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	sent := client.PaymentRefund.GetX(ctx, retried.RefundId)
+	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.processed", Status: "processed", ProviderObjectId: sent.ProviderRefundID}); err != nil {
+		t.Fatal(err)
+	}
+	if still := client.PaymentRefund.GetX(ctx, retried.RefundId); still.Status == paymentrefund.StatusSucceeded {
+		t.Fatal("a refund webhook must not complete a refund the provider still reports as pending")
+	}
+	if intent = client.PaymentIntent.GetX(ctx, intent.ID); intent.RefundedMinor != 0 || intent.RefundInFlightMinor != intent.AmountMinor {
+		t.Fatalf("an unconfirmed refund must stay in flight: refunded=%d inFlight=%d", intent.RefundedMinor, intent.RefundInFlightMinor)
+	}
+	harness.Bachs.MarkRefundStatus(sent.ProviderRefundID, "success")
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.processed", Status: "processed", ProviderObjectId: sent.ProviderRefundID}); err != nil {
 		t.Fatal(err)
 	}

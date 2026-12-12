@@ -25,8 +25,8 @@ Across two remediation waves (`SEC-0001`–`SEC-0032` and `SEC-2026-001`–`SEC-
 3. **Domain Deep Audits**:
    - **Auth, SSO & BFFs**: Cookie flags (`HttpOnly`, `SameSite=Lax`, `Secure`), CSRF Origin/Sec-Fetch-Site checks, right-most trusted hop `X-Forwarded-For` IP allowlisting (`SEC-0028`), single-use step-up tokens, PKCE + `state` + `http://localhost` strict SSO handoff (`SEC-2026-014`), and `/bff/:path*` CSP lockdown (`SEC-2026-013`).
    - **E2EE Messaging & Mobile/Messenger**: `@noble/*` X3DH + Double Ratchet + Sender Keys (`98/98` passing tests), `SecureStore` (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`) isolation, `AsyncStorage` exclusion of decrypted chats (`conversations`, `conversation`, `messages`), Android `allowBackup="false"` (`SEC-0031`), and iOS `NSAllowsArbitraryLoads=false`.
-   - **Money, Ledger, Escrow & Subscriptions**: Double-entry ledger invariants, Flutterwave HMAC/Verif-Hash verification, Apple JWS + Google Play OIDC validation, IAP transaction ownership binding (`SEC-2026-002`), Black Government USD 300 NG / USD 500 other monthly pricing, card-removal auto-pause, and fail-closed late settlement (`SEC-2026-001`).
-   - **SSRF & Webhooks**: Outbound Developer, Seller (`sellerDevelopers.safeClient.go`), Sandbox (`webhookSecurity.ts` + Teredo `2001::/32` block `SEC-2026-005`), and Social Link Preview (`safeHttpFetcher.integration.ts`) DNS pre-resolution, IP-pinned dialers/lookups, and redirect disabling; inbound Smile ID v3 + Kwikpik + Flutterwave signature/timestamp verification.
+   - **Money, Ledger, Escrow & Subscriptions**: Double-entry ledger invariants, Bachs HMAC/Verif-Hash verification, Apple JWS + Google Play OIDC validation, IAP transaction ownership binding (`SEC-2026-002`), Black Government USD 300 NG / USD 500 other monthly pricing, card-removal auto-pause, and fail-closed late settlement (`SEC-2026-001`).
+   - **SSRF & Webhooks**: Outbound Developer, Seller (`sellerDevelopers.safeClient.go`), Sandbox (`webhookSecurity.ts` + Teredo `2001::/32` block `SEC-2026-005`), and Social Link Preview (`safeHttpFetcher.integration.ts`) DNS pre-resolution, IP-pinned dialers/lookups, and redirect disabling; inbound Smile ID v3 + Kwikpik + Bachs signature/timestamp verification.
    - **Infrastructure & CI/CD**: AWS Terraform (`storage`, `aurora`, `valkey`, `kms`, `cloudfront-waf`, `livekit`, `github-oidc`), `infra/aws/SECURITY_DEPLOYMENT.md` HAProxy/Private CA mTLS design, and `.github/workflows/{deploy,security,frontend,backend,androidApk}.yml`.
 
 ---
@@ -38,7 +38,7 @@ Across two remediation waves (`SEC-0001`–`SEC-0032` and `SEC-2026-001`–`SEC-
 - **Open Actions**:
   - `SEC-2026-008` (**Medium**): Provision `sandbox` ECR/ECS service and add it to `.github/workflows/deploy.yml`.
   - `SEC-2026-009` (**Medium**): Pin non-Trivy GitHub Actions in `.github/workflows/*.yml` to full immutable commit SHAs.
-  - `SEC-2026-011` / `SEC-2026-012` (**External Blockers**): Live AWS Terraform apply, partner credentials (Flutterwave/Smile ID/Kwikpik), and Node `>=26.13.0` + Go/Elixir/Python/Prisma CI execution.
+  - `SEC-2026-011` / `SEC-2026-012` (**External Blockers**): Live AWS Terraform apply, partner credentials (Bachs/Smile ID/Kwikpik), and Node `>=26.13.0` + Go/Elixir/Python/Prisma CI execution.
 
 ---
 

@@ -39,7 +39,7 @@ Building on the baseline audit (`SEC-0001`–`SEC-0024`), this review identified
 
 ### 4. Payments, Wallets, Orders, & Financial Integrity (`services/go/modules/{payments,wallet,orders}`)
 - **Verified Strong Controls**:
-  - `flutterwaveWebhooks.integration.go`: Constant-time `Verif-Hash` comparison and `json.Decoder.UseNumber()` preventing float precision loss.
+  - `bachsWebhooks.integration.go`: Constant-time `Verif-Hash` comparison and `json.Decoder.UseNumber()` preventing float precision loss.
   - `coinTransfers.service.go`: Balanced double-entry ledger transfers inside serializable/locked transactions.
   - `paymentAmountLimits.service.go`: Server-side currency conversion and per-purpose min/max limit validation.
 

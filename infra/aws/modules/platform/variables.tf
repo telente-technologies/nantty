@@ -256,3 +256,14 @@ variable "service_internet_egress_cidrs" {
     error_message = "Service internet egress must use explicit, valid IPv4 CIDRs; 0.0.0.0/0 is not allowed."
   }
 }
+
+variable "bachs_environment" {
+  description = "Bachs API environment override (sandbox or live). Empty means live in prod and sandbox elsewhere."
+  type        = string
+  default     = ""
+  validation {
+    condition     = contains(["", "sandbox", "live"], var.bachs_environment)
+    error_message = "bachs_environment must be empty, sandbox or live."
+  }
+}
+

@@ -3,6 +3,7 @@ package container
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"nantty/modules/payments/src/configs"
@@ -15,18 +16,22 @@ import (
 var ErrProviderCapabilityMissing = httpserver.NewApiError(http.StatusUnprocessableEntity, "PAYMENT_PROVIDER_CAPABILITY_MISSING", "This payment provider does not support this operation.")
 
 func NewProvidersFromSettings(settings configs.PaymentsSettings) (map[string]interfaces.PaymentProvider, error) {
-	if settings.DefaultProvider != constants.ProviderFlutterwave {
-		return nil, fmt.Errorf("PAYMENTS_PROVIDER must be flutterwave, got %q", settings.DefaultProvider)
+	if !constants.IsKnownProvider(settings.DefaultProvider) {
+		return nil, fmt.Errorf("PAYMENTS_PROVIDER must be bachs, got %q", settings.DefaultProvider)
 	}
-	return map[string]interfaces.PaymentProvider{constants.ProviderFlutterwave: NewFlutterwaveProviderFromSettings(settings)}, nil
+	bachs, err := NewBachsProviderFromSettings(settings)
+	if err != nil {
+		return nil, fmt.Errorf("bachs payment provider: %w", err)
+	}
+	return map[string]interfaces.PaymentProvider{constants.ProviderBachs: bachs}, nil
 }
 
-func NewFlutterwaveProviderFromSettings(settings configs.PaymentsSettings) *integrations.FlutterwaveProvider {
-	flutterwave := settings.Flutterwave
-	return integrations.NewFlutterwaveProvider(integrations.FlutterwaveSettings{
-		BaseUrl: flutterwave.BaseUrl, SecretKey: flutterwave.SecretKey, WebhookHash: flutterwave.WebhookHash, MerchantId: flutterwave.MerchantId,
-		SupportedCurrencies: flutterwave.SupportedCurrencies, TransferCallbackUrl: flutterwave.TransferCallbackUrl, MaximumAttempts: flutterwave.MaximumAttempts,
-		RetryBaseDelay: 250 * time.Millisecond, RenewalRedirectUrl: firstAllowedReturnUrl(settings), CheckoutTitle: "Nantty",
+func NewBachsProviderFromSettings(settings configs.PaymentsSettings) (*integrations.BachsProvider, error) {
+	bachs := settings.Bachs
+	return integrations.NewBachsProvider(integrations.BachsSettings{
+		Environment: integrations.BachsEnvironment(bachs.Environment), SecretKey: bachs.SecretKey, WebhookSecret: bachs.WebhookSecret,
+		SupportedCurrencies: bachs.SupportedCurrencies, AccountId: bachs.AccountId, MaximumAttempts: bachs.MaximumAttempts,
+		BaseUrl: bachs.BaseUrl, RetryBaseDelay: 250 * time.Millisecond,
 	})
 }
 
@@ -38,7 +43,20 @@ func firstAllowedReturnUrl(settings configs.PaymentsSettings) string {
 }
 
 func (container *Container) DefaultWallets() (interfaces.WalletProvider, error) {
-	return container.Wallets(container.Settings.DefaultProvider)
+	return container.Wallets(container.WalletProviderName())
+}
+
+func (container *Container) WalletProviderName() string {
+	return container.Settings.DefaultProvider
+}
+
+func (container *Container) ProviderNames() []string {
+	names := make([]string, 0, len(container.Providers))
+	for name := range container.Providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 func capabilityOf[Capability any](container *Container, name string) (Capability, error) {
