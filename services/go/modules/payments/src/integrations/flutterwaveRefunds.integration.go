@@ -75,45 +75,63 @@ func flutterwaveRefundMinimumMinor(currency string) int64 {
 }
 
 func (provider *FlutterwaveProvider) RefundCharge(ctx context.Context, request interfaces.RefundRequest) (interfaces.RefundResult, error) {
+	prepared, err := provider.prepareRefund(ctx, request)
+	if err != nil {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(err)
+	}
+	return provider.submitRefund(ctx, prepared)
+}
+
+type flutterwavePreparedRefund struct {
+	request       interfaces.RefundRequest
+	partialAmount json.Number
+}
+
+func (provider *FlutterwaveProvider) prepareRefund(ctx context.Context, request interfaces.RefundRequest) (flutterwavePreparedRefund, error) {
 	if request.AmountMinor < 0 || (!request.FullRefund && request.AmountMinor <= 0) {
-		return interfaces.RefundResult{}, errors.New("flutterwave: a refund needs a positive amount")
+		return flutterwavePreparedRefund{}, errors.New("flutterwave: a refund needs a positive amount")
 	}
 	var partialAmount json.Number
 	if request.FullRefund {
 		if strings.TrimSpace(request.Currency) != "" {
 			currency := strings.ToUpper(strings.TrimSpace(request.Currency))
 			if _, err := money.ParseCurrencyCode(currency); err != nil || !provider.SupportsCurrency(currency) {
-				return interfaces.RefundResult{}, interfaces.ErrCurrencyNotSupported
+				return flutterwavePreparedRefund{}, interfaces.ErrCurrencyNotSupported
 			}
 			request.Currency = currency
 		}
 	} else {
 		currency := strings.ToUpper(strings.TrimSpace(request.Currency))
 		if _, err := money.ParseCurrencyCode(currency); err != nil || !provider.SupportsCurrency(currency) {
-			return interfaces.RefundResult{}, interfaces.ErrCurrencyNotSupported
+			return flutterwavePreparedRefund{}, interfaces.ErrCurrencyNotSupported
 		}
 		if minimum := flutterwaveRefundMinimumMinor(currency); request.AmountMinor < minimum {
-			return interfaces.RefundResult{}, fmt.Errorf("flutterwave: refund is below the documented minimum for %s", currency)
+			return flutterwavePreparedRefund{}, fmt.Errorf("flutterwave: refund is below the documented minimum for %s", currency)
 		}
 		request.Currency = currency
 		amount, err := flutterwaveRefundAmount(request.AmountMinor, currency)
 		if err != nil {
-			return interfaces.RefundResult{}, err
+			return flutterwavePreparedRefund{}, err
 		}
 		partialAmount = amount
 	}
 	if request.ProviderChargeId == "" && request.ChargeReference != "" {
 		verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: request.ChargeReference})
 		if err != nil {
-			return interfaces.RefundResult{}, err
+			return flutterwavePreparedRefund{}, err
 		}
 		if verification.Outcome == interfaces.OutcomeSucceeded {
 			request.ProviderChargeId = verification.ProviderChargeId
 		}
 	}
 	if !flutterwaveChargeIdPattern.MatchString(request.ProviderChargeId) {
-		return interfaces.RefundResult{}, errors.New("flutterwave: a refund needs the verified transaction id")
+		return flutterwavePreparedRefund{}, errors.New("flutterwave: a refund needs the verified transaction id")
 	}
+	return flutterwavePreparedRefund{request: request, partialAmount: partialAmount}, nil
+}
+
+func (provider *FlutterwaveProvider) submitRefund(ctx context.Context, prepared flutterwavePreparedRefund) (interfaces.RefundResult, error) {
+	request, partialAmount := prepared.request, prepared.partialAmount
 	body := map[string]any{"comments": interfaces.RefundReferenceNote(truncate(request.Reason, 200), request.RefundReference)}
 	if !request.FullRefund {
 		body["amount"] = partialAmount

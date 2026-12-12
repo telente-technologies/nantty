@@ -20,6 +20,7 @@ import (
 const (
 	billingRefundScope          = "billingRefund"
 	billingRefundPending        = "pending"
+	billingRefundNotSent        = "notSent"
 	billingRefundSubmitted      = "submitted"
 	billingRefundUnknown        = "unknown"
 	billingRefundAwaiting       = "awaiting"
@@ -128,6 +129,7 @@ func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request i
 					return err
 				}
 			}
+		case intent.State == billingRefundNotSent:
 		default:
 			step = billingRefundStepLookup
 			if intent.State == billingRefundSubmitted && now.Sub(intent.SubmittedAt) < billingRefundStaleSubmitted {
@@ -160,6 +162,8 @@ func (gateway *PaymentGateway) finishBillingRefund(ctx context.Context, referenc
 			return errors.New("billing refund lookup returned a different provider refund ID")
 		}
 		switch {
+		case callErr != nil && errors.Is(callErr, interfaces.ErrRefundNotSubmitted):
+			intent.State, intent.FailureReason = billingRefundNotSent, truncateReason(callErr.Error())
 		case callErr != nil && IsDefinitiveProviderRejection(callErr):
 			intent.State, intent.FailureReason = billingRefundFailed, truncateReason(callErr.Error())
 		case callErr != nil:

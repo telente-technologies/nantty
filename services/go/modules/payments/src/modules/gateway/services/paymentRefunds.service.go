@@ -136,6 +136,11 @@ func (gateway *PaymentGateway) SendPendingRefundToProvider(ctx context.Context, 
 		}
 		return gateway.markRefundAwaitingBankDetails(ctx, claimed.ID, "the bank needs the buyer's account to return this payment")
 	}
+	if errors.Is(err, interfaces.ErrRefundNotSubmitted) {
+		return gateway.Container.Client(database).PaymentRefund.Update().
+			Where(paymentrefund.ID(claimed.ID), paymentrefund.StatusEQ(paymentrefund.StatusProcessing)).
+			SetStatus(paymentrefund.StatusPending).AddAttemptCount(-1).SetFailureReason(truncateReason("refund not sent: " + err.Error())).Exec(ctx)
+	}
 	var requestError *integrations.ProviderRequestError
 	if errors.As(err, &requestError) && requestError.IsDefinitiveRejection() {
 		return gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{Outcome: interfaces.OutcomeFailed, FailureReason: requestError.Error()})
