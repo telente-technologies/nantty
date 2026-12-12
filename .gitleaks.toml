@@ -11,6 +11,7 @@ paths = [
   '''(^|/)\.env\.example$''',
   '''^infra/local/''',
   '''(^|/)atlas\.sum$''',
+  '''^docs/integrations/bachs/reference/''',
 ]
 
 [[allowlists]]
