@@ -136,6 +136,11 @@ func (gateway *PaymentGateway) SendPendingRefundToProvider(ctx context.Context, 
 		}
 		return gateway.markRefundAwaitingBankDetails(ctx, claimed.ID, "the bank needs the buyer's account to return this payment")
 	}
+	if errors.Is(err, interfaces.ErrRefundNotSubmitted) {
+		return gateway.Container.Client(database).PaymentRefund.Update().
+			Where(paymentrefund.ID(claimed.ID), paymentrefund.StatusEQ(paymentrefund.StatusProcessing)).
+			SetStatus(paymentrefund.StatusPending).AddAttemptCount(-1).SetFailureReason(truncateReason("refund not sent: " + err.Error())).Exec(ctx)
+	}
 	var requestError *integrations.ProviderRequestError
 	if errors.As(err, &requestError) && requestError.IsDefinitiveRejection() {
 		return gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{Outcome: interfaces.OutcomeFailed, FailureReason: requestError.Error()})
@@ -158,7 +163,14 @@ func (gateway *PaymentGateway) settleRefundSentEarlier(ctx context.Context, prov
 		return true, gateway.returnRefundToPendingQueue(ctx, claimed.ID, "provider call failed; could not confirm an earlier attempt")
 	}
 	if !exists {
-		return false, nil
+		return true, gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{
+			Outcome: interfaces.OutcomePending, FailureReason: "provider call failed; earlier refund not found; confirm before retrying",
+		})
+	}
+	if claimed.ProviderRefundID != "" && claimed.ProviderRefundID != found.ProviderRefundId {
+		return true, gateway.recordRefundOutcome(ctx, claimed.ID, interfaces.RefundResult{
+			Outcome: interfaces.OutcomePending, FailureReason: "provider call failed; refund identifier mismatch; confirm before retrying",
+		})
 	}
 	if found.NeedsCustomerDetail {
 		if err := gateway.Container.Client(gateway.Container.Resources.Database).PaymentRefund.UpdateOneID(claimed.ID).SetProviderRefundID(found.ProviderRefundId).Exec(ctx); err != nil {
@@ -179,12 +191,12 @@ func (gateway *PaymentGateway) RetryPendingRefunds(ctx context.Context, limit in
 	client := gateway.Container.Client(gateway.Container.Resources.Database)
 	cutoff := gateway.Container.Now().Add(-10 * time.Minute)
 	_ = client.PaymentRefund.Update().
-		Where(paymentrefund.StatusEQ(paymentrefund.StatusProcessing), paymentrefund.FailureReasonHasPrefix("provider call failed"),
+		Where(paymentrefund.StatusEQ(paymentrefund.StatusProcessing),
+			paymentrefund.Or(paymentrefund.FailureReasonHasPrefix("provider call failed"), paymentrefund.ProviderRefundIDNEQ("")),
 			paymentrefund.UpdatedAtLT(cutoff)).
 		SetStatus(paymentrefund.StatusPending).Exec(ctx)
-	// A crash after the processing claim but before the provider call leaves no
-	// failure text. Recover only untouched first attempts; the next claim checks
-	// the provider by refund reference before it can submit another refund.
+	// A crash after the processing claim leaves no failure text. Recover only
+	// untouched first attempts and check the provider before any further action.
 	_ = client.PaymentRefund.Update().
 		Where(paymentrefund.StatusEQ(paymentrefund.StatusProcessing), paymentrefund.AttemptCountEQ(1),
 			paymentrefund.FailureReasonEQ(""), paymentrefund.ProviderRefundIDEQ(""), paymentrefund.UpdatedAtLT(cutoff)).

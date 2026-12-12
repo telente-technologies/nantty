@@ -90,17 +90,19 @@ type LiveSessionView struct {
 }
 
 type LiveAnalyticsView struct {
-	LiveId           string  `json:"liveId"`
-	UniqueViewers    int64   `json:"uniqueViewers"`
-	PeakViewers      int     `json:"peakViewers"`
-	Comments         int64   `json:"comments"`
-	UniqueCommenters int64   `json:"uniqueCommenters"`
-	StageGuests      int64   `json:"stageGuests"`
-	ProductsAdded    int64   `json:"productsAdded"`
-	NewFollowers     *int64  `json:"newFollowers"`
-	StartedAt        *string `json:"startedAt"`
-	EndedAt          *string `json:"endedAt"`
-	DurationSeconds  int64   `json:"durationSeconds"`
+	LiveId              string  `json:"liveId"`
+	UniqueViewers       int64   `json:"uniqueViewers"`
+	PeakViewers         int     `json:"peakViewers"`
+	Comments            int64   `json:"comments"`
+	UniqueCommenters    int64   `json:"uniqueCommenters"`
+	StageGuests         int64   `json:"stageGuests"`
+	ProductsAdded       int64   `json:"productsAdded"`
+	NewFollowers        *int64  `json:"newFollowers"`
+	StartedAt           *string `json:"startedAt"`
+	EndedAt             *string `json:"endedAt"`
+	DurationSeconds     int64   `json:"durationSeconds"`
+	TotalWatchSeconds   int64   `json:"totalWatchSeconds"`
+	AverageWatchSeconds int64   `json:"averageWatchSeconds"`
 }
 
 type LiveAccessView struct {

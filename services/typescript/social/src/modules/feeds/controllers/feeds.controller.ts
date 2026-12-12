@@ -6,12 +6,13 @@ import type { PostView } from "../../posts/models/post.model.js";
 import type { RecordFeedInteractionCommand } from "../commands/recordFeedInteraction/recordFeedInteraction.command.js";
 import type { FeedInteractionBatchResult, RecordFeedInteractionBatchCommand } from "../commands/recordFeedInteractionBatch/recordFeedInteractionBatch.command.js";
 import type { RecordFeedFeedbackCommand } from "../commands/recordFeedFeedback/recordFeedFeedback.command.js";
+import type { RecordTopicFeedbackCommand, TopicFeedbackResult } from "../commands/recordTopicFeedback/recordTopicFeedback.command.js";
 import type { GetForYouFeedQuery } from "../queries/getForYouFeed/getForYouFeed.query.js";
 import type { GetFollowingFeedQuery } from "../queries/getFollowingFeed/getFollowingFeed.query.js";
 import type { GetPopularFeedQuery } from "../queries/getPopularFeed/getPopularFeed.query.js";
 import type { ListClipsQuery } from "../queries/listClips/listClips.query.js";
 import { badRequest } from "../../../errors/social.error.js";
-import { clipsQuerySchema, feedInteractionBatchBodySchema, feedInteractionBodySchema, feedbackBodySchema, feedQuerySchema, followingFeedQuerySchema, resolveFeedbackKind } from "../validators/feeds.validator.js";
+import { clipsQuerySchema, feedInteractionBatchBodySchema, feedInteractionBodySchema, feedbackBodySchema, feedQuerySchema, followingFeedQuerySchema, resolveFeedbackKind, topicFeedbackBodySchema } from "../validators/feeds.validator.js";
 
 export interface FeedsHandlers {
   readonly getForYouFeed: Handler<GetForYouFeedQuery, Page<PostView>>;
@@ -19,6 +20,7 @@ export interface FeedsHandlers {
   readonly getPopularFeed: Handler<GetPopularFeedQuery, Page<PostView>>;
   readonly listClips: Handler<ListClipsQuery, Page<PostView>>;
   readonly recordFeedFeedback: Handler<RecordFeedFeedbackCommand, void>;
+  readonly recordTopicFeedback: Handler<RecordTopicFeedbackCommand, TopicFeedbackResult>;
   readonly recordFeedInteraction: Handler<RecordFeedInteractionCommand, void>;
   readonly recordFeedInteractionBatch: Handler<RecordFeedInteractionBatchCommand, FeedInteractionBatchResult>;
 }
@@ -38,6 +40,7 @@ export function createFeedsController(route: RouteFactory, handlers: FeedsHandle
       if (kind === undefined) throw badRequest("FEEDBACK_KIND_REQUIRED", "Send the feedback kind.");
       return handlers.recordFeedFeedback({ userId: principal.accountId, postId: body.postId, kind });
     }),
+    topicFeedback: route({ authentication: "required", body: topicFeedbackBodySchema }, ({ principal, body }) => handlers.recordTopicFeedback({ userId: principal.accountId, postId: body.postId, topic: body.topic, sentiment: body.sentiment })),
     interaction: route({ authentication: "required", body: feedInteractionBodySchema }, ({ principal, body }) => handlers.recordFeedInteraction({ ...body, viewerId: principal.accountId })),
     interactionBatch: route({ authentication: "required", body: feedInteractionBatchBodySchema }, ({ principal, body }) => handlers.recordFeedInteractionBatch({ viewerId: principal.accountId, events: body.events })),
   };

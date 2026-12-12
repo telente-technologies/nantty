@@ -9,7 +9,7 @@ const ngn = (amountMinor: number) => ({ amountMinor, currency: "NGN" });
 const health = (change: Partial<AccountHealthSummary> = {}): AccountHealthSummary => ({
   status: "GOOD_STANDING", restrictions: [], canMonetise: true, canGoLive: true, activeStrikeCount: 0, restrictionThreshold: 3, pendingTakedownCount: 0, strikeLifetimeDays: 90, warnings: [], notices: [], ...change,
 });
-const live = (state: LiveSession["state"]): LiveSession => ({ id: "live_9", title: "Now", category: "music", state, createdAt: "", startedAt: null, endedAt: null, viewers: 0, peakViewers: 0, hlsUrl: null, scheduledAt: null, earnings: { coins: 0, creatorCoins: 0, donationCount: 0, donorCount: 0 } });
+const live = (state: LiveSession["state"]): LiveSession => ({ id: "live_9", title: "Now", category: "music", state, createdAt: "", startedAt: null, endedAt: null, viewers: 0, peakViewers: 0, hlsUrl: null, scheduledAt: null, earnings: { coins: 0, creatorCoins: 0, donationCount: 0, donorCount: 0, topDonors: [] } });
 
 describe("creator next actions", () => {
   it("returns nothing while data is still loading", () => {

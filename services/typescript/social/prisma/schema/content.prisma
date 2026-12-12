@@ -236,6 +236,18 @@ model FeedFeedback {
   @@map("feed_feedback")
 }
 
+model TopicPreference {
+  userId    String   @db.Uuid
+  topic     String   @db.VarChar(64)
+  sentiment String   @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@id([userId, topic])
+  @@index([userId, updatedAt])
+  @@map("topic_preferences")
+}
+
 model StoryView {
   storyId   String   @db.Uuid
   viewerId  String   @db.Uuid

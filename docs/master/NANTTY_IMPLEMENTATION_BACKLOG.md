@@ -39,6 +39,10 @@
 
 - Locally reconciled PR #79 with `origin/main` `e84ededcb13a70ae5e4230b6285ba6b9c9090c27`, preserving the newer creator approval/suspension authorization. Full Wallet tests pass on the integrated tree. The merge commit is not yet created or pushed; remote PR remains conflicting until that happens. Next: inspect the final staged diff, verify remote head unchanged, then push the reconciliation and wait for current-head checks/review. No merge yet.
 - PR #79 still does not provide Apple refund verification or cumulative quantity-based partial-refund accounting; Google Play partial-quantity refunds remain fail-closed pending authoritative implementation. The coin-provenance integration should not be described as complete store refund support.
+## PR #81 reconciliation — 2026-11-28
+
+- GitHub reported PR #81 (`owl/studio-ad-revenue-share-breakdown`, head `2271f9fd`) conflicting with current main `e84ededc`. Reconciled current main into an isolated worktree; only overlapping evidence/backlog/matrix documents required manual conflict resolution. Current-main documentation was retained, with a distinct PR #81 verification note.
+- Reconciled-tree verification: full Creators and Ads Go test suites passed against the isolated local PostgreSQL test DB; backend <=300-line and diff/conflict gates passed. Studio typecheck/contracts were not run locally because node_modules are absent and only 4.7 GiB remained after Go tests; rely on fresh CI rather than a potentially large install. Next: push normally and wait for fresh current-head CI/review. Do not merge based on old-head checks.
 
 ## Current continuation — 2026-11-27
 

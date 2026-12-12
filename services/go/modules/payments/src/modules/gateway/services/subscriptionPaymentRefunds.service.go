@@ -77,8 +77,12 @@ func (gateway *PaymentGateway) RefundSubscriptionPayment(ctx context.Context, re
 	if err != nil {
 		return "", err
 	}
-	if refund.Status == paymentrefund.StatusFailed {
+	switch refund.Status {
+	case paymentrefund.StatusSucceeded:
+		return BillingChargeSucceeded, nil
+	case paymentrefund.StatusFailed:
 		return BillingChargeFailed, nil
+	default:
+		return BillingChargePending, ErrBillingRefundPending
 	}
-	return BillingChargeSucceeded, nil
 }

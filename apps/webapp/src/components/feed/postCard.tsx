@@ -148,6 +148,7 @@ function OrganicPostCard({ post, priority = false, swipeable = false, showPinned
           notificationMuteAction={canOfferPostNotificationMute(viewer !== null, post) ? { isMuted: notificationMute.isMuted, onToggle: notificationMute.toggle } : undefined}
           pinAction={isOwnPost ? { isPinned: optimisticPinned, onTogglePin: () => requireAuthThen(() => pinMutation.mutate(), "Sign in to pin posts."), disabled: pinMutation.isPending } : undefined}
           extraDangerActions={isOwnPost ? [{ label: "Delete", icon: <TrashIcon size={18} aria-hidden="true" />, onSelect: () => void confirmAndDelete({ id: post.id, kind: post.kind ?? "post" }) }] : undefined}
+          replySettingsPost={isOwnPost && !post.sponsored ? post : undefined}
         />
       </header>
 

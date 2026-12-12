@@ -11,6 +11,8 @@ import { isPostWithheldFromViewer, resolveCurrentViewerContentPolicy } from "../
 import { feedRepository } from "../repositories/feed.repository.js";
 import { feedRankSnapshotLifetimeMs, feedRankSnapshotRepository, guestFeedRankSnapshotReuseMs } from "../repositories/feedRankSnapshot.repository.js";
 import { attachRankingDisclosure, rankFeedCandidates } from "./rankedFeed.service.js";
+import { topicPreferenceRepository } from "../repositories/topicPreference.repository.js";
+import { emptyTopicPreferences, loadTopicPreferences, selectTopicCheckIn, topicsOf, type TopicPreferenceSets } from "./topicPreferences.service.js";
 
 export const clipsSnapshotSurface = "clips_for_you";
 const maximumSnapshotItems = 500;
@@ -83,24 +85,38 @@ export async function loadClipsForYouPage(context: HandlerContext, request: Clip
   const db = context.database.client;
   const { snapshot, offset } = await openSnapshot(context, request);
   const pageIds = snapshot.itemIds.slice(offset, offset + request.limit);
-  const [rows, policy, hiddenAuthors, mutedAuthors, dismissed] = await Promise.all([
+  const [rows, policy, hiddenAuthors, mutedAuthors, dismissed, topicPreferences] = await Promise.all([
     pageIds.length === 0 ? [] : feedRepository.findRankedRows(db, pageIds, ["clip"]),
     resolveCurrentViewerContentPolicy(context, request.viewerId),
     request.viewerId === undefined ? new Set<string>() : blockRepository.everyoneBlockedByOrBlocking(db, request.viewerId),
     request.viewerId === undefined ? new Set<string>() : accountControlsRepository.mutedAccountIds(db, request.viewerId),
     request.viewerId === undefined ? new Set<string>() : feedRepository.dismissedPostIds(db, request.viewerId),
+    loadTopicPreferences(context, request.viewerId, request.personalized).catch(() => emptyTopicPreferences),
   ]);
   const authorIds = [...new Set(rows.map((row) => row.authorId))];
   const [privateAuthors, suspended] = await Promise.all([
     authorIds.length === 0 ? new Set<string>() : context.directory.findPrivateAccountIds(authorIds),
     authorIds.length === 0 ? new Set<string>() : (context.authorRanking?.findSuspendedAccountIds(authorIds) ?? Promise.resolve(new Set<string>())),
   ]);
-  const byId = new Map(rows.filter((row) => !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !dismissed.has(row.id) && !privateAuthors.has(row.authorId) && !suspended.has(row.authorId) && !isPostWithheldFromViewer(row, policy)).map((row) => [row.id, row]));
+  const byId = new Map(rows.filter((row) => !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !dismissed.has(row.id) && !privateAuthors.has(row.authorId) && !suspended.has(row.authorId) && !isPostWithheldFromViewer(row, policy) && !topicsOf(row).some((topic) => topicPreferences.notInterested.has(topic))).map((row) => [row.id, row]));
   const pageRows = pageIds.flatMap((id) => byId.get(id) ?? []);
-  const views = await buildPostViews(context, request.viewerId, pageRows, policy);
+  const views = await attachTopicCheckIn(context, request, await buildPostViews(context, request.viewerId, pageRows, policy), pageRows, topicPreferences, offset);
   const nextOffset = offset + pageIds.length;
   return {
     data: attachRankingDisclosure(views, readDisclosures(snapshot.disclosures, pageIds)),
     nextCursor: nextOffset < snapshot.itemIds.length ? encodeSnapshotCursor({ snapshotId: snapshot.id, offset: nextOffset }) : null,
   };
+}
+
+async function attachTopicCheckIn(context: HandlerContext, request: ClipsForYouRequest, views: PostView[], rows: readonly { readonly id: string; readonly topics: readonly string[]; readonly text: string }[], preferences: TopicPreferenceSets, offset: number): Promise<PostView[]> {
+  if (request.viewerId === undefined || !request.personalized) return views;
+  const now = context.clock.now();
+  const checkIn = selectTopicCheckIn(rows, preferences, { now, offset });
+  if (checkIn === null) return views;
+  try {
+    await topicPreferenceRepository.recordPrompt(context.database.client, request.viewerId, checkIn.topic, now);
+  } catch {
+    return views;
+  }
+  return views.map((view) => (view.id === checkIn.postId ? { ...view, topicCheckIn: { topic: checkIn.topic } } : view));
 }

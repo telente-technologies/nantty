@@ -27,6 +27,7 @@ interface FakeState {
   dismissed?: string[];
   snapshots: Map<string, Record<string, unknown>>;
   watchTotals: Record<string, { videoViews: number; completedViews: number }>;
+  topicPreferences?: { topic: string; sentiment: string; updatedAt: Date }[];
 }
 
 function buildContext(state: FakeState, clipRanker: FeedRanker, consent = true): HandlerContext {
@@ -46,6 +47,13 @@ function buildContext(state: FakeState, clipRanker: FeedRanker, consent = true):
     follow: { findMany: async ({ where }: { where: { followerId: string; followeeId?: { in: string[] } } }) => state.follows.filter((follow) => follow.followerId === where.followerId && follow.state === "accepted" && (where.followeeId?.in.includes(follow.followeeId) ?? true)) },
     block: { findMany: async () => state.blocks },
     feedFeedback: { findMany: async () => (state.dismissed ?? []).map((postId) => ({ postId })) },
+    topicPreference: {
+      findMany: async () => state.topicPreferences ?? [],
+      createMany: async ({ data }: { data: { topic: string; sentiment: string; updatedAt: Date }[] }) => {
+        state.topicPreferences = [...(state.topicPreferences ?? []), ...data];
+        return { count: data.length };
+      },
+    },
     postDailyStat: { groupBy: async () => Object.entries(state.watchTotals).map(([postId, totals]) => ({ postId, _sum: totals })) },
     feedRankSnapshot: {
       deleteMany: async ({ where }: { where: { id?: { in: string[] } } }) => {
@@ -92,6 +100,27 @@ describe("clips For You tab", () => {
     expect(calls[0]?.personalized).toBe(true);
     expect(calls[0]?.candidates.find((candidate) => candidate.postId === id(1))).toMatchObject({ videoViews: 40, completedViews: 30, durationMs: 15_000 });
     expect(page.nextCursor).toBeNull();
+  });
+
+  it("hides not-interested topics and checks in once on a new topic after the warm-up reels", async () => {
+    const state: FakeState = {
+      posts: [clip(1, "a1", { topics: ["cooking"] }), clip(2, "a2", { topics: ["football"] }), clip(3, "a3", { topics: ["fashion"] }), clip(4, "a4", { topics: ["music"] })],
+      follows: [], blocks: [], snapshots: new Map(), watchTotals: {},
+      topicPreferences: [{ topic: "football", sentiment: "notInterested", updatedAt: new Date("2026-10-04T09:00:00Z") }],
+    };
+    const listClips = createListClipsHandler(buildContext(state, reverseRanker()));
+    const page = await listClips({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(page.data.map((view) => view.id)).toEqual([id(4), id(3), id(1)]);
+    expect(page.data.filter((view) => view.topicCheckIn !== undefined)).toEqual([expect.objectContaining({ id: id(1), topicCheckIn: { topic: "cooking" } })]);
+    expect(state.topicPreferences?.map((row) => `${row.topic}:${row.sentiment}`)).toContain("cooking:prompted");
+    const again = await listClips({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(again.data.some((view) => view.topicCheckIn !== undefined)).toBe(false);
+  });
+
+  it("never checks in with viewers who have not consented to personalization", async () => {
+    const state: FakeState = { posts: [clip(1, "a1", { topics: ["cooking"] }), clip(2, "a2", { topics: ["music"] }), clip(3, "a3", { topics: ["travel"] })], follows: [], blocks: [], snapshots: new Map(), watchTotals: {} };
+    const page = await createListClipsHandler(buildContext(state, reverseRanker(), false))({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(page.data.some((view) => view.topicCheckIn !== undefined)).toBe(false);
   });
 
   it("ranks non-consented viewers without personalization", async () => {

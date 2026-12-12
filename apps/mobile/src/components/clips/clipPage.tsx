@@ -2,7 +2,7 @@ import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { memo, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 
-import { Bell24Icon, BellSlash24Icon, BoxArrowDown24Icon, Play24Icon, Trash24Icon } from "@/components/icons";
+import { Bell24Icon, BellSlash24Icon, BoxArrowDown24Icon, Play24Icon, ReplyActionIcon, Trash24Icon } from "@/components/icons";
 import { useDeleteOwnPost } from "@/components/feed/useDeleteOwnPost.hook";
 import { postNotificationMuteLabel, usePostNotificationMute } from "@/components/feed/postNotificationMute.hook";
 import { canOfferPostNotificationMute } from "@/utils/postNotificationMute.util";
@@ -36,9 +36,11 @@ import { SeekRipple } from "./seekRipple";
 import { useClipSeekGestures } from "./clipSeekGestures.hook";
 import { CommentStickerOverlay } from "./videoReply/commentStickerOverlay";
 import { PromotedLiveOverlay } from "./promotedLiveOverlay";
+import { ClipTopicCheckIn } from "./clipTopicCheckIn";
 import { webAppLinks } from "@/config/webAppLinks.config";
 import { TaggedPeopleSheet } from "@/components/taggedPeople/taggedPeopleSheet";
 import { ViewsExplainerSheet } from "@/components/feed/viewsExplainerSheet";
+import { ReplySettingsSheet } from "@/components/feed/replySettingsSheet";
 import { useIsOwnPost } from "@/hooks/useIsOwnPost.hook";
 import type { MainStackParamList } from "@/navigation/navigation.types";
 import { feedInteractionsService, interactionTargetOf } from "@/services/feed/feedInteractions.service";
@@ -105,6 +107,7 @@ function ClipPageComponent(props: ClipPageProps) {
   const isClipLockedForViewer = isContentLockedForViewer(clip);
   const navigation = useNavigation<NavigationProp<MainStackParamList>>();
   const isOwnClip = useIsOwnPost(clip);
+  const [isReplySettingsOpen, setIsReplySettingsOpen] = useState(false);
   const { confirmAndDelete } = useDeleteOwnPost();
   const [isViewsSheetOpen, setIsViewsSheetOpen] = useState(false);
   const interactionTarget = useMemo(() => interactionTargetOf(clip), [clip]);
@@ -199,16 +202,19 @@ function ClipPageComponent(props: ClipPageProps) {
         </View>
       ) : null}
       <View style={[styles.overlay, { bottom: overlayBottomOffset }, seekGestures.isScrubbing ? styles.hiddenWhileScrubbing : null]} pointerEvents="box-none">
-        <ClipDetails
-          isActive={isActive}
-          clip={clip}
-          isFollowing={engagement.isFollowing}
-          onToggleFollow={toggleFollowAuthor}
-          onPressAuthor={openAuthorProfile}
-          foregroundColor={FOREGROUND_ON_VIDEO}
-          onOpenTaggedPeople={() => setIsTaggedSheetOpen(true)}
-          captionMaxHeight={clipCaptionMaxHeight(props.height, props.topInset, overlayBottomOffset)}
-        />
+        <View style={styles.detailsColumn} pointerEvents="box-none">
+          {clip.topicCheckIn && isSignedIn ? <ClipTopicCheckIn key={clip.id} postId={clip.id} topic={clip.topicCheckIn.topic} /> : null}
+          <ClipDetails
+            isActive={isActive}
+            clip={clip}
+            isFollowing={engagement.isFollowing}
+            onToggleFollow={toggleFollowAuthor}
+            onPressAuthor={openAuthorProfile}
+            foregroundColor={FOREGROUND_ON_VIDEO}
+            onOpenTaggedPeople={() => setIsTaggedSheetOpen(true)}
+            captionMaxHeight={clipCaptionMaxHeight(props.height, props.topInset, overlayBottomOffset)}
+          />
+        </View>
         <ClipActionRail
           liked={engagement.liked}
           likes={engagement.likes}
@@ -267,6 +273,7 @@ function ClipPageComponent(props: ClipPageProps) {
             ...(canOfferPostNotificationMute(isSignedIn, clip)
               ? [{ label: postNotificationMuteLabel(clip.viewerNotificationsMuted === true), icon: clip.viewerNotificationsMuted === true ? <Bell24Icon size={20} /> : <BellSlash24Icon size={20} />, onPress: () => togglePostNotifications(clip) }]
               : []),
+            ...(isOwnClip ? [{ label: "Edit reply settings", icon: <ReplyActionIcon size={20} />, onPress: () => setIsReplySettingsOpen(true) }] : []),
             ...(isOwnClip ? [{ label: "Delete", icon: <Trash24Icon size={20} />, destructive: true, onPress: () => confirmAndDelete({ id: clip.id, kind: "clip" }) }] : []),
           ]}
         />
@@ -285,6 +292,7 @@ function ClipPageComponent(props: ClipPageProps) {
         }}
         look={clip.look}
       />
+      {isOwnClip ? <ReplySettingsSheet post={isReplySettingsOpen ? clip : null} onClose={() => setIsReplySettingsOpen(false)} /> : null}
       {isViewsSheetOpen ? <ViewsExplainerSheet visible onClose={() => setIsViewsSheetOpen(false)} /> : null}
       {isTaggedSheetOpen ? <TaggedPeopleSheet post={clip} visible onClose={() => setIsTaggedSheetOpen(false)} /> : null}
       {isTipSheetOpen ? (
@@ -316,6 +324,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
+  detailsColumn: { flexShrink: 1, width: 269, gap: 8 },
   fullScreenButtonRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   bottomChrome: { position: "absolute", left: 0, right: 0, bottom: 0 },
   seekBar: { position: "absolute", left: 0, right: 0 },
