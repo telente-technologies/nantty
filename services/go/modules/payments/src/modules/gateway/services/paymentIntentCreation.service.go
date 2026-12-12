@@ -24,7 +24,24 @@ import (
 	"nantty/platform/httpserver"
 )
 
-var ErrAlreadyPaid = httpserver.NewApiError(http.StatusConflict, "ALREADY_PAID", "This has already been paid.")
+var (
+	ErrAlreadyPaid                 = httpserver.NewApiError(http.StatusConflict, "ALREADY_PAID", "This has already been paid.")
+	ErrProviderPurposeNotSupported = httpserver.NewApiError(http.StatusUnprocessableEntity, "PAYMENT_PROVIDER_CAPABILITY_MISSING", "This payment provider cannot take this kind of payment yet.")
+)
+
+func (gateway *PaymentGateway) requireProviderSupportsPurpose(provider, purpose string) error {
+	switch purpose {
+	case constants.PurposeOrderCheckout:
+		if !constants.ProviderHoldsEscrowInBuyerWallets(provider) {
+			return ErrProviderPurposeNotSupported
+		}
+	case constants.PurposeWalletTopUp:
+		if _, err := gateway.Container.Wallets(provider); err != nil {
+			return ErrProviderPurposeNotSupported
+		}
+	}
+	return nil
+}
 
 func (gateway *PaymentGateway) CreatePendingPaymentIntentInTransaction(ctx context.Context, transaction *sql.Tx, request models.CreatePaymentIntentRequest) (models.PaymentIntentView, error) {
 	if request.Provider == "" {
@@ -36,6 +53,9 @@ func (gateway *PaymentGateway) CreatePendingPaymentIntentInTransaction(ctx conte
 	}
 	if !provider.SupportsCurrency(request.Currency) {
 		return models.PaymentIntentView{}, ErrCurrencyNotSupported
+	}
+	if err := gateway.requireProviderSupportsPurpose(request.Provider, request.Purpose); err != nil {
+		return models.PaymentIntentView{}, err
 	}
 	prefix, known := constants.ReferencePrefixByPurpose[request.Purpose]
 	if !known || request.AmountMinor <= 0 || request.PlatformFeeMinor < 0 || request.PlatformFeeMinor >= request.AmountMinor {

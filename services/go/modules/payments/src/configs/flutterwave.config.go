@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"nantty/modules/ledger/src/loaders"
+	"nantty/modules/payments/src/constants"
 	platformconfig "nantty/platform/config"
 )
 
@@ -86,7 +87,7 @@ func flutterwaveKeyProblems(settings PaymentsSettings) []string {
 	if key != "" && ((production && (!strings.HasPrefix(key, "FLWSECK-") || strings.Contains(key, "_TEST"))) || (!production && !strings.HasPrefix(key, "FLWSECK_TEST-"))) {
 		problems = append(problems, "FLUTTERWAVE_SECRET_KEY_MUST_MATCH_APP_ENV")
 	}
-	if key == "" && !production {
+	if key == "" && (!production || settings.DefaultProvider == constants.ProviderBachs) {
 		return append(problems, depositFeeProblems(settings)...)
 	}
 	if key == "" {

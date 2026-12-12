@@ -44,8 +44,9 @@ type ChargeSession struct {
 }
 
 type ChargeLookup struct {
-	Reference        string
-	ProviderChargeId string
+	Reference          string
+	ProviderChargeId   string
+	ProviderCheckoutId string
 }
 
 type CardAuthorization struct {

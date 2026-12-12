@@ -13,15 +13,31 @@ import (
 	"nantty/modules/payments/src/modules/gateway/models"
 )
 
-func (gateway *PaymentGateway) HandleProviderDisputeNotification(ctx context.Context, notification interfaces.WebhookNotification) error {
+type disputeReader interface {
+	ReadDispute(ctx context.Context, providerDisputeId string) (interfaces.ProviderDispute, error)
+}
+
+func (gateway *PaymentGateway) HandleProviderDisputeNotification(ctx context.Context, providerName string, notification interfaces.WebhookNotification) error {
 	if notification.Dispute == nil || notification.Dispute.ProviderDisputeId == "" {
 		return nil
 	}
-	return gateway.recordProviderDispute(ctx, *notification.Dispute)
+	dispute := *notification.Dispute
+	if provider, found := gateway.Container.Providers[providerName]; found {
+		if reader, readable := provider.(disputeReader); readable {
+			confirmed, err := reader.ReadDispute(ctx, dispute.ProviderDisputeId)
+			if err != nil {
+				return convertProviderError(err)
+			}
+			if confirmed.ProviderDisputeId != dispute.ProviderDisputeId {
+				return nil
+			}
+			dispute = confirmed
+		}
+	}
+	return gateway.recordProviderDispute(ctx, providerName, dispute)
 }
 
-func (gateway *PaymentGateway) recordProviderDispute(ctx context.Context, dispute interfaces.ProviderDispute) error {
-	provider := gateway.Container.Settings.DefaultProvider
+func (gateway *PaymentGateway) recordProviderDispute(ctx context.Context, provider string, dispute interfaces.ProviderDispute) error {
 	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		client := gateway.Container.Client(transaction)
 		existing, err := client.ProviderDispute.Query().Where(providerdispute.Provider(provider), providerdispute.ProviderDisputeID(dispute.ProviderDisputeId)).ForUpdate().Only(ctx)
@@ -78,10 +94,23 @@ func (gateway *PaymentGateway) recordProviderDispute(ctx context.Context, disput
 }
 
 func (gateway *PaymentGateway) PollOpenProviderDisputes(ctx context.Context) (int, error) {
-	provider, err := gateway.Container.DefaultDisputes()
-	if err != nil {
-		return 0, err
+	seen := 0
+	var failures []error
+	for _, name := range gateway.Container.ProviderNames() {
+		provider, err := gateway.Container.Disputes(name)
+		if err != nil {
+			continue
+		}
+		polled, err := gateway.pollProviderDisputes(ctx, name, provider)
+		seen += polled
+		if err != nil {
+			failures = append(failures, err)
+		}
 	}
+	return seen, errors.Join(failures...)
+}
+
+func (gateway *PaymentGateway) pollProviderDisputes(ctx context.Context, name string, provider interfaces.DisputeProvider) (int, error) {
 	disputes, err := provider.ListOpenDisputes(ctx)
 	if err != nil {
 		return 0, convertProviderError(err)
@@ -99,7 +128,7 @@ func (gateway *PaymentGateway) PollOpenProviderDisputes(ctx context.Context) (in
 	var failures []error
 	for _, dispute := range disputes {
 		seen++
-		if err := gateway.recordProviderDispute(ctx, dispute); err != nil {
+		if err := gateway.recordProviderDispute(ctx, name, dispute); err != nil {
 			failures = append(failures, err)
 		}
 	}

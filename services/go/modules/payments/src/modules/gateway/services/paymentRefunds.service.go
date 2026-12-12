@@ -217,10 +217,24 @@ func (gateway *PaymentGateway) HandleRefundNotification(ctx context.Context, not
 	if err != nil {
 		return err
 	}
+	if refund.ProviderRefundID != "" && notification.ProviderObjectId != "" && refund.ProviderRefundID != notification.ProviderObjectId {
+		return nil
+	}
+	processed := notification.EventType == "refund.processed" || notification.Status == "processed"
+	failed := notification.EventType == "refund.failed" || notification.Status == "failed"
+	if processed || failed {
+		confirmed, err := gateway.confirmRefundNotificationWithProvider(ctx, refund.Provider, notification.ProviderObjectId)
+		if err != nil {
+			return convertProviderError(err)
+		}
+		if confirmed != "" {
+			processed, failed = confirmed == interfaces.OutcomeSucceeded, confirmed == interfaces.OutcomeFailed
+		}
+	}
 	switch {
-	case notification.EventType == "refund.processed" || notification.Status == "processed":
+	case processed:
 		return gateway.recordRefundOutcome(ctx, refund.ID, interfaces.RefundResult{ProviderRefundId: notification.ProviderObjectId, Outcome: interfaces.OutcomeSucceeded})
-	case notification.EventType == "refund.failed" || notification.Status == "failed":
+	case failed:
 		return gateway.recordRefundOutcome(ctx, refund.ID, interfaces.RefundResult{ProviderRefundId: notification.ProviderObjectId, Outcome: interfaces.OutcomeFailed, FailureReason: "refund failed at the provider"})
 	case notification.Status == "needs-attention":
 		if refund.ProviderRefundID == "" {
@@ -234,4 +248,27 @@ func (gateway *PaymentGateway) HandleRefundNotification(ctx context.Context, not
 		return refund.Update().SetProviderRefundID(notification.ProviderObjectId).Exec(ctx)
 	}
 	return nil
+}
+
+type refundReader interface {
+	ReadRefund(ctx context.Context, providerRefundId string) (interfaces.RefundResult, error)
+}
+
+func (gateway *PaymentGateway) confirmRefundNotificationWithProvider(ctx context.Context, providerName, providerRefundId string) (interfaces.ProviderOutcome, error) {
+	provider, err := gateway.Container.Provider(providerName)
+	if err != nil {
+		return "", err
+	}
+	reader, readable := provider.(refundReader)
+	if !readable || providerRefundId == "" {
+		return "", nil
+	}
+	result, err := reader.ReadRefund(ctx, providerRefundId)
+	if err != nil {
+		return "", err
+	}
+	if result.ProviderRefundId != "" && result.ProviderRefundId != providerRefundId {
+		return interfaces.OutcomePending, nil
+	}
+	return result.Outcome, nil
 }

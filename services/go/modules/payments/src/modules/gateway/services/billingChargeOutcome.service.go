@@ -36,7 +36,7 @@ func (gateway *PaymentGateway) ConfirmPreviousBillingCharge(ctx context.Context,
 	if err != nil {
 		return "", err
 	}
-	_, verifyErr := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference})
+	_, verifyErr := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: intent.ProviderTransactionID, ProviderCheckoutId: intent.ProviderCheckoutID})
 	var requestError *integrations.ProviderRequestError
 	if errors.As(verifyErr, &requestError) && requestError.StatusCode == http.StatusNotFound {
 		if age < billingChargeNeverSentAfter {

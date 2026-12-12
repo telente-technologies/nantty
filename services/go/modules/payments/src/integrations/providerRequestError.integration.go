@@ -3,6 +3,7 @@ package integrations
 import (
 	"fmt"
 	"net/http"
+	"strings"
 
 	"nantty/modules/payments/src/interfaces"
 )
@@ -20,7 +21,7 @@ func (failure *ProviderRequestError) Error() string {
 
 func (failure *ProviderRequestError) Unwrap() []error {
 	wrapped := []error{interfaces.ErrProviderUnavailable}
-	if failure.Code == "insufficient_balance" {
+	if strings.EqualFold(failure.Code, "insufficient_balance") {
 		wrapped = append(wrapped, interfaces.ErrInsufficientProviderBalance)
 	}
 	return wrapped

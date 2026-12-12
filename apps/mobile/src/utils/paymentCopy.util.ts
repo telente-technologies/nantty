@@ -9,11 +9,15 @@ export function checkoutEscrowNote(isNigeria: boolean | null): string {
 }
 
 export function paymentPartnerLine(provider: string | null | undefined): string {
-  return provider === "flutterwave" ? "Payments are processed by Flutterwave." : "Pay by card or bank transfer.";
+  if (provider === "flutterwave") return "Payments are processed by Flutterwave.";
+  if (provider === "bachs") return "Payments are processed by Bachs.";
+  return "Pay by card or bank transfer.";
 }
 
 export function paidThroughLabel(provider: string | null | undefined): string {
-  return provider === "flutterwave" ? "Flutterwave" : "Card / bank transfer";
+  if (provider === "flutterwave") return "Flutterwave";
+  if (provider === "bachs") return "Bachs";
+  return "Card / bank transfer";
 }
 
 export const OUTSIDE_NIGERIA_NOTE = "Outside Nigeria you pay at checkout by card or mobile money, directly to the seller. Nantty doesn't keep a balance for you.";

@@ -6,12 +6,14 @@ import (
 	"strings"
 
 	"nantty/modules/ledger/src/loaders"
+	"nantty/modules/payments/src/constants"
 	platformconfig "nantty/platform/config"
 )
 
 type PaymentsSettings struct {
 	Money                       loaders.MoneyModuleSettings
 	Flutterwave                 FlutterwaveSettings
+	Bachs                       BachsSettings
 	Wallets                     WalletSettings
 	PublicWebhookBaseUrl        string
 	AdminInternalUrl            string
@@ -80,6 +82,7 @@ func ReadPaymentsSettingsFromEnvironment(reader *platformconfig.EnvironmentReade
 	settings := PaymentsSettings{
 		Money:                     loaders.ReadMoneyModuleSettingsFromEnvironment(reader, "payments"),
 		Flutterwave:               ReadFlutterwaveSettings(reader),
+		Bachs:                     ReadBachsSettings(reader),
 		Wallets:                   ReadWalletSettings(reader),
 		PublicWebhookBaseUrl:      reader.ReadStringOrDefault("PAYMENTS_PUBLIC_WEBHOOK_BASE_URL", ""),
 		AdminInternalUrl:          reader.ReadStringOrDefault("ADMIN_INTERNAL_URL", ""),
@@ -148,10 +151,11 @@ func ProviderKeyEnvironmentMismatches(settings PaymentsSettings) []string {
 	if settings.EscrowFeeBps < 0 || settings.EscrowFeeBps >= 10_000 || settings.BusinessEscrowFeeBps < 0 || settings.BusinessEscrowFeeBps > settings.EscrowFeeBps {
 		problems = append(problems, "ESCROW_FEE_BPS_BETWEEN_0_AND_9999_AND_BUSINESS_NOT_ABOVE_DEFAULT")
 	}
-	if settings.DefaultProvider != "" && settings.DefaultProvider != "flutterwave" {
-		problems = append(problems, "PAYMENTS_PROVIDER_MUST_BE_FLUTTERWAVE")
+	if settings.DefaultProvider != "" && !constants.IsKnownProvider(settings.DefaultProvider) {
+		problems = append(problems, "PAYMENTS_PROVIDER_FLUTTERWAVE_OR_BACHS")
 	}
 	problems = append(problems, flutterwaveKeyProblems(settings)...)
+	problems = append(problems, bachsKeyProblems(settings)...)
 	if settings.EscrowMode != "e2" && settings.EscrowMode != "e1" {
 		problems = append(problems, "ESCROW_MODE_E1_OR_E2")
 	}

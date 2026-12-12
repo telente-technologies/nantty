@@ -144,7 +144,7 @@ locals {
       LIVE_SAFETY_FRAMES_QUEUE     = "jobs-live-frames"
       LIVE_SAFETY_AUDIO_QUEUE      = "jobs-live-audio"
     }
-    go-money = { MONEY_GRPC_ADDRESS = "127.0.0.1:9103", PAYMENTS_PROVIDER = "flutterwave" }
+    go-money = merge({ MONEY_GRPC_ADDRESS = "127.0.0.1:9103", PAYMENTS_PROVIDER = var.payments_provider }, var.bachs_enabled ? { BACHS_ENVIRONMENT = var.bachs_environment } : {})
   }
 
   runtime_of = { for name, definition in local.services : name => (

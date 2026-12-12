@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	ledgerutils "nantty/modules/ledger/src/utils"
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/modules/gateway/services"
 	"nantty/platform/httpserver"
 	"nantty/platform/staffaudit"
@@ -42,8 +43,8 @@ func (controller ProviderWalletsController) audit(request *http.Request, action,
 func (controller ProviderWalletsController) ListDeadLetters(writer http.ResponseWriter, request *http.Request) {
 	query := request.URL.Query()
 	provider := query.Get("provider")
-	if provider != "" && provider != "flutterwave" {
-		controller.fail(writer, request, httpserver.NewApiError(http.StatusBadRequest, "INVALID_PROVIDER", "provider must be flutterwave."))
+	if provider != "" && !constants.IsKnownProvider(provider) {
+		controller.fail(writer, request, httpserver.NewApiError(http.StatusBadRequest, "INVALID_PROVIDER", "provider must be flutterwave or bachs."))
 		return
 	}
 	limit, _ := strconv.Atoi(query.Get("limit"))

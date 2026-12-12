@@ -40,7 +40,7 @@ func (gateway *PaymentGateway) refundLateChargeOnClosedIntent(ctx context.Contex
 	if err != nil {
 		return unchanged, err
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderChargeId: chargeId})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderChargeId: chargeId, ProviderCheckoutId: intent.ProviderCheckoutID})
 	if err != nil {
 		return unchanged, convertProviderError(err)
 	}
@@ -130,7 +130,7 @@ func (gateway *PaymentGateway) refuseWalletWhenTheCheckoutWasAlreadyPaid(ctx con
 	if err != nil {
 		return nil
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderCheckoutId: intent.ProviderCheckoutID})
 	if err != nil || verification.Outcome != interfaces.OutcomeSucceeded {
 		return nil
 	}

@@ -12,7 +12,6 @@ import (
 	"nantty/modules/payments/src/interfaces"
 )
 
-// VerifyBachsWebhookSignature checks authentication only; it never credits money.
 func VerifyBachsWebhookSignature(rawBody []byte, headers http.Header, secret string, now time.Time) error {
 	if secret == "" {
 		return interfaces.ErrProviderNotConfigured

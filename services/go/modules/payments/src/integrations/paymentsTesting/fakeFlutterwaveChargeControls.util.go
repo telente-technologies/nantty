@@ -44,6 +44,18 @@ func (fake *FakeFlutterwave) RefundWebhookForCharge(reference, status string) ([
 	return nil, nil, false
 }
 
+func (fake *FakeFlutterwave) MarkRefundStatus(providerRefundId, status string) bool {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	for _, refund := range fake.Refunds {
+		if fmt.Sprint(refund["id"]) == providerRefundId {
+			refund["status"] = status
+			return true
+		}
+	}
+	return false
+}
+
 func (fake *FakeFlutterwave) MarkRefundFailed(providerRefundId string) bool {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()

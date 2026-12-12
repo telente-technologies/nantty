@@ -145,7 +145,7 @@ func (gateway *PaymentGateway) HandleSubscriptionChargeNotification(ctx context.
 	if err != nil {
 		return err
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: notification.Reference})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: notification.Reference, ProviderChargeId: notification.ProviderChargeId, ProviderCheckoutId: row.ProviderCheckoutID})
 	if err != nil || verification.Outcome != interfaces.OutcomeSucceeded {
 		return convertProviderError(err)
 	}

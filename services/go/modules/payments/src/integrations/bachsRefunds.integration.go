@@ -2,9 +2,10 @@ package integrations
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 
 	"nantty/modules/payments/src/interfaces"
 )
@@ -22,31 +23,38 @@ type BachsRefund struct {
 	FeeBearer            string
 }
 
-// GetRefund reads a refund without interpreting its outcome or posting funds.
-// Currency must be the independently verified settlement currency of the charge.
+type bachsRefundBody struct {
+	ID        string  `json:"refund_id"`
+	ChargeID  string  `json:"charge_id"`
+	Reference string  `json:"reference"`
+	Status    string  `json:"status"`
+	Requested string  `json:"requested_amount"`
+	Refunded  *string `json:"refunded_amount"`
+	Fee       string  `json:"refund_fee_amount"`
+	FeeBearer string  `json:"fee_bearer"`
+	Reason    *string `json:"reason"`
+}
+
+func BachsRefundOutcome(status string) interfaces.ProviderOutcome {
+	switch strings.ToLower(status) {
+	case "success", "succeeded", "paid":
+		return interfaces.OutcomeSucceeded
+	case "failed":
+		return interfaces.OutcomeFailed
+	}
+	return interfaces.OutcomePending
+}
+
 func (reader *BachsPaymentReader) GetRefund(ctx context.Context, refundID, chargeID, reference, currency string) (BachsRefund, error) {
 	if !bachsPaymentIDPattern.MatchString(refundID) || !bachsPaymentIDPattern.MatchString(chargeID) || reference == "" {
 		return BachsRefund{}, errors.New("bachs: refund ID, charge ID and reference are required")
 	}
-	if currency != "NGN" && currency != "USD" {
+	if !reader.supports(currency) {
 		return BachsRefund{}, fmt.Errorf("bachs: %w", interfaces.ErrCurrencyNotSupported)
 	}
-	bodyBytes, err := reader.get(ctx, "/v1/refunds/"+refundID)
-	if err != nil {
+	var body bachsRefundBody
+	if err := reader.get(ctx, bachsPath("refunds", refundID), &body); err != nil {
 		return BachsRefund{}, err
-	}
-	var body struct {
-		ID        string  `json:"refund_id"`
-		ChargeID  string  `json:"charge_id"`
-		Reference string  `json:"reference"`
-		Status    string  `json:"status"`
-		Requested string  `json:"requested_amount"`
-		Refunded  *string `json:"refunded_amount"`
-		Fee       string  `json:"refund_fee_amount"`
-		FeeBearer string  `json:"fee_bearer"`
-	}
-	if err := json.Unmarshal(bodyBytes, &body); err != nil {
-		return BachsRefund{}, fmt.Errorf("bachs: invalid refund response: %w", err)
 	}
 	if body.ID != refundID || body.ChargeID != chargeID || body.Reference != reference || body.Status == "" ||
 		(body.FeeBearer != "org" && body.FeeBearer != "customer") {
@@ -68,4 +76,105 @@ func (reader *BachsPaymentReader) GetRefund(ctx context.Context, refundID, charg
 		Scope: reader.scope, ID: body.ID, ChargeID: body.ChargeID, Reference: body.Reference, Status: body.Status, Currency: currency,
 		RequestedAmountMinor: requested, RefundedAmountMinor: refunded, FeeMinor: fee, FeeBearer: body.FeeBearer,
 	}, nil
+}
+
+func (provider *BachsProvider) RefundCharge(ctx context.Context, request interfaces.RefundRequest) (interfaces.RefundResult, error) {
+	if request.RefundReference == "" || len(request.RefundReference) > 128 || strings.ContainsAny(request.RefundReference, "\r\n") {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: a refund needs a reference of at most 128 characters"))
+	}
+	if request.AmountMinor < 0 || (!request.FullRefund && request.AmountMinor <= 0) {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: a refund needs a positive amount"))
+	}
+	if !validBachsId(request.ProviderChargeId) {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: a refund needs the verified payment id"))
+	}
+	payment, err := provider.reader.GetPayment(ctx, request.ProviderChargeId)
+	if err != nil {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(err)
+	}
+	if request.ChargeReference != "" && payment.Reference != request.ChargeReference {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: the payment does not belong to this charge reference"))
+	}
+	currency := strings.ToUpper(strings.TrimSpace(request.Currency))
+	if currency != "" && currency != payment.Currency {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(fmt.Errorf("bachs: refund currency %s differs from the settled %s", currency, payment.Currency))
+	}
+	body := map[string]any{"charge_id": payment.ID, "reference": request.RefundReference, "fee_bearer": "org"}
+	if reason := strings.TrimSpace(request.Reason); reason != "" {
+		body["reason"] = truncate(reason, 250)
+	}
+	if !request.FullRefund {
+		if payment.PaidMinor != nil && request.AmountMinor > *payment.PaidMinor {
+			return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: the refund exceeds the amount paid"))
+		}
+		amount, err := bachsDecimal(request.AmountMinor, payment.Currency)
+		if err != nil {
+			return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(err)
+		}
+		body["amount"] = amount
+	}
+	var refund bachsRefundBody
+	err = provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/refunds", body: body, idempotencyKey: request.RefundReference}, &refund)
+	var requestError *ProviderRequestError
+	if errors.As(err, &requestError) && requestError.StatusCode == http.StatusConflict {
+		existing, found, lookupErr := provider.findRefundForCharge(ctx, payment.ID, request.RefundReference)
+		if lookupErr == nil && found {
+			return existing, nil
+		}
+		return interfaces.RefundResult{}, err
+	}
+	if err != nil {
+		return interfaces.RefundResult{}, err
+	}
+	if !validBachsId(refund.ID) {
+		return interfaces.RefundResult{}, fmt.Errorf("%w: bachs accepted the refund without a usable id", interfaces.ErrProviderUnavailable)
+	}
+	if refund.ChargeID != payment.ID || refund.Reference != request.RefundReference {
+		return interfaces.RefundResult{ProviderRefundId: refund.ID, Outcome: interfaces.OutcomePending, FailureReason: "bachs returned a refund that does not match the request; confirm it by hand"}, nil
+	}
+	return bachsRefundResult(refund), nil
+}
+
+func bachsRefundResult(refund bachsRefundBody) interfaces.RefundResult {
+	result := interfaces.RefundResult{ProviderRefundId: refund.ID, Outcome: BachsRefundOutcome(refund.Status)}
+	if result.Outcome == interfaces.OutcomeFailed {
+		result.FailureReason = "bachs refund failed"
+	}
+	return result
+}
+
+func (provider *BachsProvider) findRefundForCharge(ctx context.Context, chargeId, reference string) (interfaces.RefundResult, bool, error) {
+	var refund bachsRefundBody
+	err := provider.reader.get(ctx, bachsPath("refunds", "by-charge", chargeId), &refund)
+	if isBachsNotFound(err) {
+		return interfaces.RefundResult{}, false, nil
+	}
+	if err != nil {
+		return interfaces.RefundResult{}, false, err
+	}
+	if refund.ChargeID != chargeId || refund.Reference != reference || !validBachsId(refund.ID) {
+		return interfaces.RefundResult{}, false, nil
+	}
+	return bachsRefundResult(refund), true, nil
+}
+
+func (provider *BachsProvider) FindRefundByReference(ctx context.Context, lookup interfaces.RefundLookup) (interfaces.RefundResult, bool, error) {
+	if !validBachsId(lookup.ProviderChargeId) || lookup.RefundReference == "" {
+		return interfaces.RefundResult{}, false, errors.Join(interfaces.ErrProviderUnavailable, errors.New("bachs refund reconciliation requires the verified payment id and refund reference"))
+	}
+	return provider.findRefundForCharge(ctx, lookup.ProviderChargeId, lookup.RefundReference)
+}
+
+func (provider *BachsProvider) ReadRefund(ctx context.Context, providerRefundId string) (interfaces.RefundResult, error) {
+	if !validBachsId(providerRefundId) {
+		return interfaces.RefundResult{}, errors.New("bachs: invalid refund id")
+	}
+	var refund bachsRefundBody
+	if err := provider.reader.get(ctx, bachsPath("refunds", providerRefundId), &refund); err != nil {
+		return interfaces.RefundResult{}, err
+	}
+	if refund.ID != providerRefundId {
+		return interfaces.RefundResult{}, errors.New("bachs: mismatched refund response")
+	}
+	return bachsRefundResult(refund), nil
 }

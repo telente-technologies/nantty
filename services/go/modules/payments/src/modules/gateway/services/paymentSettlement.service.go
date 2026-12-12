@@ -36,7 +36,7 @@ func (gateway *PaymentGateway) verifyAndSettlePaymentIntent(ctx context.Context,
 	if err != nil {
 		return models.PaymentIntentView{}, err
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: providerChargeIdHint})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: providerChargeIdHint, ProviderCheckoutId: intent.ProviderCheckoutID})
 	if err != nil {
 		return models.PaymentIntentView{}, convertProviderError(err)
 	}

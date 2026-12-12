@@ -2,9 +2,19 @@ package interfaces
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 )
+
+var ErrRefundNotSubmitted = errors.New("the refund was not submitted to the provider")
+
+func RefundNotSubmitted(err error) error {
+	if err == nil {
+		return nil
+	}
+	return errors.Join(ErrRefundNotSubmitted, err)
+}
 
 type RefundLookup struct {
 	ProviderChargeId string

@@ -33,5 +33,7 @@ export function walletSpendableMinor(response: ProviderWalletResponse | null | u
 }
 
 export function describePaymentPartner(provider: string | null | undefined): string {
-  return provider === "flutterwave" ? "Payments are processed by Flutterwave, our licensed payment partner." : "Pay by card or bank transfer on our payment partner's secure page.";
+  if (provider === "flutterwave") return "Payments are processed by Flutterwave, our licensed payment partner.";
+  if (provider === "bachs") return "Payments are processed by Bachs, our payment partner.";
+  return "Pay by card or bank transfer on our payment partner's secure page.";
 }

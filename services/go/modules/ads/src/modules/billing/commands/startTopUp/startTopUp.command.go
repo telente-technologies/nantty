@@ -18,7 +18,7 @@ type Command struct {
 
 func (command Command) Validate() error {
 	var issues []httpserver.ValidationIssue
-	if provider := command.Request.Provider; provider != "" && provider != "flutterwave" {
+	if provider := command.Request.Provider; provider != "" && provider != "flutterwave" && provider != "bachs" {
 		issues = append(issues, httpserver.ValidationIssue{Path: "provider", Message: "The payment provider is chosen by Nantty; leave it out."})
 	}
 	path := command.Request.ReturnPath

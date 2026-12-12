@@ -8,21 +8,30 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/generated/ent/paymentintent"
+	"nantty/modules/payments/src/interfaces"
 )
 
 func (gateway *PaymentGateway) ProcessProviderSettlements(ctx context.Context, report *WalletReconciliationReport) int {
-	if gateway.Container.Settings.DefaultProvider != constants.ProviderFlutterwave {
-		return 0
+	applied := 0
+	for _, name := range gateway.Container.ProviderNames() {
+		if !constants.ProviderCollectsIntoPendingBalance(name) {
+			continue
+		}
+		payouts, err := gateway.Container.Payouts(name)
+		if err != nil {
+			continue
+		}
+		applied += gateway.processSettlementsOf(ctx, name, payouts, report)
 	}
-	payouts, err := gateway.Container.DefaultPayouts()
-	if err != nil {
-		return 0
-	}
+	return applied
+}
+
+func (gateway *PaymentGateway) processSettlementsOf(ctx context.Context, providerName string, payouts interfaces.PayoutProvider, report *WalletReconciliationReport) int {
 	now := gateway.Container.Now().UTC()
 	settlements, err := payouts.ListSettlements(ctx, "", now.AddDate(0, 0, -7), now.AddDate(0, 0, 1))
 	if err != nil {
 		if report != nil {
-			report.Issues = append(report.Issues, "could not list settlements")
+			report.Issues = append(report.Issues, "could not list "+providerName+" settlements")
 		}
 		return 0
 	}
@@ -36,7 +45,7 @@ func (gateway *PaymentGateway) ProcessProviderSettlements(ctx context.Context, r
 			continue
 		}
 		for _, reference := range references {
-			settled, err := gateway.markIntentSettled(ctx, reference, settlement.ProviderSettlementId)
+			settled, err := gateway.markIntentSettled(ctx, providerName, reference, settlement.ProviderSettlementId)
 			if err != nil {
 				gateway.Container.Resources.Logger.WarnContext(ctx, "could not apply a settlement line", "reference", reference, "error", err)
 			}
@@ -48,12 +57,12 @@ func (gateway *PaymentGateway) ProcessProviderSettlements(ctx context.Context, r
 	return applied
 }
 
-func (gateway *PaymentGateway) markIntentSettled(ctx context.Context, reference, settlementId string) (bool, error) {
+func (gateway *PaymentGateway) markIntentSettled(ctx context.Context, providerName, reference, settlementId string) (bool, error) {
 	settled := false
 	err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		settled = false
 		client := gateway.Container.Client(transaction)
-		intent, err := client.PaymentIntent.Query().Where(paymentintent.Reference(reference), paymentintent.Provider(constants.ProviderFlutterwave)).ForUpdate().Only(ctx)
+		intent, err := client.PaymentIntent.Query().Where(paymentintent.Reference(reference), paymentintent.Provider(providerName)).ForUpdate().Only(ctx)
 		if err != nil || intent.Status != paymentintent.StatusSucceeded || intent.ProviderSettledAt != nil {
 			return nil
 		}

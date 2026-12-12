@@ -65,4 +65,4 @@ export const deliveryStatusPresentation: Record<DeliveryStatus, { readonly label
   returned: { label: "Returned", tone: "caution" },
 };
 
-export const paymentProviderLabels: Record<OrderPaymentProvider, string> = { flutterwave: "Flutterwave" };
+export const paymentProviderLabels: Record<OrderPaymentProvider, string> = { flutterwave: "Flutterwave", bachs: "Bachs" };

@@ -193,6 +193,16 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.processed", Status: "processed", ProviderObjectId: sent.ProviderRefundID}); err != nil {
 		t.Fatal(err)
 	}
+	if still := client.PaymentRefund.GetX(ctx, retried.RefundId); still.Status == paymentrefund.StatusSucceeded {
+		t.Fatal("a refund webhook must not complete a refund the provider still reports as pending")
+	}
+	if intent = client.PaymentIntent.GetX(ctx, intent.ID); intent.RefundedMinor != 0 || intent.RefundInFlightMinor != intent.AmountMinor {
+		t.Fatalf("an unconfirmed refund must stay in flight: refunded=%d inFlight=%d", intent.RefundedMinor, intent.RefundInFlightMinor)
+	}
+	harness.Flutterwave.MarkRefundStatus(sent.ProviderRefundID, "completed-mpgs")
+	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.processed", Status: "processed", ProviderObjectId: sent.ProviderRefundID}); err != nil {
+		t.Fatal(err)
+	}
 	intent = client.PaymentIntent.GetX(ctx, intent.ID)
 	if intent.RefundedMinor != intent.AmountMinor || intent.RefundInFlightMinor != 0 {
 		t.Fatalf("refunded=%d inFlight=%d amount=%d", intent.RefundedMinor, intent.RefundInFlightMinor, intent.AmountMinor)

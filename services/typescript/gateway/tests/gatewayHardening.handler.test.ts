@@ -72,6 +72,18 @@ describe("webhook passthrough", () => {
     expect(recorded.at(-1)?.headers["verif-hash"]).toBe("hash-value");
   });
 
+  it("forwards the Bachs signature headers to go-money", async () => {
+    const payload = '{"id":"evt_1","type":"collection.succeeded","data":{}}';
+    const headers = { "content-type": "application/json", "x-bachs-timestamp": "1700000000", "x-bachs-signature": "a".repeat(64), "x-bachs-signature-v2": `t=1700000000,v1=${"a".repeat(64)}` };
+    const response = await fetch(`${base}/webhooks/bachs`, { method: "POST", headers, body: payload });
+    expect(response.status).toBe(200);
+    const forwarded = recorded.at(-1);
+    expect(forwarded?.body.toString("utf8")).toBe(payload);
+    expect(forwarded?.headers["x-bachs-timestamp"]).toBe("1700000000");
+    expect(forwarded?.headers["x-bachs-signature"]).toBe("a".repeat(64));
+    expect(forwarded?.headers["x-bachs-signature-v2"]).toBe(`t=1700000000,v1=${"a".repeat(64)}`);
+  });
+
   it("does not forward signature headers on ordinary routes", async () => {
     await fetch(`${base}/api/v1/auth/refresh`, { method: "POST", headers: { "flutterwave-signature": "abc123", "verif-hash": "hash-value", "content-type": "application/json" }, body: "{}" });
     expect(recorded.at(-1)?.headers["flutterwave-signature"]).toBeUndefined();

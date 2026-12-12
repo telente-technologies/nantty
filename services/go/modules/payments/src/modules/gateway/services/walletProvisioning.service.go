@@ -28,7 +28,7 @@ var (
 const walletCurrency = "NGN"
 
 func (gateway *PaymentGateway) walletProviderName() string {
-	return gateway.Container.Settings.DefaultProvider
+	return gateway.Container.WalletProviderName()
 }
 
 func (gateway *PaymentGateway) FindProviderWallet(ctx context.Context, executor databases.ExecutorQuerier, userId string) (*ent.ProviderWallet, error) {

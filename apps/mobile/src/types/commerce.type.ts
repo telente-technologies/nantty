@@ -82,7 +82,7 @@ export interface StoreDetail extends StoreSummary {
 
 export type { StoreFollowState } from "@nantty/contracts";
 
-export type PaymentProvider = "flutterwave";
+export type PaymentProvider = "flutterwave" | "bachs";
 
 export type PaymentChannel = "card" | "bank" | "bank_transfer" | "ussd";
 
