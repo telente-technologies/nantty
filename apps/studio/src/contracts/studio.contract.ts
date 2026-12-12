@@ -16,8 +16,9 @@ const hostRanking = c.object({ globalRank: c.number(), categoryRank: c.nullable(
 const liveSession = c.object({ id: c.string(), title: c.string(), category: c.string(), state: liveState, viewers: c.number(), peakViewers: c.number(), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), playbackUrl: c.nullable(c.string()), storeId: c.nullable(c.string()), hostRanking: c.nullable(hostRanking) });
 const myStore = c.object({ storeId: c.string(), storeName: c.string(), role: c.string(), isCurrent: c.boolean() });
 const streamKey = c.object({ liveId: c.string(), protocol: c.string(), ingestUrl: c.string(), streamKey: c.string(), streamKeyHint: c.string(), issuedAt: c.string() });
-const liveCoinDonationSummary = c.object({ liveId: c.string(), donorCount: c.number(), donationCount: c.number(), coins: c.number(), creatorCoins: c.number() });
-const liveAnalyticsSummary = c.object({ liveId: c.string(), uniqueViewers: c.number(), peakViewers: c.number(), comments: c.number(), uniqueCommenters: c.number(), stageGuests: c.number(), productsAdded: c.number(), newFollowers: c.nullable(c.number()), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), durationSeconds: c.number() });
+const liveTopDonor = c.object({ userId: c.string(), username: c.string(), name: c.string(), avatarUrl: c.nullable(c.string()), coins: c.number() });
+const liveCoinDonationSummary = c.object({ liveId: c.string(), donorCount: c.number(), donationCount: c.number(), coins: c.number(), creatorCoins: c.number(), topDonors: c.array(liveTopDonor) });
+const liveAnalyticsSummary = c.object({ liveId: c.string(), uniqueViewers: c.number(), peakViewers: c.number(), comments: c.number(), uniqueCommenters: c.number(), stageGuests: c.number(), productsAdded: c.number(), newFollowers: c.nullable(c.number()), startedAt: c.nullable(c.string()), endedAt: c.nullable(c.string()), durationSeconds: c.number(), totalWatchSeconds: c.number(), averageWatchSeconds: c.number() });
 const sellerProduct = c.object({ id: c.string(), name: c.string(), status: c.string(), images: c.array(c.object({ url: c.string() })), variants: c.array(c.object({ price: money })) });
 const overlayLayer = c.object({ id: c.string(), type: c.string(), name: c.string(), x: c.number(), y: c.number(), width: c.number(), height: c.number(), zIndex: c.number(), opacity: c.number() });
 const overlayScene = c.object({ id: c.string(), liveId: c.string(), name: c.string(), layers: c.array(overlayLayer) });
@@ -43,6 +44,7 @@ const dashboard = c.object({
 const creatorStatus = c.object({ status: c.string(), canGoLive: c.boolean(), tier: c.string(), giftSharePercent: c.number(), suspensionReason: c.nullable(c.string()), suspendedAt: c.nullable(c.string()), recentViolations: c.number() }, ["tier"]);
 const revenueRules = c.object({
   giftCreatorSharePercentUpTo: c.number(), tipCreatorSharePercent: c.number(), subscriptionCreatorSharePercent: c.number(), subscriptionShareBasis: c.string(), adsRevenueCreatorSharePercent: c.number(),
+  adRevenuePolicy: c.object({ baseShareBasisPoints: c.number(), rules: c.array(c.object({ contentType: c.string(["original", "ai_generated"]), multiplierBasisPoints: c.number(), effectiveShareBasisPoints: c.number() })), calculationNote: c.string() }),
   coinTransferPlatformFeePercent: c.number(), affiliateCommissionReleasedAfterEscrow: c.boolean(), affiliateCommissionMaximumPercent: c.number(), coinCashValue: money, minimumPayout: money, withdrawalFeeDescription: c.string(),
 });
 const earning = c.object({ id: c.string(), kind: c.string(["gift", "tip", "subscription", "affiliate", "ad_revenue"]), source: c.string(), description: c.string(), amount: money, grossAmount: money, status: c.string(["pending", "available", "reversed"]), availableAt: c.nullable(c.string()), createdAt: c.string(), sourceRef: c.object({ type: c.string(), id: c.string() }) });

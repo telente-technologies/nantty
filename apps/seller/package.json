@@ -16,7 +16,7 @@
     "@nantty/design-tokens": "workspace:*",
     "@nantty/web-kit": "workspace:*",
     "@phosphor-icons/react": "2.1.10",
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

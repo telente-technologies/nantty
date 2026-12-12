@@ -26,7 +26,7 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionPartially(ctx context.Co
 	if request.AmountMinor <= 0 || request.Reference == "" {
 		return interfaces.RefundResult{}, errors.New("a partial refund needs an amount and an idempotency reference")
 	}
-	provider, err := gateway.Container.DefaultProvider()
+	provider, err := gateway.billingRefundProvider(ctx, request.BillingReference)
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}

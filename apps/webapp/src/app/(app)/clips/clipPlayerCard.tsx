@@ -36,6 +36,7 @@ import { ViewsExplainerDialog } from "@/components/feed/viewsExplainerDialog";
 import { feedInteractionsService } from "@/services/feedInteractions.service";
 
 import { useClipWatchTracking } from "./clipWatchTracking.hook";
+import { ClipTopicCheckIn } from "./clipTopicCheckIn";
 import { useVideoControls } from "@/components/video/videoControls.hook";
 import { VideoFullscreenControls } from "@/components/video/videoFullscreenControls";
 import { useDocumentVideoShortcuts } from "@/components/video/videoPlayback.hook";
@@ -196,6 +197,7 @@ export function ClipPlayerCard({
           </button>
         ) : null}
         <div className={styles.overlay}>
+          {clip.topicCheckIn && viewer ? <ClipTopicCheckIn key={clip.id} postId={clip.id} topic={clip.topicCheckIn.topic} /> : null}
           <div className={styles.authorRow}>
             <Link href={`/user/${clip.author.id}`} className={styles.clipAuthor} onClick={() => feedInteractionsService.recordProfileClick(interactionTarget, "clips")}>
               <Avatar name={clip.author.name} src={clip.author.avatarUrl} size="sm" />
@@ -336,6 +338,7 @@ export function ClipPlayerCard({
             notificationMuteAction={canOfferPostNotificationMute(viewer !== null, clip) ? { isMuted: notificationMute.isMuted, onToggle: notificationMute.toggle } : undefined}
             isOwnContent={isOwnClip}
             extraDangerActions={isOwnClip ? [{ label: "Delete", icon: <TrashIcon size={18} aria-hidden="true" />, onSelect: () => void confirmAndDelete({ id: clip.id, kind: "clip" }) }] : undefined}
+            replySettingsPost={isOwnClip ? clip : undefined}
           />
         </span>
       </div>

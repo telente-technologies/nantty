@@ -20,8 +20,10 @@ import (
 const (
 	billingRefundScope          = "billingRefund"
 	billingRefundPending        = "pending"
+	billingRefundNotSent        = "notSent"
 	billingRefundSubmitted      = "submitted"
 	billingRefundUnknown        = "unknown"
+	billingRefundAwaiting       = "awaiting"
 	billingRefundSucceeded      = "succeeded"
 	billingRefundFailed         = "failed"
 	billingRefundStaleSubmitted = 2 * time.Minute
@@ -29,8 +31,9 @@ const (
 
 var (
 	ErrRefundInFlight        = httpserver.NewApiError(http.StatusConflict, "REFUND_IN_FLIGHT", "This refund is already being sent. Try again shortly.")
+	ErrBillingRefundPending  = httpserver.NewApiError(http.StatusConflict, "BILLING_REFUND_PENDING", "The refund has not yet been confirmed by the payment provider.")
 	errBillingRefundRejected = errors.New("the provider rejected this refund")
-	errRefundNeedsManualLook = errors.New("the refund outcome is unknown and this provider cannot be asked; confirm it by hand")
+	errRefundNeedsManualLook = errors.New("the refund outcome is unknown; confirm it with the provider before retrying")
 )
 
 type billingRefundIntent struct {
@@ -53,7 +56,10 @@ func (intent billingRefundIntent) storedResult() (interfaces.RefundResult, error
 	if intent.State == billingRefundFailed {
 		return interfaces.RefundResult{ProviderRefundId: intent.ProviderRefundId, Outcome: interfaces.OutcomeFailed, FailureReason: intent.FailureReason}, errBillingRefundRejected
 	}
-	return interfaces.RefundResult{ProviderRefundId: intent.ProviderRefundId, Outcome: interfaces.OutcomeSucceeded}, nil
+	if intent.State == billingRefundSucceeded {
+		return interfaces.RefundResult{ProviderRefundId: intent.ProviderRefundId, Outcome: interfaces.OutcomeSucceeded}, nil
+	}
+	return interfaces.RefundResult{ProviderRefundId: intent.ProviderRefundId, Outcome: interfaces.OutcomePending, FailureReason: intent.FailureReason}, ErrBillingRefundPending
 }
 
 func billingRefundHash(request interfaces.RefundRequest) string {
@@ -62,7 +68,7 @@ func billingRefundHash(request interfaces.RefundRequest) string {
 }
 
 func (gateway *PaymentGateway) refundBillingChargeOnce(ctx context.Context, provider interfaces.PaymentProvider, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error) (interfaces.RefundResult, error) {
-	step, intent, err := gateway.claimBillingRefund(ctx, request, postLedger, -1)
+	step, intent, err := gateway.claimBillingRefund(ctx, request, postLedger)
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}
@@ -81,21 +87,16 @@ func (gateway *PaymentGateway) refundBillingChargeOnce(ctx context.Context, prov
 		if exists {
 			return gateway.finishBillingRefund(ctx, request.RefundReference, found, nil)
 		}
-		if step, intent, err = gateway.claimBillingRefund(ctx, request, nil, intent.Attempts); err != nil {
-			return interfaces.RefundResult{}, err
-		}
-		if step == billingRefundStepDone {
+		if intent.State == billingRefundAwaiting {
 			return intent.storedResult()
 		}
-		if step != billingRefundStepSend {
-			return interfaces.RefundResult{}, ErrRefundInFlight
-		}
+		return interfaces.RefundResult{}, errRefundNeedsManualLook
 	}
 	result, callErr := provider.RefundCharge(ctx, request)
 	return gateway.finishBillingRefund(ctx, request.RefundReference, result, callErr)
 }
 
-func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error, resendAfterAttempts int) (billingRefundStep, billingRefundIntent, error) {
+func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request interfaces.RefundRequest, postLedger func(context.Context, *sql.Tx) error) (billingRefundStep, billingRefundIntent, error) {
 	var step billingRefundStep
 	var intent billingRefundIntent
 	err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
@@ -128,7 +129,8 @@ func (gateway *PaymentGateway) claimBillingRefund(ctx context.Context, request i
 					return err
 				}
 			}
-		case resendAfterAttempts != intent.Attempts:
+		case intent.State == billingRefundNotSent:
+		default:
 			step = billingRefundStepLookup
 			if intent.State == billingRefundSubmitted && now.Sub(intent.SubmittedAt) < billingRefundStaleSubmitted {
 				return ErrRefundInFlight
@@ -156,15 +158,22 @@ func (gateway *PaymentGateway) finishBillingRefund(ctx context.Context, referenc
 		if intent.State == billingRefundSucceeded || intent.State == billingRefundFailed {
 			return nil
 		}
+		if callErr == nil && intent.ProviderRefundId != "" && result.ProviderRefundId != intent.ProviderRefundId {
+			return errors.New("billing refund lookup returned a different provider refund ID")
+		}
 		switch {
+		case callErr != nil && errors.Is(callErr, interfaces.ErrRefundNotSubmitted):
+			intent.State, intent.FailureReason = billingRefundNotSent, truncateReason(callErr.Error())
 		case callErr != nil && IsDefinitiveProviderRejection(callErr):
 			intent.State, intent.FailureReason = billingRefundFailed, truncateReason(callErr.Error())
 		case callErr != nil:
 			intent.State, intent.FailureReason = billingRefundUnknown, truncateReason(callErr.Error())
 		case result.Outcome == interfaces.OutcomeFailed:
 			intent.State, intent.FailureReason, intent.ProviderRefundId = billingRefundFailed, truncateReason(result.FailureReason), result.ProviderRefundId
-		default:
+		case result.Outcome == interfaces.OutcomeSucceeded && !result.NeedsCustomerDetail:
 			intent.State, intent.ProviderRefundId = billingRefundSucceeded, result.ProviderRefundId
+		default:
+			intent.State, intent.ProviderRefundId, intent.FailureReason = billingRefundAwaiting, result.ProviderRefundId, truncateReason(result.FailureReason)
 		}
 		return gateway.saveBillingRefundIntent(ctx, transaction, reference, intent)
 	})

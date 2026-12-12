@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"nantty/modules/payments/src/constants"
+	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/billingsubscription"
 	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/interfaces"
@@ -22,7 +23,7 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionCharge(ctx context.Conte
 	if reference == "" {
 		return interfaces.RefundResult{}, errors.New("a refund needs an idempotency reference")
 	}
-	provider, err := gateway.Container.DefaultProvider()
+	provider, err := gateway.billingRefundProvider(ctx, billingReference)
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}
@@ -34,6 +35,18 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionCharge(ctx context.Conte
 		return result, cancelErr
 	}
 	return result, nil
+}
+
+func (gateway *PaymentGateway) billingRefundProvider(ctx context.Context, reference string) (interfaces.PaymentProvider, error) {
+	row, err := gateway.Container.Client(gateway.Container.Resources.Database).BillingSubscription.Query().
+		Where(billingsubscription.Reference(reference)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, ErrPaymentNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return gateway.Container.Provider(row.Provider)
 }
 
 func IsDefinitiveProviderRejection(err error) bool {
