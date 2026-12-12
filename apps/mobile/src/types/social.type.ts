@@ -84,6 +84,16 @@ export interface LiveAnalyticsSummary {
   readonly startedAt: string | null;
   readonly endedAt: string | null;
   readonly durationSeconds: number;
+  readonly totalWatchSeconds: number;
+  readonly averageWatchSeconds: number;
+}
+
+export interface LiveTopDonor {
+  readonly userId: ID;
+  readonly username: string;
+  readonly name: string;
+  readonly avatarUrl: string | null;
+  readonly coins: number;
 }
 
 export interface LiveCoinDonationSummary {
@@ -92,6 +102,7 @@ export interface LiveCoinDonationSummary {
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
+  readonly topDonors: readonly LiveTopDonor[];
 }
 
 export interface LiveHostRanking {

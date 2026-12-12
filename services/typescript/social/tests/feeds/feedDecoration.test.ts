@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { toCatalogProductSummary } from "../../src/integrations/httpProductCatalog.integration.js";
 import type { DecidedAd } from "../../src/interfaces/adDecisions.interface.js";
 import { selectSocialProofDeterministically } from "../../src/modules/feeds/services/socialProof.service.js";
-import { buildSponsoredPostView, toSponsoredPlacement } from "../../src/modules/feeds/services/sponsoredInsertion.service.js";
+import { advertiserAccountIdForAd, buildSponsoredPostView, insertSponsoredPost, toSponsoredPlacement } from "../../src/modules/feeds/services/sponsoredInsertion.service.js";
+import type { HandlerContext } from "../../src/types/handlerContext.type.js";
 import { feedbackBodySchema, resolveFeedbackKind } from "../../src/modules/feeds/validators/feeds.validator.js";
 import { matchesTopic } from "../../src/modules/feeds/services/rankedFeed.service.js";
 import { buildClipEdit, clipDurationSeconds } from "../../src/modules/posts/services/postMediaResolution.service.js";
@@ -65,6 +66,31 @@ describe("sponsored posts", () => {
   it("keeps boosted posts labelled Boosted, distinct from ads", () => {
     expect(toSponsoredPlacement({ ...ad, label: "Boosted" }).label).toBe("Boosted");
     expect(toSponsoredPlacement({ ...ad, label: "Ad" }).label).toBe("Sponsored");
+  });
+  it("resolves the advertiser account behind boosted posts and promoted profiles", () => {
+    const profile = { kind: "profile" as const, id: "profile-owner", name: "Ada", handle: "ada", avatarUrl: null, verified: false, private: false };
+    expect(advertiserAccountIdForAd(ad, "post-author")).toBe("post-author");
+    expect(advertiserAccountIdForAd({ ...ad, creative: { ...ad.creative, source: { type: "profile", id: "profile-owner" }, promoted: profile } }, null)).toBe("profile-owner");
+    expect(advertiserAccountIdForAd(ad, null)).toBe("acct");
+    expect(advertiserAccountIdForAd({ ...ad, creative: { ...ad.creative, source: { type: "store", id: "store-1" } } }, null)).toBeNull();
+  });
+  describe("viewer controls", () => {
+    const now = new Date("2026-10-05T00:00:00Z");
+    const organic = Array.from({ length: 4 }, (_, index) => buildSponsoredPostView({ ...ad, adId: `organic-${index}` }, now));
+    const contextFor = (controls: { readonly blocked: boolean; readonly muted: boolean }) => ({
+      ads: { decide: () => Promise.resolve(ad) },
+      premium: { isPremium: () => Promise.resolve(false) },
+      clock: { now: () => now },
+      database: { client: { block: { count: () => Promise.resolve(controls.blocked ? 1 : 0) }, mutedAccount: { findUnique: () => Promise.resolve(controls.muted ? { muterId: "viewer" } : null) } } },
+    }) as unknown as HandlerContext;
+    const insert = (context: HandlerContext) => insertSponsoredPost(context, { viewerId: "viewer", views: organic, surface: "feed", pageIndex: 0, country: null, topics: [] });
+    it("inserts the ad when the viewer has not blocked or muted the advertiser", async () => {
+      expect((await insert(contextFor({ blocked: false, muted: false }))).map((view) => view.id)).toContain("ad-ad1");
+    });
+    it("skips ads from advertisers the viewer blocked, is blocked by or muted", async () => {
+      expect((await insert(contextFor({ blocked: true, muted: false }))).map((view) => view.id)).not.toContain("ad-ad1");
+      expect((await insert(contextFor({ blocked: false, muted: true }))).map((view) => view.id)).not.toContain("ad-ad1");
+    });
   });
 });
 

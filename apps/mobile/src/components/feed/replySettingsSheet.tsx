@@ -4,6 +4,7 @@ import { At24Icon, BellSlash24Icon, GlobeHemisphereWest24Icon, UserPlus24Icon, U
 import { ActionSheet } from "@/components/ui/actionSheet";
 import { replyPolicyOptions } from "@/constants/postAudienceCopy.constant";
 import { postsService } from "@/services/content/posts.service";
+import { showToast } from "@/store/toast.store";
 import type { Page, Post, ReplyPolicy } from "@/types";
 
 export interface ReplySettingsSheetProps {
@@ -15,13 +16,19 @@ export function ReplySettingsSheet({ post, onClose }: ReplySettingsSheetProps) {
   const queryClient = useQueryClient();
   const applyEverywhere = (updated: Post) => {
     queryClient.setQueryData(["post", updated.id], updated);
-    queryClient.setQueriesData<InfiniteData<Page<Post>>>({ queryKey: ["feed"] }, (cached) =>
-      cached ? { ...cached, pages: cached.pages.map((page) => ({ ...page, data: page.data.map((item) => (item.id === updated.id ? { ...item, replyPolicy: updated.replyPolicy } : item)) })) } : cached,
-    );
+    for (const queryKey of [["feed"], ["clips"]]) {
+      queryClient.setQueriesData<InfiniteData<Page<Post>>>({ queryKey }, (cached) =>
+        cached?.pages ? { ...cached, pages: cached.pages.map((page) => ({ ...page, data: page.data.map((item) => (item.id === updated.id ? { ...item, replyPolicy: updated.replyPolicy, viewerCanReply: updated.viewerCanReply, replyRestriction: updated.replyRestriction } : item)) })) } : cached,
+      );
+    }
   };
   const update = useMutation({
     mutationFn: (replyPolicy: ReplyPolicy) => postsService.updateReplySettings(post?.id ?? "", replyPolicy),
-    onSuccess: applyEverywhere,
+    onSuccess: (updated) => {
+      applyEverywhere(updated);
+      showToast(updated.replyPolicy === "off" ? "Comments are turned off" : "Reply settings saved", { tone: "success" });
+    },
+    onError: () => showToast("Couldn't update reply settings. Try again.", { tone: "error" }),
   });
   const current = post?.replyPolicy ?? "everyone";
   return (

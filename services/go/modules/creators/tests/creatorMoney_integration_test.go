@@ -239,8 +239,10 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	if status, body := tip(harness.tokens.UserAccessToken(stranger), "tip-live-other", "live", liveId, 10); status != http.StatusCreated {
 		t.Fatalf("second donor: %d %v", status, body)
 	}
-	if status, summary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, creatorToken, "", nil); status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) {
-		t.Fatalf("distinct donors must be counted separately: %d %v", status, summary)
+	status, summary := harness.call(http.MethodGet, "/api/v1/creators/me/live-donations/"+liveId, creatorToken, "", nil)
+	topDonors, _ := summary["topDonors"].([]any)
+	if status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) || len(topDonors) != 2 || topDonors[0].(map[string]any)["userId"] != fan || topDonors[0].(map[string]any)["coins"] != float64(110) || topDonors[1].(map[string]any)["userId"] != stranger {
+		t.Fatalf("distinct donors must be counted separately and ranked by total coins: %d %v", status, summary)
 	}
 	assertHealthy(t, harness.creatorsHarness)
 }

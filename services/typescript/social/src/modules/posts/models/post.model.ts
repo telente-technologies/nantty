@@ -150,6 +150,7 @@ export interface PostView {
   readonly replyToComment?: ReplyToComment;
   readonly stickerLayout?: StickerLayout;
   readonly ranking?: FeedRankingDisclosure;
+  readonly topicCheckIn?: { readonly topic: string };
 }
 
 export interface QuotedPostThumbnail {

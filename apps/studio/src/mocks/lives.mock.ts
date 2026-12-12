@@ -164,7 +164,8 @@ export const requireMockHost = (liveId: string): MockLive => {
   return live;
 };
 
-const toLiveCoinDonationSummary = (liveId: ID): LiveCoinDonationSummaryWire => ({ liveId, donorCount: 0, donationCount: 0, coins: 0, creatorCoins: 0 });
+const toLiveCoinDonationSummary = (liveId: ID): LiveCoinDonationSummaryWire => ({ liveId, donorCount: 0, donationCount: 0, coins: 0, creatorCoins: 0, topDonors: [] });
+const mockDurationSeconds = (live: MockLive) => live.startedAt ? Math.max(0, Math.floor(((live.endedAt ? Date.parse(live.endedAt) : Date.now()) - Date.parse(live.startedAt)) / 1000)) : 0;
 const toLiveAnalyticsSummary = (live: MockLive): LiveAnalyticsSummaryWire => ({
   liveId: live.id,
   uniqueViewers: Math.max(live.viewers, live.peakViewers),
@@ -176,7 +177,9 @@ const toLiveAnalyticsSummary = (live: MockLive): LiveAnalyticsSummaryWire => ({
   newFollowers: null,
   startedAt: live.startedAt,
   endedAt: live.endedAt,
-  durationSeconds: live.startedAt ? Math.max(0, Math.floor(((live.endedAt ? Date.parse(live.endedAt) : Date.now()) - Date.parse(live.startedAt)) / 1000)) : 0,
+  durationSeconds: mockDurationSeconds(live),
+  totalWatchSeconds: Math.max(live.viewers, live.peakViewers) * Math.floor(mockDurationSeconds(live) / 2),
+  averageWatchSeconds: Math.max(live.viewers, live.peakViewers) > 0 ? Math.floor(mockDurationSeconds(live) / 2) : 0,
 });
 
 export const liveMocks: MockRoute[] = [

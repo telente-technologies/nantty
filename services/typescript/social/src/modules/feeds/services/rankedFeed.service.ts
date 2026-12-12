@@ -19,6 +19,7 @@ import { buildPostViews } from "../../posts/services/postView.service.js";
 import { isPostWithheldFromViewer, resolveCurrentViewerContentPolicy, type ViewerContentPolicy } from "../../posts/services/sensitiveContent.service.js";
 import { feedRepository } from "../repositories/feed.repository.js";
 import { computeEngagementIntegritySignals } from "./engagementIntegritySignals.service.js";
+import { applyTopicPreferences, loadTopicPreferences, topicsOf } from "./topicPreferences.service.js";
 
 export interface RankedFeedRequest {
   readonly viewerId: string | undefined;
@@ -92,9 +93,10 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
   ]);
   const trendingSet = new Set(trendingHashtags);
   const eligible = rows.filter((row) => !privateAuthors.has(row.authorId) && !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !suspended.has(row.authorId) && !dismissed.has(row.id) && row.authorId !== request.viewerId && !isPostWithheldFromViewer(row, policy) && matchesExploreCategory(row, request.category, trendingSet) && matchesTopic(row, request.topicId));
-  const mutedTopics = request.viewerId === undefined || !request.personalized ? new Set<string>() : await feedRepository.mutedTopics(db, request.viewerId);
-  const sharesMutedTopic = (row: (typeof eligible)[number]) =>
-    mutedTopics.size > 0 && (row.topics.some((topic) => mutedTopics.has(topic.toLowerCase())) || extractHashtags(row.text).some((tag) => mutedTopics.has(tag)));
+  const [mutedTopics, topicPreferences] = await Promise.all([
+    request.viewerId === undefined || !request.personalized ? new Set<string>() : feedRepository.mutedTopics(db, request.viewerId),
+    loadTopicPreferences(context, request.viewerId, request.personalized),
+  ]);
   const [integrity, watchTotals] = await Promise.all([
     context.authorRanking === undefined ? new Map<string, EngagementIntegritySignals>() : computeEngagementIntegritySignals(db, context.authorRanking, eligible, now),
     options.withWatchTotals === true ? feedRepository.watchTotals(db, eligible.map((row) => row.id)) : new Map<string, { readonly videoViews: number; readonly completedViews: number }>(),
@@ -102,8 +104,7 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
   const candidates = eligible.map((row) => ({ ...toRankingCandidate(row, followed, authorProfiles.get(row.authorId), integrity.get(row.id)), ...(options.withWatchTotals === true ? toClipSignals(row, watchTotals.get(row.id)) : {}) }));
   const ranker = options.ranker ?? context.ranker;
   const ranked = await ranker.rank(candidates, { viewerId: request.viewerId ?? null, personalized: request.personalized, now, boostPolicy: settings.boostPolicy, trendingHashtags, viewerCountry });
-  const demoted = new Set(eligible.filter(sharesMutedTopic).map((row) => row.id));
-  const ordered = [...ranked.filter((candidate) => !demoted.has(candidate.postId)), ...ranked.filter((candidate) => demoted.has(candidate.postId))];
+  const ordered = applyTopicPreferences(ranked, new Map(eligible.map((row) => [row.id, topicsOf(row)])), { interested: topicPreferences.interested, notInterested: new Set([...mutedTopics, ...topicPreferences.notInterested]) });
   return { ordered, rowById: new Map(eligible.map((row) => [row.id, row])), policy };
 }
 

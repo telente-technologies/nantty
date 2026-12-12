@@ -15,6 +15,8 @@ const CLIPS_PAGE_SIZE = 6;
 const CLIP_IDS_BY_CREATORS = new Set(["clip_amaka_haul", "clip_aisha_fitcheck", "clip_kelechi_bts", "clip_olumide_barber", "clip_bisola_jollof", "clip_dami_break"]);
 const SUBSCRIBER_ONLY_CLIP_ACCESS: Readonly<Record<string, boolean>> = { clip_kelechi_bts: false, clip_bisola_jollof: true };
 
+const TOPIC_CHECK_IN_CLIP_ID = "clip_zainab_bridal";
+
 const buildClipFromVideoSeed = (seed: ClipVideoSeed): Clip => {
   const author = { ...userSummaryById(seed.authorId), isCreator: CLIP_IDS_BY_CREATORS.has(seed.id) };
   const subscriberOnlyAccess = SUBSCRIBER_ONLY_CLIP_ACCESS[seed.id];
@@ -59,6 +61,8 @@ const buildClipFromVideoSeed = (seed: ClipVideoSeed): Clip => {
     durationSeconds: seed.durationSeconds,
     sound: currentSoundForClip(seed.id),
     ...taggedUsersFieldsForPost(seed.id),
+    topics: seed.id === TOPIC_CHECK_IN_CLIP_ID ? ["bridal"] : [],
+    topicCheckIn: seed.id === TOPIC_CHECK_IN_CLIP_ID ? { topic: "bridal" } : null,
   };
 };
 

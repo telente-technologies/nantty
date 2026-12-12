@@ -180,6 +180,12 @@ export interface SponsoredPlacement {
   readonly promoted?: AdPromotedEntity;
 }
 
+export interface TopicCheckIn {
+  readonly topic: string;
+}
+
+export type TopicFeedbackSentiment = "interested" | "notInterested" | "dismissed";
+
 export interface Post {
   readonly id: ID;
   readonly kind: "post" | "clip";
@@ -209,6 +215,8 @@ export interface Post {
   readonly isQuote?: boolean;
   readonly quotes?: number;
   readonly replyPolicy: ReplyPolicy;
+  readonly topics?: readonly string[];
+  readonly topicCheckIn?: TopicCheckIn | null;
   readonly viewerCanReply: boolean;
   readonly viewerCanDownload?: boolean;
   readonly replyRestriction: ReplyRestriction | null;
