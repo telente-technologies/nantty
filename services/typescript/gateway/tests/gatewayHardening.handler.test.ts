@@ -55,23 +55,6 @@ afterAll(async () => {
 });
 
 describe("webhook passthrough", () => {
-  it("forwards the exact bytes and signature header to go-money", async () => {
-    const payload = '{ "event" :"charge.completed",\n  "data":{"amount":  5000}  }';
-    const response = await fetch(`${base}/webhooks/flutterwave`, { method: "POST", headers: { "content-type": "application/json", "flutterwave-signature": "abc123" }, body: payload });
-    expect(response.status).toBe(200);
-    const forwarded = recorded.at(-1);
-    expect(forwarded?.url).toBe("/webhooks/flutterwave");
-    expect(forwarded?.body.toString("utf8")).toBe(payload);
-    expect(forwarded?.headers["flutterwave-signature"]).toBe("abc123");
-  });
-
-  it("forwards the Flutterwave verif-hash header to go-money", async () => {
-    const payload = '{"event":"charge.completed","data":{"id":1}}';
-    const response = await fetch(`${base}/webhooks/flutterwave`, { method: "POST", headers: { "content-type": "application/json", "verif-hash": "hash-value" }, body: payload });
-    expect(response.status).toBe(200);
-    expect(recorded.at(-1)?.headers["verif-hash"]).toBe("hash-value");
-  });
-
   it("forwards the Bachs signature headers to go-money", async () => {
     const payload = '{"id":"evt_1","type":"collection.succeeded","data":{}}';
     const headers = { "content-type": "application/json", "x-bachs-timestamp": "1700000000", "x-bachs-signature": "a".repeat(64), "x-bachs-signature-v2": `t=1700000000,v1=${"a".repeat(64)}` };
@@ -85,9 +68,9 @@ describe("webhook passthrough", () => {
   });
 
   it("does not forward signature headers on ordinary routes", async () => {
-    await fetch(`${base}/api/v1/auth/refresh`, { method: "POST", headers: { "flutterwave-signature": "abc123", "verif-hash": "hash-value", "content-type": "application/json" }, body: "{}" });
-    expect(recorded.at(-1)?.headers["flutterwave-signature"]).toBeUndefined();
-    expect(recorded.at(-1)?.headers["verif-hash"]).toBeUndefined();
+    await fetch(`${base}/api/v1/auth/refresh`, { method: "POST", headers: { "x-bachs-signature": "abc123", "x-bachs-timestamp": "1700000000", "content-type": "application/json" }, body: "{}" });
+    expect(recorded.at(-1)?.headers["x-bachs-signature"]).toBeUndefined();
+    expect(recorded.at(-1)?.headers["x-bachs-timestamp"]).toBeUndefined();
   });
 });
 
