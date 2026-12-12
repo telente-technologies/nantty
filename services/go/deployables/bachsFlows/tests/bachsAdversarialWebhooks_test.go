@@ -97,7 +97,7 @@ func TestReusedChargeCannotPayASecondOrder(t *testing.T) {
 	if intent.Status == paymentintent.StatusSucceeded || intent.ProviderTransactionID != "" {
 		t.Fatalf("another order's charge id must not settle this order: %+v", intent)
 	}
-	_, err := harness.Database.Exec(`UPDATE "`+harness.Payments.Application.Container.Settings.Money.DatabaseSchema+`".payment_intents SET provider_transaction_id = $1 WHERE reference = $2`, intent.ID.String()[:0]+itoa(paid.Id), second.reference)
+	_, err := harness.Database.Exec(`UPDATE "`+harness.Payments.Application.Container.Settings.Money.DatabaseSchema+`".payment_intents SET provider_transaction_id = $1 WHERE reference = $2`, paid.Id, second.reference)
 	if err == nil {
 		t.Fatal("the database must refuse a second intent with the same provider charge id")
 	}

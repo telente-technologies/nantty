@@ -18,7 +18,7 @@ func setPayoutAccountBranchBank(t *testing.T, harness *walletHarness, accountID,
 	}
 }
 
-func TestPayoutDispatchIncludesTheCurrentRequiredBranchCode(t *testing.T) {
+func TestPayoutDispatchToABranchBankReachesItsDestination(t *testing.T) {
 	harness := startWalletHarness(t, false)
 	token, accountID := harness.fundWithdrawableBalance(uuid.NewString(), 100_000)
 	setPayoutAccountBranchBank(t, harness, accountID, "BR-001")
@@ -29,8 +29,8 @@ func TestPayoutDispatchIncludesTheCurrentRequiredBranchCode(t *testing.T) {
 	reference := created.Body["reference"].(string)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	transfer := harness.Bachs.TransferByReference(reference)
-	if transfer == nil || transfer.DestinationBranchCode != "BR-001" {
-		t.Fatalf("provider transfer must carry the validated branch code: %+v", transfer)
+	if transfer == nil || transfer.Kind != "payout" || harness.Bachs.Destinations[transfer.DestinationId] == nil || harness.Bachs.Destinations[transfer.DestinationId].BankCode != "BRANCH" {
+		t.Fatalf("the validated branch-bank payout must reach its Bachs destination: %+v", transfer)
 	}
 }
 

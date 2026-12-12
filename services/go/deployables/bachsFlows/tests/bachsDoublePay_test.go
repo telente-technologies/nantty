@@ -91,7 +91,7 @@ func TestAuditCardChargeAfterWalletPaymentIsRefunded(t *testing.T) {
 	if !strings.HasPrefix(settled.ProviderTransactionID, "wallet:") {
 		t.Fatalf("the wallet payment must stay the settlement, got %s", settled.ProviderTransactionID)
 	}
-	if len(duplicates) != 1 || duplicates[0].ProviderTransactionID != itoa(transaction.Id) || duplicates[0].AmountMinor != 300_000 {
+	if len(duplicates) != 1 || duplicates[0].ProviderTransactionID != transaction.Id || duplicates[0].AmountMinor != 300_000 {
 		t.Fatalf("the late card charge must be recorded once as a duplicate: %+v", duplicates)
 	}
 	if refunds := harness.fake.RefundAmountsMinor(); len(refunds) != 1 || refunds[0] != 300_000 {
@@ -141,7 +141,7 @@ func TestCardChargedButWebhookStillInFlightRefusesTheWalletPayment(t *testing.T)
 	harness.deliver(body, headers)
 	harness.runWorkers()
 	settled, duplicates := harness.assertSettledExactlyOnce(placed)
-	if settled.ProviderTransactionID != itoa(transaction.Id) || len(duplicates) != 0 || len(harness.fake.RefundAmountsMinor()) != 0 {
+	if settled.ProviderTransactionID != transaction.Id || len(duplicates) != 0 || len(harness.fake.RefundAmountsMinor()) != 0 {
 		t.Fatalf("the card charge must settle once with nothing refunded: %s %+v", settled.ProviderTransactionID, duplicates)
 	}
 	if spent := before - harness.spendable(buyer); spent != 0 {

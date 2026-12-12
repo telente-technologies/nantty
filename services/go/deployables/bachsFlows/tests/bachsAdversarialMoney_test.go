@@ -114,7 +114,7 @@ func TestChargebackAfterReleaseClawsBackFromTheSellerThenRecordsDebt(t *testing.
 	if _, err := harness.gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	harness.fake.ResolveChargeback(itoa(chargeback["id"].(int64)), false)
+	harness.fake.ResolveChargeback(chargeback["id"].(string), false)
 	if _, err := harness.gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
