@@ -7,8 +7,8 @@ const origin = "https://nantty.com";
 
 describe("readHostedCheckoutUrl", () => {
   it("prefers the provider-neutral checkoutUrl and allows only the payment providers' hosts", () => {
-    assert.equal(readHostedCheckoutUrl({ checkoutUrl: "https://checkout.flutterwave.com/v3/hosted/pay/abc", authorizationUrl: "https://checkout-testing.flutterwave.com/x", reference: "r" }, origin), "https://checkout.flutterwave.com/v3/hosted/pay/abc");
-    assert.equal(readHostedCheckoutUrl({ authorizationUrl: "https://checkout-testing.flutterwave.com/x", reference: "r" }, origin), "https://checkout-testing.flutterwave.com/x");
+    assert.equal(readHostedCheckoutUrl({ checkoutUrl: "https://sandbox-checkout.bachs.io/c/abc", authorizationUrl: "https://sandbox-checkout.bachs.io/c/x", reference: "r" }, origin), "https://sandbox-checkout.bachs.io/c/abc");
+    assert.equal(readHostedCheckoutUrl({ authorizationUrl: "https://sandbox-checkout.bachs.io/c/x", reference: "r" }, origin), "https://sandbox-checkout.bachs.io/c/x");
   });
 
   it("allows the documented Bachs hosted checkout hosts", () => {
@@ -24,7 +24,7 @@ describe("readHostedCheckoutUrl", () => {
   });
 
   it("blocks other hosts, plain http, protocol-relative and script links", () => {
-    for (const checkoutUrl of ["https://evil.example/pay", "http://checkout.flutterwave.com/x", "//evil.example/pay", "javascript:alert(1)", "https://checkout.flutterwave.com.evil.example/x", ""]) {
+    for (const checkoutUrl of ["https://evil.example/pay", "http://checkout.bachs.io/x", "//evil.example/pay", "javascript:alert(1)", "https://checkout.bachs.io.evil.example/x", ""]) {
       assert.equal(readHostedCheckoutUrl({ checkoutUrl, reference: "r" }, origin), null, checkoutUrl);
     }
   });

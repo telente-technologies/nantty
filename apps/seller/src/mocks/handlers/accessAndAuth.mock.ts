@@ -133,7 +133,7 @@ export function registerAccessAndAuthMockHandlers(): void {
     if (!readMockDatabase().subscriptionPlans.some((plan) => plan.id === planId)) throw new MockHttpError(404, "PLAN_NOT_FOUND", "Pick one of the listed plans.");
     const reference = `SUB_${randomBytes(8).toString("hex").toUpperCase()}`;
     readMockDatabase().pendingSubscriptionCheckouts.set(reference, { storeId: gateStore.storeId, planId });
-    return respondWithJson(201, { checkoutUrl: `/billing-checkout/demo?reference=${reference}`, authorizationUrl: `/billing-checkout/demo?reference=${reference}`, reference, provider: "flutterwave" });
+    return respondWithJson(201, { checkoutUrl: `/billing-checkout/demo?reference=${reference}`, authorizationUrl: `/billing-checkout/demo?reference=${reference}`, reference, provider: "bachs" });
   });
 
   registerMockRoute("POST", "/seller/subscription/verify", (request) => {
@@ -151,7 +151,7 @@ export function registerAccessAndAuthMockHandlers(): void {
       subscription: { status: "active", plan: plan.tier, currentPeriodEnd: periodEnd },
       planId: plan.id,
       cancelAtPeriodEnd: false,
-      provider: "flutterwave",
+      provider: "bachs",
       paymentMethodSummary: "Mastercard •••• 5199",
       invoices: [{ id: `inv_${reference}`, number: `ZD-INV-${reference.slice(4, 10)}`, amount: plan.price, status: "paid", periodStart: new Date().toISOString(), periodEnd, paidAt: new Date().toISOString() }, ...gateStore.subscription.invoices],
     };

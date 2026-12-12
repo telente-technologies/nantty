@@ -9,13 +9,11 @@ export function checkoutEscrowNote(isNigeria: boolean | null): string {
 }
 
 export function paymentPartnerLine(provider: string | null | undefined): string {
-  if (provider === "flutterwave") return "Payments are processed by Flutterwave.";
   if (provider === "bachs") return "Payments are processed by Bachs.";
   return "Pay by card or bank transfer.";
 }
 
 export function paidThroughLabel(provider: string | null | undefined): string {
-  if (provider === "flutterwave") return "Flutterwave";
   if (provider === "bachs") return "Bachs";
   return "Card / bank transfer";
 }

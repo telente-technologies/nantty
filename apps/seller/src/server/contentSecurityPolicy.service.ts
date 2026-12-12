@@ -31,7 +31,7 @@ export function buildContentSecurityPolicyHeaderValue(): string {
     "media-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'", "https://checkout.flutterwave.com", "https://checkout.bachs.io", "https://sandbox-checkout.bachs.io"],
+    "form-action": ["'self'", "https://checkout.bachs.io", "https://sandbox-checkout.bachs.io"],
     "frame-ancestors": ["'none'"],
     "frame-src": ["'self'", "blob:", embedOrigin].filter(Boolean),
     "manifest-src": ["'self'"],

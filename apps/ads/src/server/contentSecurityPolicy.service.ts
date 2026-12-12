@@ -1,5 +1,5 @@
 const isDevelopmentBuild = process.env.NODE_ENV === "development";
-const hostedCheckoutOrigins = ["https://checkout.flutterwave.com", "https://checkout-testing.flutterwave.com", "https://checkout.bachs.io", "https://sandbox-checkout.bachs.io"];
+const hostedCheckoutOrigins = ["https://checkout.bachs.io", "https://sandbox-checkout.bachs.io"];
 
 // Read with a computed name so the value always comes from the running server, never from the build machine.
 function readRuntimeEnv(name: string): string | undefined {

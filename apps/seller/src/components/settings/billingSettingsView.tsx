@@ -92,7 +92,7 @@ export function BillingSettingsView() {
             items={[
               { label: details.cancelAtPeriodEnd ? "Ends on" : "Renews on", value: formatDateForDisplay(subscription?.currentPeriodEnd) },
               { label: "Payment method", value: details.paymentMethodSummary ?? "—" },
-              { label: "Paid through", value: details.provider === "flutterwave" ? "Flutterwave" : details.provider === "bachs" ? "Bachs" : details.provider ? "Card / bank transfer" : "—" },
+              { label: "Paid through", value: details.provider === "bachs" ? "Bachs" : details.provider ? "Card / bank transfer" : "—" },
               ...(offer?.accountEmail ? [{ label: "Receipts go to", value: offer.accountEmail }] : []),
             ]}
           />

@@ -90,7 +90,7 @@ export const goldForBusinessesMocks: MockRoute[] = [
     if ((body as { expectedTotalMinor?: unknown }).expectedTotalMinor !== quote.total.amountMinor) throw new ApiError(409, "The price changed. Check the new total.", "PRICE_CHANGED");
     const subscriptionId = mockGoldForBusinessesSubscriptionId;
     mockGoldSubscription = { id: subscriptionId, status: "active", interval, price: quote.total, discountKind: "multi_business", currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(), cancelAtPeriodEnd: false, coveredProfiles: withCoverage(profileIds, "pending") };
-    return { subscriptionId, authorizationUrl: "/verification?step=paid", reference: `ref_${subscriptionId}`, provider: "flutterwave", price: quote.total, discount: quote.discount, trial: false, lineItems: quote.lineItems };
+    return { subscriptionId, authorizationUrl: "/verification?step=paid", reference: `ref_${subscriptionId}`, provider: "bachs", price: quote.total, discount: quote.discount, trial: false, lineItems: quote.lineItems };
   }),
   createMockRoute("PUT", "/api/v1/subscriptions/gold-for-businesses/:subscriptionId/profiles", ({ params, body }) => {
     if (!mockGoldSubscription || mockGoldSubscription.id !== params.subscriptionId) throw new ApiError(404, "Subscription not found.", "NOT_FOUND");

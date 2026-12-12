@@ -1,7 +1,7 @@
 import type { Money } from "@/types/money.type";
 
 export type FundingMode = "prepaid" | "card" | "prepaid_and_card";
-export type PaymentProvider = "flutterwave" | "bachs";
+export type PaymentProvider = "bachs";
 
 export interface PaymentMethod {
   readonly id: string;

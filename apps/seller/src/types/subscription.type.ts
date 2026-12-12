@@ -30,6 +30,6 @@ export interface SubscriptionDetails {
   readonly planId: string | null;
   readonly cancelAtPeriodEnd: boolean;
   readonly paymentMethodSummary: string | null;
-  readonly provider: "flutterwave" | "bachs" | null;
+  readonly provider: "bachs" | null;
   readonly invoices: SubscriptionInvoice[];
 }

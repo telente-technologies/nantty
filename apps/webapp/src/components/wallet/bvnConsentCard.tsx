@@ -12,17 +12,17 @@ import { presentPaymentProblem, readPaymentProblemCode } from "@/utils/paymentPr
 
 interface BankValidationState {
   readonly status: "not_started" | "pending" | "verified" | "failed" | string;
-  readonly consentUrl?: string;
+  readonly verificationUrl?: string;
   readonly reference?: string;
 }
 
-const consentHosts = ["flutterwave.com", "nibss-plc.com.ng"];
+const verificationHosts = ["connect.bachs.io"];
 const validationQueryKey = ["payouts", "bank-validation"] as const;
 
 function isTrustedConsentUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === "https:" && consentHosts.some((host) => parsed.hostname === host || parsed.hostname.endsWith(`.${host}`));
+    return parsed.protocol === "https:" && verificationHosts.includes(parsed.hostname);
   } catch {
     return readHostedCheckoutUrl({ checkoutUrl: url, reference: "" }, window.location.origin) !== null;
   }
@@ -46,8 +46,8 @@ export function BvnConsentCard() {
       query: { returnTo: `${window.location.origin}/wallet/payouts` },
     }),
     onSuccess: async (started) => {
-      if (started.consentUrl && isTrustedConsentUrl(started.consentUrl)) {
-        window.location.assign(started.consentUrl);
+      if (started.verificationUrl && isTrustedConsentUrl(started.verificationUrl)) {
+        window.location.assign(started.verificationUrl);
         return;
       }
       queryClient.setQueryData(validationQueryKey, started);
@@ -60,16 +60,16 @@ export function BvnConsentCard() {
   const status = validation.data.status;
   return (
     <section className={styles.notice} aria-labelledby="bvn-consent-title">
-      <h2 id="bvn-consent-title" className={styles.noticeTitle}>{status === "pending" ? "Waiting for your BVN confirmation" : "Confirm your bank details with your BVN"}</h2>
+      <h2 id="bvn-consent-title" className={styles.noticeTitle}>{status === "pending" ? "Waiting for your identity check" : "Verify your identity for payouts"}</h2>
       <p className={styles.muted}>
         {status === "failed"
-          ? "We couldn't match your BVN with your payout details. Check that your legal name and bank account are in your own name, then try again."
-          : "In Nigeria, your wallet and payouts are opened in your name with our licensed payment partner. You'll confirm on a secure page that we can check your BVN name. We never see your bank login."}
+          ? "Our payment partner couldn't verify your details. Check that your legal name, BVN and bank account are in your own name, then try again."
+          : "In Nigeria, your wallet and payouts are opened in your name with our licensed payment partner, Bachs. If they need more details, you'll finish on their secure page. We never see your bank login."}
       </p>
-      {status === "pending" ? <p className={styles.muted} role="status">We&apos;re checking with your bank. This page updates on its own.</p> : null}
+      {status === "pending" ? <p className={styles.muted} role="status">We&apos;re checking your details. This page updates on its own.</p> : null}
       <div>
         <Button busy={start.isPending} disabled={start.isSuccess && status === "pending"} onClick={() => start.mutate()}>
-          {status === "pending" ? "Open the confirmation page again" : status === "failed" ? "Try again" : "Confirm with BVN"}
+          {status === "pending" ? "Open the verification page again" : status === "failed" ? "Try again" : "Verify identity"}
         </Button>
       </div>
       {start.isError && !readPaymentProblemCode(start.error) ? <p className={styles.muted} role="alert">{readErrorMessageForDisplay(start.error)}</p> : null}
