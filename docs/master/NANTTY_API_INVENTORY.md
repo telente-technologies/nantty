@@ -13,7 +13,7 @@
 | `POST /api/v1/lives/{liveId}/comments` | Go Live | Authenticated live participant; per-user cooldown also applies to hosts/moderators | `{text,...}` → comment including viewer-specific `nextCommentAt`; throttled response is `429 SLOW_MODE` with `details.retryAfterSeconds` and `Retry-After` header | Minimum gap is five seconds; host slow mode extends it, capped by existing 300-second validation. |
 | `/api/v1/gifts`, `/api/v1/live/gifts`, `/api/v1/lives/{liveId}/gifts`, `/api/v1/lives/{liveId}/gift-goals`, `/api/v1/lives/{liveId}/leaderboard`, `/api/v1/battles/*`, `/api/v1/lives/{liveId}/battles` | Go Live | N/A | N/A | Removed from production route mounting and client mock/UI paths. Historical data and settlement recovery are retained; expected 404 integration coverage exists but skipped locally because Postgres is unavailable. |
 
-This is a maintained inventory for the coin pricing routes touched in the 2026-11-27 country-price change. It is not a complete ecosystem API catalog.
+This is a maintained inventory for the coin pricing and creator ad revenue policy routes touched in the current implementation sessions. It is not a complete ecosystem API catalog.
 
 | Method and route | Owner | Auth / authorization | Request and response | Status / evidence |
 |---|---|---|---|---|
@@ -29,6 +29,16 @@ This is a maintained inventory for the coin pricing routes touched in the 2026-1
 Admin's `countryPrices` maps an ISO country code to `{currency, amountMinor}`. The current supported region map covers NGN, GHS, KES, ZAR, GBP, EUR for supported eurozone countries, and USD for the US. Backend storage encodes an override as an internal `@CC:CUR` key alongside legacy currency keys in the existing `coin_packages.prices` JSON. Existing rows therefore require no schema migration. Unknown countries retain the prior currency/USD fallback; they are not advertised as separately priced until added to the supported region policy.
 
 For iOS and Android, this backend price book configures channel-specific offers and product mapping only. It is not the final localized store price; the client must display StoreKit/Play Billing's product price and the server must verify the receipt/transaction before granting coins.
+
+## Creator ad revenue policy
+
+| Method and route | Owner | Authorization | Response fields added | Status |
+|---|---|---|---|---|
+| `GET /api/v1/creators/revenue-rules` | Go Creators / Creator Money | Authenticated Nantty user; policy is read-only | `adRevenuePolicy.baseShareBasisPoints`; `adRevenuePolicy.rules[]` (`contentType`, `multiplierBasisPoints`, `effectiveShareBasisPoints`); `adRevenuePolicy.calculationNote` | Implemented; Go API integration and Creator Studio contract tests pass locally; deployed contract/runtime unverified |
+
+`contentType` currently supports `original` and `ai_generated`. Active Admin `monetization.policy` rows override defaults; absent, malformed, out-of-range, or inactive values use Ads runtime defaults. Multipliers are accepted only in the Admin-supported 0–30000 basis-point range. Effective share is `min(baseShareBps * multiplierBps / 10000, 10000)` using integer arithmetic, matching Ads settlement behavior. Effective share applies to eligible delivered and settled revenue, not a guaranteed amount per view.
+
+The response is informational and contains no permission to change settings or initiate payouts. Current policy audit history remains owned by Admin platform settings; per-impression applied rates remain the immutable historical inputs for settlement.
 
 ## Social comment and messaging privacy
 
