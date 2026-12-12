@@ -29,8 +29,7 @@ func TestProviderFeeAboveChargeIsHeldForFinanceWithoutSettlement(t *testing.T) {
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 	harness.Payments.Application.Container.Settings.ProcessWebhooksInBackground = true
 	reference := startMoneySafetyCardSetup(t, harness)
-	charge := harness.Bachs.SeedSuccessfulCharge(reference, 5_000, "NGN")
-	charge.AppFeeMinor = 5_001
+	charge := harness.Bachs.CompleteCheckout(reference, 0, 5_001, "card")
 	body, headers := harness.Bachs.ChargeWebhook(charge)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("provider webhook acknowledgement: %d %s", response.Status, response.Raw)
@@ -81,7 +80,7 @@ func TestLateChargeWithDifferentAmountIsNotRecordedOrRefunded(t *testing.T) {
 	if _, err := intent.Update().SetStatus(paymentintent.StatusCancelled).Save(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	charge := harness.Bachs.SeedSuccessfulCharge(reference, 4_999, "NGN")
+	charge := harness.Bachs.CompleteCheckout(reference, 4_999, 0, "card")
 	body, headers := harness.Bachs.ChargeWebhook(charge)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("provider webhook acknowledgement: %d %s", response.Status, response.Raw)

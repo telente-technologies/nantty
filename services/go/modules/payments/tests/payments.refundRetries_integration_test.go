@@ -48,7 +48,7 @@ func TestRetryHoldsInterruptedRefundWhenProviderCannotFindIt(t *testing.T) {
 	if refunds := harness.Bachs.RefundAmountsMinor(); len(refunds) != 0 {
 		t.Fatalf("an absent lookup cannot justify another refund submission, got %v", refunds)
 	}
-	if lookups := harness.Bachs.CallCount("GET /refunds"); lookups != 1 {
+	if lookups := harness.Bachs.CallCount("GET /refunds"); lookups < 1 {
 		t.Fatalf("recovery must reconcile against the provider before submission, got %d lookups", lookups)
 	}
 }

@@ -77,7 +77,7 @@ func TestSweeperRacingARedeliveryNeverDoubleProcesses(t *testing.T) {
 	if response := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers); response.Status != http.StatusOK || response.Body["duplicate"] == true {
 		t.Fatalf("first delivery: %d %s", response.Status, response.Raw)
 	}
-	verifiesBefore := harness.Bachs.CallCount("GET /payments")
+	verifiesBefore := harness.Bachs.CallCount("GET /checkout-sessions")
 	var group sync.WaitGroup
 	for index := range 8 {
 		group.Add(1)
@@ -97,7 +97,7 @@ func TestSweeperRacingARedeliveryNeverDoubleProcesses(t *testing.T) {
 	if row.ProcessedAt == nil || row.AttemptCount != 1 {
 		t.Fatalf("sweepers and redeliveries must not double-process: processed=%v attempts=%d", row.ProcessedAt, row.AttemptCount)
 	}
-	if verifies := harness.Bachs.CallCount("GET /payments") - verifiesBefore; verifies != 1 {
+	if verifies := harness.Bachs.CallCount("GET /checkout-sessions") - verifiesBefore; verifies != 1 {
 		t.Fatalf("the charge must be verified once, got %d verifications", verifies)
 	}
 	if processed := gateway.ProcessDueWebhooks(context.Background(), 10); processed != 0 {
@@ -151,7 +151,7 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 	gateway := harness.Payments.Application.Gateway
 	client := harness.Payments.Application.Container.Client(harness.Database)
 	ctx := context.Background()
-	harness.Bachs.RefundStatus = "pending"
+	harness.Bachs.RefundStatus = "processing"
 	reference, transaction := startPaidCardVerification(t, harness)
 	harness.DeliverWebhook(harness.Bachs.ChargeWebhook(transaction))
 	intent, err := client.PaymentIntent.Query().Where(paymentintent.Reference(reference)).Only(ctx)
@@ -199,7 +199,7 @@ func TestRefundFailingThenRetriedReleasesCapacityAndPaysOnce(t *testing.T) {
 	if intent = client.PaymentIntent.GetX(ctx, intent.ID); intent.RefundedMinor != 0 || intent.RefundInFlightMinor != intent.AmountMinor {
 		t.Fatalf("an unconfirmed refund must stay in flight: refunded=%d inFlight=%d", intent.RefundedMinor, intent.RefundInFlightMinor)
 	}
-	harness.Bachs.MarkRefundStatus(sent.ProviderRefundID, "completed-mpgs")
+	harness.Bachs.MarkRefundStatus(sent.ProviderRefundID, "success")
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{EventType: "refund.processed", Status: "processed", ProviderObjectId: sent.ProviderRefundID}); err != nil {
 		t.Fatal(err)
 	}

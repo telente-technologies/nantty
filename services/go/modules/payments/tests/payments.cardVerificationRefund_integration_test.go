@@ -40,6 +40,7 @@ func TestASecondChargeOnACardVerificationIsRefundedOnceAndTheFirstIsNotRefundedA
 	if completed := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", map[string]any{}); completed.Status != http.StatusOK {
 		t.Fatalf("complete: %d %s", completed.Status, completed.Raw)
 	}
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	second := harness.Bachs.SeedSuccessfulCharge(reference, 5000, "NGN")
 	for range 3 {
 		body, headers := harness.Bachs.ChargeWebhook(second)

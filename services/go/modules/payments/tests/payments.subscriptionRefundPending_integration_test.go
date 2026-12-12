@@ -49,7 +49,7 @@ func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 		t.Fatalf("refund awaiting bank details must remain pending: status=%q err=%v", status, err)
 	}
 	harness.Bachs.MarkRefundStatus(refund.ProviderRefundID, "success")
-	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{ProviderObjectId: refund.ProviderRefundID, EventType: "refund.paid"}); err != nil {
+	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{ProviderObjectId: refund.ProviderRefundID, EventType: "refund.processed"}); err != nil {
 		t.Fatal(err)
 	}
 	status, err = gateway.RefundSubscriptionPayment(ctx, request)

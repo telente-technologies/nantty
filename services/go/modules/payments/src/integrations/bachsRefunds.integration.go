@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 
 	"nantty/modules/payments/src/interfaces"
@@ -153,16 +155,38 @@ func bachsRefundResult(refund bachsRefundBody) interfaces.RefundResult {
 func (provider *BachsProvider) findRefundForCharge(ctx context.Context, chargeId, reference string) (interfaces.RefundResult, bool, error) {
 	var refund bachsRefundBody
 	err := provider.reader.get(ctx, bachsPath("refunds", "by-charge", chargeId), &refund)
-	if isBachsNotFound(err) {
-		return interfaces.RefundResult{}, false, nil
-	}
-	if err != nil {
+	if err != nil && !isBachsNotFound(err) {
 		return interfaces.RefundResult{}, false, err
 	}
-	if refund.ChargeID != chargeId || refund.Reference != reference || !validBachsId(refund.ID) {
-		return interfaces.RefundResult{}, false, nil
+	if err == nil && refund.ChargeID == chargeId && refund.Reference == reference && validBachsId(refund.ID) {
+		return bachsRefundResult(refund), true, nil
 	}
-	return bachsRefundResult(refund), true, nil
+	return provider.scanRefunds(ctx, chargeId, reference)
+}
+
+func (provider *BachsProvider) scanRefunds(ctx context.Context, chargeId, reference string) (interfaces.RefundResult, bool, error) {
+	for offset := 0; offset < 1_000; offset += 100 {
+		var page struct {
+			Total int               `json:"total"`
+			Items []bachsRefundBody `json:"items"`
+		}
+		err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/refunds", query: url.Values{"limit": {"100"}, "offset": {strconv.Itoa(offset)}}}, &page)
+		if isBachsNotFound(err) {
+			return interfaces.RefundResult{}, false, nil
+		}
+		if err != nil {
+			return interfaces.RefundResult{}, false, err
+		}
+		for _, item := range page.Items {
+			if item.ChargeID == chargeId && item.Reference == reference && validBachsId(item.ID) {
+				return bachsRefundResult(item), true, nil
+			}
+		}
+		if len(page.Items) < 100 || offset+len(page.Items) >= page.Total {
+			return interfaces.RefundResult{}, false, nil
+		}
+	}
+	return interfaces.RefundResult{}, false, errors.Join(interfaces.ErrProviderUnavailable, errors.New("bachs refund history exceeded the scan limit"))
 }
 
 func (provider *BachsProvider) FindRefundByReference(ctx context.Context, lookup interfaces.RefundLookup) (interfaces.RefundResult, bool, error) {

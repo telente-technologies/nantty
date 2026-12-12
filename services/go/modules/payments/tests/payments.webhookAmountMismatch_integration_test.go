@@ -20,7 +20,7 @@ func TestAnUnderpaidChargeWebhookIsDeadLetteredForFinanceInsteadOfMarkedProcesse
 	token := harness.Tokens.UserAccessToken(uuid.NewString())
 	reference := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups", token, "", map[string]any{"returnTo": "https://nantty.test/pay/return"}).Body["reference"].(string)
 	alertsBefore := services.PaymentAlertCount("webhookDeadLettered")
-	underpaid := harness.Bachs.SeedSuccessfulCharge(reference, 4_000, "NGN")
+	underpaid := harness.Bachs.CompleteCheckout(reference, 4_000, 0, "card")
 	body, headers := harness.Bachs.ChargeWebhook(underpaid)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("the provider still gets an acknowledgement: %d %s", response.Status, response.Raw)

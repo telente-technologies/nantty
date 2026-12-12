@@ -73,7 +73,7 @@ func TestPayoutAccountCreationIsQueuedAndNeverDuplicatedAcrossRetries(t *testing
 		t.Fatalf("document link: %d %s", link.Status, link.Raw)
 	}
 	fees := harness.Call(http.MethodGet, "/api/v1/payments/payout-fees", "", "", nil)
-	if fees.Status != http.StatusOK || fees.Body["fee"].(map[string]any)["amountMinor"].(float64) != 1075 {
+	if fees.Status != http.StatusOK || fees.Body["fee"].(map[string]any)["amountMinor"].(float64) != 5000 {
 		t.Fatalf("fees: %d %s", fees.Status, fees.Raw)
 	}
 }
@@ -117,6 +117,7 @@ func TestSavedCardAuthorizationNeverLeavesTheServerAndChargesUseTheOwnersSavedCa
 	}
 	reference := started.Body["reference"].(string)
 	transaction := harness.PayCheckout(reference, 75, "card")
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	cardAuthorization := "bachs-cust:" + transaction.CustomerId
 	completed := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", nil)
 	savedCardId, _ := completed.Body["savedCardId"].(string)

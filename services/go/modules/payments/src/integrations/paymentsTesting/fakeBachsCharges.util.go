@@ -29,6 +29,12 @@ func (fake *FakeBachs) routeCharges(request fakeBachsRequest) (int, any) {
 		return fake.chargeCustomer(request.body)
 	case request.method == http.MethodPost && segments[0] == "refunds":
 		return fake.createRefund(request.body)
+	case request.method == http.MethodGet && segments[0] == "refunds" && len(segments) == 1:
+		items := []map[string]any{}
+		for index := len(fake.Refunds) - 1; index >= 0; index-- {
+			items = append(items, fake.refundJson(fake.Refunds[index]))
+		}
+		return http.StatusOK, map[string]any{"total": len(items), "items": items}
 	case request.method == http.MethodGet && segments[0] == "refunds" && len(segments) == 2:
 		for _, refund := range fake.Refunds {
 			if refund.Id == segments[1] {
