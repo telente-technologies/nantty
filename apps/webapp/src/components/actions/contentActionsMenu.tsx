@@ -6,12 +6,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { requireAuthThen } from "@/components/auth/authPrompt.store";
 import { AppIcon } from "@/components/ui/appIcon";
-import { CopyrightIcon, DownloadIcon, EyeIcon, FlagIcon, LinkIcon, MoreIcon, SendActionIcon } from "@/components/ui/icons";
+import { CopyrightIcon, DownloadIcon, EyeIcon, FlagIcon, LinkIcon, MoreIcon, ReplyActionIcon, SendActionIcon } from "@/components/ui/icons";
 import { usePopoverMenu } from "@/components/ui/popoverMenu.hook";
 import sheetStyles from "@/components/ui/popoverMenu.module.css";
 import { showToast } from "@/components/ui/toast";
 import type { ReportTargetType, ShareReferenceKind } from "@/services/webActions.service";
-import type { DownloadTarget } from "@/types";
+import type { DownloadTarget, Post } from "@/types";
 import { buildAbsoluteSiteUrl } from "@/utils/seoPaths.util";
 import { postNotificationMuteLabel } from "@/utils/postNotificationMute.util";
 import { feedsService } from "@/services/feeds.service";
@@ -25,6 +25,7 @@ import { ReportDialog } from "./reportDialog";
 import { ShareToChatDialog } from "./shareToChatDialog";
 import { PostAuthorActionsDialog } from "./postAuthorActionsDialog";
 import { ModalDialog } from "@/components/ui/modalDialog";
+import { ReplySettingsDialog } from "@/components/feed/thread/replySettingsControl";
 
 interface ContentActionsMenuProps {
   readonly shareKind: ShareReferenceKind | null;
@@ -42,11 +43,12 @@ interface ContentActionsMenuProps {
   readonly extraDangerActions?: readonly { readonly label: string; readonly icon: ReactNode; readonly onSelect: () => void }[];
   readonly author?: { readonly id: string; readonly username: string; readonly isFollowing: boolean };
   readonly interactions?: { readonly likes: number; readonly reposts: number; readonly comments: number; readonly views: number };
+  readonly replySettingsPost?: Post;
 }
 
 type CopyrightDialogTarget = { readonly targetType: "post" | "clip" | "live" | "sound"; readonly targetId: string };
 
-export function ContentActionsMenu({ shareKind, reportTargetType, targetId, canonicalPath, isOwnContent = false, triggerClassName, onReport, soundId, downloadTarget = null, pinAction, notificationMuteAction, promoteHref = null, extraDangerActions = [], author, interactions }: ContentActionsMenuProps) {
+export function ContentActionsMenu({ shareKind, reportTargetType, targetId, canonicalPath, isOwnContent = false, triggerClassName, onReport, soundId, downloadTarget = null, pinAction, notificationMuteAction, promoteHref = null, extraDangerActions = [], author, interactions, replySettingsPost }: ContentActionsMenuProps) {
   const queryClient = useQueryClient();
   const { activeDownload, startDownload, cancelDownload } = useBrandedMediaDownload();
   const { isOpen: menuIsOpen, close: menuClose, containerRef: menuContainerRef, triggerRef: menuTriggerRef, menuRef: menuMenuRef, triggerProps: menuTriggerProps, menuProps: menuMenuProps } = usePopoverMenu();
@@ -54,7 +56,7 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
   const canClaimCopyright = reportTargetType === "post" || reportTargetType === "clip" || reportTargetType === "live";
   const canTuneFeed = reportTargetType === "post" || reportTargetType === "clip";
   const openCopyrightClaim = (target: CopyrightDialogTarget) => requireAuthThen(() => setCopyrightTarget(target), "Sign in to file a copyright claim.");
-  const [openDialog, setOpenDialog] = useState<"share" | "report" | "author" | "interactions" | null>(null);
+  const [openDialog, setOpenDialog] = useState<"share" | "report" | "author" | "interactions" | "replySettings" | null>(null);
   const [reportInitialReason, setReportInitialReason] = useState<string | undefined>(undefined);
   const feedbackMutation = useMutation({
     mutationFn: () => feedsService.sendPostFeedback(targetId, "notInterested"),
@@ -119,6 +121,12 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
               <span>{pinAction.isPinned ? "Unpin from profile" : "Pin to profile"}</span>
             </button>
           ) : null}
+          {isOwnContent && replySettingsPost ? (
+            <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(() => setOpenDialog("replySettings"))}>
+              <ReplyActionIcon size={18} aria-hidden="true" />
+              <span>Edit reply settings</span>
+            </button>
+          ) : null}
           {notificationMuteAction ? (
             <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(notificationMuteAction.onToggle)}>
               <AppIcon name={notificationMuteAction.isMuted ? "bell24" : "bellSlash24"} size={18} />
@@ -156,6 +164,7 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
       {activeDownload ? <MediaDownloadProgress download={activeDownload} onCancel={cancelDownload} /> : null}
       <ReportDialog key={`${reportTargetType}-${targetId}-${reportInitialReason ?? "default"}`} isOpen={openDialog === "report"} onClose={() => { setOpenDialog(null); setReportInitialReason(undefined); }} targetType={reportTargetType} targetId={targetId} initialReason={reportInitialReason} onSubmitted={(reason) => { if (reason === "spam" && canTuneFeed) feedbackMutation.mutate(); }} />
       {author ? <PostAuthorActionsDialog key={`${author.id}-${author.isFollowing}`} isOpen={openDialog === "author"} onClose={() => setOpenDialog(null)} accountId={author.id} username={author.username} isFollowing={author.isFollowing} /> : null}
+      {isOwnContent && replySettingsPost ? <ReplySettingsDialog post={replySettingsPost} isOpen={openDialog === "replySettings"} onClose={() => setOpenDialog(null)} /> : null}
       <ModalDialog isOpen={openDialog === "interactions"} onClose={() => setOpenDialog(null)} title="Post interactions" description="Available engagement details">
         <div className={styles.interactionCounts}>
           <p>Likes · {interactions?.likes.toLocaleString()}</p><p>Reposts · {interactions?.reposts.toLocaleString()}</p><p>Comments · {interactions?.comments.toLocaleString()}</p><p>Views · {interactions?.views.toLocaleString()}</p>

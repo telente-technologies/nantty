@@ -336,6 +336,7 @@ export function ClipPlayerCard({
             notificationMuteAction={canOfferPostNotificationMute(viewer !== null, clip) ? { isMuted: notificationMute.isMuted, onToggle: notificationMute.toggle } : undefined}
             isOwnContent={isOwnClip}
             extraDangerActions={isOwnClip ? [{ label: "Delete", icon: <TrashIcon size={18} aria-hidden="true" />, onSelect: () => void confirmAndDelete({ id: clip.id, kind: "clip" }) }] : undefined}
+            replySettingsPost={isOwnClip ? clip : undefined}
           />
         </span>
       </div>
