@@ -10,6 +10,7 @@ import { ErrorState } from "@/components/ui/errorState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import type { MainScreenProps } from "@/navigation/navigation.types";
+import type { LiveTopDonor } from "@/types";
 import { liveService } from "@/services/live/live.service";
 import { webAppLinks } from "@/config/webAppLinks.config";
 import { makeThemedStyles, useTheme } from "@/theme";
@@ -72,6 +73,8 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
               </View>
               <MetricSection title="Audience">
                 <Metric label="Peak viewers" value={analytics.data.peakViewers} />
+                <Metric label="Watch time" value={formatDuration(analytics.data.totalWatchSeconds)} />
+                <Metric label="Average watch time" value={formatDuration(analytics.data.averageWatchSeconds)} />
                 <Metric label="Stage guests" value={analytics.data.stageGuests} />
               </MetricSection>
               <MetricSection title="Engagement">
@@ -88,6 +91,21 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
               <MetricSection title="Growth">
                 <Metric label="New followers during live" value={analytics.data.newFollowers} />
               </MetricSection>
+              {donations.data ? (
+                <View style={styles.section}>
+                  <Text size={typeScale.base} weight={700} lineHeight={22} accessibilityRole="header">Top donors</Text>
+                  {donations.data.topDonors.length === 0 ? (
+                    <Text size={typeScale.sm} lineHeight={18} color={colors.textMuted}>No coin donations during this live.</Text>
+                  ) : donations.data.topDonors.map((donor, index) => (
+                    <View key={donor.userId} style={styles.donorRow} accessible accessibilityLabel={`${index + 1}. ${donorLabel(donor)}: ${donor.coins.toLocaleString()} coins`}>
+                      <Text size={typeScale.sm} weight={700} lineHeight={18} color={colors.textMuted}>{index + 1}</Text>
+                      <Avatar uri={donor.avatarUrl} size={32} />
+                      <Text size={typeScale.sm} weight={600} lineHeight={18} numberOfLines={1} style={styles.donorName}>{donorLabel(donor)}</Text>
+                      <Text size={typeScale.sm} lineHeight={18} color={colors.textMuted}>{donor.coins.toLocaleString()} coins</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
             </>
           ) : null}
           {donations.isError ? <ErrorState error={donations.error} compact message="Couldn't load donation totals." onRetry={() => donations.refetch()} retrying={donations.isRefetching} /> : null}
@@ -138,6 +156,11 @@ function Metric({ label, value, unavailable = false }: { readonly label: string;
   );
 }
 
+function donorLabel(donor: LiveTopDonor): string {
+  if (donor.name) return donor.name;
+  return donor.username ? `@${donor.username}` : "Supporter";
+}
+
 function formatDuration(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -156,6 +179,8 @@ const useStyles = makeThemedStyles((colors) => StyleSheet.create({
   hero: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2], paddingBottom: spacing[3], borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.divider },
   section: { gap: spacing[2], paddingTop: spacing[2] },
   metricGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing[2] },
+  donorRow: { flexDirection: "row", alignItems: "center", gap: spacing[2], minHeight: 44 },
+  donorName: { flex: 1 },
   metric: { flexGrow: 1, flexBasis: "42%", minHeight: 64, padding: spacing[2], gap: spacing[1], borderRadius: 10, backgroundColor: colors.background },
   sheet: {
     marginTop: spacing[6],

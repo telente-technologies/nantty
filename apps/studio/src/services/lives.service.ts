@@ -39,7 +39,7 @@ export interface OverlayScenePayload {
 
 const toLiveComment = (wire: LiveCommentWire): LiveComment => ({ id: wire.id, authorName: wire.author.name || wire.author.username, text: wire.text, createdAt: wire.createdAt, nextCommentAt: wire.nextCommentAt });
 
-const buildEarnings = (coins = 0, creatorCoins = 0, donationCount = 0, donorCount = 0): LiveEarnings => ({ coins, creatorCoins, donationCount, donorCount });
+const buildEarnings = (coins = 0, creatorCoins = 0, donationCount = 0, donorCount = 0, topDonors: LiveEarnings["topDonors"] = []): LiveEarnings => ({ coins, creatorCoins, donationCount, donorCount, topDonors });
 
 const toLiveSession = (wire: StudioLiveWire): LiveSession => ({
   id: wire.id,
@@ -56,7 +56,7 @@ const toLiveSession = (wire: StudioLiveWire): LiveSession => ({
   earnings: buildEarnings(),
 });
 
-const toEarnings = (summary: LiveCoinDonationSummaryWire): LiveEarnings => buildEarnings(summary.coins, summary.creatorCoins, summary.donationCount, summary.donorCount);
+const toEarnings = (summary: LiveCoinDonationSummaryWire): LiveEarnings => buildEarnings(summary.coins, summary.creatorCoins, summary.donationCount, summary.donorCount, summary.topDonors);
 
 const toStreamKey = (wire: StreamKeyWire): StreamKey => ({ ingestUrl: wire.ingestUrl, streamKey: wire.streamKey });
 

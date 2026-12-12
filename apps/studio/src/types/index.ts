@@ -24,11 +24,20 @@ export type LiveState = "idle" | "connecting" | "live" | "ended";
 
 export type LiveCategory = "justChatting" | "gaming" | "music" | "irl" | "education" | "shopping";
 
+export interface LiveTopDonor {
+  readonly userId: ID;
+  readonly username: string;
+  readonly name: string;
+  readonly avatarUrl: string | null;
+  readonly coins: number;
+}
+
 export interface LiveEarnings {
   readonly donorCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
   readonly donationCount: number;
+  readonly topDonors: readonly LiveTopDonor[];
 }
 
 export interface LiveAnalyticsSummaryWire {
@@ -43,6 +52,8 @@ export interface LiveAnalyticsSummaryWire {
   readonly startedAt: ISODate | null;
   readonly endedAt: ISODate | null;
   readonly durationSeconds: number;
+  readonly totalWatchSeconds: number;
+  readonly averageWatchSeconds: number;
 }
 
 export interface HostRanking {
@@ -92,6 +103,7 @@ export interface LiveCoinDonationSummaryWire {
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
+  readonly topDonors: readonly LiveTopDonor[];
 }
 
 export interface LiveSession {
@@ -189,6 +201,7 @@ export interface LiveCoinDonationSummaryWire {
   readonly donationCount: number;
   readonly coins: number;
   readonly creatorCoins: number;
+  readonly topDonors: readonly LiveTopDonor[];
 }
 
 export interface SellerProductWire {

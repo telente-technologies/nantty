@@ -110,6 +110,12 @@ func TestLiveAnalyticsAreHostOnlyAndAvailableAfterEnd(t *testing.T) {
 	if _, ok := analytics["durationSeconds"].(float64); !ok {
 		t.Fatalf("summary must include duration, got %v", analytics)
 	}
+	if _, ok := analytics["totalWatchSeconds"].(float64); !ok {
+		t.Fatalf("summary must include total watch time, got %v", analytics)
+	}
+	if _, ok := analytics["averageWatchSeconds"].(float64); !ok {
+		t.Fatalf("summary must include average watch time, got %v", analytics)
+	}
 	harness.expect("GET", "/api/v1/lives/"+liveId+"/analytics", &viewer, "", nil, http.StatusForbidden)
 }
 
