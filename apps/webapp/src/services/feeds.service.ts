@@ -1,4 +1,4 @@
-import type { Clip, Page, Post, Topic } from "@/types";
+import type { Clip, Page, Post, Topic, TopicFeedbackSentiment } from "@/types";
 import type { SuggestedClip } from "@/types/commerce.type";
 
 import { sendRequestToWebappServer } from "./clientApi.service";
@@ -6,6 +6,8 @@ import { sendRequestToWebappServer } from "./clientApi.service";
 export const feedsService = {
   sendPostFeedback: (postId: string, kind: "notInterested" | "hide") =>
     sendRequestToWebappServer<void>("/api/v1/feeds/feedback", { method: "POST", body: { postId, kind } }),
+  sendTopicFeedback: (postId: string, topic: string, sentiment: TopicFeedbackSentiment) =>
+    sendRequestToWebappServer<{ readonly topic: string; readonly sentiment: TopicFeedbackSentiment }>("/api/v1/feeds/topic-feedback", { method: "POST", body: { postId, topic, sentiment } }),
   fetchForYouFeedPage: (topicId: string | null, cursor: string | null) =>
     sendRequestToWebappServer<Page<Post>>("/api/v1/feeds/for-you", { query: { topicId: topicId ?? undefined, cursor: cursor ?? undefined } }),
   fetchPopularFeedPage: (cursor: string | null) => sendRequestToWebappServer<Page<Post>>("/api/v1/feeds/popular", { query: { cursor: cursor ?? undefined } }),

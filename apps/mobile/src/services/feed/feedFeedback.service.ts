@@ -1,6 +1,6 @@
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 
-import type { ID, Page, Post } from "@/types";
+import type { ID, Page, Post, TopicFeedbackSentiment } from "@/types";
 
 import { api } from "../core/apiClient.service";
 
@@ -8,6 +8,7 @@ export type FeedFeedbackType = "hide" | "not_interested";
 
 export const feedFeedbackService = {
   sendFeedFeedbackForPost: (postId: ID, type: FeedFeedbackType) => api.post<void>("/api/v1/feeds/feedback", { postId, kind: type === "not_interested" ? "notInterested" : "hide" }),
+  sendTopicFeedback: (postId: ID, topic: string, sentiment: TopicFeedbackSentiment) => api.post<{ readonly topic: string; readonly sentiment: TopicFeedbackSentiment }>("/api/v1/feeds/topic-feedback", { postId, topic, sentiment }),
 };
 
 const FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS = [["feed"], ["clips"]] as const;

@@ -22,6 +22,12 @@ export interface Media {
   readonly blurhash?: string | null;
 }
 
+export interface TopicCheckIn {
+  readonly topic: string;
+}
+
+export type TopicFeedbackSentiment = "interested" | "notInterested" | "dismissed";
+
 export interface Post {
   readonly id: ID;
   readonly kind: "post" | "clip";
@@ -51,6 +57,8 @@ export interface Post {
   readonly resharedFrom?: Post | null;
   readonly resharedFromUnavailable?: boolean;
   readonly replyPolicy: ReplyPolicy;
+  readonly topics?: readonly string[];
+  readonly topicCheckIn?: TopicCheckIn | null;
   readonly viewerCanReply: boolean;
   readonly viewerCanDownload?: boolean;
   readonly replyRestriction: ReplyRestriction | null;

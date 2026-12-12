@@ -36,6 +36,7 @@ import { SeekRipple } from "./seekRipple";
 import { useClipSeekGestures } from "./clipSeekGestures.hook";
 import { CommentStickerOverlay } from "./videoReply/commentStickerOverlay";
 import { PromotedLiveOverlay } from "./promotedLiveOverlay";
+import { ClipTopicCheckIn } from "./clipTopicCheckIn";
 import { webAppLinks } from "@/config/webAppLinks.config";
 import { TaggedPeopleSheet } from "@/components/taggedPeople/taggedPeopleSheet";
 import { ViewsExplainerSheet } from "@/components/feed/viewsExplainerSheet";
@@ -201,16 +202,19 @@ function ClipPageComponent(props: ClipPageProps) {
         </View>
       ) : null}
       <View style={[styles.overlay, { bottom: overlayBottomOffset }, seekGestures.isScrubbing ? styles.hiddenWhileScrubbing : null]} pointerEvents="box-none">
-        <ClipDetails
-          isActive={isActive}
-          clip={clip}
-          isFollowing={engagement.isFollowing}
-          onToggleFollow={toggleFollowAuthor}
-          onPressAuthor={openAuthorProfile}
-          foregroundColor={FOREGROUND_ON_VIDEO}
-          onOpenTaggedPeople={() => setIsTaggedSheetOpen(true)}
-          captionMaxHeight={clipCaptionMaxHeight(props.height, props.topInset, overlayBottomOffset)}
-        />
+        <View style={styles.detailsColumn} pointerEvents="box-none">
+          {clip.topicCheckIn && isSignedIn ? <ClipTopicCheckIn key={clip.id} postId={clip.id} topic={clip.topicCheckIn.topic} /> : null}
+          <ClipDetails
+            isActive={isActive}
+            clip={clip}
+            isFollowing={engagement.isFollowing}
+            onToggleFollow={toggleFollowAuthor}
+            onPressAuthor={openAuthorProfile}
+            foregroundColor={FOREGROUND_ON_VIDEO}
+            onOpenTaggedPeople={() => setIsTaggedSheetOpen(true)}
+            captionMaxHeight={clipCaptionMaxHeight(props.height, props.topInset, overlayBottomOffset)}
+          />
+        </View>
         <ClipActionRail
           liked={engagement.liked}
           likes={engagement.likes}
@@ -320,6 +324,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "space-between",
   },
+  detailsColumn: { flexShrink: 1, width: 269, gap: 8 },
   fullScreenButtonRow: { position: "absolute", left: 0, right: 0, alignItems: "center" },
   bottomChrome: { position: "absolute", left: 0, right: 0, bottom: 0 },
   seekBar: { position: "absolute", left: 0, right: 0 },
