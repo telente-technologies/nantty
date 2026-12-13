@@ -1,12 +1,13 @@
 # Bachs: the only fiat payment provider
 
-**Status (2026-12-12): implemented and registered; launch is gated on the sandbox
-verification list at the end of this file.** Bachs replaced Bachs across
-checkout, wallets, refunds, disputes, payouts, subscriptions, saved cards and
-seller/creator KYC. Bachs was removed from the code, configuration,
-infrastructure, clients and tests; only applied database migrations still name
-it. Apple App Store and Google Play billing stay as they are for digital goods
-sold inside the mobile apps.
+**Status (2026-12-13): implemented and registered; launch is gated on passing
+integration checks and the sandbox verification list at the end of this file.**
+Bachs replaces the legacy fiat provider across checkout, wallets, refunds,
+disputes, payouts, billing, saved cards and seller/creator KYC. The legacy
+adapter, configuration and client integration have been removed; applied
+database migrations retain their historical provider names. Apple App Store
+and Google Play billing stay as they are for digital goods sold inside the
+mobile apps.
 
 The mirrored Bachs documentation (Markdown per page plus the OpenAPI 3.0.3
 specification) is in [`bachs/reference/`](bachs/reference/) and is the source of
@@ -40,7 +41,7 @@ Paths are relative to `services/go/modules/payments/src`.
 
 | Surface | Bachs endpoints | Code |
 | --- | --- | --- |
-| Hosted checkout (orders, coins, ads top-ups, wallet funding, verification and plan purchases) | `POST /v1/checkout-sessions` with decimal `pricing`, `reference`, `success_url`, `cancel_url`, `expires_in_minutes`, `payment_method_types`, metadata; destination charges through `transfer_data` and `platform_fee` | `integrations/bachsCharges.integration.go` |
+| Hosted checkout (orders, coins, ads top-ups, wallet funding, verification and plan purchases) | Platform-only `POST /v1/checkout-sessions` with decimal `pricing`, `reference`, `success_url`, `cancel_url`, `expires_in_minutes`, `payment_method_types` and metadata; connected-account settlement and split requests are rejected | `integrations/bachsCharges.integration.go` |
 | Charge verification | `GET /v1/checkout-sessions/{id}`, `GET /v1/payments/{id}`, reference scan of `GET /v1/payments` | `integrations/bachsPayments.integration.go`, `bachsCharges` |
 | Refunds and refund lookup | `POST /v1/refunds` (`Idempotency-Key` = refund reference), `GET /v1/refunds/{id}`, `GET /v1/refunds/by-charge/{id}` | `integrations/bachsRefunds.integration.go` |
 | Saved cards and off-session charges | Checkout with `save_payment_method` and `customer_creation`, then `POST /v1/charges` against the customer's default card | `integrations/bachsSavedCards.integration.go` |
@@ -50,7 +51,8 @@ Paths are relative to `services/go/modules/payments/src`.
 | Seller and creator KYC | Connected accounts, `/v1/accounts/{id}/persons` (BVN), person and company documents, `/v1/files`, `/v1/accounts/{id}/capabilities`, account links (hosted onboarding), business structures, `/v1/reference/banks`, `/v1/misc/bank-accounts/resolve` | `integrations/bachsConnect.integration.go`, `modules/gateway/services/accountVerification.service.go` |
 | Payees | Connected accounts and payout destinations under `X-Account-Id` | `integrations/bachsPayees.integration.go` |
 | Disputes | `GET /v1/disputes/{id}` and dispute listing | `integrations/bachsDisputes.integration.go` |
-| Subscriptions (USD) | Product-cart checkout starts the subscription; `GET`, `PATCH`, `DELETE /v1/subscriptions/{id}` (`cancel_at_period_end`), portal sessions | `integrations/bachsDisputes.integration.go` (subscription half) |
+| Nantty-managed subscription renewals | Billing checkout explicitly saves a card; Nantty retains its verified customer association and schedules `POST /v1/charges`. Card revocation, consent, cancellation and renewal accounting remain in Nantty | `integrations/bachsSavedCards.integration.go`, subscription billing services |
+| Bachs-managed subscriptions (USD) | Recurring-product checkout, product creation, subscription read and period-end cancellation, customer portal sessions; direct creation from an existing customer is unsupported | `integrations/bachsDisputes.integration.go` (subscription half) |
 
 KYC flow: the payout identity step creates (or reuses, with
 `Idempotency-Key: account:<userId>`) the user's connected account and adds the
@@ -60,7 +62,16 @@ returns `{ status, verificationUrl?, requirements? }`; `verificationUrl` is a
 we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhooks
 re-read capabilities and requirements: an active `payouts` capability verifies
 the user, `restricted` with no resolution fails them, and outstanding
-requirements keep them pending. The old Bachs BVN consent flow is gone.
+requirements keep them pending. The legacy provider's BVN consent flow is gone.
+
+Nantty's billing scheduler is separate from Bachs-managed subscriptions. The
+[saved-card guide](bachs/reference/guides/payments/charge-a-saved-card.md)
+documents server-scheduled renewals through `POST /v1/charges`. Initial billing
+checkouts request `save_payment_method` and `customer_creation`; ordinary
+commerce checkouts do not automatically enroll a card in recurring billing.
+The USD-only restriction below applies to Bachs's recurring-product service,
+not to every individually scheduled saved-card charge. Available card rails
+and cardholder consent still need sandbox and launch verification.
 
 Withdrawals: the amount plus the payout fee is first collected from the
 user's connected account to the platform (`leg: collect`), then paid out from the
@@ -73,9 +84,10 @@ share `transfer_group = reference`, and verification falls back to the final leg
 | --- | --- |
 | Funding reversal of a wallet deposit | No Bachs API. The gateway releases the deposit hold and returns `422 FUNDING_REVERSAL_NOT_SUPPORTED`; finance handles the return manually |
 | Look up a wallet by virtual-account number | No Bachs API. Deposits are matched by the connected account on the event |
-| Multi-party split charges | Bachs destination charges allow one destination plus a platform fee; other split shapes are rejected before the checkout is created |
+| Connected-account checkout settlement and split charges | The current adapter accepts platform-only checkout. Nonempty settlement accounts, platform-fee fields and split entries are rejected before creating a checkout; documented Bachs destination-charge support is not yet exposed by this adapter |
 | Settlement and subaccount settlement listings | Bachs settles to balances; settlement lag is tracked in our ledger (`providerSettlements`: NGN immediately, other currencies after 72 hours) |
-| Subscriptions in currencies other than USD | Bachs subscriptions are USD only |
+| Bachs-managed subscriptions in currencies other than USD | Bachs recurring-product subscriptions are USD only |
+| Direct creation of a Bachs-managed subscription from an existing customer | Bachs requires a recurring-product checkout; the generic direct-create interface returns `ErrCapabilityNotSupported` |
 
 Clients show these as explicit states (for example the funding-reversal error
 and the identity verification card); nothing reports a fake success.
