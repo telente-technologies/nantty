@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@fastify/helmet": "13.2.0",
+    "@fastify/helmet": "13.2.1",
     "@fastify/rate-limit": "11.3.0",
     "@fastify/sensible": "6.0.8",
     "@opentelemetry/api": "1.10.0",
