@@ -4,7 +4,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     open-pull-requests-limit: 10
     # apps/mobile follows the Expo SDK: these versions move with `npx expo install --fix`
     # or an SDK upgrade, never on their own. react/react-dom are pinned to the SDK there.
@@ -61,7 +61,56 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
     groups:
       github-actions:
+        patterns: ["*"]
+  - package-ecosystem: gomod
+    directories:
+      - /services/contracts
+      - /services/go/deployables
+      - /services/go/platform
+      - /services/go/modules/admin
+      - /services/go/modules/ads
+      - /services/go/modules/analytics
+      - /services/go/modules/auth
+      - /services/go/modules/catalog
+      - /services/go/modules/creators
+      - /services/go/modules/currency
+      - /services/go/modules/escrow
+      - /services/go/modules/inventory
+      - /services/go/modules/ledger
+      - /services/go/modules/live
+      - /services/go/modules/moderation
+      - /services/go/modules/orders
+      - /services/go/modules/payments
+      - /services/go/modules/subscriptions
+      - /services/go/modules/users
+      - /services/go/modules/wallet
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 10
+    groups:
+      go-workspace:
+        patterns: ["*"]
+  - package-ecosystem: mix
+    directory: /services/elixir/realtime
+    schedule:
+      interval: daily
+    groups:
+      realtime:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /services/python/intelligence
+    schedule:
+      interval: daily
+    groups:
+      intelligence:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /apps/admin/src-tauri
+    schedule:
+      interval: daily
+    groups:
+      admin-desktop:
         patterns: ["*"]
