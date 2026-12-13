@@ -58,8 +58,12 @@ func (scheduler SuggestionScheduler) suggestIfEligible(ctx context.Context, dire
 	}
 	return scheduler.Container.RunInTransaction(ctx, func(tx *ent.Tx) error {
 		now := scheduler.Container.Now()
-		if err := tx.ProfileSignal.UpdateOne(signals).SetCheckmarkSuggestedAt(now).Exec(ctx); err != nil {
+		claimed, err := tx.ProfileSignal.Update().Where(profilesignal.IDEQ(signals.ID), profilesignal.CheckmarkSuggestedAtIsNil()).SetCheckmarkSuggestedAt(now).Save(ctx)
+		if err != nil {
 			return err
+		}
+		if claimed == 0 {
+			return nil
 		}
 		notice := NoticeBase(profile, suggestion.Color)
 		notice.Reasons, notice.Price = reasons, &Price{AmountMinor: price.AmountMinor, Currency: price.Currency}
