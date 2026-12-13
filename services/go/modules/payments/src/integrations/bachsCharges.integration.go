@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 )
 
@@ -20,6 +21,15 @@ const (
 )
 
 var bachsMobileMoneyCurrencies = map[string]bool{"GHS": true, "KES": true, "TZS": true, "UGX": true, "XAF": true, "XOF": true, "RWF": true, "MWK": true, "ZMW": true}
+
+func bachsSavesPaymentMethod(purpose string) bool {
+	switch purpose {
+	case constants.PurposeCardVerification, constants.PurposeSubscription, constants.PurposeSubscriptionRenewal, constants.PurposeCreatorSubscription:
+		return true
+	default:
+		return false
+	}
+}
 
 func BachsPaymentMethodTypes(currency string, channels []string) []string {
 	wanted := map[string]bool{}
@@ -119,7 +129,7 @@ func (provider *BachsProvider) InitializeCharge(ctx context.Context, request int
 		}
 		body["pricing"] = map[string]any{"currency": currency, "amount": amount, "price_type": "fixed"}
 		methods := BachsPaymentMethodTypes(currency, request.Channels)
-		if request.Metadata["purpose"] == bachsCardVerificationPurpose {
+		if bachsSavesPaymentMethod(request.Metadata["purpose"]) {
 			methods = BachsPaymentMethodTypes(currency, []string{"card"})
 			body["save_payment_method"], body["customer_creation"] = true, "always"
 		}

@@ -16,7 +16,7 @@ func bachsSavedCard(payment BachsPayment, checkout *BachsCheckout) *interfaces.C
 	if checkout == nil || checkout.CustomerID == "" || !validBachsId(checkout.CustomerID) || !strings.EqualFold(payment.PaymentMethod, "CARD") {
 		return nil
 	}
-	if purpose, _ := checkout.Metadata["purpose"].(string); purpose != bachsCardVerificationPurpose {
+	if purpose, _ := checkout.Metadata["purpose"].(string); !bachsSavesPaymentMethod(purpose) {
 		return nil
 	}
 	card := &interfaces.CardAuthorization{
