@@ -115,7 +115,7 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
 		Reference: "coin-purchase-refund:" + purchase.ID.String(), Kind: "coins.refundClawedBack", ExternalReference: refunded.StoreTransactionId,
 		Description: "Store refund: coins clawed back", Lines: lines,
-		Metadata: map[string]any{"recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
+		Metadata: map[string]any{"clawbackSourceReference": "coin-purchase:" + purchase.ID.String(), "recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
 	}); err != nil {
 		return err
 	}

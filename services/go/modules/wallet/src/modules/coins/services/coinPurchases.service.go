@@ -229,7 +229,7 @@ func (purchases CoinPurchases) HandleProviderDispute(ctx context.Context, transa
 			if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
 				Reference: "coin-purchase-chargeback:" + providerIntent.Provider + ":" + notice.ProviderDisputeId,
 				Kind:      "coins.purchaseChargebackLost", Description: "Coins removed after a lost card or bank chargeback",
-				Metadata: map[string]any{"coinPurchaseId": purchase.ID.String(), "providerDisputeId": notice.ProviderDisputeId, "chargedBackMinor": notice.AmountMinor, "cumulativeChargedBackMinor": cumulativeAmount, "recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
+				Metadata: map[string]any{"coinPurchaseId": purchase.ID.String(), "clawbackSourceReference": "coin-purchase:" + purchase.ID.String(), "providerDisputeId": notice.ProviderDisputeId, "chargedBackMinor": notice.AmountMinor, "cumulativeChargedBackMinor": cumulativeAmount, "recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
 				Lines:    lines,
 			}); err != nil {
 				return err
