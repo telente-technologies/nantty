@@ -29,10 +29,15 @@ describe("topic preferences", () => {
   const ranked = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => ({ postId: id }));
   const topics = new Map<string, readonly string[]>([["b", ["football"]], ["h", ["cooking"]]]);
 
-  it("demotes not-interested topics to the end and lifts interested topics", () => {
+  it("excludes not-interested topics and lifts interested topics", () => {
     const ordered = applyTopicPreferences(ranked, topics, { interested: new Set(["cooking"]), notInterested: new Set(["football"]) });
-    expect(ordered.map((candidate) => candidate.postId)).toEqual(["a", "h", "c", "d", "e", "f", "g", "b"]);
+    expect(ordered.map((candidate) => candidate.postId)).toEqual(["a", "h", "c", "d", "e", "f", "g"]);
     expect(applyTopicPreferences(ranked, topics, { interested: new Set(), notInterested: new Set() })).toEqual(ranked);
+  });
+
+  it("excludes unwanted topics even when they also match an interested topic", () => {
+    const ordered = applyTopicPreferences(ranked, new Map([["b", ["football", "cooking"]]]), { interested: new Set(["cooking"]), notInterested: new Set(["football"]) });
+    expect(ordered.some((candidate) => candidate.postId === "b")).toBe(false);
   });
 
   it("uses the post topic first and falls back to hashtags", () => {
