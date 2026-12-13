@@ -1,8 +1,11 @@
 package users_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
+
+	checkmarkservices "nantty/modules/users/src/modules/checkmarks/services"
 )
 
 func TestPolicyGateReportsUnacceptedMaterialPoliciesPastTheirEffectiveDate(t *testing.T) {
@@ -53,6 +56,20 @@ func TestDailyCheckmarkSuggestionsUseTheAdminThresholdsAndFireOnce(t *testing.T)
 	harness.putSignals(harness.profileIdOf(eligible), map[string]any{"realFollowers": 2500, "idVerified": true, "daysSinceLastViolation": 500})
 	harness.putSignals(harness.profileIdOf(notYet), map[string]any{"realFollowers": 10, "idVerified": true, "daysSinceLastViolation": 500})
 	harness.expect("GET", "/api/v1/verification/suggestions", eligible, nil, http.StatusOK)
+	start := make(chan struct{})
+	results := make(chan error, 8)
+	for range 8 {
+		go func() {
+			<-start
+			results <- (checkmarkservices.SuggestionScheduler{Container: harness.module.Container()}).RunOnce(context.Background())
+		}()
+	}
+	close(start)
+	for range 8 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
 	harness.runSuggestionScheduler()
 	harness.runSuggestionScheduler()
 	count := 0
