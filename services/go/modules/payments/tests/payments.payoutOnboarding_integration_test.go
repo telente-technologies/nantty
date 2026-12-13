@@ -116,8 +116,8 @@ func TestSavedCardAuthorizationNeverLeavesTheServerAndChargesUseTheOwnersSavedCa
 		t.Fatalf("start: %d %s", started.Status, started.Raw)
 	}
 	reference := started.Body["reference"].(string)
-	transaction := harness.PayCheckout(reference, 75, "card")
 	harness.Bachs.FundMainBalance("NGN", 1_000_000)
+	transaction := harness.PayCheckout(reference, 75, "card")
 	cardAuthorization := "bachs-cust:" + transaction.CustomerId
 	completed := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", nil)
 	savedCardId, _ := completed.Body["savedCardId"].(string)

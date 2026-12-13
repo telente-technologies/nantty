@@ -52,6 +52,9 @@ func (gateway *PaymentGateway) verifyAndSettlePaymentIntent(ctx context.Context,
 	if verification.Outcome == interfaces.OutcomePending {
 		return ConvertPaymentIntentToView(intent), nil
 	}
+	if intent.Status == paymentintent.StatusCancelled && (verification.AmountMinor != intent.AmountMinor || verification.Currency != intent.Currency) {
+		return ConvertPaymentIntentToView(intent), ErrPaymentAmountMismatch
+	}
 	if verification.Outcome == interfaces.OutcomeSucceeded && (!validProviderFee(verification.ProviderFeeMinor, verification.AmountMinor) ||
 		(IsConnectedAccountCharge(intent) && (intent.PlatformFeeMinor < 0 || intent.PlatformFeeMinor > verification.AmountMinor || verification.ProviderFeeMinor > verification.AmountMinor-intent.PlatformFeeMinor))) {
 		return models.PaymentIntentView{}, ErrPaymentAmountMismatch

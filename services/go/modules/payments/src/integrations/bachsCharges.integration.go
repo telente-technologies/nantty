@@ -187,8 +187,15 @@ func (provider *BachsProvider) VerifyCharge(ctx context.Context, lookup interfac
 	if err != nil {
 		return interfaces.ChargeVerification{}, err
 	}
-	if payment.Reference != lookup.Reference || (checkout != nil && payment.CheckoutID != "" && payment.CheckoutID != checkout.ID) {
+	if payment.Reference != lookup.Reference {
 		return pending, nil
+	}
+	if checkout != nil && payment.CheckoutID != "" && payment.CheckoutID != checkout.ID {
+		found, err := provider.reader.GetCheckout(ctx, payment.CheckoutID, lookup.Reference)
+		if err != nil {
+			return interfaces.ChargeVerification{}, err
+		}
+		checkout = &found
 	}
 	if checkout != nil && checkout.PaymentID != payment.ID {
 		checkout = nil
