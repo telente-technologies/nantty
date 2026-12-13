@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createRecordFeedFeedbackHandler } from "../../src/modules/feeds/commands/recordFeedFeedback/recordFeedFeedback.handler.js";
 import { createRecordTopicFeedbackHandler } from "../../src/modules/feeds/commands/recordTopicFeedback/recordTopicFeedback.handler.js";
-import { applyTopicPreferences, primaryTopicOf, selectTopicCheckIn, toTopicPreferenceSets, topicCheckInCooldownMs } from "../../src/modules/feeds/services/topicPreferences.service.js";
+import { applyTopicPreferences, loadTopicPreferences, primaryTopicOf, selectTopicCheckIn, toTopicPreferenceSets, topicCheckInCooldownMs } from "../../src/modules/feeds/services/topicPreferences.service.js";
+import { topicPreferenceRepository } from "../../src/modules/feeds/repositories/topicPreference.repository.js";
 import { topicFeedbackBodySchema } from "../../src/modules/feeds/validators/feeds.validator.js";
 import type { HandlerContext } from "../../src/types/handlerContext.type.js";
 import { buildPostRow } from "../posts/socialPostFakes.fake.js";
@@ -26,6 +27,8 @@ function fakeContext() {
 }
 
 describe("topic preferences", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   const ranked = ["a", "b", "c", "d", "e", "f", "g", "h"].map((id) => ({ postId: id }));
   const topics = new Map<string, readonly string[]>([["b", ["football"]], ["h", ["cooking"]]]);
 
@@ -38,6 +41,27 @@ describe("topic preferences", () => {
   it("excludes unwanted topics even when they also match an interested topic", () => {
     const ordered = applyTopicPreferences(ranked, new Map([["b", ["football", "cooking"]]]), { interested: new Set(["cooking"]), notInterested: new Set(["football"]) });
     expect(ordered.some((candidate) => candidate.postId === "b")).toBe(false);
+  });
+
+  it("honors explicit suppression without applying boosts when personalization is disabled", async () => {
+    const { context } = fakeContext();
+    const updatedAt = new Date("2026-12-12T12:00:00Z");
+    vi.spyOn(topicPreferenceRepository, "findForUser").mockResolvedValue([
+      { topic: "football", sentiment: "notInterested", updatedAt },
+      { topic: "cooking", sentiment: "interested", updatedAt },
+    ]);
+    vi.spyOn(topicPreferenceRepository, "likedPostTopics").mockResolvedValue([]);
+    const preferences = await loadTopicPreferences(context, "viewer", false);
+    expect(preferences.notInterested.has("football")).toBe(true);
+    expect(preferences.interested.size).toBe(0);
+    expect(applyTopicPreferences(ranked, topics, preferences).map((candidate) => candidate.postId)).toEqual(["a", "c", "d", "e", "f", "g", "h"]);
+  });
+
+  it("surfaces preference storage failures rather than returning an unrestricted feed", async () => {
+    const { context } = fakeContext();
+    vi.spyOn(topicPreferenceRepository, "findForUser").mockRejectedValue(new Error("storage unavailable"));
+    vi.spyOn(topicPreferenceRepository, "likedPostTopics").mockResolvedValue([]);
+    await expect(loadTopicPreferences(context, "viewer", true)).rejects.toThrow("storage unavailable");
   });
 
   it("uses the post topic first and falls back to hashtags", () => {
