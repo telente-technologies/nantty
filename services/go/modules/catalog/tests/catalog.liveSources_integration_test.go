@@ -43,6 +43,12 @@ func TestLiveSourcesConfirmMembershipAndProductOwnership(t *testing.T) {
 		t.Fatalf("unknown store must not grant membership: %v", missing)
 	}
 
+	harness.expect("GET", "/internal/v1/stores/"+store.ID.String()+"/owner", "", nil, 401)
+	if storeOwner := harness.expect("GET", "/internal/v1/stores/"+store.ID.String()+"/owner", "", nil, 200, token...); storeOwner["ownerAccountId"] != ownerId.String() || storeOwner["storeId"] != store.ID.String() {
+		t.Fatalf("store owner: %v", storeOwner)
+	}
+	harness.expect("GET", "/internal/v1/stores/"+uuid.NewString()+"/owner", "", nil, 404, token...)
+
 	path := "/internal/v1/stores/" + store.ID.String() + "/products/ownership"
 	harness.expect("POST", path, "", map[string]any{"productIds": []string{mine.ID.String()}}, 401)
 	harness.expect("POST", path, "", map[string]any{"productIds": []string{}}, 400, token...)

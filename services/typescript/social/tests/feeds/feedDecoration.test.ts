@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { toCatalogProductSummary } from "../../src/integrations/httpProductCatalog.integration.js";
 import type { DecidedAd } from "../../src/interfaces/adDecisions.interface.js";
 import { selectSocialProofDeterministically } from "../../src/modules/feeds/services/socialProof.service.js";
-import { advertiserAccountIdForAd, buildSponsoredPostView, insertSponsoredPost, toSponsoredPlacement } from "../../src/modules/feeds/services/sponsoredInsertion.service.js";
+import { createHttpStoreOwnerDirectory } from "../../src/integrations/httpStoreOwnerDirectory.integration.js";
+import { advertiserAccountIdForAd, advertiserStoreIdForAd, buildSponsoredPostView, insertSponsoredPost, toSponsoredPlacement } from "../../src/modules/feeds/services/sponsoredInsertion.service.js";
 import type { HandlerContext } from "../../src/types/handlerContext.type.js";
 import { feedbackBodySchema, resolveFeedbackKind } from "../../src/modules/feeds/validators/feeds.validator.js";
 import { matchesTopic } from "../../src/modules/feeds/services/rankedFeed.service.js";
@@ -77,8 +78,9 @@ describe("sponsored posts", () => {
   describe("viewer controls", () => {
     const now = new Date("2026-10-05T00:00:00Z");
     const organic = Array.from({ length: 4 }, (_, index) => buildSponsoredPostView({ ...ad, adId: `organic-${index}` }, now));
-    const contextFor = (controls: { readonly blocked: boolean; readonly muted: boolean }) => ({
-      ads: { decide: () => Promise.resolve(ad) },
+    const contextFor = (controls: { readonly blocked: boolean; readonly muted: boolean }, decided: DecidedAd = ad, storeOwners?: { ownerAccountId: (storeId: string) => Promise<string | null> }) => ({
+      ads: { decide: () => Promise.resolve(decided) },
+      ...(storeOwners === undefined ? {} : { storeOwners }),
       premium: { isPremium: () => Promise.resolve(false) },
       clock: { now: () => now },
       database: { client: { block: { count: () => Promise.resolve(controls.blocked ? 1 : 0) }, mutedAccount: { findUnique: () => Promise.resolve(controls.muted ? { muterId: "viewer" } : null) } } },
@@ -90,6 +92,21 @@ describe("sponsored posts", () => {
     it("skips ads from advertisers the viewer blocked, is blocked by or muted", async () => {
       expect((await insert(contextFor({ blocked: true, muted: false }))).map((view) => view.id)).not.toContain("ad-ad1");
       expect((await insert(contextFor({ blocked: false, muted: true }))).map((view) => view.id)).not.toContain("ad-ad1");
+    });
+    const storeAd: DecidedAd = { ...ad, creative: { ...ad.creative, source: { type: "store", id: "store-1" }, destination: { type: "store", targetId: "store-1", url: null } } };
+    it("resolves store advertisers to their owner before applying viewer controls", async () => {
+      expect(advertiserAccountIdForAd(storeAd, null)).toBeNull();
+      expect(advertiserStoreIdForAd(storeAd)).toBe("store-1");
+      const lookups: string[] = [];
+      const owners = { ownerAccountId: async (storeId: string) => { lookups.push(storeId); return "store-owner"; } };
+      expect((await insert(contextFor({ blocked: true, muted: false }, storeAd, owners))).map((view) => view.id)).not.toContain("ad-ad1");
+      expect((await insert(contextFor({ blocked: false, muted: true }, storeAd, owners))).map((view) => view.id)).not.toContain("ad-ad1");
+      expect((await insert(contextFor({ blocked: false, muted: false }, storeAd, owners))).map((view) => view.id)).toContain("ad-ad1");
+      expect(lookups).toEqual(["store-1", "store-1", "store-1"]);
+    });
+    it("skips a store ad when its owner cannot be confirmed", async () => {
+      const failing = { ownerAccountId: () => Promise.reject(new Error("commerce unavailable")) };
+      expect((await insert(contextFor({ blocked: false, muted: false }, storeAd, failing))).map((view) => view.id)).not.toContain("ad-ad1");
     });
   });
 });
@@ -127,5 +144,30 @@ describe("tagged products and analytics", () => {
     expect(summariseEngagement({ likes: 0, comments: 0, reposts: 0, shares: 0, saves: 0 }, 0).engagementRate).toBe(0);
     expect(buildAudienceSplit(1, 4)).toEqual([{ label: "Followers", share: 0.25 }, { label: "Non-followers", share: 0.75 }]);
     expect(buildAudienceSplit(0, 0)).toEqual([]);
+  });
+});
+
+describe("store owner directory", () => {
+  it("looks up store owners over the internal API with caching", async () => {
+    const calls: { url: string; token: string | null }[] = [];
+    let clock = 0;
+    const fetcher = (async (url: URL, init?: RequestInit) => {
+      calls.push({ url: url.toString(), token: new Headers(init?.headers).get("x-internal-token") });
+      if (url.pathname.includes("missing")) return new Response(JSON.stringify({ code: "NOT_FOUND" }), { status: 404 });
+      return new Response(JSON.stringify({ storeId: "store-1", ownerAccountId: "owner-1" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const directory = createHttpStoreOwnerDirectory({ baseUrl: "http://commerce.internal", internalToken: "secret" }, 1000, () => clock, fetcher);
+    await expect(directory.ownerAccountId("store-1")).resolves.toBe("owner-1");
+    await expect(directory.ownerAccountId("store-1")).resolves.toBe("owner-1");
+    await expect(directory.ownerAccountId("missing")).resolves.toBeNull();
+    expect(calls).toEqual([{ url: "http://commerce.internal/internal/v1/stores/store-1/owner", token: "secret" }, { url: "http://commerce.internal/internal/v1/stores/missing/owner", token: "secret" }]);
+    clock = 10 * 60_000;
+    await directory.ownerAccountId("store-1");
+    expect(calls).toHaveLength(3);
+  });
+
+  it("fails rather than guessing when the lookup errors", async () => {
+    const fetcher = (async () => new Response("", { status: 503 })) as unknown as typeof fetch;
+    await expect(createHttpStoreOwnerDirectory({ baseUrl: "http://commerce.internal", internalToken: "secret" }, 1000, () => 0, fetcher).ownerAccountId("store-1")).rejects.toThrow();
   });
 });

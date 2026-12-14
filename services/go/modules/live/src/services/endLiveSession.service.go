@@ -49,6 +49,9 @@ func (service *LiveService) endLive(ctx context.Context, liveId uuid.UUID, shoul
 		if err := tx.LiveViewer.Update().Where(liveviewer.LiveID(liveId), liveviewer.LeftAtIsNil()).SetLeftAt(now).Exec(ctx); err != nil {
 			return err
 		}
+		if err := closeAllPresenceIntervals(ctx, tx, liveId, now); err != nil {
+			return err
+		}
 		ended = session
 		if err := service.finishLiveAndStoreFinalBoard(ctx, tx, session, now); err != nil {
 			return err
