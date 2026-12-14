@@ -12,6 +12,25 @@ import (
 
 const bachsCheckoutCreated = `{"checkout_id":"chk_1","checkout_url":"https://checkout.bachs.io/c/V8xQ2mZpLj9RfTa","status":"open","reference":"chk-ref-1","expires_at":"2026-12-12T12:15:00Z"}`
 
+func TestBachsRefusesExistingPersonForIdentityCheck(t *testing.T) {
+	for _, body := range []string{`{"items":[{"id":"per_1"}],"total":1}`, `{"items":[],"total":1}`} {
+		fake, provider := startBachsFake(t, "")
+		fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, body)
+		_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Bvn: "22212345678"})
+		if !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
+			t.Fatalf("existing person must not imply BVN verification: %v", err)
+		}
+		if len(fake.calls(http.MethodPost, "/v1/accounts/acct_1/persons")) != 0 {
+			t.Fatal("must not overwrite or create a person")
+		}
+	}
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":null}`)
+	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Bvn: "22212345678"}); !errors.Is(err, interfaces.ErrProviderUnavailable) {
+		t.Fatalf("missing person list must fail closed: %v", err)
+	}
+}
+
 func bachsChargeRequest() interfaces.ChargeRequest {
 	return interfaces.ChargeRequest{
 		Reference: "chk-ref-1", AmountMinor: 75_050, Currency: "NGN", CustomerEmail: "buyer@example.com", CustomerLabel: "Ada Buyer",

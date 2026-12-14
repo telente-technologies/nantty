@@ -186,10 +186,17 @@ func TestBachsPayeeRecipientsUseExistingDestinations(t *testing.T) {
 
 func TestBachsDisputesAreReadAndAnsweredThroughTheApi(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
-	fake.on(http.MethodGet, "/v1/disputes", http.StatusOK, `{"total":1,"items":[{"dispute_id":"dsp_1","charge_id":"pay_1","amount":"750.50","currency":"NGN","status":"needs_response","is_response_editable":true,"reason":"fraudulent","response_deadline_at":"2027-01-10T00:00:00Z","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}]}`)
+	fake.routes["GET /v1/disputes"] = []bachsReply{
+		{status: http.StatusOK, body: `{"total":1,"items":[{"dispute_id":"dsp_1","charge_id":"pay_1","amount":"750.50","currency":"NGN","status":"needs_response","is_response_editable":true,"reason":"fraudulent","response_deadline_at":"2027-01-10T00:00:00Z","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}]}`},
+		{status: http.StatusOK, body: `{"total":0,"items":[]}`},
+	}
 	disputes, err := provider.ListOpenDisputes(context.Background())
-	if err != nil || len(disputes) != 2 || disputes[0].Status != "open" || disputes[0].AmountMinor != 75_050 || disputes[0].ResponseDeadlineAt == nil || disputes[0].ProviderChargeId != "pay_1" {
+	if err != nil || len(disputes) != 1 || disputes[0].Status != "open" || disputes[0].AmountMinor != 75_050 || disputes[0].ResponseDeadlineAt == nil || disputes[0].ProviderChargeId != "pay_1" {
 		t.Fatalf("unexpected disputes: %+v %v", disputes, err)
+	}
+	calls := fake.calls(http.MethodGet, "/v1/disputes")
+	if len(calls) != 2 || !strings.Contains(calls[0].query, "status=needs_response") || !strings.Contains(calls[1].query, "status=under_review") {
+		t.Fatalf("unexpected dispute queries: %+v", calls)
 	}
 	fake.on(http.MethodGet, "/v1/disputes/dsp_1", http.StatusOK, `{"dispute_id":"dsp_1","charge_id":"pay_1","amount":"750.50","currency":"NGN","status":"won","is_response_editable":false}`)
 	if dispute, err := provider.ReadDispute(context.Background(), "dsp_1"); err != nil || dispute.Status != "won" {

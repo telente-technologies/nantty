@@ -5,6 +5,7 @@ import "context"
 type TransferRequest struct {
 	RecipientCode   string
 	AmountMinor     int64
+	FeeMinor        int64
 	Currency        string
 	Reference       string
 	Reason          string

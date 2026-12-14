@@ -63,6 +63,12 @@ we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhook
 re-read capabilities and requirements: an active `payouts` capability verifies
 the user, `restricted` with no resolution fails them, and outstanding
 requirements keep them pending. The legacy provider's BVN consent flow is gone.
+Nantty binds the result to encrypted submitted identity details and the exact
+resolved bank account; Bachs capability status is not a bank ownership check.
+Changing those details invalidates the result. Existing unbound records and
+existing Bachs persons cannot establish which BVN was verified, so reverification
+is refused and requires support. The committed API reference does not establish
+that changing a person triggers a fresh BVN verification.
 
 Nantty's billing scheduler is separate from Bachs-managed subscriptions. The
 [saved-card guide](bachs/reference/guides/payments/charge-a-saved-card.md)
@@ -73,10 +79,27 @@ The USD-only restriction below applies to Bachs's recurring-product service,
 not to every individually scheduled saved-card charge. Available card rails
 and cardholder consent still need sandbox and launch verification.
 
-Withdrawals: the amount plus the payout fee is first collected from the
-user's connected account to the platform (`leg: collect`), then paid out from the
-platform to the user's verified destination (`leg: deliver`, final). Both legs
-share `transfer_group = reference`, and verification falls back to the final leg.
+Withdrawals collect the saved amount plus fee from the user's connected account
+before the platform payout. Delivery requires a matching paid collection, and
+confirmation checks the saved financial context. Branch codes are refused;
+bank details outside NGN require an existing payout destination because the
+adapter does not capture the currency-specific routing fields.
+
+The two-leg workflow is not yet safe for unattended operation. It does not
+persist a durable intent, claim and provider ID for each leg, or safely resume a
+paid collection awaiting delivery. It does not compensate a failed payout or
+wallet movement by returning the collected amount and fee to the source wallet.
+Failed or ambiguous operations can retain their holds for manual reconciliation;
+even a collection that was definitely rejected may remain held. Gateway
+automatic retry after an uncertain Bachs submission is disabled. A payout claim
+does not expire, so a crash before sending also leaves the payout processing.
+There is no automatic terminal transition after a verified rejection. Verification
+can be blocked by incomplete or large transfer histories, and offset pagination
+cannot prove that an uncertain earlier write did not happen. A lease retry or
+not-found result is not sufficient to resend after the 24-hour idempotency window.
+These protections are not a complete recovery mechanism. Do not enable this flow
+until per-leg recovery and verified, idempotent gross-amount compensation are in
+place.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
 

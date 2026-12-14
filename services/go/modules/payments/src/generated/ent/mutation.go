@@ -5452,6 +5452,7 @@ type CustomerValidationMutation struct {
 	status               *customervalidation.Status
 	bank_code            *string
 	account_last4        *string
+	sealed_binding       *[]byte
 	failure_reason       *string
 	requested_at         *time.Time
 	decided_at           *time.Time
@@ -5819,6 +5820,47 @@ func (m *CustomerValidationMutation) ResetAccountLast4() {
 	m.account_last4 = nil
 }
 
+func (m *CustomerValidationMutation) SetSealedBinding(b []byte) {
+	m.sealed_binding = &b
+}
+
+func (m *CustomerValidationMutation) SealedBinding() (r []byte, exists bool) {
+	v := m.sealed_binding
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+func (m *CustomerValidationMutation) OldSealedBinding(ctx context.Context) (v *[]byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSealedBinding is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSealedBinding requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSealedBinding: %w", err)
+	}
+	return oldValue.SealedBinding, nil
+}
+
+func (m *CustomerValidationMutation) ClearSealedBinding() {
+	m.sealed_binding = nil
+	m.clearedFields[customervalidation.FieldSealedBinding] = struct{}{}
+}
+
+func (m *CustomerValidationMutation) SealedBindingCleared() bool {
+	_, ok := m.clearedFields[customervalidation.FieldSealedBinding]
+	return ok
+}
+
+func (m *CustomerValidationMutation) ResetSealedBinding() {
+	m.sealed_binding = nil
+	delete(m.clearedFields, customervalidation.FieldSealedBinding)
+}
+
 // SetFailureReason sets the "failure_reason" field.
 func (m *CustomerValidationMutation) SetFailureReason(s string) {
 	m.failure_reason = &s
@@ -6030,7 +6072,7 @@ func (m *CustomerValidationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CustomerValidationMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, customervalidation.FieldCreatedAt)
 	}
@@ -6051,6 +6093,9 @@ func (m *CustomerValidationMutation) Fields() []string {
 	}
 	if m.account_last4 != nil {
 		fields = append(fields, customervalidation.FieldAccountLast4)
+	}
+	if m.sealed_binding != nil {
+		fields = append(fields, customervalidation.FieldSealedBinding)
 	}
 	if m.failure_reason != nil {
 		fields = append(fields, customervalidation.FieldFailureReason)
@@ -6086,6 +6131,8 @@ func (m *CustomerValidationMutation) Field(name string) (ent.Value, bool) {
 		return m.BankCode()
 	case customervalidation.FieldAccountLast4:
 		return m.AccountLast4()
+	case customervalidation.FieldSealedBinding:
+		return m.SealedBinding()
 	case customervalidation.FieldFailureReason:
 		return m.FailureReason()
 	case customervalidation.FieldRequestedAt:
@@ -6117,6 +6164,8 @@ func (m *CustomerValidationMutation) OldField(ctx context.Context, name string) 
 		return m.OldBankCode(ctx)
 	case customervalidation.FieldAccountLast4:
 		return m.OldAccountLast4(ctx)
+	case customervalidation.FieldSealedBinding:
+		return m.OldSealedBinding(ctx)
 	case customervalidation.FieldFailureReason:
 		return m.OldFailureReason(ctx)
 	case customervalidation.FieldRequestedAt:
@@ -6182,6 +6231,13 @@ func (m *CustomerValidationMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAccountLast4(v)
+		return nil
+	case customervalidation.FieldSealedBinding:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSealedBinding(v)
 		return nil
 	case customervalidation.FieldFailureReason:
 		v, ok := value.(string)
@@ -6256,6 +6312,9 @@ func (m *CustomerValidationMutation) AddField(name string, value ent.Value) erro
 // mutation.
 func (m *CustomerValidationMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(customervalidation.FieldSealedBinding) {
+		fields = append(fields, customervalidation.FieldSealedBinding)
+	}
 	if m.FieldCleared(customervalidation.FieldDecidedAt) {
 		fields = append(fields, customervalidation.FieldDecidedAt)
 	}
@@ -6273,6 +6332,9 @@ func (m *CustomerValidationMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *CustomerValidationMutation) ClearField(name string) error {
 	switch name {
+	case customervalidation.FieldSealedBinding:
+		m.ClearSealedBinding()
+		return nil
 	case customervalidation.FieldDecidedAt:
 		m.ClearDecidedAt()
 		return nil
@@ -6304,6 +6366,9 @@ func (m *CustomerValidationMutation) ResetField(name string) error {
 		return nil
 	case customervalidation.FieldAccountLast4:
 		m.ResetAccountLast4()
+		return nil
+	case customervalidation.FieldSealedBinding:
+		m.ResetSealedBinding()
 		return nil
 	case customervalidation.FieldFailureReason:
 		m.ResetFailureReason()

@@ -208,6 +208,7 @@ var (
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "verified", "failed"}, Default: "pending"},
 		{Name: "bank_code", Type: field.TypeString, Size: 20, Default: ""},
 		{Name: "account_last4", Type: field.TypeString, Size: 4, Default: ""},
+		{Name: "sealed_binding", Type: field.TypeBytes, Nullable: true},
 		{Name: "failure_reason", Type: field.TypeString, Size: 300, Default: ""},
 		{Name: "requested_at", Type: field.TypeTime},
 		{Name: "decided_at", Type: field.TypeTime, Nullable: true},

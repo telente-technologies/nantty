@@ -81,7 +81,11 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 		}
 		return http.StatusOK, map[string]any{"items": []map[string]any{{"name": "payouts", "status": status, "requested": true, "status_details": details}, {"name": "virtual_accounts", "status": "active", "requested": true}}}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodGet:
-		return http.StatusOK, map[string]any{"items": account.Persons}
+		persons := account.Persons
+		if persons == nil {
+			persons = []map[string]any{}
+		}
+		return http.StatusOK, map[string]any{"items": persons, "total": len(persons)}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodPost:
 		if len(text(request.body["bvn"])) != 11 {
 			return http.StatusBadRequest, "VALIDATION_ERROR: Invalid BVN"

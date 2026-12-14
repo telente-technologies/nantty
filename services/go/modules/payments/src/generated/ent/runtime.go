@@ -557,13 +557,13 @@ func init() {
 	// customervalidation.AccountLast4Validator is a validator for the "account_last4" field. It is called by the builders before save.
 	customervalidation.AccountLast4Validator = customervalidationDescAccountLast4.Validators[0].(func(string) error)
 	// customervalidationDescFailureReason is the schema descriptor for failure_reason field.
-	customervalidationDescFailureReason := customervalidationFields[6].Descriptor()
+	customervalidationDescFailureReason := customervalidationFields[7].Descriptor()
 	// customervalidation.DefaultFailureReason holds the default value on creation for the failure_reason field.
 	customervalidation.DefaultFailureReason = customervalidationDescFailureReason.Default.(string)
 	// customervalidation.FailureReasonValidator is a validator for the "failure_reason" field. It is called by the builders before save.
 	customervalidation.FailureReasonValidator = customervalidationDescFailureReason.Validators[0].(func(string) error)
 	// customervalidationDescVersion is the schema descriptor for version field.
-	customervalidationDescVersion := customervalidationFields[9].Descriptor()
+	customervalidationDescVersion := customervalidationFields[10].Descriptor()
 	// customervalidation.DefaultVersion holds the default value on creation for the version field.
 	customervalidation.DefaultVersion = customervalidationDescVersion.Default.(int64)
 	// customervalidationDescID is the schema descriptor for id field.

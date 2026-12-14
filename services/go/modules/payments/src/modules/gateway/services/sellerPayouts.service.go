@@ -85,10 +85,14 @@ const payoutSendClaimLifetime = 15 * time.Minute
 
 func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
 	now := gateway.Container.Now().UTC()
-	claimed, err := gateway.Container.Client(gateway.Container.Resources.Database).PayoutTransfer.Update().
-		Where(payouttransfer.ID(transfer.ID), payouttransfer.StatusEQ(payouttransfer.StatusProcessing), payouttransfer.ProviderTransferCode(""),
-			payouttransfer.Or(payouttransfer.SendClaimedAtIsNil(), payouttransfer.SendClaimedAtLT(now.Add(-payoutSendClaimLifetime)))).
-		SetSendClaimedAt(now).Save(ctx)
+	update := gateway.Container.Client(gateway.Container.Resources.Database).PayoutTransfer.Update().
+		Where(payouttransfer.ID(transfer.ID), payouttransfer.StatusEQ(payouttransfer.StatusProcessing), payouttransfer.ProviderTransferCode(""))
+	if transfer.Provider == integrations.BachsProviderName {
+		update.Where(payouttransfer.SendClaimedAtIsNil())
+	} else {
+		update.Where(payouttransfer.Or(payouttransfer.SendClaimedAtIsNil(), payouttransfer.SendClaimedAtLT(now.Add(-payoutSendClaimLifetime))))
+	}
+	claimed, err := update.SetSendClaimedAt(now).Save(ctx)
 	if err != nil {
 		return PayoutTransferStatus{}, err
 	}
@@ -100,7 +104,7 @@ func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context,
 
 func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
 	request := interfaces.TransferRequest{
-		RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, Currency: transfer.Currency, Reference: transfer.Reference,
+		RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency, Reference: transfer.Reference,
 		Reason: "Nantty payout " + transfer.Purpose, SourceWalletRef: transfer.SourceWalletRef,
 	}
 	if transfer.SealedDestination != nil {
@@ -112,6 +116,10 @@ func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provide
 		}
 	}
 	result, err := provider.CreateTransfer(ctx, request)
+	if transfer.Provider == integrations.BachsProviderName && (err != nil || result.Outcome == interfaces.OutcomeFailed) {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout needs reconciliation before releasing its hold", "reference", transfer.Reference)
+		return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{ProviderCode: result.ProviderTransferId, Outcome: interfaces.OutcomePending})
+	}
 	switch {
 	case errors.Is(err, interfaces.ErrTransferNeedsOtp):
 		gateway.Container.Resources.Logger.ErrorContext(ctx, "the provider asked for a transfer OTP; disable transfer OTP on the dashboard", "reference", transfer.Reference)
@@ -163,9 +171,27 @@ func (gateway *PaymentGateway) confirmTransferWithProvider(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	confirmed, err := provider.VerifyTransfer(ctx, transfer.Reference)
+	var confirmed interfaces.TransferResult
+	if bachs, ok := provider.(*integrations.BachsProvider); ok {
+		request := interfaces.TransferRequest{RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor,
+			Currency: transfer.Currency, Reference: transfer.Reference, SourceWalletRef: transfer.SourceWalletRef}
+		if transfer.SealedDestination != nil {
+			var destination sealedPayoutDestination
+			if err := gateway.openSensitivePayload(*transfer.SealedDestination, &destination); err != nil {
+				return err
+			}
+			request.BankCode, request.AccountNumber, request.BranchCode = destination.BankCode, destination.AccountNumber, destination.BranchCode
+		}
+		confirmed, err = bachs.VerifyBachsPayout(ctx, request)
+	} else {
+		confirmed, err = provider.VerifyTransfer(ctx, transfer.Reference)
+	}
 	if err != nil {
 		return convertProviderError(err)
+	}
+	if transfer.Provider == integrations.BachsProviderName && confirmed.Outcome == interfaces.OutcomeFailed {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "failed bachs payout needs reconciliation before releasing its hold", "reference", transfer.Reference)
+		return nil
 	}
 	if confirmed.Outcome == interfaces.OutcomeFailed && eventType == "transfer.reversed" {
 		confirmed.FailureReason = "transfer reversed by the bank"

@@ -70,35 +70,98 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 	if err != nil {
 		return bachsTransferBody{}, bachsRefusal("INVALID_TRANSFER", err.Error())
 	}
+	platform, err := provider.bachsPlatformAccount(ctx)
+	if err != nil {
+		return bachsTransferBody{}, err
+	}
+	expectedSource, expectedDestination := sourceAccount, destination
+	if expectedSource == "" {
+		expectedSource = platform
+	}
+	if expectedDestination == "self" {
+		expectedDestination = platform
+	}
 	body := map[string]any{"destination": destination, "amount": amount, "currency": currency, "transfer_group": reference, "metadata": map[string]string{"reference": reference, "leg": leg, "final": strconv.FormatBool(final)}}
 	var transfer bachsTransferBody
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/transfers", body: body, idempotencyKey: reference + ":" + leg, accountId: sourceAccount}, &transfer); err != nil {
 		return bachsTransferBody{}, err
 	}
-	if !validBachsId(transfer.ID) || transfer.Currency != currency || transfer.Amount != amount {
+	actualAmount, err := bachsAmount(transfer.Amount, currency)
+	if err != nil || !validBachsId(transfer.ID) || transfer.Source != expectedSource || transfer.Destination != expectedDestination ||
+		transfer.Currency != currency || actualAmount != amountMinor || transfer.TransferGroup == nil || *transfer.TransferGroup != reference ||
+		transfer.Metadata["reference"] != reference || transfer.Metadata["leg"] != leg || transfer.Metadata["final"] != strconv.FormatBool(final) {
 		return bachsTransferBody{}, fmt.Errorf("%w: bachs returned a transfer that does not match the request", interfaces.ErrProviderUnavailable)
 	}
 	return transfer, nil
 }
 
 func (provider *BachsProvider) findTransferLeg(ctx context.Context, accountRef, reference, leg string) (bachsTransferBody, bool, error) {
-	transfers, err := provider.listTransfers(ctx, accountRef, provider.clock().Add(-30*24*time.Hour))
+	transfers, err := provider.listTransfers(ctx, accountRef, time.Time{})
 	if err != nil {
 		return bachsTransferBody{}, false, err
 	}
+	var match bachsTransferBody
+	found := false
 	for _, transfer := range transfers {
 		if bachsTransferReference(transfer) == reference && transfer.Metadata["leg"] == leg {
-			return transfer, true, nil
+			if found {
+				return bachsTransferBody{}, false, fmt.Errorf("%w: multiple bachs transfer legs share a reference", interfaces.ErrProviderUnavailable)
+			}
+			match, found = transfer, true
 		}
 	}
-	return bachsTransferBody{}, false, nil
+	return match, found, nil
+}
+
+func (provider *BachsProvider) bachsPlatformAccount(ctx context.Context) (string, error) {
+	var balance struct {
+		AccountID string `json:"account_id"`
+	}
+	if err := provider.reader.get(ctx, "/v1/balances", &balance); err != nil {
+		return "", err
+	}
+	if !validBachsId(balance.AccountID) {
+		return "", fmt.Errorf("%w: invalid bachs platform account", interfaces.ErrProviderUnavailable)
+	}
+	return balance.AccountID, nil
 }
 
 func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRef, reference string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
-	if existing, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect"); err != nil || found {
-		return existing, err
+	platform, err := provider.bachsPlatformAccount(ctx)
+	if err != nil {
+		return bachsTransferBody{}, err
 	}
-	return provider.postTransfer(ctx, accountRef, "self", reference, "collect", final, currency, amountMinor)
+	if platform == accountRef {
+		return bachsTransferBody{}, fmt.Errorf("%w: invalid bachs platform account", interfaces.ErrProviderUnavailable)
+	}
+	transfer, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect")
+	if err != nil {
+		return bachsTransferBody{}, err
+	}
+	if !found {
+		transfer, err = provider.postTransfer(ctx, accountRef, "self", reference, "collect", final, currency, amountMinor)
+		if err != nil {
+			return bachsTransferBody{}, err
+		}
+	}
+	if !validBachsId(transfer.ID) {
+		return bachsTransferBody{}, fmt.Errorf("%w: invalid bachs collection id", interfaces.ErrProviderUnavailable)
+	}
+	return provider.readCollection(ctx, transfer.ID, accountRef, platform, reference, final, currency, amountMinor)
+}
+
+func (provider *BachsProvider) readCollection(ctx context.Context, id, accountRef, platform, reference string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
+	var transfer bachsTransferBody
+	if err := provider.reader.get(ctx, bachsPath("transfers", id), &transfer); err != nil {
+		return bachsTransferBody{}, err
+	}
+	amount, err := bachsAmount(transfer.Amount, currency)
+	if err != nil || transfer.ID != id || transfer.Source != accountRef || transfer.Destination != platform ||
+		transfer.Currency != currency || amount != amountMinor || transfer.TransferGroup == nil || *transfer.TransferGroup != reference ||
+		transfer.Metadata["reference"] != reference || transfer.Metadata["leg"] != "collect" || transfer.Metadata["final"] != strconv.FormatBool(final) {
+		return bachsTransferBody{}, fmt.Errorf("%w: bachs collection does not match the request", interfaces.ErrProviderUnavailable)
+	}
+	return transfer, nil
 }
 
 func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move interfaces.WalletMove) (interfaces.TransferResult, error) {
@@ -114,6 +177,9 @@ func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move inte
 		collected, err := provider.collectFromAccount(ctx, move.FromAccountRef, move.Reference, move.ToPlatformBalance, currency, move.AmountMinor)
 		if err != nil {
 			return interfaces.TransferResult{}, err
+		}
+		if !strings.EqualFold(collected.Status, "paid") {
+			return interfaces.TransferResult{Outcome: interfaces.OutcomePending}, nil
 		}
 		if move.ToPlatformBalance {
 			return interfaces.TransferResult{ProviderTransferId: collected.ID, Outcome: interfaces.OutcomePending}, nil

@@ -8,6 +8,7 @@ import (
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
+	"nantty/modules/payments/src/generated/ent/payoutonboarding"
 	"nantty/modules/payments/src/generated/ent/providerwallet"
 	"nantty/modules/payments/src/interfaces"
 )
@@ -79,6 +80,13 @@ func (gateway *PaymentGateway) RefreshPayoutIdentityValidation(ctx context.Conte
 	if err != nil {
 		return BankValidationStart{}, err
 	}
+	matches, err := gateway.currentValidationMatches(ctx, gateway.Container.Resources.Database, validation)
+	if err != nil {
+		return BankValidationStart{}, err
+	}
+	if !matches {
+		return BankValidationStart{Status: string(customervalidation.StatusFailed)}, nil
+	}
 	if validation.Status != customervalidation.StatusPending || validation.ProviderCustomerID == "" {
 		return BankValidationStart{Status: string(validation.Status)}, nil
 	}
@@ -99,6 +107,17 @@ func (gateway *PaymentGateway) decideAccountVerification(ctx context.Context, ac
 	if !supported {
 		return "", nil, ErrBankValidationNotSupported
 	}
+	initial, err := gateway.Container.Client(gateway.Container.Resources.Database).CustomerValidation.Query().
+		Where(customervalidation.Provider(gateway.Container.Settings.DefaultProvider), customervalidation.ProviderCustomerID(accountId)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return "", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if initial.Status == customervalidation.StatusFailed || initial.SealedBinding == nil {
+		return string(initial.Status), nil, nil
+	}
 	verification, err := verifier.ReadAccountVerification(ctx, accountId)
 	if err != nil {
 		return "", nil, convertProviderError(err)
@@ -110,6 +129,13 @@ func (gateway *PaymentGateway) decideAccountVerification(ctx context.Context, ac
 	var decided customervalidation.Status
 	err = databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		client := gateway.Container.Client(transaction)
+		_, err := client.PayoutOnboarding.Query().Where(payoutonboarding.UserID(initial.UserID)).ForUpdate().Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		validation, err := client.CustomerValidation.Query().Where(customervalidation.Provider(gateway.Container.Settings.DefaultProvider), customervalidation.ProviderCustomerID(accountId)).ForUpdate().Only(ctx)
 		if ent.IsNotFound(err) {
 			gateway.Container.Resources.Logger.WarnContext(ctx, "verification result for an unknown payment account")
@@ -119,6 +145,16 @@ func (gateway *PaymentGateway) decideAccountVerification(ctx context.Context, ac
 			return err
 		}
 		userId, decided = validation.UserID, validation.Status
+		if validation.ID != initial.ID || validation.Version != initial.Version || validation.Status != initial.Status {
+			return nil
+		}
+		matches, err := gateway.currentValidationMatches(ctx, transaction, validation)
+		if err != nil {
+			return err
+		}
+		if !matches {
+			return nil
+		}
 		next := customervalidation.StatusPending
 		reason := ""
 		switch verification.Status {

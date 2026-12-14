@@ -93,6 +93,7 @@ type FakeBachs struct {
 	LoseNextChargeReply     bool
 	LoseNextRefundReply     bool
 	LoseNextTransferReply   bool
+	LoseNextPayoutReply     bool
 	DestinationsNeedReview  bool
 	RefundDelay             time.Duration
 	RefundStatus            string
@@ -160,7 +161,11 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 	for name, values := range request.URL.Query() {
 		parsed.query[name] = values[0]
 	}
-	fake.CallCounts[request.Method+" /"+parsed.segments[0]]++
+	countPath := "/" + parsed.segments[0]
+	if parsed.segments[0] == "payouts" {
+		countPath = strings.TrimPrefix(request.URL.Path, "/v1")
+	}
+	fake.CallCounts[request.Method+" "+countPath]++
 	fake.Requests = append(fake.Requests, request.Method+" "+request.URL.Path)
 	fake.Queries = append(fake.Queries, request.URL.Query().Encode())
 	if fake.RateLimitNext > 0 {
@@ -183,7 +188,7 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 	if status < 300 && parsed.key != "" && (request.Method == http.MethodPost || request.Method == http.MethodPatch) {
 		fake.idempotent[cacheKey] = fakeBachsReply{status: status, body: body}
 	}
-	if fake.consumeLostReply(parsed) && status < 300 {
+	if status < 300 && fake.consumeLostReply(parsed) {
 		writeFakeJson(writer, http.StatusServiceUnavailable, map[string]any{"detail": "Gateway timeout", "error_code": "UNAVAILABLE"})
 		return
 	}
@@ -204,6 +209,9 @@ func (fake *FakeBachs) consumeLostReply(request fakeBachsRequest) bool {
 		return false
 	}
 	switch {
+	case request.segments[0] == "payouts" && len(request.segments) == 1 && fake.LoseNextPayoutReply:
+		fake.LoseNextPayoutReply = false
+		return true
 	case (request.segments[0] == "payouts" || request.segments[0] == "transfers") && len(request.segments) == 1 && fake.LoseNextTransferReply:
 		fake.LoseNextTransferReply = false
 		return true

@@ -85,6 +85,10 @@ func AccountLast4(v string) predicate.CustomerValidation {
 	return predicate.CustomerValidation(sql.FieldEQ(FieldAccountLast4, v))
 }
 
+func SealedBinding(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldEQ(FieldSealedBinding, v))
+}
+
 // FailureReason applies equality check predicate on the "failure_reason" field. It's identical to FailureReasonEQ.
 func FailureReason(v string) predicate.CustomerValidation {
 	return predicate.CustomerValidation(sql.FieldEQ(FieldFailureReason, v))
@@ -488,6 +492,46 @@ func AccountLast4EqualFold(v string) predicate.CustomerValidation {
 // AccountLast4ContainsFold applies the ContainsFold predicate on the "account_last4" field.
 func AccountLast4ContainsFold(v string) predicate.CustomerValidation {
 	return predicate.CustomerValidation(sql.FieldContainsFold(FieldAccountLast4, v))
+}
+
+func SealedBindingEQ(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldEQ(FieldSealedBinding, v))
+}
+
+func SealedBindingNEQ(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldNEQ(FieldSealedBinding, v))
+}
+
+func SealedBindingIn(vs ...[]byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldIn(FieldSealedBinding, vs...))
+}
+
+func SealedBindingNotIn(vs ...[]byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldNotIn(FieldSealedBinding, vs...))
+}
+
+func SealedBindingGT(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldGT(FieldSealedBinding, v))
+}
+
+func SealedBindingGTE(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldGTE(FieldSealedBinding, v))
+}
+
+func SealedBindingLT(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldLT(FieldSealedBinding, v))
+}
+
+func SealedBindingLTE(v []byte) predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldLTE(FieldSealedBinding, v))
+}
+
+func SealedBindingIsNil() predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldIsNull(FieldSealedBinding))
+}
+
+func SealedBindingNotNil() predicate.CustomerValidation {
+	return predicate.CustomerValidation(sql.FieldNotNull(FieldSealedBinding))
 }
 
 // FailureReasonEQ applies the EQ predicate on the "failure_reason" field.

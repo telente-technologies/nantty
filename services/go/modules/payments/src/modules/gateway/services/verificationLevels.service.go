@@ -10,6 +10,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	ledgerutils "nantty/modules/ledger/src/utils"
+	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
 	"nantty/modules/payments/src/generated/ent/verificationlevelrecord"
 	"nantty/modules/payments/src/modules/gateway/models"
@@ -50,12 +51,17 @@ func (gateway *PaymentGateway) readVerificationLevel(ctx context.Context, execut
 		return models.VerificationLevelView{}, err
 	}
 	inputs.PayoutAccountReady = err == nil && ConnectedAccountReadyForPayouts(account)
-	validated, err := gateway.Container.Client(executor).CustomerValidation.Query().
-		Where(customervalidation.UserID(userId), customervalidation.StatusEQ(customervalidation.StatusVerified)).Exist(ctx)
-	if err != nil {
+	validation, err := gateway.Container.Client(executor).CustomerValidation.Query().
+		Where(customervalidation.UserID(userId), customervalidation.StatusEQ(customervalidation.StatusVerified)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
 		return models.VerificationLevelView{}, err
 	}
-	inputs.BankAccountValidated = validated
+	if validation != nil {
+		inputs.BankAccountValidated, err = gateway.currentValidationMatches(ctx, executor, validation)
+		if err != nil {
+			return models.VerificationLevelView{}, err
+		}
+	}
 	if inputs.Country, inputs.IdentityVerified, err = gateway.readIdentityFacts(ctx, executor, userId); err != nil {
 		return models.VerificationLevelView{}, err
 	}

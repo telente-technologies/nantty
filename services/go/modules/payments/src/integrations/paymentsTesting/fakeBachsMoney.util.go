@@ -21,6 +21,13 @@ func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 			}
 		}
 		return http.StatusOK, map[string]any{"total": len(items), "items": items}
+	case segments[0] == "payouts" && len(segments) == 2 && segments[1] != "destinations" && request.method == http.MethodGet:
+		for _, payout := range fake.Transfers {
+			if payout.Kind == "payout" && payout.Id == segments[1] && payout.Source == firstNonEmptyText(request.accountId, FakeBachsPlatformId) {
+				return http.StatusOK, fake.payoutJson(payout)
+			}
+		}
+		return http.StatusNotFound, "NOT_FOUND: Payout not found"
 	case segments[0] == "payouts" && len(segments) == 2 && segments[1] == "destinations" && request.method == http.MethodGet:
 		items := []map[string]any{}
 		for _, destination := range fake.Destinations {
@@ -36,9 +43,16 @@ func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 			return http.StatusOK, fake.destinationJson(destination)
 		}
 		return http.StatusNotFound, "NOT_FOUND: Destination not found"
-	case segments[0] == "transfers" && request.method == http.MethodPost:
+	case segments[0] == "transfers" && len(segments) == 1 && request.method == http.MethodPost:
 		return fake.createTransfer(request)
-	case segments[0] == "transfers" && request.method == http.MethodGet:
+	case segments[0] == "transfers" && len(segments) == 2 && request.method == http.MethodGet:
+		for _, transfer := range fake.Transfers {
+			if transfer.Kind == "transfer" && transfer.Id == segments[1] {
+				return http.StatusOK, fake.transferJson(transfer)
+			}
+		}
+		return http.StatusNotFound, "NOT_FOUND: Transfer not found"
+	case segments[0] == "transfers" && len(segments) == 1 && request.method == http.MethodGet:
 		items := []map[string]any{}
 		for index := len(fake.Transfers) - 1; index >= 0; index-- {
 			transfer := fake.Transfers[index]

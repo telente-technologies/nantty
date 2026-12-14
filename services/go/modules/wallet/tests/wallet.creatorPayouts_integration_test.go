@@ -139,7 +139,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	}
 	accountId := account.Body["id"].(string)
 	quote := harness.Call(http.MethodGet, "/api/v1/wallets/me/withdrawals/quote?payoutAccountId="+accountId+"&amountMinor=100000&currency=NGN", token, "", nil)
-	if quote.Body["fee"].(map[string]any)["amountMinor"].(float64) != 1_075 || quote.Body["netAmount"].(map[string]any)["amountMinor"].(float64) != 98_925 {
+	if quote.Body["fee"].(map[string]any)["amountMinor"].(float64) != 5_000 || quote.Body["netAmount"].(map[string]any)["amountMinor"].(float64) != 95_000 {
 		t.Fatalf("quote must use the provider transfer fee: %v", quote.Body)
 	}
 	first := harness.withdraw(token, "withdraw-key-1", accountId, 100_000)

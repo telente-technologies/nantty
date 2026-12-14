@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -17,6 +18,7 @@ type bachsPayoutBody struct {
 	Status         string  `json:"status"`
 	Amount         string  `json:"amount"`
 	Currency       string  `json:"currency"`
+	Destination    string  `json:"destination"`
 	SourceCurrency *string `json:"source_currency"`
 	Fee            *string `json:"fee"`
 	Reference      *string `json:"reference"`
@@ -67,7 +69,10 @@ func bachsRefusal(code, message string) error {
 }
 
 func (provider *BachsProvider) CreateTransfer(ctx context.Context, request interfaces.TransferRequest) (interfaces.TransferResult, error) {
-	if request.Reference == "" || len(request.Reference) > 128 || request.AmountMinor <= 0 {
+	if request.BranchCode != "" {
+		return interfaces.TransferResult{}, bachsRefusal("UNSUPPORTED_BRANCH", "bachs payout destinations do not support branch details through this integration")
+	}
+	if request.Reference == "" || len(request.Reference) > 128 || request.AmountMinor <= 0 || request.FeeMinor < 0 || request.AmountMinor > math.MaxInt64-request.FeeMinor {
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", "a payout needs a reference of at most 128 characters and a positive amount")
 	}
 	currency := strings.ToUpper(strings.TrimSpace(request.Currency))
@@ -79,6 +84,9 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 	}
 	destinationId := request.RecipientCode
 	if !validBachsId(destinationId) {
+		if currency != "NGN" {
+			return interfaces.TransferResult{}, bachsRefusal("UNSUPPORTED_DESTINATION", "bank details for this currency require a pre-existing payout destination")
+		}
 		if request.BankCode == "" || request.AccountNumber == "" {
 			return interfaces.TransferResult{}, bachsRefusal("MISSING_DESTINATION", "a payout needs an approved destination or bank details")
 		}
@@ -112,18 +120,21 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", err.Error())
 	}
 	if request.SourceWalletRef != "" {
-		fee, err := provider.QuotePayoutFee(currency, request.AmountMinor)
+		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, false, currency, request.AmountMinor+request.FeeMinor)
 		if err != nil {
 			return interfaces.TransferResult{}, err
 		}
-		if _, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, false, currency, request.AmountMinor+fee); err != nil {
-			return interfaces.TransferResult{}, err
+		if !strings.EqualFold(collected.Status, "paid") {
+			return interfaces.TransferResult{Outcome: interfaces.OutcomePending}, nil
 		}
 	}
 	body := map[string]any{"destination": destinationId, "amount": amount, "reference": request.Reference, "narration": truncate(firstNonEmptyString(request.Reason, "Nantty payout"), 100)}
 	var payout bachsPayoutBody
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference}, &payout); err != nil {
 		return interfaces.TransferResult{}, err
+	}
+	if payout.Destination != destinationId {
+		return interfaces.TransferResult{}, fmt.Errorf("%w: bachs payout destination does not match the request", interfaces.ErrProviderUnavailable)
 	}
 	result, err := provider.bachsPayoutResult(payout, request.Reference, currency, request.AmountMinor)
 	if err != nil {

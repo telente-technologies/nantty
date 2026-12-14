@@ -11,6 +11,7 @@ import (
 
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/providermovement"
+	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/payments/src/modules/gateway/models"
@@ -156,7 +157,20 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 	if err != nil {
 		return err
 	}
-	confirmed, err := provider.VerifyTransfer(ctx, reference)
+	var confirmed interfaces.TransferResult
+	if bachs, ok := provider.(*integrations.BachsProvider); ok {
+		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{
+			FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID,
+			ToPlatformBalance: movement.ToPlatform, AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: reference,
+		})
+	} else {
+		confirmed, err = provider.VerifyTransfer(ctx, reference)
+	}
+	if movement.Provider == integrations.BachsProviderName && ((err != nil && isDefinitiveProviderRejection(err)) ||
+		(movement.FromWalletRef != "" && err == nil && confirmed.Outcome == interfaces.OutcomeFailed)) {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs movement needs reconciliation before retry or hold release", "reference", reference)
+		return nil
+	}
 	switch {
 	case err != nil && isDefinitiveProviderRejection(err) && rejection != "":
 		return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, rejection, "")
