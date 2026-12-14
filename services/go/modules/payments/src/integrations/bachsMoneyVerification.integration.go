@@ -39,19 +39,63 @@ func (provider *BachsProvider) VerifyBachsMovement(ctx context.Context, move int
 	if err != nil {
 		return pending, err
 	}
+	operationType := move.OperationType
+	if operationType == "" {
+		operationType = "movement"
+	}
 	currency := strings.ToUpper(move.Currency)
 	if !move.FromPlatformBalance {
 		collection, paid, err := provider.verifyMoneyLeg(ctx, move.FromAccountRef, move.FromAccountRef, platform, move.Reference, "collect", currency, move.ToPlatformBalance, move.AmountMinor)
-		if err != nil || !paid {
+		if err != nil {
 			return pending, err
+		}
+		if collection.ID != "" && move.LegObserver != nil {
+			intent := interfaces.ProviderMoneyLeg{
+				OperationType: operationType, OperationReference: move.Reference, Provider: BachsProviderName, Leg: "collect",
+				IdempotencyKey: move.Reference + ":collect", SourceRef: move.FromAccountRef, DestinationRef: "platform",
+				AmountMinor: move.AmountMinor, Currency: currency,
+			}
+			if err := move.LegObserver.AfterMoneyLeg(ctx, intent, collection.ID, collection.Status, ""); err != nil {
+				return pending, err
+			}
+		}
+		if !paid {
+			if strings.EqualFold(collection.Status, "failed") || strings.EqualFold(collection.Status, "rejected") {
+				return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "collection failed"}, nil
+			}
+			return pending, nil
 		}
 		if move.ToPlatformBalance {
 			return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomeSucceeded}, nil
 		}
 	}
-	delivery, paid, err := provider.verifyMoneyLeg(ctx, move.ToBarterId, platform, move.ToBarterId, move.Reference, "deliver", currency, true, move.AmountMinor)
-	if err != nil || !paid {
+	leg := move.Leg
+	if leg == "" {
+		leg = "deliver"
+	}
+	destination := move.ToBarterId
+	if leg == "compensate" {
+		destination = move.FromAccountRef
+	}
+	delivery, paid, err := provider.verifyMoneyLeg(ctx, destination, platform, destination, move.Reference, leg, currency, true, move.AmountMinor)
+	if err != nil {
 		return pending, err
+	}
+	if delivery.ID != "" && move.LegObserver != nil {
+		intent := interfaces.ProviderMoneyLeg{
+			OperationType: operationType, OperationReference: move.Reference, Provider: BachsProviderName, Leg: leg,
+			IdempotencyKey: move.Reference + ":" + leg, SourceRef: "platform", DestinationRef: destination,
+			AmountMinor: move.AmountMinor, FeeMinor: move.FeeMinor, Currency: currency,
+		}
+		if err := move.LegObserver.AfterMoneyLeg(ctx, intent, delivery.ID, delivery.Status, ""); err != nil {
+			return pending, err
+		}
+	}
+	if !paid {
+		if strings.EqualFold(delivery.Status, "failed") || strings.EqualFold(delivery.Status, "rejected") {
+			return interfaces.TransferResult{ProviderTransferId: delivery.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "transfer failed"}, nil
+		}
+		return pending, nil
 	}
 	return interfaces.TransferResult{ProviderTransferId: delivery.ID, Outcome: interfaces.OutcomeSucceeded}, nil
 }
@@ -67,9 +111,25 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 		if err != nil {
 			return pending, err
 		}
-		_, paid, err := provider.verifyMoneyLeg(ctx, request.SourceWalletRef, request.SourceWalletRef, platform, request.Reference, "collect", currency, false, request.AmountMinor+request.FeeMinor)
-		if err != nil || !paid {
+		collection, paid, err := provider.verifyMoneyLeg(ctx, request.SourceWalletRef, request.SourceWalletRef, platform, request.Reference, "collect", currency, false, request.AmountMinor+request.FeeMinor)
+		if err != nil {
 			return pending, err
+		}
+		if collection.ID != "" && request.LegObserver != nil {
+			intent := interfaces.ProviderMoneyLeg{
+				OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "collect",
+				IdempotencyKey: request.Reference + ":collect", SourceRef: request.SourceWalletRef, DestinationRef: "platform",
+				AmountMinor: request.AmountMinor + request.FeeMinor, Currency: currency,
+			}
+			if err := request.LegObserver.AfterMoneyLeg(ctx, intent, collection.ID, collection.Status, ""); err != nil {
+				return pending, err
+			}
+		}
+		if !paid {
+			if strings.EqualFold(collection.Status, "failed") || strings.EqualFold(collection.Status, "rejected") {
+				return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "collection failed"}, nil
+			}
+			return pending, nil
 		}
 	}
 	var page struct {
@@ -122,6 +182,16 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 		if destination.ID != payout.Destination || destination.Currency != currency || destination.BankCode == nil ||
 			*destination.BankCode != request.BankCode || destination.AccountNumber == nil || *destination.AccountNumber != request.AccountNumber {
 			return pending, fmt.Errorf("%w: bachs payout destination mismatch", interfaces.ErrProviderUnavailable)
+		}
+	}
+	if request.LegObserver != nil {
+		intent := interfaces.ProviderMoneyLeg{
+			OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "payout",
+			IdempotencyKey: request.Reference, SourceRef: "platform", DestinationRef: request.RecipientCode,
+			AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
+		}
+		if err := request.LegObserver.AfterMoneyLeg(ctx, intent, payout.ID, payout.Status, result.FailureReason); err != nil {
+			return pending, err
 		}
 	}
 	return result, nil

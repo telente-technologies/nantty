@@ -77,6 +77,7 @@ func TestBachsPayoutCollectionIncludesFeeAndMustBePaid(t *testing.T) {
 		post   bool
 	}{
 		{"pending", "pending", "60.00", false},
+		{"failed", "failed", "60.00", false},
 		{"missing fee", "paid", "10.00", false},
 		{"paid", "paid", "60.00", true},
 	} {
@@ -95,8 +96,82 @@ func TestBachsPayoutCollectionIncludesFeeAndMustBePaid(t *testing.T) {
 			if test.name == "missing fee" && err == nil {
 				t.Fatal("a collection missing the fee must not be accepted")
 			}
+			if test.status == "failed" && (err != nil || result.Outcome != interfaces.OutcomeFailed) {
+				t.Fatalf("a verified failed collection must be terminal: %+v %v", result, err)
+			}
 			if test.name != "missing fee" && (err != nil || result.Outcome != interfaces.OutcomePending) {
-				t.Fatalf("unexpected result: %+v %v", result, err)
+				if test.status != "failed" {
+					t.Fatalf("unexpected result: %+v %v", result, err)
+				}
+			}
+		})
+	}
+}
+
+func TestBachsFailedCollectionNeverSendsDelivery(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	collection := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"failed","transfer_group":"movement-failed","metadata":{"reference":"movement-failed","leg":"collect","final":"false"}}`
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collection+`],"pagination":{"has_more":false}}`)
+	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collection)
+	result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
+		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-failed",
+	})
+	if err != nil || result.Outcome != interfaces.OutcomeFailed || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
+		t.Fatalf("a failed collection must not trigger delivery: %+v %v", result, err)
+	}
+}
+
+func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	collection := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"collect","final":"false"}}`
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collection+`],"pagination":{"has_more":false}}`)
+	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collection)
+	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"deliver","final":"true"}}`
+	fake.onSequence(http.MethodPost, "/v1/transfers",
+		bachsReply{status: http.StatusGatewayTimeout, body: `{"detail":"reply lost"}`},
+		bachsReply{status: http.StatusCreated, body: delivery},
+	)
+	move := interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume"}
+	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
+		t.Fatal("the first delivery reply should be ambiguous")
+	}
+	result, err := provider.MoveBetweenWallets(context.Background(), move)
+	if err != nil || result.Outcome != interfaces.OutcomeSucceeded || result.ProviderTransferId != "tr_delivery" {
+		t.Fatalf("the paid collection should resume delivery: %+v %v", result, err)
+	}
+	posts := fake.calls(http.MethodPost, "/v1/transfers")
+	if len(posts) != 2 || posts[0].header.Get("Idempotency-Key") != "movement-resume:deliver" ||
+		posts[1].header.Get("Idempotency-Key") != posts[0].header.Get("Idempotency-Key") {
+		t.Fatalf("delivery retries must preserve the same idempotency key: %+v", posts)
+	}
+}
+
+func TestBachsCompensationOutcomesAreReadByLegBeforeReuse(t *testing.T) {
+	for _, status := range []string{"pending", "paid", "failed"} {
+		t.Run(status, func(t *testing.T) {
+			fake, provider := startBachsFake(t, "")
+			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+			compensation := fmt.Sprintf(`{"id":"tr_compensate","source":"acct_platform","destination":"acct_source","amount":"60.00","currency":"NGN","status":%q,"transfer_group":"payout-comp","metadata":{"reference":"payout-comp","leg":"compensate","final":"true"}}`, status)
+			fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+compensation+`],"pagination":{"has_more":false}}`)
+			fake.on(http.MethodGet, "/v1/transfers/tr_compensate", http.StatusOK, compensation)
+			move := interfaces.WalletMove{
+				OperationType: "payout", FromAccountRef: "acct_source", FromPlatformBalance: true, ToBarterId: "acct_source",
+				AmountMinor: 6000, FeeMinor: 5000, Currency: "NGN", Reference: "payout-comp", Leg: "compensate",
+			}
+			result, err := provider.MoveBetweenWallets(context.Background(), move)
+			if err != nil || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
+				t.Fatalf("existing compensation must be reconciled, not reissued: %+v %v", result, err)
+			}
+			expected := interfaces.OutcomePending
+			if status == "paid" {
+				expected = interfaces.OutcomeSucceeded
+			} else if status == "failed" {
+				expected = interfaces.OutcomeFailed
+			}
+			if result.Outcome != expected || result.ProviderTransferId != "tr_compensate" {
+				t.Fatalf("unexpected compensation outcome: %+v", result)
 			}
 		})
 	}
@@ -116,6 +191,7 @@ func TestBachsDuplicateCollectionIsAmbiguous(t *testing.T) {
 func TestBachsRejectsDeliveryResponseWithWrongDestination(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[],"pagination":{"has_more":false}}`)
 	fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated, `{"id":"tr_1","source":"acct_platform","destination":"acct_other","amount":"10.00","currency":"NGN","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`)
 	_, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{FromPlatformBalance: true, ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
 	if err == nil || isDefinitive(err) {

@@ -29,6 +29,7 @@ const (
 	FieldBankCode = "bank_code"
 	// FieldAccountLast4 holds the string denoting the account_last4 field in the database.
 	FieldAccountLast4 = "account_last4"
+	// FieldSealedBinding holds the string denoting the sealed_binding field in the database.
 	FieldSealedBinding = "sealed_binding"
 	// FieldFailureReason holds the string denoting the failure_reason field in the database.
 	FieldFailureReason = "failure_reason"

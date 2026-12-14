@@ -14,6 +14,7 @@ type TransferRequest struct {
 	AccountNumber   string
 	BeneficiaryName string
 	BranchCode      string
+	LegObserver     MoneyLegObserver
 }
 
 type TransferResult struct {

@@ -99,11 +99,13 @@ func (_u *CustomerValidationUpdate) SetNillableAccountLast4(v *string) *Customer
 	return _u
 }
 
+// SetSealedBinding sets the "sealed_binding" field.
 func (_u *CustomerValidationUpdate) SetSealedBinding(v []byte) *CustomerValidationUpdate {
 	_u.mutation.SetSealedBinding(v)
 	return _u
 }
 
+// ClearSealedBinding clears the value of the "sealed_binding" field.
 func (_u *CustomerValidationUpdate) ClearSealedBinding() *CustomerValidationUpdate {
 	_u.mutation.ClearSealedBinding()
 	return _u
@@ -388,11 +390,13 @@ func (_u *CustomerValidationUpdateOne) SetNillableAccountLast4(v *string) *Custo
 	return _u
 }
 
+// SetSealedBinding sets the "sealed_binding" field.
 func (_u *CustomerValidationUpdateOne) SetSealedBinding(v []byte) *CustomerValidationUpdateOne {
 	_u.mutation.SetSealedBinding(v)
 	return _u
 }
 
+// ClearSealedBinding clears the value of the "sealed_binding" field.
 func (_u *CustomerValidationUpdateOne) ClearSealedBinding() *CustomerValidationUpdateOne {
 	_u.mutation.ClearSealedBinding()
 	return _u

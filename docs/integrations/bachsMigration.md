@@ -85,21 +85,25 @@ confirmation checks the saved financial context. Branch codes are refused;
 bank details outside NGN require an existing payout destination because the
 adapter does not capture the currency-specific routing fields.
 
-The two-leg workflow is not yet safe for unattended operation. It does not
-persist a durable intent, claim and provider ID for each leg, or safely resume a
-paid collection awaiting delivery. It does not compensate a failed payout or
-wallet movement by returning the collected amount and fee to the source wallet.
-Failed or ambiguous operations can retain their holds for manual reconciliation;
-even a collection that was definitely rejected may remain held. Gateway
-automatic retry after an uncertain Bachs submission is disabled. A payout claim
-does not expire, so a crash before sending also leaves the payout processing.
-There is no automatic terminal transition after a verified rejection. Verification
-can be blocked by incomplete or large transfer histories, and offset pagination
-cannot prove that an uncertain earlier write did not happen. A lease retry or
-not-found result is not sufficient to resend after the 24-hour idempotency window.
-These protections are not a complete recovery mechanism. Do not enable this flow
-until per-leg recovery and verified, idempotent gross-amount compensation are in
-place.
+Each Bachs collection, delivery, payout and compensation leg now has a durable
+`provider_money_legs` intent with immutable amount, fee, currency, source,
+destination and idempotency context, plus its claim/submission times, attempts,
+provider ID and outcome. Competing workers claim a leg under a database lock.
+Recovery re-reads the exact provider leg before resending, so a paid collection
+can resume delivery, while a pending or failed collection never triggers
+delivery. An intent that crashed before provider submission remains safe to
+resume.
+
+A confirmed failed delivery or payout after collection starts a separate
+idempotent compensation transfer for the gross collected amount, including the
+retained payout fee. Nantty verifies that return before applying the upstream
+failure outcome that releases the hold. Pending or failed compensation keeps
+the operation processing and its hold in place, with a reconciliation case for
+a verified rejection. Submitted writes that cannot be proven after Bachs's
+24-hour idempotency window are marked reconciliation-required with an auditable
+reason; provider pagination or a not-found response is not treated as proof
+that an older write never occurred. Pre-submission intents can still be sent
+after a crash because they have no submitted timestamp.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
 

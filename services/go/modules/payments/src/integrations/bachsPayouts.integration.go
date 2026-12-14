@@ -120,17 +120,33 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", err.Error())
 	}
 	if request.SourceWalletRef != "" {
-		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, false, currency, request.AmountMinor+request.FeeMinor)
+		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, "payout", false, currency, request.AmountMinor+request.FeeMinor, request.LegObserver)
 		if err != nil {
 			return interfaces.TransferResult{}, err
 		}
 		if !strings.EqualFold(collected.Status, "paid") {
+			if strings.EqualFold(collected.Status, "failed") || strings.EqualFold(collected.Status, "rejected") {
+				return interfaces.TransferResult{ProviderTransferId: collected.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "collection failed"}, nil
+			}
 			return interfaces.TransferResult{Outcome: interfaces.OutcomePending}, nil
 		}
 	}
 	body := map[string]any{"destination": destinationId, "amount": amount, "reference": request.Reference, "narration": truncate(firstNonEmptyString(request.Reason, "Nantty payout"), 100)}
+	intent := interfaces.ProviderMoneyLeg{
+		OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "payout",
+		IdempotencyKey: request.Reference, SourceRef: "platform", DestinationRef: request.RecipientCode,
+		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
+	}
+	if request.LegObserver != nil {
+		if err := request.LegObserver.BeforeMoneyLeg(ctx, intent); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	}
 	var payout bachsPayoutBody
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference}, &payout); err != nil {
+		if request.LegObserver != nil && isDefinitiveBachsRejection(err) {
+			_ = request.LegObserver.AfterMoneyLeg(ctx, intent, "", "failed", err.Error())
+		}
 		return interfaces.TransferResult{}, err
 	}
 	if payout.Destination != destinationId {
@@ -139,6 +155,12 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 	result, err := provider.bachsPayoutResult(payout, request.Reference, currency, request.AmountMinor)
 	if err != nil {
 		return interfaces.TransferResult{}, err
+	}
+	if request.LegObserver != nil {
+		status := payout.Status
+		if err := request.LegObserver.AfterMoneyLeg(ctx, intent, payout.ID, status, result.FailureReason); err != nil {
+			return interfaces.TransferResult{}, err
+		}
 	}
 	if result.Outcome == interfaces.OutcomeSucceeded {
 		result.Outcome = interfaces.OutcomePending

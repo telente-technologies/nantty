@@ -32,6 +32,7 @@ type CustomerValidation struct {
 	BankCode string `json:"bank_code,omitempty"`
 	// AccountLast4 holds the value of the "account_last4" field.
 	AccountLast4 string `json:"account_last4,omitempty"`
+	// SealedBinding holds the value of the "sealed_binding" field.
 	SealedBinding *[]byte `json:"-"`
 	// FailureReason holds the value of the "failure_reason" field.
 	FailureReason string `json:"failure_reason,omitempty"`
