@@ -149,6 +149,10 @@ func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provide
 	}
 	result, err := provider.CreateTransfer(ctx, request)
 	if transfer.Provider == integrations.BachsProviderName && err != nil {
+		var requestError *integrations.ProviderRequestError
+		if errors.As(err, &requestError) && requestError.Code == "UNSUPPORTED_BRANCH" {
+			return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomePending, FailureReason: requestError.Error()})
+		}
 		if isDefinitiveProviderRejection(err) {
 			return gateway.failOrCompensateBachsPayout(ctx, transfer, truncateReason(providerhttp.RedactSecrets(err.Error())), result.ProviderTransferId)
 		}

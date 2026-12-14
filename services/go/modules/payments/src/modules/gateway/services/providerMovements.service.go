@@ -11,6 +11,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/generated/ent/providermovement"
 	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/integrations/providerHttp"
@@ -207,6 +208,19 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 		return gateway.compensateFailedBachsMovement(ctx, movement, confirmed.FailureReason)
 	}
 	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomePending {
+		collection, collectionErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("collect"),
+		).Only(ctx)
+		if collectionErr != nil && !ent.IsNotFound(collectionErr) {
+			return collectionErr
+		}
+		if collectionErr == nil && collection.Status == providermoneyleg.StatusFailed {
+			reason := collection.FailureReason
+			if reason == "" {
+				reason = rejection
+			}
+			return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, reason, collection.ProviderID)
+		}
 		wallets, walletErr := gateway.Container.Wallets(movement.Provider)
 		if walletErr != nil {
 			return walletErr
