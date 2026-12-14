@@ -1,0 +1,43 @@
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt b/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
+index 937509379276248ffefa5934bd779ebf2742af10..e0a877087be9622227bd5a254b9750c91972a4b9 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
+@@ -14,7 +14,7 @@
+ package com.simiancraft.kaleidoscope
+ 
+ import android.content.Context
+-import com.oney.WebRTCModule.videoEffects.ProcessorProvider
++import io.livekit.reactnative.webrtc.videoEffects.ProcessorProvider
+ import com.simiancraft.kaleidoscope.effects.CompositeFactory
+ import com.simiancraft.kaleidoscope.effects.TransformFactory
+ import com.simiancraft.kaleidoscope.gpu.Orientation
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt b/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
+index 30f4bc9a69f4875481973692a02812cd1728c300..7ddd6e1a18b819878d838a8de306f48e808c8e8e 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
+@@ -41,8 +41,8 @@ import android.graphics.Matrix
+ import android.opengl.GLES30
+ import android.opengl.GLUtils
+ import android.util.Log
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessor
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessorFactoryInterface
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessor
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessorFactoryInterface
+ import com.simiancraft.kaleidoscope.CompositeLayer
+ import com.simiancraft.kaleidoscope.CompositeLayers
+ import com.simiancraft.kaleidoscope.EffectTuning
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt b/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
+index ef0e32e6b0a72169f9602202ab517a12d4d7318f..d5026855da79273970cfee919c4897c05a988d1a 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
+@@ -36,8 +36,8 @@ package com.simiancraft.kaleidoscope.effects
+ import android.graphics.Matrix
+ import android.opengl.GLES30
+ import android.util.Log
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessor
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessorFactoryInterface
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessor
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessorFactoryInterface
+ import com.simiancraft.kaleidoscope.EffectTuning
+ import com.simiancraft.kaleidoscope.gpu.Egl
+ import com.simiancraft.kaleidoscope.gpu.Fbo
