@@ -85,6 +85,9 @@ func (gateway *PaymentGateway) SendPreparedSellerPayout(ctx context.Context, ref
 		if err != nil {
 			return err
 		}
+		if err := gateway.checkClaimedPayoutJournal(ctx, transaction, current); err != nil {
+			return err
+		}
 		return gateway.preparePayoutMoneyLegs(ctx, transaction, current)
 	}); err != nil {
 		return PayoutTransferStatus{}, err
@@ -117,6 +120,9 @@ func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provide
 	if transfer.SealedDestination != nil {
 		if refusal, err := gateway.completeWalletPayoutRequest(ctx, transfer, &request); err != nil || refusal != "" {
 			if refusal != "" {
+				if transfer.Provider == integrations.BachsProviderName {
+					return gateway.failOrCompensateBachsPayout(ctx, transfer, refusal, "")
+				}
 				return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomeFailed, FailureReason: refusal})
 			}
 			return PayoutTransferStatus{}, err

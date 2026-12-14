@@ -179,17 +179,6 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 	if err != nil {
 		return err
 	}
-	if movement.Provider == integrations.BachsProviderName {
-		if err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-			current, err := gateway.Container.Client(transaction).ProviderMovement.Query().Where(providermovement.Reference(reference)).ForUpdate().Only(ctx)
-			if err != nil {
-				return err
-			}
-			return gateway.prepareMovementMoneyLegs(ctx, transaction, current)
-		}); err != nil {
-			return err
-		}
-	}
 	var confirmed interfaces.TransferResult
 	if bachs, ok := provider.(*integrations.BachsProvider); ok {
 		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{

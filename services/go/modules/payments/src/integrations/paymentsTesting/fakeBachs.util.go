@@ -95,6 +95,7 @@ type FakeBachs struct {
 	LoseNextTransferReply   bool
 	LoseNextPayoutReply     bool
 	NextTransferStatus      string
+	HideTransferHistory     bool
 	DestinationsNeedReview  bool
 	RefundDelay             time.Duration
 	RefundStatus            string
@@ -186,12 +187,12 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	status, body := fake.route(parsed)
-	if status < 300 && parsed.key != "" && (request.Method == http.MethodPost || request.Method == http.MethodPatch) {
-		fake.idempotent[cacheKey] = fakeBachsReply{status: status, body: body}
-	}
 	if status < 300 && fake.consumeLostReply(parsed) {
 		writeFakeJson(writer, http.StatusServiceUnavailable, map[string]any{"detail": "Gateway timeout", "error_code": "UNAVAILABLE"})
 		return
+	}
+	if status < 300 && parsed.key != "" && (request.Method == http.MethodPost || request.Method == http.MethodPatch) {
+		fake.idempotent[cacheKey] = fakeBachsReply{status: status, body: body}
 	}
 	if message, failed := body.(string); failed && status >= 300 {
 		code, detail, _ := strings.Cut(message, ":")

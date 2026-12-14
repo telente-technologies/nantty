@@ -158,9 +158,21 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 	if platform == accountRef {
 		return bachsTransferBody{}, fmt.Errorf("%w: invalid bachs platform account", interfaces.ErrProviderUnavailable)
 	}
-	transfer, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect")
+	intent := interfaces.ProviderMoneyLeg{
+		OperationType: operationType, OperationReference: reference, Provider: BachsProviderName, Leg: "collect",
+		IdempotencyKey: reference + ":collect", SourceRef: accountRef, DestinationRef: "platform",
+		AmountMinor: amountMinor, Currency: currency,
+	}
+	providerID, err := bachsSavedMoneyLegID(ctx, observer, intent)
 	if err != nil {
 		return bachsTransferBody{}, err
+	}
+	transfer, found := bachsTransferBody{ID: providerID}, providerID != ""
+	if !found {
+		transfer, found, err = provider.findTransferLeg(ctx, accountRef, reference, "collect")
+		if err != nil {
+			return bachsTransferBody{}, err
+		}
 	}
 	if !found {
 		transfer, err = provider.postTransfer(ctx, accountRef, "self", reference, "collect", operationType, final, currency, amountMinor, 0, observer)
@@ -176,11 +188,6 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 		return bachsTransferBody{}, err
 	}
 	if found && observer != nil {
-		intent := interfaces.ProviderMoneyLeg{
-			OperationType: operationType, OperationReference: reference, Provider: BachsProviderName, Leg: "collect",
-			IdempotencyKey: reference + ":collect", SourceRef: accountRef, DestinationRef: "platform",
-			AmountMinor: amountMinor, Currency: currency,
-		}
 		if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
 			return bachsTransferBody{}, err
 		}
@@ -242,21 +249,28 @@ func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move inte
 	if destination == "self" {
 		destination = platform
 	}
-	transfer, found, err := provider.findTransferLeg(ctx, "", move.Reference, leg)
+	intent := interfaces.ProviderMoneyLeg{
+		OperationType: operationType, OperationReference: move.Reference, Provider: BachsProviderName, Leg: leg,
+		IdempotencyKey: move.Reference + ":" + leg, SourceRef: "platform", DestinationRef: destination,
+		AmountMinor: move.AmountMinor, FeeMinor: move.FeeMinor, Currency: currency,
+	}
+	providerID, err := bachsSavedMoneyLegID(ctx, move.LegObserver, intent)
 	if err != nil {
 		return interfaces.TransferResult{}, err
 	}
+	transfer, found := bachsTransferBody{ID: providerID}, providerID != ""
+	if !found {
+		transfer, found, err = provider.findTransferLeg(ctx, "", move.Reference, leg)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	}
 	if found {
-		transfer, _, err = provider.verifyMoneyLeg(ctx, "", platform, destination, move.Reference, leg, currency, true, move.AmountMinor)
+		transfer, _, err = provider.verifyMoneyLeg(ctx, "", platform, destination, move.Reference, leg, currency, true, move.AmountMinor, transfer.ID)
 		if err != nil {
 			return interfaces.TransferResult{}, err
 		}
 		if move.LegObserver != nil {
-			intent := interfaces.ProviderMoneyLeg{
-				OperationType: operationType, OperationReference: move.Reference, Provider: BachsProviderName, Leg: leg,
-				IdempotencyKey: move.Reference + ":" + leg, SourceRef: "platform", DestinationRef: destination,
-				AmountMinor: move.AmountMinor, FeeMinor: move.FeeMinor, Currency: currency,
-			}
 			if err := move.LegObserver.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
 				return interfaces.TransferResult{}, err
 			}
@@ -279,25 +293,4 @@ func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move inte
 func isDefinitiveBachsRejection(err error) bool {
 	var requestError *ProviderRequestError
 	return errors.As(err, &requestError) && requestError.IsDefinitiveRejection()
-}
-
-func (provider *BachsProvider) verifyTransferGroup(ctx context.Context, reference string) (interfaces.TransferResult, bool, error) {
-	transfers, err := provider.listTransfers(ctx, "", provider.clock().Add(-30*24*time.Hour))
-	if err != nil {
-		return interfaces.TransferResult{}, false, err
-	}
-	var final *bachsTransferBody
-	for index := range transfers {
-		if bachsTransferReference(transfers[index]) == reference && transfers[index].Metadata["final"] == "true" {
-			final = &transfers[index]
-		}
-	}
-	if final == nil {
-		return interfaces.TransferResult{}, false, nil
-	}
-	result := interfaces.TransferResult{ProviderTransferId: final.ID, Outcome: interfaces.OutcomePending}
-	if strings.EqualFold(final.Status, "paid") {
-		result.Outcome = interfaces.OutcomeSucceeded
-	}
-	return result, true, nil
 }

@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+func (fake *FakeBachs) SetTransferHistoryHidden(hidden bool) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.HideTransferHistory = hidden
+}
+
 func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 	segments := request.segments
 	switch {
@@ -57,7 +63,7 @@ func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 		for index := len(fake.Transfers) - 1; index >= 0; index-- {
 			transfer := fake.Transfers[index]
 			account := request.query["connected_account_id"]
-			if transfer.Kind == "transfer" && (account == "" || transfer.Source == account || transfer.Destination == account) {
+			if !fake.HideTransferHistory && transfer.Kind == "transfer" && (account == "" || transfer.Source == account || transfer.Destination == account) {
 				items = append(items, fake.transferJson(transfer))
 			}
 		}

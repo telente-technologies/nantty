@@ -12,6 +12,8 @@ import (
 
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/payouttransfer"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
+	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/payments/src/modules/gateway/models"
 )
@@ -78,6 +80,17 @@ func (gateway *PaymentGateway) completeWalletPayoutRequest(ctx context.Context, 
 	request.BankCode, request.AccountNumber, request.BeneficiaryName, request.BranchCode = destination.BankCode, destination.AccountNumber, destination.BeneficiaryName, destination.BranchCode
 	if transfer.SourceWalletRef == "" {
 		return "", nil
+	}
+	if transfer.Provider == integrations.BachsProviderName {
+		collection, err := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(transfer.Reference), providermoneyleg.Leg("collect"),
+		).Only(ctx)
+		if err != nil {
+			return "", err
+		}
+		if collection.SubmittedAt != nil {
+			return "", nil
+		}
 	}
 	provider, err := gateway.Container.Wallets(transfer.Provider)
 	if err != nil {
