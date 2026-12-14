@@ -54,7 +54,7 @@ func TestADirectSalePayoutNeedsPayoutVerificationAConfirmedRecipientAndNoDebt(t 
 		t.Fatal(err)
 	}
 	token := harness.Tokens.UserAccessToken(verified)
-	if response := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destination-link", token, "", nil); response.Status != http.StatusOK {
+	if response := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destination-link", token, "", nil, harness.StepUpFor(token)); response.Status != http.StatusOK {
 		t.Fatalf("create verified payout destination link: %d %s", response.Status, response.Raw)
 	}
 	account, err := gateway.FindConnectedAccountForUser(context.Background(), harness.Database, verified)

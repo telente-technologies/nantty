@@ -128,6 +128,9 @@ func (gateway *PaymentGateway) sendClaimedMovement(ctx context.Context, provider
 	if result.ProviderTransferId != "" {
 		_ = gateway.Container.Client(gateway.Container.Resources.Database).ProviderMovement.UpdateOneID(movement.ID).SetProviderTransferID(result.ProviderTransferId).Exec(ctx)
 	}
+	if result.Outcome == interfaces.OutcomePending && result.ProviderTransferId == "" {
+		return nil
+	}
 	return gateway.ConfirmMovement(ctx, movement.Reference, "")
 }
 

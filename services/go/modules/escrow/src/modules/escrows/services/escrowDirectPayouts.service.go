@@ -15,6 +15,7 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentconstants "nantty/modules/payments/src/constants"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
+	paymentservices "nantty/modules/payments/src/modules/gateway/services"
 )
 
 const PurposeDirectSale = "direct_sale"
@@ -48,29 +49,11 @@ func (service EscrowService) prepareDirectPayout(ctx context.Context, held *ent.
 	if held.SellerAmountMinor <= 0 {
 		return "", errors.New("direct seller payable must be positive")
 	}
-	amount := held.SellerAmountMinor
-	var fee int64
-	for range 16 {
-		var err error
-		fee, err = service.Container.Payments.QuotePayoutFee(held.Currency, amount)
-		if err != nil {
-			return "", err
-		}
-		if fee < 0 || fee >= held.SellerAmountMinor {
-			return "", errors.New("direct seller payout fee is invalid")
-		}
-		nextAmount := held.SellerAmountMinor - fee
-		if nextAmount == amount {
-			break
-		}
-		amount = nextAmount
-	}
-	fee, err := service.Container.Payments.QuotePayoutFee(held.Currency, amount)
+	amount, fee, err := directPayoutBudget(held.SellerAmountMinor, func(amount int64) (int64, error) {
+		return service.Container.Payments.QuotePayoutFee(held.Currency, amount)
+	})
 	if err != nil {
 		return "", err
-	}
-	if amount+fee != held.SellerAmountMinor {
-		return "", errors.New("direct seller payout amount and fee do not equal the seller payable")
 	}
 	reference := "dsp_" + strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "")
 	err = databases.RunInMoneyTransaction(ctx, service.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
@@ -105,8 +88,14 @@ func (payouts DirectSalePayouts) HandleTransferSucceeded(ctx context.Context, tr
 	if transfer.ConnectedAccountId != "" {
 		source = ledgermodels.ProviderWalletMirrorAccount(transfer.Provider, transfer.ConnectedAccountId, held.Currency)
 	}
-	if err := payouts.Service.postEscrowLines(ctx, transaction, held, "direct-payout:"+held.ID.String(), "directPayment.paidOut", "Order "+held.OrderReference+" paid out to the seller",
-		moveLines(ledgermodels.DirectSellerPayableAccount(held.SellerUserID, held.Currency), source, transfer.AmountMinor+transfer.FeeMinor)); err != nil {
+	gross := transfer.AmountMinor + transfer.FeeMinor
+	if held.SellerAmountMinor <= 0 || gross < held.SellerAmountMinor || gross-held.SellerAmountMinor > 1 {
+		return errors.New("direct payout gross does not match seller payable")
+	}
+	lines := paymentservices.AppendPositiveLine(nil, ledgermodels.DirectSellerPayableAccount(held.SellerUserID, held.Currency), ledgermodels.Debit, held.SellerAmountMinor)
+	lines = paymentservices.AppendPositiveLine(lines, ledgermodels.PaymentProcessingFeeExpenseAccount(held.Currency), ledgermodels.Debit, gross-held.SellerAmountMinor)
+	lines = paymentservices.AppendPositiveLine(lines, source, ledgermodels.Credit, gross)
+	if err := payouts.Service.postEscrowLines(ctx, transaction, held, "direct-payout:"+held.ID.String(), "directPayment.paidOut", "Order "+held.OrderReference+" paid out to the seller", lines); err != nil {
 		return err
 	}
 	return held.Update().SetDirectPaidOutAt(transfer.FinishedAt).AddVersion(1).Exec(ctx)

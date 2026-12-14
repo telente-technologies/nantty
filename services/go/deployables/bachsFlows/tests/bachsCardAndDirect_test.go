@@ -44,9 +44,17 @@ func (harness *flowHarness) refundDestinationAnnounced(placed order) string {
 func (harness *flowHarness) enrollApprovedUSDPayoutDestination(buyerID, sellerID string) (string, string) {
 	harness.T.Helper()
 	token := harness.Tokens.UserAccessToken(sellerID)
-	link := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destination-link", token, "", nil)
+	path := "/api/v1/payments/payout-onboarding/me/payout-destination-link"
+	if denied := harness.Call(http.MethodPost, path, token, "", nil); denied.Status != http.StatusForbidden {
+		harness.T.Fatalf("payout destination link requires step-up: %d %s", denied.Status, denied.Raw)
+	}
+	proof := harness.StepUpFor(token)
+	link := harness.Call(http.MethodPost, path, token, "", nil, proof)
 	if link.Status != http.StatusOK {
 		harness.T.Fatalf("payout destination link: %d %s", link.Status, link.Raw)
+	}
+	if replay := harness.Call(http.MethodPost, path, token, "", nil, proof); replay.Status != http.StatusUnauthorized || replay.Body["code"] != "STEP_UP_REUSED" {
+		harness.T.Fatalf("payout destination link rejects replayed proof: %d %s", replay.Status, replay.Raw)
 	}
 	account, err := harness.gateway.FindConnectedAccountForUser(context.Background(), harness.Database, sellerID)
 	if err != nil || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {

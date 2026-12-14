@@ -90,7 +90,9 @@ adapter does not capture the currency-specific routing fields.
 
 For direct-mode USD sellers, `POST
 /api/v1/payments/payout-onboarding/me/payout-destination-link` creates a hosted
-`payout_destination` link scoped to the seller's verified connected account.
+`payout_destination` link scoped to the seller's verified connected account;
+creating a link requires a single-use step-up proof. Verified eligible sellers
+can enroll and refresh the destination from desktop and mobile payout setup.
 After the seller completes enrollment, `POST
 /api/v1/payments/payout-onboarding/me/payout-destinations/refresh` reads and
 revalidates destinations under that account and persists only a provider-
@@ -103,6 +105,10 @@ balance. After authoritative settlement, a durable platform-to-connected-account
 movement funds the seller's gross payable, including the payout fee. Nantty
 waits for that movement to succeed before issuing the account-scoped payout, so
 the connected balance is not collected into the platform and debited again.
+For integer fee boundaries, the payout uses the smallest net whose actual quoted
+fee plus net covers the seller payable. If that gross exceeds the payable by one
+minor unit, the platform funds and books the difference as a payment-processing
+expense; a larger difference is rejected rather than charged to the seller.
 Successful direct USD settlement is covered by the hosted fake-provider flow;
 live/sandbox certification is still required. A failed payout returns the
 verified funded gross amount before the seller's failure outcome releases any
@@ -201,6 +207,17 @@ and the identity verification card); nothing reports a fake success.
   wrong-currency destinations before checkout, and asserts account scope and
   exact-once gross funding/payout balances. Raw unapproved USD bank details
   remain unsupported.
+- A deterministic stale-reconciliation race regression verifies that a
+  concurrent authoritative success cannot be overwritten by a stale update.
+- Hosted run 49302027969 passed Payments, Wallet, focused recovery and backend
+  convention checks; subsequent Ghana USD enrollment and direct payout coverage
+  also passed using the fake. These results are not provider certification.
+  Current-head external PR checks require maintainer approval. Embedded CodeQL
+  skipped analysis because its database exceeded the size limit.
+- The hosted runner follow-up passed the full Payments, Wallet and Bachs flow
+  suites, including the one-minor-unit rounding and pending connected-payout
+  return regressions. Real-provider sandbox checks and legal review remain
+  launch gates.
 - Sandbox smoke stack: `security/regression/startSandboxStack.sh` serves the same
   fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
   `services/scripts/apiSmoke` and `services/scripts/browserE2e`.
