@@ -10,6 +10,10 @@ The full `pnpm --filter @nantty/mobile test --runInBand` run reported 239 suites
 
 The subsequent `./gradlew assembleRelease --no-daemon` and a targeted `:react-native-webrtc-kaleidoscope:compileReleaseKotlin` attempt stopped during Gradle settings evaluation: the Foojay resolver plugin could not be resolved. The runner could not resolve `dl.google.com`. Neither the previously failing task nor an APK was verified in this run. The [original APK workflow failure](https://github.com/telente-technologies/nantty/actions/runs/49285337654/job/151638418730) is the baseline; rerun the clean prebuild and release APK build on a runner with access to the configured Gradle repositories.
 
+The separately dispatched [Android APK workflow](https://github.com/telente-technologies/nantty/actions/runs/49297535111) succeeded at commit `0bd60daa`: `:react-native-webrtc-kaleidoscope:compileReleaseKotlin` and `assembleRelease` completed, and the [APK artifact](https://github.com/telente-technologies/nantty/actions/runs/49297535111/artifacts/16760082988) was uploaded. This predates the iOS patch and does not validate iOS.
+
+The Android APK workflow also runs on pull requests changing mobile native manifests, config, plugins, the Kaleidoscope patch, the pnpm lockfile or workspace configuration, or the workflow itself. The shared lockfile and workspace paths can also match changes outside mobile. The existing `ENABLE_APK_BUILD` repository variable must be `true`; normal GitHub Actions approval policies still apply.
+
 The `iOS Simulator` GitHub Actions workflow runs a clean Expo iOS prebuild, CocoaPods install, and unsigned simulator build on pull requests affecting the mobile native dependencies, or by manual dispatch. It uses no Apple signing credentials. This Linux run cannot execute that hosted macOS build; no iOS native compilation, simulator runtime, or device testing is claimed.
 
 ## Keyboard handling
