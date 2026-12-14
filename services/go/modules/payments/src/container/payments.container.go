@@ -93,7 +93,7 @@ func NewPaymentsContainer(resources loaders.MoneyModuleResources, settings confi
 			BillingAuthorization: schema, BillingSubscription: schema, ConnectedAccount: schema, IdempotentRequest: schema, OrderPayable: schema, OutboxEvent: schema,
 			PaymentIntent: schema, PaymentRefund: schema, PayoutOnboarding: schema, PayoutTransfer: schema, ConnectedAccountJob: schema, ProviderCustomer: schema, ProviderDispute: schema, ProviderPayoutDestination: schema, SavedCardSetup: schema, SellerVerification: schema, CustomerValidation: schema, VerificationLevelRecord: schema,
 			StorePurchase: schema, WebhookEvent: schema, ProviderWallet: schema, ProviderWalletNumber: schema, WalletFunding: schema, ProviderMovement: schema,
-			ReconciliationRun: schema, ReconciliationCase: schema,
+			ProviderMoneyLeg: schema, ReconciliationRun: schema, ReconciliationCase: schema,
 		},
 	}, nil
 }

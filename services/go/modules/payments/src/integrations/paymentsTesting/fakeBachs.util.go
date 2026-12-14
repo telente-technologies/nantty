@@ -94,6 +94,7 @@ type FakeBachs struct {
 	LoseNextRefundReply     bool
 	LoseNextTransferReply   bool
 	LoseNextPayoutReply     bool
+	NextTransferStatus      string
 	DestinationsNeedReview  bool
 	RefundDelay             time.Duration
 	RefundStatus            string

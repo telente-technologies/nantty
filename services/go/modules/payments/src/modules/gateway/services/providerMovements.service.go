@@ -109,9 +109,9 @@ func (gateway *PaymentGateway) SendMovement(ctx context.Context, reference strin
 
 func (gateway *PaymentGateway) sendClaimedMovement(ctx context.Context, provider interfaces.WalletProvider, movement *ent.ProviderMovement) error {
 	result, err := provider.MoveBetweenWallets(ctx, interfaces.WalletMove{
-		FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID, ToPlatformBalance: movement.ToPlatform,
+		OperationType: "movement", FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID, ToPlatformBalance: movement.ToPlatform,
 		AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: movement.Reference, Narration: "Nantty " + movement.Kind,
-		LegObserver: gateway.providerMoneyLegObserver(),
+		Leg: movementProviderLeg(movement), LegObserver: gateway.providerMoneyLegObserver(),
 	})
 	switch {
 	case errors.Is(err, providerhttp.ErrOutcomeUnknown):
@@ -128,6 +128,13 @@ func (gateway *PaymentGateway) sendClaimedMovement(ctx context.Context, provider
 		_ = gateway.Container.Client(gateway.Container.Resources.Database).ProviderMovement.UpdateOneID(movement.ID).SetProviderTransferID(result.ProviderTransferId).Exec(ctx)
 	}
 	return gateway.ConfirmMovement(ctx, movement.Reference, "")
+}
+
+func movementProviderLeg(movement *ent.ProviderMovement) string {
+	if movement.ToPlatform {
+		return "collect"
+	}
+	return "deliver"
 }
 
 func (gateway *PaymentGateway) precheckWalletDebit(ctx context.Context, provider interfaces.WalletProvider, movement *ent.ProviderMovement) string {
@@ -185,7 +192,7 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 	var confirmed interfaces.TransferResult
 	if bachs, ok := provider.(*integrations.BachsProvider); ok {
 		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{
-			OperationType:  "movement",
+			OperationType: "movement", Leg: movementProviderLeg(movement),
 			FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID,
 			ToPlatformBalance: movement.ToPlatform, AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: reference,
 			LegObserver: gateway.providerMoneyLegObserver(),

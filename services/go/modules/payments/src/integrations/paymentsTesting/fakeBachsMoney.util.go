@@ -179,11 +179,18 @@ func (fake *FakeBachs) createTransfer(request fakeBachsRequest) (int, any) {
 	if fake.balanceOf(source, currency) < amount {
 		return http.StatusBadRequest, "INSUFFICIENT_BALANCE: Insufficient available balance"
 	}
-	fake.adjustBalance(source, currency, -amount)
-	fake.adjustBalance(destination, currency, amount)
+	status := fake.NextTransferStatus
+	if status == "" {
+		status = "paid"
+	}
+	fake.NextTransferStatus = ""
+	if status == "paid" {
+		fake.adjustBalance(source, currency, -amount)
+		fake.adjustBalance(destination, currency, amount)
+	}
 	metadata, _ := request.body["metadata"].(map[string]any)
 	transfer := &FakeBachsTransfer{
-		Id: fake.newId("tr_"), Reference: text(request.body["transfer_group"]), Kind: "transfer", Status: "paid", Currency: currency, Source: source, Destination: destination,
+		Id: fake.newId("tr_"), Reference: text(request.body["transfer_group"]), Kind: "transfer", Status: status, Currency: currency, Source: source, Destination: destination,
 		Leg: text(metadata["leg"]), Final: text(metadata["final"]) == "true", AmountMinor: amount, CreatedAt: time.Now().UTC(),
 	}
 	fake.Transfers = append(fake.Transfers, transfer)
