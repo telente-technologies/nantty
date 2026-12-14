@@ -53,18 +53,18 @@ export function toTopicPreferenceSets(rows: readonly TopicPreferenceRow[], engag
 }
 
 export async function loadTopicPreferences(context: HandlerContext, viewerId: string | undefined, personalized: boolean): Promise<TopicPreferenceSets> {
-  if (viewerId === undefined || !personalized) return emptyTopicPreferences;
+  if (viewerId === undefined) return emptyTopicPreferences;
   const db = context.database.client;
   const [rows, engaged] = await Promise.all([topicPreferenceRepository.findForUser(db, viewerId), topicPreferenceRepository.likedPostTopics(db, viewerId)]);
-  return toTopicPreferenceSets(rows, engaged);
+  const preferences = toTopicPreferenceSets(rows, engaged);
+  return personalized ? preferences : { ...preferences, interested: new Set<string>() };
 }
 
 export function applyTopicPreferences<T extends { readonly postId: string }>(ordered: readonly T[], topicsByPostId: ReadonlyMap<string, readonly string[]>, preferences: Pick<TopicPreferenceSets, "interested" | "notInterested">): T[] {
   const matches = (postId: string, topics: ReadonlySet<string>) => topics.size > 0 && (topicsByPostId.get(postId) ?? []).some((topic) => topics.has(topic));
-  const demoted = ordered.filter((candidate) => matches(candidate.postId, preferences.notInterested));
   const kept = ordered.filter((candidate) => !matches(candidate.postId, preferences.notInterested)).map((candidate, index) => ({ candidate, index, rank: index - (matches(candidate.postId, preferences.interested) ? interestedTopicBoostPositions + 0.5 : 0) }));
   kept.sort((left, right) => left.rank - right.rank || left.index - right.index);
-  return [...kept.map((entry) => entry.candidate), ...demoted];
+  return kept.map((entry) => entry.candidate);
 }
 
 export function selectTopicCheckIn(rows: readonly (TopicSource & { readonly id: string })[], preferences: Pick<TopicPreferenceSets, "known" | "lastPromptAt">, options: { readonly now: Date; readonly offset: number }): TopicCheckIn | null {
