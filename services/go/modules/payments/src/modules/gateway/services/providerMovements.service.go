@@ -221,6 +221,9 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 			}
 			return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, reason, collection.ProviderID)
 		}
+		if confirmed.ProviderTransferId != "" {
+			return nil
+		}
 		wallets, walletErr := gateway.Container.Wallets(movement.Provider)
 		if walletErr != nil {
 			return walletErr
