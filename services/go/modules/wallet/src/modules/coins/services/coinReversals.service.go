@@ -44,23 +44,29 @@ func (reviews CoinReviews) reverseTransfer(ctx context.Context, transaction *sql
 	if transfer.ReviewStatus == cointransfer.ReviewStatusReversed {
 		return ErrCoinTransactionReversed
 	}
+	coinAccounts := []ledgermodels.JournalLineRequest{
+		{Account: ledgermodels.UserSpendableCoinsAccount(transfer.SenderUserID)},
+		{Account: ledgermodels.UserSpendableCoinsAccount(transfer.RecipientUserID)},
+	}
+	if err := reviews.Container.Ledger.LockSpendableCoinAccounts(ctx, transaction, coinAccounts); err != nil {
+		return err
+	}
 	recipientCoins := ledgermodels.UserSpendableCoinsAccount(transfer.RecipientUserID)
-	balance, err := reviews.Container.Ledger.ReadAccountBalance(ctx, transaction, recipientCoins)
+	clawback, err := (CoinPurchases{Container: reviews.Container}).unspentCoinsFromLedgerCredit(ctx, transaction, transfer.RecipientUserID, transfer.ID.String(), "", transfer.NetCoins)
 	if err != nil {
 		return err
 	}
-	clawback := models.SplitCoinClawback(balance, transfer.NetCoins)
 	lines := []ledgermodels.JournalLineRequest{{Account: ledgermodels.UserSpendableCoinsAccount(transfer.SenderUserID), Direction: ledgermodels.Credit, AmountMinor: transfer.Coins}}
 	if clawback.RecoveredCoins > 0 {
 		lines = append(lines, ledgermodels.JournalLineRequest{Account: recipientCoins, Direction: ledgermodels.Debit, AmountMinor: clawback.RecoveredCoins})
 	}
 	if clawback.ShortfallCoins > 0 {
-		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.UserCoinDebtAccount(transfer.RecipientUserID), Direction: ledgermodels.Debit, AmountMinor: clawback.ShortfallCoins})
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformUnrecoveredCoinClawbackAccount(), Direction: ledgermodels.Debit, AmountMinor: clawback.ShortfallCoins})
 	}
 	if transfer.FeeCoins > 0 {
 		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformCoinTransferFeeRevenueAccount(), Direction: ledgermodels.Debit, AmountMinor: transfer.FeeCoins})
 	}
-	if err := reviews.postReversal(ctx, transaction, "coin-transfer-reversal:"+transfer.ID.String(), "coins.transferReversed", "Coin transfer reversed by Nantty", lines, clawback); err != nil {
+	if err := reviews.postReversal(ctx, transaction, "coin-transfer-reversal:"+transfer.ID.String(), "coins.transferReversed", "Coin transfer reversed by Nantty", "", transfer.ID.String(), lines, clawback); err != nil {
 		return err
 	}
 	now := reviews.Container.Now().UTC()
@@ -85,11 +91,10 @@ func (reviews CoinReviews) reversePurchase(ctx context.Context, transaction *sql
 		return CoinReversal{}, ErrCoinPurchaseNotReversible
 	}
 	buyerCoins := ledgermodels.UserSpendableCoinsAccount(purchase.UserID)
-	balance, err := reviews.Container.Ledger.ReadAccountBalance(ctx, transaction, buyerCoins)
+	clawback, err := (CoinPurchases{Container: reviews.Container}).unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)
 	if err != nil {
 		return CoinReversal{}, err
 	}
-	clawback := models.SplitCoinClawback(balance, purchase.Coins)
 	lines := []ledgermodels.JournalLineRequest{
 		{Account: ledgermodels.CoinSalesRevenueAccount(purchase.Currency), Direction: ledgermodels.Debit, AmountMinor: purchase.AmountMinor},
 		{Account: ledgermodels.RefundsPayableAccount(purchase.Provider, purchase.Currency), Direction: ledgermodels.Credit, AmountMinor: purchase.AmountMinor},
@@ -99,10 +104,10 @@ func (reviews CoinReviews) reversePurchase(ctx context.Context, transaction *sql
 		lines = append(lines, ledgermodels.JournalLineRequest{Account: buyerCoins, Direction: ledgermodels.Debit, AmountMinor: clawback.RecoveredCoins})
 	}
 	if clawback.ShortfallCoins > 0 {
-		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.UserCoinDebtAccount(purchase.UserID), Direction: ledgermodels.Debit, AmountMinor: clawback.ShortfallCoins})
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformUnrecoveredCoinClawbackAccount(), Direction: ledgermodels.Debit, AmountMinor: clawback.ShortfallCoins})
 	}
 	reference := "coin-purchase-reversal:" + purchase.ID.String()
-	if err := reviews.postReversal(ctx, transaction, reference, "coins.purchaseReversed", "Coin purchase reversed and refunded", lines, clawback); err != nil {
+	if err := reviews.postReversal(ctx, transaction, reference, "coins.purchaseReversed", "Coin purchase reversed and refunded", "coin-purchase:"+purchase.ID.String(), "", lines, clawback); err != nil {
 		return CoinReversal{}, err
 	}
 	refund, err := reviews.Container.Payments.RequestRefundInTransaction(ctx, transaction, paymentmodels.RefundRequest{
@@ -128,10 +133,10 @@ func (reviews CoinReviews) reversePurchase(ctx context.Context, transaction *sql
 	return CoinReversal{TransactionId: purchase.ID, RefundId: &refundId}, nil
 }
 
-func (reviews CoinReviews) postReversal(ctx context.Context, transaction *sql.Tx, reference, kind, description string, lines []ledgermodels.JournalLineRequest, clawback models.CoinClawback) error {
+func (reviews CoinReviews) postReversal(ctx context.Context, transaction *sql.Tx, reference, kind, description, sourceReference, sourceTransferId string, lines []ledgermodels.JournalLineRequest, clawback models.CoinClawback) error {
 	_, err := reviews.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
 		Reference: reference, Kind: kind, Description: description, Lines: lines,
-		Metadata: map[string]any{"recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
+		Metadata: map[string]any{"clawbackSourceReference": sourceReference, "clawbackSourceTransferId": sourceTransferId, "recoveredCoins": clawback.RecoveredCoins, "shortfallCoins": clawback.ShortfallCoins},
 	})
 	if errors.Is(err, ledgermodels.ErrInsufficientBalance) {
 		return ErrCoinReversalRaced

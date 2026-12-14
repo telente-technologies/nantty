@@ -97,9 +97,15 @@ func (service *LiveService) changeViewerPresence(ctx context.Context, liveId uui
 			if err != nil {
 				return err
 			}
+			if err := openPresenceInterval(ctx, tx, liveId, userId, now); err != nil {
+				return err
+			}
 		}
 		if len(leaving) > 0 {
 			if err := tx.LiveViewer.Update().Where(liveviewer.LiveID(liveId), liveviewer.UserIDIn(leaving...), liveviewer.LeftAtIsNil()).SetLeftAt(now).Exec(ctx); err != nil {
+				return err
+			}
+			if err := closePresenceIntervals(ctx, tx, liveId, leaving, now); err != nil {
 				return err
 			}
 		}

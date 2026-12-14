@@ -151,3 +151,22 @@ func TestSuggestedLivesAndViewerSearchAnswerWithTheListEnvelope(t *testing.T) {
 		}
 	}
 }
+
+func TestLiveWatchTimeSumsEachPresenceIntervalAcrossRejoins(t *testing.T) {
+	harness := startLiveModuleAgainstFreshSchema(t)
+	host := harness.newUser("watch-host", "creator")
+	viewer := harness.newUser("watch-viewer", "buyer")
+	liveId := harness.goLive(host, nil)
+	harness.clock.Advance(10 * time.Second)
+	harness.expect("POST", "/api/v1/lives/"+liveId+"/join", &viewer, "", nil, http.StatusNoContent)
+	harness.clock.Advance(30 * time.Second)
+	harness.expect("POST", "/api/v1/lives/"+liveId+"/leave", &viewer, "", nil, http.StatusNoContent)
+	harness.clock.Advance(60 * time.Second)
+	harness.expect("POST", "/api/v1/lives/"+liveId+"/join", &viewer, "", nil, http.StatusNoContent)
+	harness.clock.Advance(20 * time.Second)
+	harness.expect("POST", "/api/v1/lives/"+liveId+"/end", &host, "", nil, http.StatusNoContent)
+	analytics := harness.expect("GET", "/api/v1/lives/"+liveId+"/analytics", &host, "", nil, http.StatusOK)
+	if analytics["totalWatchSeconds"] != float64(50) || analytics["averageWatchSeconds"] != float64(50) {
+		t.Fatalf("watch time must exclude the gap between leaving and rejoining, got %v", analytics)
+	}
+}
