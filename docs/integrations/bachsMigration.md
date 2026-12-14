@@ -47,6 +47,7 @@ Paths are relative to `services/go/modules/payments/src`.
 | Saved cards and off-session charges | Checkout with `save_payment_method` and `customer_creation`, then `POST /v1/charges` against the customer's default card | `integrations/bachsSavedCards.integration.go` |
 | Webhooks | HMAC-SHA256 over `timestamp.body`, `X-Bachs-Signature` and `X-Bachs-Signature-V2`, 5-minute tolerance; payment, refund, payout, transfer, dispute, subscription, invoice, virtual-account and account/capability events | `integrations/bachsWebhook*.integration.go`, `modules/webhooks` |
 | Payouts | `POST /v1/payouts/destinations`, `POST /v1/payouts`, `GET /v1/payouts/{id}`, `GET /v1/balances`; fees follow the documented payout fee schedule | `integrations/bachsPayouts.integration.go` |
+| Connected USD payout destinations | `POST /v1/accounts/{id}/account-links` with `type: payout_destination`, account-scoped `GET /v1/payouts/destinations`, `GET /v1/payouts/destinations/{id}` | `integrations/bachsPayoutDestinations.integration.go`, `modules/gateway/services/payoutDestinations.service.go` |
 | Wallets | One connected account per user (`POST /v1/accounts`), its permanent NGN virtual account (`POST /v1/virtual-accounts` with `X-Account-Id`), balances, two-leg transfers between the platform and accounts | `integrations/bachsWallets.integration.go`, `bachsTransfers` |
 | Seller and creator KYC | Connected accounts, `/v1/accounts/{id}/persons` (BVN), person and company documents, `/v1/files`, `/v1/accounts/{id}/capabilities`, account links (hosted onboarding), business structures, `/v1/reference/banks`, `/v1/misc/bank-accounts/resolve` | `integrations/bachsConnect.integration.go`, `modules/gateway/services/accountVerification.service.go` |
 | Payees | Connected accounts and payout destinations under `X-Account-Id` | `integrations/bachsPayees.integration.go` |
@@ -56,7 +57,9 @@ Paths are relative to `services/go/modules/payments/src`.
 
 KYC flow: the payout identity step creates (or reuses, with
 `Idempotency-Key: account:<userId>`) the user's connected account and adds the
-representative person with the BVN. `POST /api/v1/payments/payout-onboarding/me/bank-validation`
+representative person with the BVN. The account country follows the verified
+profile country; non-Nigerian accounts request the documented international
+payout capability. `POST /api/v1/payments/payout-onboarding/me/bank-validation`
 returns `{ status, verificationUrl?, requirements? }`; `verificationUrl` is a
 `https://connect.bachs.io` account link, returned only when Bachs needs more than
 we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhooks
@@ -84,6 +87,26 @@ before the platform payout. Delivery requires a matching paid collection, and
 confirmation checks the saved financial context. Branch codes are refused;
 bank details outside NGN require an existing payout destination because the
 adapter does not capture the currency-specific routing fields.
+
+For direct-mode USD sellers, `POST
+/api/v1/payments/payout-onboarding/me/payout-destination-link` creates a hosted
+`payout_destination` link scoped to the seller's verified connected account.
+After the seller completes enrollment, `POST
+/api/v1/payments/payout-onboarding/me/payout-destinations/refresh` reads and
+revalidates destinations under that account and persists only a provider-
+returned approved, usable USD bank destination. The client cannot choose a
+destination ID. USD seller checkout is refused until this verified binding is
+usable; NGN bank and identity binding is unchanged.
+
+The current platform-only checkout does not credit the seller's connected
+balance. After authoritative settlement, a durable platform-to-connected-account
+movement funds the seller's gross payable, including the payout fee. Nantty
+waits for that movement to succeed before issuing the account-scoped payout, so
+the connected balance is not collected into the platform and debited again.
+Successful direct USD settlement is covered by the hosted fake-provider flow;
+live/sandbox certification is still required. A failed payout returns the
+verified funded gross amount before the seller's failure outcome releases any
+hold; unresolved funding or returns remain held for reconciliation.
 
 Each Bachs collection, delivery, payout and compensation leg now has a durable
 `provider_money_legs` intent with immutable amount, fee, currency, source,
@@ -173,10 +196,11 @@ and the identity verification card); nothing reports a fake success.
 - The money harness and integration tests run against the fake Bachs API in
   `integrations/paymentsTesting/fakeBachs*.util.go`.
 - End-to-end money flows: `services/go/deployables/bachsFlows/tests`. The Ghana
-  direct USD payout scenario remains blocked: onboarding stores an NGN recipient
-  and direct-payout preparation stores a raw bank label, not a seller-bound,
-  approved USD destination. The Bachs API documents existing USD destinations,
-  but this integration has no verified enrollment and binding path for one.
+  buyer/verified Ghana seller direct USD payout flow enrolls and refreshes a
+  seller-bound approved USD destination, rejects pending, wrong-owner and
+  wrong-currency destinations before checkout, and asserts account scope and
+  exact-once gross funding/payout balances. Raw unapproved USD bank details
+  remain unsupported.
 - Sandbox smoke stack: `security/regression/startSandboxStack.sh` serves the same
   fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
   `services/scripts/apiSmoke` and `services/scripts/browserE2e`.

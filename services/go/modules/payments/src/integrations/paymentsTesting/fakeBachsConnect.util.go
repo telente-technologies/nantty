@@ -140,7 +140,7 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 
 func (fake *FakeBachs) accountJson(account *FakeBachsAccount) map[string]any {
 	requirements := []string{}
-	if len(account.Persons) == 0 || !account.InternationalPayouts {
+	if len(account.Persons) == 0 || (account.Country != "NG" && !account.InternationalPayouts) {
 		requirements = []string{"payouts.international"}
 	}
 	return map[string]any{

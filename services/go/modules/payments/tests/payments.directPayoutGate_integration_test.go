@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -48,6 +49,21 @@ func TestADirectSalePayoutNeedsPayoutVerificationAConfirmedRecipientAndNoDebt(t 
 	harness.OnboardConnectedAccount(verified, true)
 	if err := gateway.RecordSellerVerification(context.Background(), verified, uuid.NewString(), time.Now()); err != nil {
 		t.Fatal(err)
+	}
+	if _, err := harness.Database.Exec(`INSERT INTO "`+harness.UsersSchema+`".verification_cases (account_id, status, liveness_result, face_match_result) VALUES ($1, 'approved', 'passed', 'passed')`, verified); err != nil {
+		t.Fatal(err)
+	}
+	token := harness.Tokens.UserAccessToken(verified)
+	if response := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destination-link", token, "", nil); response.Status != http.StatusOK {
+		t.Fatalf("create verified payout destination link: %d %s", response.Status, response.Raw)
+	}
+	account, err := gateway.FindConnectedAccountForUser(context.Background(), harness.Database, verified)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destinationId := harness.Bachs.AddPayoutDestination(account.ProviderAccountID, "USD", "Temitope Adeyemi", "US_TEST", "123456789012", "approved", true)
+	if response := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destinations/refresh", token, "", nil); response.Status != http.StatusOK || response.Body["status"] != "approved" {
+		t.Fatalf("refresh verified payout destination %s: %d %s", destinationId, response.Status, response.Raw)
 	}
 	if err := prepareDirectPayout(harness, verified); err != nil {
 		t.Fatalf("a verified seller with a confirmed recipient is paid: %v", err)
