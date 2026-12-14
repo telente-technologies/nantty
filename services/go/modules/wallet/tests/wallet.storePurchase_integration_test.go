@@ -48,8 +48,11 @@ func TestInAppPurchaseBooksTheStoreFeeAndARefundClawsBackOrFlagsTheShortfall(t *
 	if response := harness.Call(http.MethodPost, "/webhooks/store-notifications/apple_iap", "", "", []byte("apple-txn-1")); response.Status != http.StatusOK {
 		t.Fatalf("refund notification: %d %s", response.Status, response.Raw)
 	}
-	if harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 0 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 500 {
-		t.Fatal("clawback did not recover the remaining coins and record the spent ones as debt")
+	if harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 0 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
+		t.Fatal("clawback did not recover the remaining purchased coins without creating user debt")
+	}
+	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 500 {
+		t.Fatal("spent store coins were not recorded as platform clawback loss")
 	}
 	var flags int
 	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema

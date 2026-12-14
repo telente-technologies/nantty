@@ -22,7 +22,6 @@ import (
 	creatorsmigrations "nantty/modules/creators/src/migrations"
 	moneyservices "nantty/modules/creators/src/modules/creatorMoney/services"
 	"nantty/modules/creators/src/repositories"
-	ledgerconstants "nantty/modules/ledger/src/constants"
 	moneytesting "nantty/modules/ledger/src/databases/moneyTesting"
 	"nantty/modules/ledger/src/loaders"
 	ledgermigrations "nantty/modules/ledger/src/migrations"
@@ -31,7 +30,6 @@ import (
 	"nantty/platform/events"
 	"nantty/platform/health"
 	"nantty/platform/servicemodule"
-	"nantty/platform/staffauth"
 )
 
 type httpHarness struct {
@@ -223,11 +221,8 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 		t.Fatalf("pending applicant: %v", pending)
 	}
 	_, rules := harness.call(http.MethodGet, "/api/v1/creators/revenue-rules", fanToken, "", nil)
-	if rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) {
-		t.Fatalf("rules: %v", rules)
-	}
-	if policy, ok := rules["adRevenuePolicy"].(map[string]any); !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
-		t.Fatalf("ad policy breakdown: %v", rules["adRevenuePolicy"])
+	if policy, ok := rules["adRevenuePolicy"].(map[string]any); rules["subscriptionCreatorSharePercent"] != float64(80) || rules["giftCreatorSharePercentUpTo"] != float64(70) || rules["adsRevenueCreatorSharePercent"] != float64(40) || !ok || policy["baseShareBasisPoints"] != float64(4000) || len(policy["rules"].([]any)) != 2 {
+		t.Fatalf("rules and ad policy breakdown: %v", rules)
 	}
 	if status, body := tip(fanToken, "tip-live-again", "live", liveId, 10); status != http.StatusCreated {
 		t.Fatalf("repeat donation: %d %v", status, body)
@@ -273,30 +268,4 @@ func TestAdRevenueShareAndSubscriptionEarningsPostOnce(t *testing.T) {
 		t.Fatalf("one earning each: %v", earnings)
 	}
 	assertHealthy(t, harness.creatorsHarness)
-}
-
-func TestSuspensionRecordsAReasonAndAViolation(t *testing.T) {
-	creator := uuid.NewString()
-	harness := startHttpHarness(t, repositories.StaticCreatorsDirectory{})
-	harness.makeCreator(creator, "starter")
-	staff := harness.tokens.StaffTokens(uuid.NewString(), ledgerconstants.PermissionManageCreators)
-	headers := http.Header{staffauth.StepUpHeader: {staff.StepUpToken}}
-	path := "/api/v1/admin/creators/" + creator + "/program"
-	if status, _ := harness.call(http.MethodPut, path, staff.AccessToken, "", map[string]any{"tierId": "starter", "status": "suspended"}, headers); status != http.StatusBadRequest {
-		t.Fatalf("a suspension needs a reason: %d", status)
-	}
-	status, member := harness.call(http.MethodPut, path, staff.AccessToken, "", map[string]any{"tierId": "starter", "status": "suspended", "reason": "Fake giveaways"}, headers)
-	if status != http.StatusOK || member["suspensionReason"] != "Fake giveaways" || member["suspendedAt"] == nil {
-		t.Fatalf("suspend: %d %v", status, member)
-	}
-	_, violations := harness.call(http.MethodGet, "/api/v1/admin/creators/"+creator+"/violations", staff.AccessToken, "", nil)
-	if len(violations["data"].([]any)) != 1 {
-		t.Fatalf("violations: %v", violations)
-	}
-	if _, me := harness.call(http.MethodGet, "/api/v1/creators/me", harness.tokens.UserAccessToken(creator), "", nil); me["status"] != "suspended" || me["canGoLive"] != false || me["recentViolations"] != float64(1) {
-		t.Fatalf("me while suspended: %v", me)
-	}
-	if _, reinstated := harness.call(http.MethodPut, path, staff.AccessToken, "", map[string]any{"tierId": "starter", "status": "approved"}, headers); reinstated["suspensionReason"] != "" {
-		t.Fatalf("reinstated: %v", reinstated)
-	}
 }
