@@ -38,7 +38,11 @@ func (service *LiveService) GetLiveAnalytics(ctx context.Context, actor types.Ac
 		return types.LiveAnalyticsView{}, liveerrors.LiveAnalyticsNotAvailable
 	}
 	viewers, err := service.Client.LiveViewer.Query().Where(liveviewer.LiveID(liveId)).
-		Select(liveviewer.FieldCreatedAt, liveviewer.FieldLastSeenAt, liveviewer.FieldLeftAt).All(ctx)
+		Select(liveviewer.FieldUserID, liveviewer.FieldCreatedAt, liveviewer.FieldLastSeenAt, liveviewer.FieldLeftAt).All(ctx)
+	if err != nil {
+		return types.LiveAnalyticsView{}, err
+	}
+	presence, err := service.loadPresenceIntervals(ctx, liveId)
 	if err != nil {
 		return types.LiveAnalyticsView{}, err
 	}
@@ -73,6 +77,10 @@ func (service *LiveService) GetLiveAnalytics(ctx context.Context, actor types.Ac
 	}
 	var totalWatchSeconds int64
 	for _, viewer := range viewers {
+		if intervals := presence[viewer.UserID]; len(intervals) > 0 {
+			totalWatchSeconds += LiveViewerPresenceSeconds(start, end, intervals)
+			continue
+		}
 		totalWatchSeconds += LiveViewerWatchSeconds(start, end, viewer.CreatedAt, viewer.LastSeenAt, viewer.LeftAt)
 	}
 	var averageWatchSeconds int64

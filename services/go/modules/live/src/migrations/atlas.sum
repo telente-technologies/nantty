@@ -1,4 +1,4 @@
-h1:ssM4s946wH439VgC/31Pc9X3QZtaEbWkipzaSOiN0hc=
+h1:QmgkeD4xk/Tt/73nZHi00ifif0nnd6JETR6JlOK4iZI=
 20261003102843_create_live_tables.up.sql h1:eWwBy8a9/PqMTjm1Eut18Z46Q1Z4j4AMpLKvQOPPuaw=
 20261003102900_grant_read_access_to_other_services.up.sql h1:Z/gnABkUd5KEzt/st9Ddk5pDFIoW9C0smwjIgY3p6R8=
 20261003120000_add_comments_moderation_streaming_overlays.up.sql h1:BQAqyIvXxWX4OseyMp9xCearGNBOLktSI+LRLKI62d4=
@@ -18,3 +18,4 @@ h1:ssM4s946wH439VgC/31Pc9X3QZtaEbWkipzaSOiN0hc=
 20261105180000_live_coin_support_opt_in.up.sql h1:jcRwBpPDwyov2aSsMnq7jua7Ioi+UUY+hI+/Rrpw+0c=
 20261105190000_space_invitation_recipient_index.up.sql h1:VO9Vr21wOaT0PJlkKnhu75+oTk0BQVWTEPrf2lluE6U=
 20261107120000_stage_invitation_designations.up.sql h1:b24IovXJwh893if7tmKgKiJNWHHgVS3WsoBi3s2bKC0=
+20261212170000_live_viewer_presence_intervals.up.sql h1:hfLUO2WpcyJ1CSmKl/49ZEtGZJBdDnRMSQYMQvAJJOY=
