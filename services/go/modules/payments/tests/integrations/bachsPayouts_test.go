@@ -3,6 +3,7 @@ package integrations_test
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
@@ -137,9 +138,22 @@ func TestBachsBalancesAndPayoutFees(t *testing.T) {
 		currency string
 		amount   int64
 		fee      int64
-	}{{"NGN", 50_000_000, 5_000}, {"USD", 8_000, 100}, {"USD", 1_000_000, 1_500}, {"USD", 50_000, 500}} {
+	}{{"NGN", 50_000_000, 5_000}, {"USD", 8_000, 100}, {"USD", 1_000_000, 1_500}, {"USD", 50_000, 500}, {"USD", math.MaxInt64, 1_500}} {
 		if fee, err := provider.QuotePayoutFee(testCase.currency, testCase.amount); err != nil || fee != testCase.fee {
 			t.Fatalf("%s %d: fee=%d err=%v", testCase.currency, testCase.amount, fee, err)
+		}
+		for _, amount := range []int64{0, -1} {
+			if _, err := provider.QuotePayoutFee("USD", amount); err == nil {
+				t.Fatalf("amount %d must be rejected", amount)
+			}
+		}
+		if _, err := provider.QuotePayoutFee("EUR", 100); !errors.Is(err, interfaces.ErrCurrencyNotSupported) {
+			t.Fatalf("unsupported currency must be rejected: %v", err)
+		}
+		request := bachsTransfer()
+		request.Currency, request.AmountMinor, request.FeeMinor = "USD", math.MaxInt64, 1_500
+		if _, err := provider.CreateTransfer(context.Background(), request); err == nil || !isDefinitive(err) {
+			t.Fatalf("overflowing payout gross must be rejected: %v", err)
 		}
 	}
 }

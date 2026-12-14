@@ -154,7 +154,11 @@ func (fake *FakeBachs) createPayout(request fakeBachsRequest) (int, any) {
 
 func (fake *FakeBachs) payoutFee(currency string, amount int64) int64 {
 	if currency == "USD" {
-		return min(max((amount+99)/100, 100), 1_500)
+		fee := amount / 100
+		if amount%100 != 0 {
+			fee++
+		}
+		return min(max(fee, 100), 1_500)
 	}
 	return fake.BankTransferFeeMinor
 }

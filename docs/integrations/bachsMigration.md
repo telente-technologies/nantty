@@ -99,6 +99,8 @@ revalidates destinations under that account and persists only a provider-
 returned approved, usable USD bank destination. The client cannot choose a
 destination ID. USD seller checkout is refused until this verified binding is
 usable; NGN bank and identity binding is unchanged.
+Provider verification outages fail closed with a temporary-unavailable response
+rather than asking the seller to replace a valid destination.
 
 The current platform-only checkout does not credit the seller's connected
 balance. After authoritative settlement, a durable platform-to-connected-account

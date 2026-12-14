@@ -65,6 +65,22 @@ func TestADirectSalePayoutNeedsPayoutVerificationAConfirmedRecipientAndNoDebt(t 
 	if response := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/payout-destinations/refresh", token, "", nil); response.Status != http.StatusOK || response.Body["status"] != "approved" {
 		t.Fatalf("refresh verified payout destination %s: %d %s", destinationId, response.Status, response.Raw)
 	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, err := gateway.SavedPayoutDestination(cancelled, harness.Database, verified, "USD"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("database cancellation must not be reported as missing payout setup: %v", err)
+	}
+	if _, err := gateway.CreatePayoutDestinationLink(cancelled, verified); !errors.Is(err, services.ErrVerificationUnavailable) {
+		t.Fatalf("owner lookup cancellation must not be reported as unverified: %v", err)
+	}
+	harness.Bachs.FailNextRequests = 100
+	if err := gateway.RequireApprovedPayoutDestination(context.Background(), verified, "USD"); !errors.Is(err, services.ErrPayoutDestinationUnavailable) {
+		t.Fatalf("provider outage must not be reported as missing payout setup: %v", err)
+	}
+	harness.Bachs.FailNextRequests = 0
+	if err := gateway.RequireApprovedPayoutDestination(context.Background(), verified, "USD"); err != nil {
+		t.Fatalf("approved payout setup must remain usable after an outage: %v", err)
+	}
 	if err := prepareDirectPayout(harness, verified); err != nil {
 		t.Fatalf("a verified seller with a confirmed recipient is paid: %v", err)
 	}

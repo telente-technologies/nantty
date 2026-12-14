@@ -12,6 +12,7 @@ import (
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/integrations"
+	providerhttp "nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/platform/httpserver"
 )
@@ -59,6 +60,7 @@ func (gateway *PaymentGateway) CreatePayoutDestinationLink(ctx context.Context, 
 	}
 	verification, err := provider.ReadAccountVerification(ctx, owner.ProviderAccount)
 	if err != nil {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout account verification unavailable", "userId", userID, "error", providerhttp.RedactSecrets(err.Error()))
 		return PayoutDestinationLink{}, ErrPayoutDestinationUnavailable
 	}
 	if verification.Status != interfaces.AccountVerificationVerified || !verification.PayoutsEnabled {
@@ -90,7 +92,11 @@ func (gateway *PaymentGateway) RefreshPayoutDestinations(ctx context.Context, us
 		return PayoutDestinationRefresh{}, ErrPayoutDestinationUnavailable
 	}
 	verification, err := provider.ReadAccountVerification(ctx, owner.ProviderAccount)
-	if err != nil || verification.Status != interfaces.AccountVerificationVerified || !verification.PayoutsEnabled {
+	if err != nil {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout account verification unavailable", "userId", userID, "error", providerhttp.RedactSecrets(err.Error()))
+		return PayoutDestinationRefresh{}, ErrPayoutDestinationUnavailable
+	}
+	if verification.Status != interfaces.AccountVerificationVerified || !verification.PayoutsEnabled {
 		return PayoutDestinationRefresh{}, ErrPayoutAccountNotVerified
 	}
 	var selected *integrations.BachsPayoutDestination
@@ -166,11 +172,23 @@ func (gateway *PaymentGateway) RequireApprovedPayoutDestination(ctx context.Cont
 		return err
 	}
 	verification, err := provider.ReadAccountVerification(ctx, account.ProviderAccountID)
-	if err != nil || verification.Status != interfaces.AccountVerificationVerified || !verification.PayoutsEnabled {
+	if err != nil {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout account verification unavailable", "userId", userID, "error", providerhttp.RedactSecrets(err.Error()))
+		return ErrPayoutDestinationUnavailable
+	}
+	if verification.Status != interfaces.AccountVerificationVerified || !verification.PayoutsEnabled {
 		return ErrPayoutDestinationRequired
 	}
 	destination, err := provider.ReadPayoutDestination(ctx, account.ProviderAccountID, record.ProviderDestinationID)
-	if err != nil || destination.ID != record.ProviderDestinationID || !strings.EqualFold(destination.Currency, currency) ||
+	if err != nil {
+		var requestErr *integrations.ProviderRequestError
+		if errors.As(err, &requestErr) && requestErr.StatusCode == http.StatusNotFound {
+			return ErrPayoutDestinationRequired
+		}
+		gateway.Container.Resources.Logger.WarnContext(ctx, "saved bachs payout destination verification unavailable", "userId", userID, "currency", currency, "error", providerhttp.RedactSecrets(err.Error()))
+		return ErrPayoutDestinationUnavailable
+	}
+	if destination.ID != record.ProviderDestinationID || !strings.EqualFold(destination.Currency, currency) ||
 		destination.Type != "bank_account" || destination.Status != "approved" || !destination.IsUsable {
 		gateway.Container.Resources.Logger.WarnContext(ctx, "saved bachs payout destination is no longer usable", "userId", userID, "currency", currency)
 		return ErrPayoutDestinationRequired
@@ -184,7 +202,13 @@ func (gateway *PaymentGateway) SavedPayoutDestination(ctx context.Context, execu
 
 func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, executor databases.ExecutorQuerier, userID, currency string) (*ent.ProviderPayoutDestination, *ent.ConnectedAccount, error) {
 	account, err := gateway.FindConnectedAccountRowForUser(ctx, executor, userID)
-	if err != nil || !ConnectedAccountReadyForPayouts(account) || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
+	if errors.Is(err, ErrConnectedAccountMissing) {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ConnectedAccountReadyForPayouts(account) || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
 		return nil, nil, ErrPayoutDestinationRequired
 	}
 	destination, err := gateway.Container.Client(executor).ProviderPayoutDestination.Query().Where(
@@ -202,7 +226,13 @@ func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, e
 func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Context, owner payoutDestinationOwner, destination *integrations.BachsPayoutDestination) error {
 	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		account, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, owner.Account.UserID)
-		if err != nil || account.ID != owner.Account.ID || account.ProviderAccountID != owner.ProviderAccount || !ConnectedAccountReadyForPayouts(account) {
+		if errors.Is(err, ErrConnectedAccountMissing) {
+			return ErrPayoutDestinationRequired
+		}
+		if err != nil {
+			return err
+		}
+		if account.ID != owner.Account.ID || account.ProviderAccountID != owner.ProviderAccount || !ConnectedAccountReadyForPayouts(account) {
 			return ErrPayoutDestinationRequired
 		}
 		client := gateway.Container.Client(transaction)
