@@ -88,6 +88,9 @@ func (gateway *PaymentGateway) failOrCompensateBachsPayout(ctx context.Context, 
 			ProviderCode: providerCode, Outcome: interfaces.OutcomeFailed, FailureReason: reason,
 		})
 	}
+	if transfer.ConnectedAccountID != "" {
+		return gateway.compensateConnectedPayoutFunding(ctx, transfer, reason, providerCode)
+	}
 	if transfer.SourceWalletRef == "" {
 		return fail()
 	}

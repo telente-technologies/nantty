@@ -92,6 +92,13 @@ func (gateway *PaymentGateway) SendPreparedSellerPayout(ctx context.Context, ref
 	}); err != nil {
 		return PayoutTransferStatus{}, err
 	}
+	funded, err := gateway.ensureDirectPayoutFunding(ctx, transfer)
+	if err != nil {
+		return PayoutTransferStatus{}, err
+	}
+	if !funded {
+		return gateway.readTransferStatus(ctx, gateway.Container.Resources.Database, reference)
+	}
 	return gateway.claimAndSendPayoutToProvider(ctx, provider, transfer)
 }
 
@@ -114,7 +121,8 @@ func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context,
 
 func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
 	request := interfaces.TransferRequest{
-		RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency, Reference: transfer.Reference,
+		RecipientCode: transfer.ProviderDestinationID, ConnectedAccountID: transfer.ConnectedAccountID,
+		AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency, Reference: transfer.Reference,
 		Reason: "Nantty payout " + transfer.Purpose, SourceWalletRef: transfer.SourceWalletRef, LegObserver: gateway.providerMoneyLegObserver(),
 	}
 	if transfer.SealedDestination != nil {
@@ -137,20 +145,18 @@ func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provide
 		}
 		if (legErr == nil && leg.SubmittedAt != nil) || transfer.ProviderTransferCode != "" {
 			recovered, verifyErr := bachs.VerifyBachsPayout(ctx, request)
-			if verifyErr != nil {
+			if verifyErr != nil || recovered.ProviderTransferId == "" {
 				gateway.requireStaleMoneyLegReconciliation(ctx, "payout", transfer.Reference)
 				gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout could not be reconciled before resubmission",
-					"reference", transfer.Reference, "error", providerhttp.RedactSecrets(verifyErr.Error()))
+					"reference", transfer.Reference, "error", providerhttp.RedactSecrets(errorString(verifyErr)))
 				return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomePending})
 			}
-			if recovered.ProviderTransferId != "" {
-				if recovered.Outcome == interfaces.OutcomeFailed {
-					return gateway.failOrCompensateBachsPayout(ctx, transfer, recovered.FailureReason, recovered.ProviderTransferId)
-				}
-				return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{
-					ProviderCode: recovered.ProviderTransferId, Outcome: recovered.Outcome, FailureReason: recovered.FailureReason,
-				})
+			if recovered.Outcome == interfaces.OutcomeFailed {
+				return gateway.failOrCompensateBachsPayout(ctx, transfer, recovered.FailureReason, recovered.ProviderTransferId)
 			}
+			return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{
+				ProviderCode: recovered.ProviderTransferId, Outcome: recovered.Outcome, FailureReason: recovered.FailureReason,
+			})
 		}
 	}
 	result, err := provider.CreateTransfer(ctx, request)
@@ -222,7 +228,8 @@ func (gateway *PaymentGateway) confirmTransferWithProvider(ctx context.Context, 
 	var confirmed interfaces.TransferResult
 	if bachs, ok := provider.(*integrations.BachsProvider); ok {
 		request := interfaces.TransferRequest{RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor,
-			Currency: transfer.Currency, Reference: transfer.Reference, SourceWalletRef: transfer.SourceWalletRef, LegObserver: gateway.providerMoneyLegObserver()}
+			ConnectedAccountID: transfer.ConnectedAccountID, Currency: transfer.Currency, Reference: transfer.Reference,
+			SourceWalletRef: transfer.SourceWalletRef, LegObserver: gateway.providerMoneyLegObserver()}
 		if transfer.SealedDestination != nil {
 			var destination sealedPayoutDestination
 			if err := gateway.openSensitivePayload(*transfer.SealedDestination, &destination); err != nil {
@@ -261,6 +268,21 @@ func (gateway *PaymentGateway) FinalizeTransferByReferenceWithProvider(ctx conte
 		return PayoutTransferStatus{}, err
 	}
 	if transfer.Status == payouttransfer.StatusProcessing {
+		if transfer.Provider == integrations.BachsProviderName && transfer.ConnectedAccountID != "" && transfer.ProviderTransferCode == "" {
+			leg, legErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+				providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("payout"),
+			).Only(ctx)
+			if legErr != nil && !ent.IsNotFound(legErr) {
+				return PayoutTransferStatus{}, legErr
+			}
+			if ent.IsNotFound(legErr) || leg.SubmittedAt == nil {
+				return gateway.SendPreparedSellerPayout(ctx, reference)
+			}
+			if err := gateway.confirmTransferWithProvider(ctx, transfer, ""); err != nil {
+				return PayoutTransferStatus{}, err
+			}
+			return gateway.readTransferStatus(ctx, gateway.Container.Resources.Database, reference)
+		}
 		if transfer.ProviderTransferCode == "" {
 			provider, err := gateway.Container.Payouts(transfer.Provider)
 			if err != nil {

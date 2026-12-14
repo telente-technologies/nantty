@@ -147,9 +147,13 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 			return pending, nil
 		}
 	}
+	source := "platform"
+	if request.ConnectedAccountID != "" {
+		source = request.ConnectedAccountID
+	}
 	intent := interfaces.ProviderMoneyLeg{
 		OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "payout",
-		IdempotencyKey: request.Reference, SourceRef: "platform", DestinationRef: request.RecipientCode,
+		IdempotencyKey: request.Reference, SourceRef: source, DestinationRef: request.RecipientCode,
 		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
 	}
 	payoutID, err := bachsSavedMoneyLegID(ctx, request.LegObserver, intent)
@@ -160,7 +164,10 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 		var page struct {
 			Items []bachsPayoutBody `json:"items"`
 		}
-		if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {request.Reference}, "limit": {"10"}}}, &page); err != nil {
+		if err := provider.reader.send(ctx, bachsCall{
+			method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {request.Reference}, "limit": {"10"}},
+			accountId: request.ConnectedAccountID,
+		}, &page); err != nil {
 			return pending, err
 		}
 		for index := range page.Items {
@@ -180,7 +187,9 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 		return pending, fmt.Errorf("%w: invalid bachs payout id", interfaces.ErrProviderUnavailable)
 	}
 	var authoritative bachsPayoutBody
-	if err := provider.reader.get(ctx, bachsPath("payouts", payoutID), &authoritative); err != nil {
+	if err := provider.reader.send(ctx, bachsCall{
+		method: http.MethodGet, path: bachsPath("payouts", payoutID), accountId: request.ConnectedAccountID,
+	}, &authoritative); err != nil {
 		return pending, err
 	}
 	if authoritative.ID != payoutID {
@@ -194,7 +203,15 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 	if !validBachsId(payout.Destination) || payout.Fee == nil || payout.SourceCurrency == nil || *payout.SourceCurrency != currency || result.FeeMinor != request.FeeMinor {
 		return pending, fmt.Errorf("%w: bachs payout fee or destination does not match the saved payout", interfaces.ErrProviderUnavailable)
 	}
-	if validBachsId(request.RecipientCode) {
+	if request.ConnectedAccountID != "" {
+		destination, err := provider.ReadPayoutDestination(ctx, request.ConnectedAccountID, payout.Destination)
+		if err != nil {
+			return pending, err
+		}
+		if destination.ID != request.RecipientCode || destination.Currency != currency || !destination.IsUsable {
+			return pending, fmt.Errorf("%w: bachs payout destination mismatch", interfaces.ErrProviderUnavailable)
+		}
+	} else if validBachsId(request.RecipientCode) {
 		if payout.Destination != request.RecipientCode {
 			return pending, fmt.Errorf("%w: bachs payout destination mismatch", interfaces.ErrProviderUnavailable)
 		}

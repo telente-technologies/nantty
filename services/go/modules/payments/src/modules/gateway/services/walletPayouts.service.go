@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -129,6 +130,31 @@ func (gateway *PaymentGateway) PrepareDirectSellerPayoutInTransaction(ctx contex
 		return PayoutTransferStatus{}, err
 	} else if len(owed) > 0 {
 		return PayoutTransferStatus{}, ErrDirectPayoutDebtOutstanding
+	}
+	if !strings.EqualFold(instruction.Currency, walletCurrency) {
+		if !strings.EqualFold(instruction.Currency, "USD") {
+			return PayoutTransferStatus{}, ErrCurrencyNotSupported
+		}
+		destination, account, err := gateway.SavedPayoutDestination(ctx, transaction, instruction.BeneficiaryUserId, instruction.Currency)
+		if err != nil {
+			return PayoutTransferStatus{}, err
+		}
+		if account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
+			return PayoutTransferStatus{}, ErrPayoutDestinationRequired
+		}
+		transfer, err := gateway.Container.Client(transaction).PayoutTransfer.Create().
+			SetReference(instruction.Reference).SetPurpose(instruction.Purpose).SetSubjectID(instruction.SubjectId).SetProvider(gateway.walletProviderName()).
+			SetKind(payouttransfer.KindPayout).SetBeneficiaryUserID(instruction.BeneficiaryUserId).SetConnectedAccountID(account.ProviderAccountID).
+			SetProviderDestinationID(destination.ProviderDestinationID).SetAmountMinor(instruction.AmountMinor).SetFeeMinor(instruction.FeeMinor).
+			SetCurrency(instruction.Currency).SetBankCode(destination.BankCode).SetDestinationLast4(destination.AccountLast4).
+			SetCreatedAt(gateway.Container.Now()).Save(ctx)
+		if err != nil {
+			return PayoutTransferStatus{}, err
+		}
+		if err := gateway.prepareDirectPayoutFundingMovement(ctx, transaction, transfer); err != nil {
+			return PayoutTransferStatus{}, err
+		}
+		return PayoutTransferStatus{Reference: transfer.Reference, Status: string(transfer.Status)}, nil
 	}
 	bank, err := gateway.latestConfirmedPayeeBankAccount(ctx, instruction.BeneficiaryUserId)
 	if err != nil {

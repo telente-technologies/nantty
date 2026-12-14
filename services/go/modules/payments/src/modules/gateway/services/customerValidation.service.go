@@ -101,8 +101,15 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 			return err
 		}
 		firstName, lastName := splitLegalName(binding.LegalName)
+		country, _, err := gateway.readIdentityFacts(ctx, transaction, userId)
+		if err != nil {
+			return err
+		}
+		if country == "" {
+			return ErrVerificationRequired
+		}
 		customerId, err := verifier.RequestPayoutIdentityCheck(ctx, interfaces.PayoutIdentityRequest{
-			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: "NG", Bvn: binding.Identity.IdNumber,
+			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: country, Bvn: binding.Identity.IdNumber,
 			BankCode: binding.BankCode, AccountNumber: binding.AccountNumber, SubjectId: existingSubject,
 		})
 		if errors.Is(err, interfaces.ErrCapabilityNotSupported) {

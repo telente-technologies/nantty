@@ -94,7 +94,8 @@ func firstNonEmptyText(values ...string) string {
 
 func (fake *FakeBachs) destinationJson(destination *FakeBachsDestination) map[string]any {
 	return map[string]any{
-		"id": destination.Id, "name": destination.AccountName, "type": "bank_account", "currency": destination.Currency, "status": destination.Status,
+		"id": destination.Id, "account_id": destination.AccountId, "name": destination.AccountName, "type": "bank_account",
+		"currency": destination.Currency, "status": destination.Status, "is_default": destination.Default,
 		"is_usable": destination.Status == "approved", "account_number": destination.AccountNumber, "bank_code": destination.BankCode, "account_name": destination.AccountName,
 	}
 }
@@ -138,16 +139,24 @@ func (fake *FakeBachs) createPayout(request fakeBachsRequest) (int, any) {
 			return http.StatusConflict, "CONFLICT: Payout with this reference already exists"
 		}
 	}
-	if fake.balanceOf(request.accountId, destination.Currency) < amount+fake.BankTransferFeeMinor {
+	fee := fake.payoutFee(destination.Currency, amount)
+	if fake.balanceOf(request.accountId, destination.Currency) < amount+fee {
 		return http.StatusBadRequest, "INSUFFICIENT_BALANCE: Insufficient balance"
 	}
-	fake.adjustBalance(request.accountId, destination.Currency, -(amount + fake.BankTransferFeeMinor))
+	fake.adjustBalance(request.accountId, destination.Currency, -(amount + fee))
 	payout := &FakeBachsTransfer{
 		Id: fake.newId("po_"), Reference: reference, Kind: "payout", Status: "processing", Currency: destination.Currency, Source: firstNonEmptyText(request.accountId, FakeBachsPlatformId),
-		Destination: destination.AccountNumber, DestinationId: destination.Id, Narration: text(request.body["narration"]), AmountMinor: amount, FeeMinor: fake.BankTransferFeeMinor, CreatedAt: time.Now().UTC(),
+		Destination: destination.AccountNumber, DestinationId: destination.Id, Narration: text(request.body["narration"]), AmountMinor: amount, FeeMinor: fee, CreatedAt: time.Now().UTC(),
 	}
 	fake.Transfers = append(fake.Transfers, payout)
 	return http.StatusOK, fake.payoutJson(payout)
+}
+
+func (fake *FakeBachs) payoutFee(currency string, amount int64) int64 {
+	if currency == "USD" {
+		return min(max((amount+99)/100, 100), 1_500)
+	}
+	return fake.BankTransferFeeMinor
 }
 
 func (fake *FakeBachs) payoutJson(payout *FakeBachsTransfer) map[string]any {

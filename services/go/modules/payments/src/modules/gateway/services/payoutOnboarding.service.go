@@ -252,7 +252,7 @@ func (gateway *PaymentGateway) applyOnboardingStep(ctx context.Context, transact
 	}
 	if bank == nil {
 		if step == "identity" {
-			return gateway.invalidateChangedValidation(ctx, transaction, onboarding.UserID)
+			return gateway.invalidateIdentityBindings(ctx, transaction, onboarding.UserID)
 		}
 		return nil
 	}

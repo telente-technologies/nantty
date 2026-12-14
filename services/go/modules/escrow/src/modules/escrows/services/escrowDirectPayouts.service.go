@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -43,9 +45,32 @@ func (service EscrowService) PayDirectSellersAfterSettlement(ctx context.Context
 }
 
 func (service EscrowService) prepareDirectPayout(ctx context.Context, held *ent.Escrow) (string, error) {
-	fee, err := service.Container.Payments.QuotePayoutFee(held.Currency, held.SellerAmountMinor)
+	if held.SellerAmountMinor <= 0 {
+		return "", errors.New("direct seller payable must be positive")
+	}
+	amount := held.SellerAmountMinor
+	var fee int64
+	for range 16 {
+		var err error
+		fee, err = service.Container.Payments.QuotePayoutFee(held.Currency, amount)
+		if err != nil {
+			return "", err
+		}
+		if fee < 0 || fee >= held.SellerAmountMinor {
+			return "", errors.New("direct seller payout fee is invalid")
+		}
+		nextAmount := held.SellerAmountMinor - fee
+		if nextAmount == amount {
+			break
+		}
+		amount = nextAmount
+	}
+	fee, err := service.Container.Payments.QuotePayoutFee(held.Currency, amount)
 	if err != nil {
 		return "", err
+	}
+	if amount+fee != held.SellerAmountMinor {
+		return "", errors.New("direct seller payout amount and fee do not equal the seller payable")
 	}
 	reference := "dsp_" + strings.ReplaceAll(uuid.Must(uuid.NewV7()).String(), "-", "")
 	err = databases.RunInMoneyTransaction(ctx, service.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
@@ -55,7 +80,7 @@ func (service EscrowService) prepareDirectPayout(ctx context.Context, held *ent.
 		}
 		if _, err := service.Container.Payments.PrepareDirectSellerPayoutInTransaction(ctx, transaction, paymentmodels.SellerPayoutInstruction{
 			Purpose: PurposeDirectSale, SubjectId: held.ID.String(), BeneficiaryUserId: held.SellerUserID, Reference: reference,
-			AmountMinor: held.SellerAmountMinor - fee, FeeMinor: fee, Currency: held.Currency,
+			AmountMinor: amount, FeeMinor: fee, Currency: held.Currency,
 		}); err != nil {
 			return err
 		}
@@ -73,8 +98,15 @@ func (payouts DirectSalePayouts) HandleTransferSucceeded(ctx context.Context, tr
 	if err != nil || held.DirectPaidOutAt != nil {
 		return err
 	}
+	if transfer.AmountMinor <= 0 || transfer.FeeMinor < 0 || transfer.AmountMinor > math.MaxInt64-transfer.FeeMinor {
+		return errors.New("direct payout amount and fee are invalid")
+	}
+	source := ledgermodels.PlatformProviderBalanceAccount(transfer.Provider, held.Currency)
+	if transfer.ConnectedAccountId != "" {
+		source = ledgermodels.ProviderWalletMirrorAccount(transfer.Provider, transfer.ConnectedAccountId, held.Currency)
+	}
 	if err := payouts.Service.postEscrowLines(ctx, transaction, held, "direct-payout:"+held.ID.String(), "directPayment.paidOut", "Order "+held.OrderReference+" paid out to the seller",
-		moveLines(ledgermodels.DirectSellerPayableAccount(held.SellerUserID, held.Currency), ledgermodels.PlatformProviderBalanceAccount(transfer.Provider, held.Currency), held.SellerAmountMinor)); err != nil {
+		moveLines(ledgermodels.DirectSellerPayableAccount(held.SellerUserID, held.Currency), source, transfer.AmountMinor+transfer.FeeMinor)); err != nil {
 		return err
 	}
 	return held.Update().SetDirectPaidOutAt(transfer.FinishedAt).AddVersion(1).Exec(ctx)

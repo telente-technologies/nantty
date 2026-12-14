@@ -11,21 +11,22 @@ import (
 )
 
 const (
-	MovementFeeSweep           = "feeSweep"
-	MovementEscrowFundIn       = "escrowFundIn"
-	MovementEscrowRelease      = "escrowRelease"
-	MovementEscrowCommission   = "escrowCommission"
-	MovementClawback           = "clawback"
-	MovementClawbackTopUp      = "clawbackTopUp"
-	MovementWalletPayment      = "walletPayment"
-	MovementChargebackRecovery = "chargebackRecovery"
-	MovementCreatorPayout      = "creatorPayout"
+	MovementFeeSweep            = "feeSweep"
+	MovementEscrowFundIn        = "escrowFundIn"
+	MovementEscrowRelease       = "escrowRelease"
+	MovementEscrowCommission    = "escrowCommission"
+	MovementClawback            = "clawback"
+	MovementClawbackTopUp       = "clawbackTopUp"
+	MovementWalletPayment       = "walletPayment"
+	MovementChargebackRecovery  = "chargebackRecovery"
+	MovementCreatorPayout       = "creatorPayout"
+	MovementDirectPayoutFunding = "directPayoutFunding"
 )
 
 var MovementReferencePrefixByKind = map[string]string{
 	MovementFeeSweep: "sweep-", MovementEscrowFundIn: "esc-in-", MovementEscrowRelease: "rel-", MovementEscrowCommission: "com-",
 	MovementClawback: "claw-", MovementClawbackTopUp: "clawtop-", MovementWalletPayment: "walpay-", MovementChargebackRecovery: "cbrec-",
-	MovementCreatorPayout: "crpay-", "directSale": "dsale-", "walletCredit": "wcred-", "affiliateCommission": "aff-", "affiliateClawback": "affclaw-",
+	MovementCreatorPayout: "crpay-", MovementDirectPayoutFunding: "pfd-", "directSale": "dsale-", "walletCredit": "wcred-", "affiliateCommission": "aff-", "affiliateClawback": "affclaw-",
 }
 
 func NewMovementReference(kind string) string {

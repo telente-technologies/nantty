@@ -27,10 +27,12 @@ type bachsPayoutBody struct {
 
 type bachsDestinationBody struct {
 	ID            string  `json:"id"`
+	AccountID     string  `json:"account_id"`
 	Type          string  `json:"type"`
 	Currency      string  `json:"currency"`
 	Status        string  `json:"status"`
 	IsUsable      bool    `json:"is_usable"`
+	IsDefault     bool    `json:"is_default"`
 	AccountNumber *string `json:"account_number"`
 	BankCode      *string `json:"bank_code"`
 	StatusReason  *string `json:"status_reason"`
@@ -102,9 +104,22 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		}
 		destinationId = found
 	}
-	var destination bachsDestinationBody
-	if err := provider.reader.get(ctx, bachsPath("payouts", "destinations", destinationId), &destination); err != nil {
-		return interfaces.TransferResult{}, err
+	var destination BachsPayoutDestination
+	if request.ConnectedAccountID != "" {
+		if request.SourceWalletRef != "" {
+			return interfaces.TransferResult{}, bachsRefusal("INVALID_SOURCE", "a connected account payout cannot collect from a second wallet")
+		}
+		var err error
+		destination, err = provider.ReadPayoutDestination(ctx, request.ConnectedAccountID, destinationId)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	} else {
+		var body bachsDestinationBody
+		if err := provider.reader.get(ctx, bachsPath("payouts", "destinations", destinationId), &body); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		destination = convertBachsPayoutDestination(body)
 	}
 	if destination.ID != destinationId || destination.Currency != currency {
 		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not accept this currency")
@@ -132,9 +147,13 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		}
 	}
 	body := map[string]any{"destination": destinationId, "amount": amount, "reference": request.Reference, "narration": truncate(firstNonEmptyString(request.Reason, "Nantty payout"), 100)}
+	source := "platform"
+	if request.ConnectedAccountID != "" {
+		source = request.ConnectedAccountID
+	}
 	intent := interfaces.ProviderMoneyLeg{
 		OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "payout",
-		IdempotencyKey: request.Reference, SourceRef: "platform", DestinationRef: request.RecipientCode,
+		IdempotencyKey: request.Reference, SourceRef: source, DestinationRef: request.RecipientCode,
 		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
 	}
 	if request.LegObserver != nil {
@@ -143,7 +162,9 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		}
 	}
 	var payout bachsPayoutBody
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference}, &payout); err != nil {
+	if err := provider.reader.send(ctx, bachsCall{
+		method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference, accountId: request.ConnectedAccountID,
+	}, &payout); err != nil {
 		if request.LegObserver != nil && isDefinitiveBachsRejection(err) {
 			_ = request.LegObserver.AfterMoneyLeg(ctx, intent, "", "failed", err.Error())
 		}
@@ -175,7 +196,9 @@ func (provider *BachsProvider) VerifyTransfer(ctx context.Context, reference str
 	var page struct {
 		Items []bachsPayoutBody `json:"items"`
 	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {reference}, "limit": {"10"}}}, &page); err != nil {
+	if err := provider.reader.send(ctx, bachsCall{
+		method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {reference}, "limit": {"10"}},
+	}, &page); err != nil {
 		return interfaces.TransferResult{}, err
 	}
 	var matches []bachsPayoutBody

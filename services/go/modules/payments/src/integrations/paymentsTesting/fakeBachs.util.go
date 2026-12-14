@@ -35,6 +35,8 @@ type FakeBachsCharge struct {
 
 type FakeBachsAccount struct {
 	Id, Email, FirstName, LastName, VirtualAccount string
+	Country                                        string
+	InternationalPayouts                           bool
 	Persons                                        []map[string]any
 	Balances                                       map[string]int64
 	Deleted                                        bool
@@ -50,6 +52,7 @@ type FakeBachsTransfer struct {
 
 type FakeBachsDestination struct {
 	Id, Currency, BankCode, AccountNumber, AccountName, Status, AccountId string
+	Default                                                               bool
 }
 
 type FakeBachsRefund struct {
@@ -82,6 +85,7 @@ type FakeBachs struct {
 	MainBalance             map[string]int64
 	CallCounts              map[string]int
 	Requests                []string
+	RequestScopes           []string
 	Queries                 []string
 	BankAccountNames        map[string]string
 	DecliningCustomers      map[string]bool
@@ -169,6 +173,7 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 	}
 	fake.CallCounts[request.Method+" "+countPath]++
 	fake.Requests = append(fake.Requests, request.Method+" "+request.URL.Path)
+	fake.RequestScopes = append(fake.RequestScopes, request.Method+" "+request.URL.Path+" "+parsed.accountId)
 	fake.Queries = append(fake.Queries, request.URL.Query().Encode())
 	if fake.RateLimitNext > 0 {
 		fake.RateLimitNext--
@@ -293,4 +298,15 @@ func (fake *FakeBachs) adjustBalance(accountId, currency string, deltaMinor int6
 	if account := fake.Accounts[accountId]; account != nil {
 		account.Balances[currency] += deltaMinor
 	}
+}
+
+func (fake *FakeBachs) AddPayoutDestination(accountID, currency, accountName, bankCode, accountNumber, status string, isDefault bool) string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	destination := &FakeBachsDestination{
+		Id: fake.newId("dst_"), Currency: currency, BankCode: bankCode, AccountNumber: accountNumber,
+		AccountName: accountName, Status: status, AccountId: accountID, Default: isDefault,
+	}
+	fake.Destinations[destination.Id] = destination
+	return destination.Id
 }

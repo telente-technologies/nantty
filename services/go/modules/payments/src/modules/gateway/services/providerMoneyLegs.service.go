@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -215,17 +216,18 @@ func (gateway *PaymentGateway) preparePayoutMoneyLegs(ctx context.Context, trans
 		}); err != nil {
 			return err
 		}
-		if err := gateway.prepareProviderMoneyLeg(ctx, transaction, interfaces.ProviderMoneyLeg{
-			OperationType: "payout", OperationReference: transfer.Reference, Provider: transfer.Provider, Leg: "compensate",
-			IdempotencyKey: transfer.Reference + ":compensate", SourceRef: "platform", DestinationRef: transfer.SourceWalletRef,
-			AmountMinor: transfer.AmountMinor + transfer.FeeMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency,
-		}); err != nil {
-			return err
+	} else if transfer.ConnectedAccountID != "" {
+		if transfer.AmountMinor <= 0 || transfer.FeeMinor < 0 || transfer.AmountMinor > math.MaxInt64-transfer.FeeMinor {
+			return fmt.Errorf("invalid connected-account payout context")
 		}
+	}
+	source := "platform"
+	if transfer.ConnectedAccountID != "" {
+		source = transfer.ConnectedAccountID
 	}
 	return gateway.prepareProviderMoneyLeg(ctx, transaction, interfaces.ProviderMoneyLeg{
 		OperationType: "payout", OperationReference: transfer.Reference, Provider: transfer.Provider, Leg: "payout",
-		IdempotencyKey: transfer.Reference, SourceRef: "platform", DestinationRef: transfer.ProviderDestinationID,
+		IdempotencyKey: transfer.Reference, SourceRef: source, DestinationRef: transfer.ProviderDestinationID,
 		AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency,
 	})
 }

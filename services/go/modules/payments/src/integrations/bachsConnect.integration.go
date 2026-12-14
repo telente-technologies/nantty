@@ -39,9 +39,25 @@ type bachsAccountOwner struct {
 }
 
 func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner bachsAccountOwner) (string, error) {
+	country := firstNonEmptyString(strings.ToUpper(owner.Country), "NG")
+	payouts := map[string]any{"requested": true}
+	if country != "NG" {
+		payouts["international"] = true
+	}
 	if owner.AccountId != "" {
 		if !validBachsId(owner.AccountId) {
 			return "", errors.New("bachs: invalid connected account id")
+		}
+		if country != "NG" {
+			body := map[string]any{
+				"capabilities": map[string]any{"payouts": payouts, "transfers": map[string]any{"requested": true}, "platform_transfers": map[string]any{"requested": true}},
+			}
+			if err := provider.reader.send(ctx, bachsCall{
+				method: http.MethodPost, path: bachsPath("accounts", owner.AccountId), body: body,
+				idempotencyKey: "account-international:" + owner.AccountId,
+			}, nil); err != nil {
+				return "", err
+			}
 		}
 		return owner.AccountId, nil
 	}
@@ -49,8 +65,8 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 		return "", errors.New("bachs: a connected account needs the user and a contact email")
 	}
 	body := map[string]any{
-		"contact_email": owner.Email, "country": firstNonEmptyString(strings.ToUpper(owner.Country), "NG"), "entity_type": "individual", "dashboard": "none",
-		"capabilities": map[string]any{"payouts": map[string]any{"requested": true}, "transfers": map[string]any{"requested": true}, "virtual_accounts": map[string]any{"requested": true}},
+		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
+		"capabilities": map[string]any{"payouts": payouts, "transfers": map[string]any{"requested": true}, "virtual_accounts": map[string]any{"requested": true}},
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)
