@@ -48,8 +48,12 @@ func (gateway *PaymentGateway) reconcileProviderMoneyLegs(ctx context.Context, o
 }
 
 func (gateway *PaymentGateway) requireStaleMoneyLegReconciliation(ctx context.Context, operationType, reference string) {
+	gateway.requireStaleMoneyLegReconciliationWithClient(ctx, gateway.Container.Client(gateway.Container.Resources.Database), operationType, reference)
+}
+
+func (gateway *PaymentGateway) requireStaleMoneyLegReconciliationWithClient(ctx context.Context, client *ent.Client, operationType, reference string) {
 	now := gateway.Container.Now().UTC()
-	legs, err := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+	legs, err := client.ProviderMoneyLeg.Query().Where(
 		providermoneyleg.OperationType(operationType), providermoneyleg.OperationReference(reference),
 		providermoneyleg.StatusIn(providermoneyleg.StatusProcessing, providermoneyleg.StatusPending),
 		providermoneyleg.SubmittedAtNotNil(),
@@ -63,7 +67,7 @@ func (gateway *PaymentGateway) requireStaleMoneyLegReconciliation(ctx context.Co
 			continue
 		}
 		reason := "provider outcome cannot be proven after the 24-hour idempotency window"
-		changed, err := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Update().Where(
+		changed, err := client.ProviderMoneyLeg.Update().Where(
 			providermoneyleg.ID(leg.ID),
 			providermoneyleg.StatusIn(providermoneyleg.StatusProcessing, providermoneyleg.StatusPending),
 			providermoneyleg.SubmittedAtLTE(now.Add(-bachsIdempotencyLifetime)),

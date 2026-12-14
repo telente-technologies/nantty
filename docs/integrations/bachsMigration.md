@@ -99,10 +99,11 @@ idempotent compensation transfer for the gross collected amount, including the
 retained payout fee. Nantty verifies that return before applying the upstream
 failure outcome that releases the hold. Pending or failed compensation keeps
 the operation processing and its hold in place, with a reconciliation case for
-a verified rejection. Submitted writes that cannot be proven after Bachs's
-24-hour idempotency window are marked reconciliation-required with an auditable
-reason; provider pagination or a not-found response is not treated as proof
-that an older write never occurred. Pre-submission intents can still be sent
+a verified rejection. Submitted writes whose outcomes cannot be proven are marked
+reconciliation-required with an auditable reason, even within Bachs's
+24-hour idempotency window; provider pagination or a not-found response is not
+proof that a write never occurred. A saved provider ID is re-read directly
+and checked against the saved context. Pre-submission intents can still be sent
 after a crash because they have no submitted timestamp.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
@@ -171,7 +172,11 @@ and the identity verification card); nothing reports a fake success.
   idempotency headers, `X-Account-Id` scope).
 - The money harness and integration tests run against the fake Bachs API in
   `integrations/paymentsTesting/fakeBachs*.util.go`.
-- End-to-end money flows: `services/go/deployables/bachsFlows/tests`.
+- End-to-end money flows: `services/go/deployables/bachsFlows/tests`. The Ghana
+  direct USD payout scenario remains blocked: onboarding stores an NGN recipient
+  and direct-payout preparation stores a raw bank label, not a seller-bound,
+  approved USD destination. The Bachs API documents existing USD destinations,
+  but this integration has no verified enrollment and binding path for one.
 - Sandbox smoke stack: `security/regression/startSandboxStack.sh` serves the same
   fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
   `services/scripts/apiSmoke` and `services/scripts/browserE2e`.

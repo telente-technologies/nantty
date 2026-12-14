@@ -7,6 +7,7 @@ import (
 	"time"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	"nantty/modules/payments/src/generated/ent/reconciliationcase"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/payments/src/interfaces"
 )
@@ -90,6 +91,20 @@ func TestFailedBachsPayoutCompensationRetainsHold(t *testing.T) {
 	}
 	if held := harness.balance(ledgermodels.WalletReservedPayoutAccount(user, "NGN")); held <= 0 {
 		t.Fatal("failed compensation must retain the withdrawal hold")
+	}
+	ctx := context.Background()
+	cases := harness.paymentsClient().ReconciliationCase
+	if _, err := cases.Delete().Where(reconciliationcase.Kind("bachsPayoutCompensationFailed")).Exec(ctx); err != nil {
+		t.Fatal(err)
+	}
+	harness.advance(time.Hour)
+	harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(ctx, time.Minute)
+	count, err := cases.Query().Where(reconciliationcase.Kind("bachsPayoutCompensationFailed")).Count(ctx)
+	if err != nil || count != 1 {
+		t.Fatalf("recovered failed compensation must open a reconciliation case: count %d, error %v", count, err)
+	}
+	if held := harness.balance(ledgermodels.WalletReservedPayoutAccount(user, "NGN")); held <= 0 {
+		t.Fatal("recovered failed compensation must retain the withdrawal hold")
 	}
 }
 

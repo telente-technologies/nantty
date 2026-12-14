@@ -52,6 +52,12 @@ func (gateway *PaymentGateway) compensateFailedBachsMovement(ctx context.Context
 	}
 	recovered, recoverErr := bachs.VerifyBachsMovement(ctx, compensation)
 	if recoverErr != nil || recovered.Outcome == interfaces.OutcomeFailed {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs movement compensation recovery is not verified",
+			"reference", movement.Reference, "outcome", recovered.Outcome, "error", providerhttp.RedactSecrets(errorString(recoverErr)))
+		if recoverErr == nil && recovered.Outcome == interfaces.OutcomeFailed {
+			gateway.OpenReconciliationCase(ctx, "bachsMovementCompensationFailed", movement.Reference, movement.Reference,
+				movement.AmountMinor, 0, movement.Currency, "provider reported a failed compensation; the original hold remains in place")
+		}
 		return nil
 	}
 	if recovered.Outcome == interfaces.OutcomeSucceeded {
@@ -126,6 +132,12 @@ func (gateway *PaymentGateway) failOrCompensateBachsPayout(ctx context.Context, 
 	}
 	recovered, recoverErr := bachs.VerifyBachsMovement(ctx, compensation)
 	if recoverErr != nil || recovered.Outcome == interfaces.OutcomeFailed {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout compensation recovery is not verified",
+			"reference", transfer.Reference, "outcome", recovered.Outcome, "error", providerhttp.RedactSecrets(errorString(recoverErr)))
+		if recoverErr == nil && recovered.Outcome == interfaces.OutcomeFailed {
+			gateway.OpenReconciliationCase(ctx, "bachsPayoutCompensationFailed", transfer.Reference, transfer.Reference,
+				gross, 0, transfer.Currency, "provider reported a failed gross-amount compensation; the original hold remains in place")
+		}
 		return PayoutTransferStatus{Reference: transfer.Reference, Status: string(payouttransfer.StatusProcessing)}, nil
 	}
 	if recovered.Outcome == interfaces.OutcomeSucceeded {
