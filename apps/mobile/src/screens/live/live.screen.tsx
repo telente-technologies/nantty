@@ -30,9 +30,10 @@ import { LiveCoinSupportControl } from "@/components/live/liveCoinSupportControl
 import { pickLiveHostNotice } from "@/services/live/liveMediaPolicy.util";
 import { useLiveMedia } from "@/components/live/media/liveMedia.hook";
 import { LiveEndSheet } from "@/components/live/liveEndSheet";
+import { LiveBackgroundSheet } from "@/components/live/liveBackgroundSheet";
+import { useLiveCameraBackground } from "@/components/live/media/liveCameraBackground.hook";
 import { BottomSheet } from "@/components/ui/bottomSheet";
 import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
 import { LiveHostControls } from "@/components/live/media/liveHostControls";
 import { LiveViewerMediaControls } from "@/components/live/media/liveKitStage";
 import { ApiError } from "@/errors/api.error";
@@ -73,7 +74,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const [showPinProducts, setShowPinProducts] = useState(false);
   const [showViewerLiveOptions, setShowViewerLiveOptions] = useState(false);
   const [showHostOptions, setShowHostOptions] = useState(false);
-  const [showBackgroundInfo, setShowBackgroundInfo] = useState(false);
+  const [showBackgroundSheet, setShowBackgroundSheet] = useState(false);
   const [showEndLive, setShowEndLive] = useState(false);
   const [endingLive, setEndingLive] = useState(false);
   const [endError, setEndError] = useState(false);
@@ -110,6 +111,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
     isPublisher: isHost || liveStage.stage?.myRole === "guest",
     onRoomClosed: () => void refetchSessionRef.current(),
   });
+  const cameraBackground = useLiveCameraBackground(isHost ? media.host.cameraTrackRef : undefined);
   const hostNotice = isHost
     ? pickLiveHostNotice({
         isHeartbeatReconnecting: hostConnection === "reconnecting",
@@ -376,11 +378,11 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
       <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} onShared={livePoints.awardSharePoints} />
       {isHost ? (
         <>
+          <LiveBackgroundSheet visible={showBackgroundSheet} background={cameraBackground} onClose={() => setShowBackgroundSheet(false)} />
           <LiveEndSheet visible={showEndLive} startedAt={session.startedAt} viewers={session.viewers} loading={endingLive} error={endError} onEnd={endLiveAsHost} onClose={() => setShowEndLive(false)} />
           <BottomSheet visible={showHostOptions} onClose={() => setShowHostOptions(false)} title="Live options">
             <View style={styles.hostOptions}>
-              <Button title="Background" variant="neutral" onPress={() => setShowBackgroundInfo((shown) => !shown)} />
-              {showBackgroundInfo ? <Text size={14} color={colors.textMuted}>Camera background effects are available in Studio on desktop, not on mobile.</Text> : null}
+              <Button title="Change background" variant="neutral" onPress={() => { setShowHostOptions(false); endSheetTimer.current = setTimeout(() => setShowBackgroundSheet(true), 400); }} />
               <Button title="End live" variant="danger" onPress={() => { setShowHostOptions(false); endSheetTimer.current = setTimeout(confirmEndLive, 400); }} />
             </View>
           </BottomSheet>
