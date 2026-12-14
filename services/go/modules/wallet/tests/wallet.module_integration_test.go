@@ -208,7 +208,18 @@ func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testi
 	if quote := harness.Call(http.MethodGet, "/api/v1/coins/transfers/quote?coins=7", token, "", nil); quote.Body["feeCoins"].(float64) != 1 || quote.Body["netCoins"].(float64) != 6 {
 		t.Fatalf("quote: %v", quote.Body)
 	}
-	body := map[string]any{"recipientUserId": recipient, "coins": 40}
+	if quote := harness.Call(http.MethodGet, "/api/v1/coins/transfers/quote?coins=40", token, "", nil); quote.Body["feePercent"].(float64) != 2 || quote.Body["feeBasisPoints"].(float64) != 200 {
+		t.Fatalf("quote must expose exact configured fee: %v", quote.Body)
+	}
+	staleQuote := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-stale-quote", map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 201})
+	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "COIN_TRANSFER_FEE_CHANGED" {
+		t.Fatalf("stale transfer fee must require a new quote: %d %s", staleQuote.Status, staleQuote.Raw)
+	}
+	invalidQuote := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-invalid-quote", map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": -1})
+	if invalidQuote.Status != http.StatusBadRequest {
+		t.Fatalf("out-of-range expected fee must be rejected: %d %s", invalidQuote.Status, invalidQuote.Raw)
+	}
+	body := map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200}
 	first := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", body)
 	replay := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", body)
 	reused := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", map[string]any{"recipientUserId": recipient, "coins": 41})

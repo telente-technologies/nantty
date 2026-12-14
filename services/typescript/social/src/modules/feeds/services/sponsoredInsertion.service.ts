@@ -50,7 +50,23 @@ export function advertiserAccountIdForAd(ad: DecidedAd, sourcePostAuthorId: stri
   return null;
 }
 
-async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: string, advertiserId: string | null): Promise<boolean> {
+export function advertiserStoreIdForAd(ad: DecidedAd): string | null {
+  if (ad.creative.promoted?.kind === "store" && ad.creative.promoted.id !== "") return ad.creative.promoted.id;
+  if (ad.creative.source.type === "store" && ad.creative.source.id !== "") return ad.creative.source.id;
+  if (ad.creative.destination.type === "store" && ad.creative.destination.targetId) return ad.creative.destination.targetId;
+  return null;
+}
+
+async function resolveAdvertiserAccountId(context: HandlerContext, ad: DecidedAd, sourcePostAuthorId: string | null): Promise<string | null> {
+  const accountId = advertiserAccountIdForAd(ad, sourcePostAuthorId);
+  if (accountId !== null) return accountId;
+  const storeId = advertiserStoreIdForAd(ad);
+  if (storeId === null || context.storeOwners === undefined) return null;
+  return context.storeOwners.ownerAccountId(storeId);
+}
+
+async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: string, ad: DecidedAd, sourcePostAuthorId: string | null): Promise<boolean> {
+  const advertiserId = await resolveAdvertiserAccountId(context, ad, sourcePostAuthorId);
   if (advertiserId === null || advertiserId === viewerId) return false;
   const db = context.database.client;
   const [blocked, muted] = await Promise.all([blockRepository.eitherDirection(db, viewerId, advertiserId), accountControlsRepository.isMuted(db, viewerId, advertiserId)]);
@@ -59,12 +75,12 @@ async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: strin
 
 async function viewForAd(context: HandlerContext, viewerId: string, ad: DecidedAd, now: Date): Promise<PostView | null> {
   if (ad.creative.source.type !== "post" || ad.creative.source.id === "") {
-    if (await viewerExcludesAdvertiser(context, viewerId, advertiserAccountIdForAd(ad, null))) return null;
+    if (await viewerExcludesAdvertiser(context, viewerId, ad, null)) return null;
     return buildSponsoredPostView(ad, now);
   }
   const row = await postRepository.findById(context.database.client, ad.creative.source.id);
   if (row === null) return null;
-  if (await viewerExcludesAdvertiser(context, viewerId, advertiserAccountIdForAd(ad, row.authorId))) return null;
+  if (await viewerExcludesAdvertiser(context, viewerId, ad, row.authorId)) return null;
   const [view] = await buildPostViews(context, viewerId, [row]);
   return view === undefined ? null : { ...view, sponsored: toSponsoredPlacement(ad) };
 }
