@@ -209,10 +209,21 @@ func (gateway *PaymentGateway) preparePayoutMoneyLegs(ctx context.Context, trans
 		return nil
 	}
 	if transfer.SourceWalletRef != "" {
+		if transfer.AmountMinor <= 0 || transfer.FeeMinor < 0 || transfer.AmountMinor > math.MaxInt64-transfer.FeeMinor {
+			return fmt.Errorf("invalid saved payout amount")
+		}
+		gross := transfer.AmountMinor + transfer.FeeMinor
 		if err := gateway.prepareProviderMoneyLeg(ctx, transaction, interfaces.ProviderMoneyLeg{
 			OperationType: "payout", OperationReference: transfer.Reference, Provider: transfer.Provider, Leg: "collect",
 			IdempotencyKey: transfer.Reference + ":collect", SourceRef: transfer.SourceWalletRef, DestinationRef: "platform",
-			AmountMinor: transfer.AmountMinor + transfer.FeeMinor, Currency: transfer.Currency,
+			AmountMinor: gross, Currency: transfer.Currency,
+		}); err != nil {
+			return err
+		}
+		if err := gateway.prepareProviderMoneyLeg(ctx, transaction, interfaces.ProviderMoneyLeg{
+			OperationType: "payout", OperationReference: transfer.Reference, Provider: transfer.Provider, Leg: "compensate",
+			IdempotencyKey: transfer.Reference + ":compensate", SourceRef: "platform", DestinationRef: transfer.SourceWalletRef,
+			AmountMinor: gross, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency,
 		}); err != nil {
 			return err
 		}
