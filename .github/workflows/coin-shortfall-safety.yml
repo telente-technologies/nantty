@@ -53,7 +53,14 @@ jobs:
             services/go/modules/wallet/src/modules/coins/services/coinProvenance.service.go \
             services/go/modules/wallet/src/modules/coins/services/coinTransfers.service.go \
             services/go/modules/wallet/tests/wallet.coinProvenance_integration_test.go \
-            services/go/modules/wallet/tests/wallet.coinShortfallSafety_integration_test.go)"
+            services/go/modules/wallet/tests/wallet.coinShortfallSafety_integration_test.go \
+            services/go/modules/wallet/tests/wallet.coinShortfallConcurrency_integration_test.go \
+            services/go/modules/wallet/tests/wallet.storePurchase_integration_test.go)"
       - name: Wallet integration regressions with race detection
         working-directory: services/go
-        run: go test -race -count=1 -timeout=20m ./modules/wallet/tests
+        run: |
+          go test -race -v -count=1 -timeout=20m ./modules/wallet/tests | tee "$RUNNER_TEMP/wallet-test.log"
+          if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/wallet-test.log"; then
+            echo "Wallet tests were skipped"
+            exit 1
+          fi
