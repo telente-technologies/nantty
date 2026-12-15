@@ -128,6 +128,16 @@ by the hosted DNS proxy; the ordinary dependent PR base is verified.
 
 ### Hosted validation record
 
+Follow-up implementation head `abbd47d6dcf2006346bd6e08b1911597f6c5d41e`
+passed the same uncached race command below on GitHub: **245 top-level tests
+and 186 subtests passed**, with **0 failures** and the same one opt-in manual
+server skipped. All 65 Bachs fake flows ran. Scoped vet, payment builds and
+backend conventions passed. Changed-file secret scanning found no secrets.
+Embedded CodeQL found no Actions or Python alerts but **skipped Go analysis
+because the database was too large**. Current-head hosted security checks and
+the restored snapshot workflow remain outstanding; no real-provider acceptance
+is claimed.
+
 Exact tested implementation head:
 `5d969f9e4bce4872071e3debe69c9057324f449d`. On the GitHub runner, from
 `/home/runner/work/nantty/nantty/services/go`, with the disposable PostgreSQL
