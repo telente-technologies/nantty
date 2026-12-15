@@ -27,24 +27,32 @@ export async function openSponsoredTarget(input: {
   const action = resolveAdTapAction(sponsored, target, currentAdPlatform());
   const recordClick = () => adEventsService.recordSponsoredClick(sponsored, placement, itemId, cardIndex);
   if (action.kind === "internal") {
-    recordClick();
     navigation.navigate(action.route, action.params);
+    recordClick();
     return;
   }
   if (action.kind === "external") {
-    if (!isSignedRedirect(sponsored, action.url)) recordClick();
-    await WebBrowser.openBrowserAsync(action.url).catch(() => undefined);
+    try {
+      await WebBrowser.openBrowserAsync(action.url);
+      if (!isSignedRedirect(sponsored, action.url)) recordClick();
+    } catch {
+      return;
+    }
     return;
   }
   if (action.kind === "install") {
     if (action.deepLink && (await Linking.canOpenURL(action.deepLink).catch(() => false))) {
-      recordClick();
-      await Linking.openURL(action.deepLink).catch(() => undefined);
+      const opened = await Linking.openURL(action.deepLink).then(() => true).catch(() => false);
+      if (opened) {
+        recordClick();
+        return;
+      }
+    }
+    try {
+      await Linking.openURL(action.url);
+      if (!isSignedRedirect(sponsored, action.url)) recordClick();
+    } catch {
       return;
     }
-    if (!isSignedRedirect(sponsored, action.url)) recordClick();
-    await Linking.openURL(action.url).catch(() => undefined);
-    return;
   }
-  recordClick();
 }

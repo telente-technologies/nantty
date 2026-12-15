@@ -220,6 +220,22 @@ It consumes `realtime-domain-events` from RabbitMQ (`lib/realtime/events/amqp.co
 
 More detail: [realtime.md](realtime.md), [liveSafety.md](liveSafety.md), and the [Messenger and business messaging status/plan](messenger-and-business-messaging.md). The latter distinguishes the shared messaging foundation from the not-yet-implemented public business API and Developer/Sandbox apps.
 
+### Ad scenario and verification matrix
+
+The decision endpoint derives the signed-in viewer from the authenticated actor and checks placement, viewer, content, frequency, candidates and budget before returning an ad with an impression token and click links, or a declined decision. The authenticated events endpoint accepts batches of 1–100 events and reports accepted, duplicate and rejected counts. Signed click links are verified again on redirect; the stored creative supplies the destination. Existing event, billing and revenue contracts are unchanged.
+
+| Scenario | Existing boundary or expected result | Evidence and remaining gate |
+|---|---|---|
+| Buyer viewing organic and sponsored content | Product ad cards are explicitly labelled sponsored; a missing, expired or unusable product decision must not be inserted. | Mobile product-ad service, row and card tests; actual feed/search/mart layouts and organic labels still need browser/device verification. |
+| Premium, opted-out, minor or unknown-age viewer | Premium ad-free and anonymous viewers decline. Opted-out adults receive non-personalized decisions; minors and unknown-age viewers receive only contextual, age-restricted candidates. | Decision eligibility and targeting tests; end-to-end account and consent changes remain to be verified. |
+| Creator content and neighbouring content | Content-adjacent slots require eligible, opted-in, brand-safe content; unsafe neighbours decline. | Decision eligibility and placement tests; live UI is outside this change. |
+| Seller, creator or advertiser managing campaigns | Ads Hub and Ads Manager provide management and preview surfaces; admin review and policies affect delivery. Empty, ineligible and error states must not imply a successful campaign. | Advertiser browser scenarios exist in `services/scripts/browserE2e/specs/ads/advertiser.spec.ts`; full seller, creator and admin browser paths were not verified here. |
+| External and app-install destinations | Mobile rejects malformed, credential-bearing or non-HTTPS web URLs. The redirect validates the stored destination, including the selected official app store; invalid signed links return no redirect. | Destination and gateway redirect tests; mobile browser acceptance does not prove a remote page or subsequent redirect succeeded. Device/browser end-to-end checks remain necessary. |
+| Missing target or failed mobile launch | No direct click is queued when no action resolves or launching fails; a failed app deep link falls back to the store. Signed redirects record on the server instead of the mobile queue. | Mobile click tests; redirect logging can fail independently of navigation and is not proof of a successful destination load. |
+| Developer sandbox and messenger | Developer/sandbox readiness and encrypted messenger are separate boundaries, not evidence that ad delivery or message targeting is supported there. | No sandbox or messenger ad journey was verified; do not infer access to message contents or create new targeting from them. |
+
+This work does not change feed feedback (#150), privacy settings, livestream UI, payment providers/ledger (#142), or native background repair (#144). Those areas and real browser/device, latest-head CI and security checks remain independent gates; no production traffic or live-money verification was performed.
+
 ## 10. Widgets
 
 - **Home-screen widgets** (iOS and Android): order tracking, seller sales today, live now, creator stats and stories. Each endpoint lives in the service that owns the data (`/api/v1/widgets/*` in `src/routes/widget.routes.ts`) and accepts the read-only widget token. Notifications sends silent pushes to refresh them.
