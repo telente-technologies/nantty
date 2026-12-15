@@ -46,7 +46,7 @@ function SuggestedVideosViewer() {
   const feedRef = useRef<HTMLDivElement | null>(null);
   const interactions = useClipInteractions();
 
-  const startClipQuery = useQuery({
+  const startClipQuery = useQuery<Post | null>({
     queryKey: suggestedVideoStartQueryKey(requestedStartId ?? ""),
     queryFn: () => postsService.fetchPostById(requestedStartId!),
     enabled: startIdIsWellFormed,
@@ -54,13 +54,13 @@ function SuggestedVideosViewer() {
     staleTime: 60_000,
   });
   const startClip = startClipQuery.data && isPlayableClip(startClipQuery.data) ? startClipQuery.data : null;
-  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null);
+  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null && startClipQuery.data !== null);
   const stream = useInfiniteQuery({
     queryKey: ["suggestedVideos", "stream", requestedStartId],
     queryFn: ({ pageParam }) => feedsService.fetchSuggestedClipsPage(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: startClip !== null || continueWithoutStartClip,
+    enabled: startClip !== null || startClipQuery.data === null || continueWithoutStartClip,
   });
   const clips = useMemo(() => buildSuggestedVideoSequence(startClip, (stream.data?.pages ?? []).map((page) => page.data)), [startClip, stream.data]);
   const sentinelRef = useInfiniteScrollSentinel({ hasNextPage: stream.hasNextPage, isFetchingNextPage: stream.isFetchingNextPage, fetchNextPage: stream.fetchNextPage, rootMargin: "1200px" });
