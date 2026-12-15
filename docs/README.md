@@ -103,6 +103,7 @@ Use **Nantty** for current product-facing prose. Legacy `nantty` strings in pack
 ## Infrastructure and operations
 
 - [../infra/aws/README.md](../infra/aws/README.md): the Terraform layout (never applied).
+- [architecture/azure-foundation.md](architecture/azure-foundation.md): proposed Azure ecosystem mapping and foundation deployment gates.
 - [awsAndThirdPartyIntegrations.md](awsAndThirdPartyIntegrations.md): every AWS service and third-party provider, and the go-live checklist.
 - [awsSalesCallPrep.md](awsSalesCallPrep.md): architecture and launch-assumption brief for the AWS Solutions Architect session; distinguish repository blueprint from deployed infrastructure.
 - [emailAddresses.md](emailAddresses.md): company mailboxes and sending addresses.

@@ -1,0 +1,95 @@
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt b/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
+index 937509379276248ffefa5934bd779ebf2742af10..e0a877087be9622227bd5a254b9750c91972a4b9 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/Registration.kt
+@@ -14,7 +14,7 @@
+ package com.simiancraft.kaleidoscope
+ 
+ import android.content.Context
+-import com.oney.WebRTCModule.videoEffects.ProcessorProvider
++import io.livekit.reactnative.webrtc.videoEffects.ProcessorProvider
+ import com.simiancraft.kaleidoscope.effects.CompositeFactory
+ import com.simiancraft.kaleidoscope.effects.TransformFactory
+ import com.simiancraft.kaleidoscope.gpu.Orientation
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt b/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
+index 30f4bc9a69f4875481973692a02812cd1728c300..7ddd6e1a18b819878d838a8de306f48e808c8e8e 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/effects/CompositeFactory.kt
+@@ -41,8 +41,8 @@ import android.graphics.Matrix
+ import android.opengl.GLES30
+ import android.opengl.GLUtils
+ import android.util.Log
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessor
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessorFactoryInterface
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessor
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessorFactoryInterface
+ import com.simiancraft.kaleidoscope.CompositeLayer
+ import com.simiancraft.kaleidoscope.CompositeLayers
+ import com.simiancraft.kaleidoscope.EffectTuning
+diff --git a/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt b/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
+index ef0e32e6b0a72169f9602202ab517a12d4d7318f..d5026855da79273970cfee919c4897c05a988d1a 100644
+--- a/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
++++ b/android/src/main/java/com/simiancraft/kaleidoscope/effects/TransformFactory.kt
+@@ -36,8 +36,8 @@ package com.simiancraft.kaleidoscope.effects
+ import android.graphics.Matrix
+ import android.opengl.GLES30
+ import android.util.Log
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessor
+-import com.oney.WebRTCModule.videoEffects.VideoFrameProcessorFactoryInterface
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessor
++import io.livekit.reactnative.webrtc.videoEffects.VideoFrameProcessorFactoryInterface
+ import com.simiancraft.kaleidoscope.EffectTuning
+ import com.simiancraft.kaleidoscope.gpu.Egl
+ import com.simiancraft.kaleidoscope.gpu.Fbo
+diff --git a/ios/KaleidoscopeModule/Registration.swift b/ios/KaleidoscopeModule/Registration.swift
+index b261e440ac4160f9714f07bcb8cd1be27c14ad00..cbf6cb061c1051ec4f5e18f6dcd3b042fc2d6887 100644
+--- a/ios/KaleidoscopeModule/Registration.swift
++++ b/ios/KaleidoscopeModule/Registration.swift
+@@ -54,16 +54,16 @@ public enum Registration {
+         // All four share TransformProcessor + transform.metalsrc; the buffer-space
+         // rotation correction lives only in Orientation.swift. The registry-parity
+         // test pins these literals plus "composite".
+-        ProcessorProvider.addProcessor(TransformProcessor(op: .flipX), forName: "flip-x")
+-        ProcessorProvider.addProcessor(TransformProcessor(op: .flipY), forName: "flip-y")
+-        ProcessorProvider.addProcessor(TransformProcessor(op: .rotateCW), forName: "rotate-cw")
+-        ProcessorProvider.addProcessor(TransformProcessor(op: .rotateCCW), forName: "rotate-ccw")
++        LKRNProcessorProvider.addProcessor(TransformProcessor(op: .flipX), forName: "flip-x")
++        LKRNProcessorProvider.addProcessor(TransformProcessor(op: .flipY), forName: "flip-y")
++        LKRNProcessorProvider.addProcessor(TransformProcessor(op: .rotateCW), forName: "rotate-cw")
++        LKRNProcessorProvider.addProcessor(TransformProcessor(op: .rotateCCW), forName: "rotate-ccw")
+ 
+         // One composite compositor serves EVERY art effect; the active layer stack is
+         // data, delivered out-of-band via setCompositeLayers (CompositeLayers) and read per
+         // frame. A single registered instance, like the transform processors. Mirrors
+         // android/.../Registration.kt registering CompositeFactory under "composite".
+-        ProcessorProvider.addProcessor(CompositeProcessor(), forName: "composite")
++        LKRNProcessorProvider.addProcessor(CompositeProcessor(), forName: "composite")
+ 
+         os_log("registered 4 transform op(s) + 1 composite compositor", log: log, type: .info)
+     }
+diff --git a/ios/KaleidoscopeModule/effects/CompositeProcessor.swift b/ios/KaleidoscopeModule/effects/CompositeProcessor.swift
+index 7eca93e71469ab36c5a876523363e286fa7580b0..77af0587298583c816e0c044e1466d68b5d6bfeb 100644
+--- a/ios/KaleidoscopeModule/effects/CompositeProcessor.swift
++++ b/ios/KaleidoscopeModule/effects/CompositeProcessor.swift
+@@ -60,7 +60,7 @@ import simd
+ #endif
+ 
+ @objc(KaleidoscopeCompositeProcessor)
+-public final class CompositeProcessor: NSObject, VideoFrameProcessorDelegate {
++public final class CompositeProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
+     private static let log = OSLog(subsystem: "com.simiancraft.kaleidoscope", category: "Composite")
+ 
+     private var unsafeLock = os_unfair_lock_s()
+diff --git a/ios/KaleidoscopeModule/effects/TransformProcessor.swift b/ios/KaleidoscopeModule/effects/TransformProcessor.swift
+index 73eca10dfe256a6d25249b9c1c0706a55d4786c7..25983b0de24b4daff84bf75e24dbae56d34cf899 100644
+--- a/ios/KaleidoscopeModule/effects/TransformProcessor.swift
++++ b/ios/KaleidoscopeModule/effects/TransformProcessor.swift
+@@ -47,7 +47,7 @@ import simd
+ #endif
+ 
+ @objc(KaleidoscopeTransformProcessor)
+-public final class TransformProcessor: NSObject, VideoFrameProcessorDelegate {
++public final class TransformProcessor: NSObject, LKRNVideoFrameProcessorDelegate {
+     private static let log = OSLog(subsystem: "com.simiancraft.kaleidoscope", category: "Transform")
+ 
+     private let op: Orientation.Op
