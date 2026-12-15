@@ -21,7 +21,7 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const session = useQuery({ queryKey: ["live", route.params.liveId], queryFn: () => liveService.fetchLiveSessionById(route.params.liveId) });
+  const session = useQuery({ queryKey: ["live", route.params.liveId], queryFn: () => liveService.fetchLiveSessionById(route.params.liveId), refetchOnMount: "always" });
   const confirmedEnded = session.data?.status === "ended" && !session.isFetching && !session.isError;
   const analytics = useQuery({ queryKey: ["live-analytics", route.params.liveId], queryFn: () => liveService.fetchLiveAnalytics(route.params.liveId), enabled: route.params.isHost === true && confirmedEnded });
   const donations = useQuery({ queryKey: ["live-donations", route.params.liveId], queryFn: () => liveService.fetchLiveCoinDonations(route.params.liveId), enabled: route.params.isHost === true && confirmedEnded });
