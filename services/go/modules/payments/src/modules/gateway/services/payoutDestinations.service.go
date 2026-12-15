@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/hmac"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -194,6 +195,13 @@ func (gateway *PaymentGateway) RequireApprovedPayoutDestination(ctx context.Cont
 		gateway.Container.Resources.Logger.WarnContext(ctx, "saved bachs payout destination is no longer usable", "userId", userID, "currency", currency)
 		return ErrPayoutDestinationRequired
 	}
+	current, currentAccount, err := gateway.findSavedPayoutDestination(ctx, gateway.Container.Resources.Database, userID, currency)
+	if err != nil {
+		return err
+	}
+	if current.AccountFingerprint != record.AccountFingerprint || currentAccount.ProviderAccountID != account.ProviderAccountID {
+		return ErrPayoutDestinationRequired
+	}
 	return nil
 }
 
@@ -221,6 +229,19 @@ func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, e
 	if err != nil {
 		return nil, nil, err
 	}
+	profileExecutor, ok := executor.(verificationLevelExecutor)
+	if !ok {
+		return nil, nil, ErrPayoutDestinationUnavailable
+	}
+	_, transactional := executor.(*sql.Tx)
+	profile, err := gateway.readProfileCountry(ctx, profileExecutor, userID, transactional)
+	if err != nil {
+		return nil, nil, err
+	}
+	expected := gateway.payoutDestinationFingerprint(account.ProviderAccountID, destination.ProviderDestinationID, profile)
+	if !hmac.Equal([]byte(destination.AccountFingerprint), []byte(expected)) {
+		return nil, nil, ErrVerificationRequired
+	}
 	return destination, account, nil
 }
 
@@ -243,6 +264,9 @@ func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Conte
 		if account.ID != owner.Account.ID || account.ProviderAccountID != owner.ProviderAccount || !ConnectedAccountReadyForPayouts(account) {
 			return ErrPayoutDestinationRequired
 		}
+		if err := gateway.requireCurrentPayoutDestinationBinding(ctx, transaction, account, country); err != nil {
+			return err
+		}
 		client := gateway.Container.Client(transaction)
 		if _, err := client.ProviderPayoutDestination.Delete().Where(
 			providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency("USD"),
@@ -252,7 +276,7 @@ func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Conte
 		if destination == nil {
 			return nil
 		}
-		fingerprint := gateway.settlementAccountFingerprint("bachs-payout-destination:"+owner.ProviderAccount, destination.ID)
+		fingerprint := gateway.payoutDestinationFingerprint(owner.ProviderAccount, destination.ID, country)
 		return client.ProviderPayoutDestination.Create().SetConnectedAccountID(account.ID).SetAccountFingerprint(fingerprint).
 			SetCurrency("USD").SetBankCode("bachs").SetAccountLast4(lastFour(destination.AccountNumber)).
 			SetProviderDestinationID(destination.ID).SetCreatedAt(gateway.Container.Now()).Exec(ctx)

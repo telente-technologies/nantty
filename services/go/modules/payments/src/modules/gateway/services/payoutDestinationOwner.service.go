@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 
 	"nantty/modules/ledger/src/databases"
@@ -57,6 +58,9 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 		if err != nil {
 			return err
 		}
+		if err := gateway.requireCurrentPayoutDestinationBinding(ctx, transaction, account, country); err != nil {
+			return err
+		}
 		view, err := gateway.ReadVerificationLevelInTransaction(ctx, transaction, userID)
 		if err != nil {
 			return err
@@ -74,7 +78,7 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 		return payoutDestinationOwner{}, ErrOnboardingStepOrder
 	}
 	binding := strings.Join([]string{
-		country.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
+		country.ProfileID, strconv.FormatInt(country.Revision, 10), country.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
 		identity.AddressLine1, identity.City, identity.State,
 	}, "\x00")
 	fingerprint := gateway.settlementAccountFingerprint("bachs-payout-owner", binding)
@@ -124,6 +128,9 @@ func (gateway *PaymentGateway) bindPayoutDestinationAccount(ctx context.Context,
 		if country != owner.ProfileCountry {
 			return ErrVerificationRequired
 		}
+		if err := gateway.requireCurrentPayoutDestinationBinding(ctx, transaction, owner.Account, country); err != nil {
+			return err
+		}
 		view, err := gateway.ReadVerificationLevelInTransaction(ctx, transaction, userID)
 		if err != nil {
 			return err
@@ -142,7 +149,7 @@ func (gateway *PaymentGateway) bindPayoutDestinationAccount(ctx context.Context,
 			return err
 		}
 		binding := strings.Join([]string{
-			view.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
+			country.ProfileID, strconv.FormatInt(country.Revision, 10), view.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
 			identity.AddressLine1, identity.City, identity.State,
 		}, "\x00")
 		if binding != owner.IdentityBinding {
