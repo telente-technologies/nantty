@@ -68,4 +68,4 @@ const useStyles = makeThemedStyles((colors) => ({
   disabled: { opacity: 0.5 },
   history: { maxHeight: 420 },
   entry: { gap: 8, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.divider },
-}));
+} as const));
