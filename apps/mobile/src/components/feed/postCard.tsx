@@ -141,7 +141,7 @@ function OrganicPostCard(props: PostCardProps) {
   const optionActions = [
     ...(canDownload ? [{ label: "Download", icon: <BoxArrowDown24Icon size={20} />, onPress: () => downloadMedia(findFirstDownloadableMedia(post)) }] : []),
     ...(isOwnPost ? [{ label: "Edit reply settings", icon: <ReplyActionIcon size={20} />, onPress: () => setReplySettingsPost(post) }] : []),
-    ...(isOwnPost && post.kind === "post" && !post.isQuote && !post.resharedFrom && !post.sponsored ? [{ label: "Edit post", icon: <ReplyActionIcon size={20} />, onPress: () => setPostEditMode("edit") }] : []),
+    ...(isOwnPost && post.kind === "post" && !post.isQuote && !post.resharedFrom && !post.resharedFromUnavailable && !post.sponsored ? [{ label: "Edit post", icon: <ReplyActionIcon size={20} />, onPress: () => setPostEditMode("edit") }] : []),
     ...(isOwnPost
       ? [{
         label: post.isPinned === true ? "Unpin from profile" : "Pin to profile",
