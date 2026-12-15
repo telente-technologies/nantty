@@ -81,23 +81,27 @@ export function LiveChatPanel({ liveId, isRealtime = false, ended = false }: { r
       {viewer === null ? <SignInRequiredState title="Sign in to see the chat" description="Sign in or create a free account to read and join the live chat." /> : null}
       <ol className={panelStyles.chatList} aria-live="polite">
         {(commentsQuery.data?.data ?? []).filter((comment) => comment.kind !== "gift").map((comment) => (
-          <li key={comment.id} className={[panelStyles.chatRow, comment.kind === "gift" ? panelStyles.chatRowGift : ""].join(" ")}>
+          <li key={comment.id} className={panelStyles.chatRow}>
             <Avatar name={comment.author.name} src={comment.author.avatarUrl} size="xs" />
             <p>
-              <strong>{comment.author.name}</strong> {comment.kind === "joined" ? "joined" : comment.gift ? `sent ${comment.gift.quantity} × ${comment.gift.emoji} ${comment.gift.name}` : <MentionText text={comment.text} />}
+              <strong>{comment.author.name}</strong> {comment.kind === "joined" ? "joined" : <MentionText text={comment.text} />}
             </p>
           </li>
         ))}
       </ol>
-      {!ended ? <form className={panelStyles.chatComposer} onSubmit={submitDraft}>
-        <label htmlFor="live-chat-input" className="visuallyHidden">
-          Say something
-        </label>
-        <input id="live-chat-input" className={panelStyles.chatInput} value={draft} maxLength={200} placeholder="Say something…" onChange={(event) => setDraft(event.target.value)} />
-        <button type="submit" className={panelStyles.chatSend} disabled={!draft.trim() || sendMutation.isPending || (!!viewer && (!cooldown.ready || !!pendingComment.data)) || cooldown.seconds > 0} aria-live="polite">
-          {cooldown.seconds > 0 ? `${cooldown.seconds}s` : "Send"}
-        </button>
-      </form> : ended ? <p>Chat is closed because this live has ended.</p> : null}
+      {!ended ? (
+        <form className={panelStyles.chatComposer} onSubmit={submitDraft}>
+          <label htmlFor="live-chat-input" className="visuallyHidden">
+            Say something
+          </label>
+          <input id="live-chat-input" className={panelStyles.chatInput} value={draft} maxLength={200} placeholder="Say something…" onChange={(event) => setDraft(event.target.value)} />
+          <button type="submit" className={panelStyles.chatSend} disabled={!draft.trim() || sendMutation.isPending || (!!viewer && (!cooldown.ready || !!pendingComment.data)) || cooldown.seconds > 0} aria-live="polite">
+            {cooldown.seconds > 0 ? `${cooldown.seconds}s` : "Send"}
+          </button>
+        </form>
+      ) : (
+        <p>Chat is closed because this live has ended.</p>
+      )}
     </section>
   );
 }
