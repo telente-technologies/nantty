@@ -53,14 +53,18 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 			return "", errors.New("bachs: invalid connected account id")
 		}
 		if country != "NG" {
+			var account bachsAccountBody
 			body := map[string]any{
 				"capabilities": map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}},
 			}
 			if err := provider.reader.send(ctx, bachsCall{
 				method: http.MethodPost, path: bachsPath("accounts", owner.AccountId), body: body,
 				idempotencyKey: "account-international:" + owner.AccountId,
-			}, nil); err != nil {
+			}, &account); err != nil {
 				return "", err
+			}
+			if account.ID != owner.AccountId {
+				return "", fmt.Errorf("%w: bachs returned another account", interfaces.ErrProviderUnavailable)
 			}
 		}
 		return owner.AccountId, nil

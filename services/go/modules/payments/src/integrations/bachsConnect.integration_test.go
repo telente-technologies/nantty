@@ -3,10 +3,13 @@ package integrations
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
+
+	"nantty/modules/payments/src/interfaces"
 )
 
 func TestConnectedAccountCapabilityWrites(t *testing.T) {
@@ -39,7 +42,11 @@ func TestConnectedAccountCapabilityWrites(t *testing.T) {
 						t.Errorf("account write routing/idempotency changed: %s %s %v", request.Method, request.URL.Path, request.Header)
 					}
 					writer.Header().Set("Content-Type", "application/json")
-					_, _ = writer.Write([]byte(`{"id":"acct_created"}`))
+					id := "acct_created"
+					if existing {
+						id = "acct_existing"
+					}
+					_ = json.NewEncoder(writer).Encode(map[string]string{"id": id})
 				}))
 				t.Cleanup(server.Close)
 				provider, err := NewBachsProvider(BachsSettings{
@@ -64,5 +71,30 @@ func TestConnectedAccountCapabilityWrites(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestConnectedAccountUpdateRejectsMismatchedResponse(t *testing.T) {
+	for _, responseID := range []string{"acct_other", ""} {
+		t.Run("response="+responseID, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				if request.Method != http.MethodPost || request.URL.Path != "/v1/accounts/acct_existing" {
+					t.Errorf("unexpected account update: %s %s", request.Method, request.URL.Path)
+				}
+				writer.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(writer).Encode(map[string]string{"id": responseID})
+			}))
+			t.Cleanup(server.Close)
+			provider, err := NewBachsProvider(BachsSettings{
+				Environment: BachsSandbox, SecretKey: "sk_sandbox_test", BaseUrl: server.URL, SupportedCurrencies: []string{"NGN", "USD"},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			id, err := provider.ensureConnectedAccount(context.Background(), bachsAccountOwner{AccountId: "acct_existing", Country: "GH"})
+			if id != "" || !errors.Is(err, interfaces.ErrProviderUnavailable) {
+				t.Fatalf("mismatched response must fail closed: id=%q error=%v", id, err)
+			}
+		})
 	}
 }
