@@ -16,7 +16,7 @@ export function createEditFeedPostHandler(context: HandlerContext): Handler<Edit
     if (post.authorId !== actorId) throw forbidden("NOT_POST_AUTHOR", "Only the author can edit this post.");
     if (post.kind !== "post" || post.isQuote || post.resharedFromId !== null) throw unprocessable("FEED_POST_ONLY", "Only original feed posts can be edited. Reels and reshared posts cannot be edited.");
     if (post.publicationState !== "published" || post.deletedAt !== null) throw conflict("POST_NOT_EDITABLE", "This post can no longer be edited.");
-    if (text.trim().length === 0 && post.media.length === 0) throw unprocessable("EMPTY_POST", "Add text or media before saving this post.");
+    if (text.trim().length === 0 && post.media.length === 0) throw unprocessable("POST_EMPTY", "Write something or add media.");
     if (text === post.text) return (await buildPostViews(context, actorId, [post]))[0] as PostView;
     const now = context.clock.now();
     const updated = await context.database.transaction(async (transaction) => {
