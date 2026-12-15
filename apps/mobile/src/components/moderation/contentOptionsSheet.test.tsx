@@ -49,7 +49,9 @@ describe("content feedback options", () => {
     const onClose = jest.fn();
     await render(<ContentOptionsSheet target={target} onClose={onClose} />);
 
-    fireEvent.press(screen.getByLabelText("Not interested in this post"));
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText("Not interested in this post"));
+    });
     expect(screen.getByLabelText("Updating feed…").props.accessibilityState.disabled).toBe(true);
     fireEvent.press(screen.getByLabelText("Hide this post"));
     expect(mockSendFeedback).toHaveBeenCalledTimes(1);

@@ -7,12 +7,14 @@ jest.mock("../core/apiClient.service", () => ({ api: { post: jest.fn() } }));
 
 const post = api.post as jest.Mock;
 
+const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+
 describe("feed feedback", () => {
   beforeEach(() => post.mockReset());
 
   it("hides confirmed feedback from feed and clips without changing creator suggestions", async () => {
     post.mockResolvedValue(undefined);
-    const client = new QueryClient();
+    const client = createQueryClient();
     const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
     const suggestions = { data: [{ id: "post-1", user: { id: "user-1" } }] };
     client.setQueryData(["feed", "for-you"], { pages: [page], pageParams: [undefined] });
@@ -32,7 +34,7 @@ describe("feed feedback", () => {
     let rejectFirst: (error: Error) => void = () => { throw new Error("Request not started"); };
     post.mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject; }));
     post.mockResolvedValueOnce(undefined);
-    const client = new QueryClient();
+    const client = createQueryClient();
     client.setQueryData(["feed", "for-you"], { pages: [{ data: [{ id: "post-1" }, { id: "post-2" }] }], pageParams: [undefined] });
 
     const first = sendFeedFeedbackAndHidePost(client, "post-1", "hide");
@@ -46,7 +48,7 @@ describe("feed feedback", () => {
 
   it("preserves unrelated data and cancels an older in-flight request", async () => {
     post.mockResolvedValue(undefined);
-    const client = new QueryClient();
+    const client = createQueryClient();
     const key = ["feed", "following"];
     const original = { pages: [{ data: [{ id: "post-1" }, { id: "post-2" }] }], pageParams: [null] };
     const topics = [{ id: "post-1", name: "Topic" }];
@@ -65,7 +67,7 @@ describe("feed feedback", () => {
 
   it("leaves all cached posts intact when feedback fails", async () => {
     post.mockRejectedValue(new Error("offline"));
-    const client = new QueryClient();
+    const client = createQueryClient();
     const page = { data: [{ id: "post-1" }] };
     client.setQueryData(["feed", "for-you"], page);
     client.setQueryData(["clips", "forYou"], page);
@@ -77,7 +79,7 @@ describe("feed feedback", () => {
 
   it("removes clips from profile, explore and suggested listings without changing unrelated caches", async () => {
     post.mockResolvedValue(undefined);
-    const client = new QueryClient();
+    const client = createQueryClient();
     const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
     const infinite = { pages: [page], pageParams: [null] };
     const listKeys = [["explore", "postsForYou", "for_you"], ["suggestedClipsStream"], ["suggestedVideos", "stream", "post-1"], ["sound-clips", "sound-1"]];

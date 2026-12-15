@@ -24,6 +24,9 @@ describe("post feedback", () => {
     for (const key of keys) client.setQueryData(key, infinite);
     client.setQueryData(["profile", "posts", "author"], page);
     client.setQueryData(["sounds", "sound", "clips"], page.data);
+    client.setQueryData(["suggestedVideos", "start", "post-1"], { id: "post-1" });
+    const otherSuggestedStart = { id: "post-2" };
+    client.setQueryData(["suggestedVideos", "start", "post-2"], otherSuggestedStart);
     const topics = [{ id: "post-1", name: "Topic" }];
     const suggestions = { data: [{ id: "post-1" }] };
     client.setQueryData(["feed", "topics"], topics);
@@ -35,6 +38,8 @@ describe("post feedback", () => {
     for (const key of keys) assert.deepEqual(client.getQueryData(key), { ...infinite, pages: [{ ...page, data: [{ id: "post-2" }] }] });
     assert.deepEqual(client.getQueryData(["profile", "posts", "author"]), { ...page, data: [{ id: "post-2" }] });
     assert.deepEqual(client.getQueryData(["sounds", "sound", "clips"]), [{ id: "post-2" }]);
+    assert.equal(client.getQueryData(["suggestedVideos", "start", "post-1"]), null);
+    assert.strictEqual(client.getQueryData(["suggestedVideos", "start", "post-2"]), otherSuggestedStart);
     assert.strictEqual(client.getQueryData(["feed", "topics"]), topics);
     assert.strictEqual(client.getQueryData(["clips", "followingEmpty", "creators"]), suggestions);
   });
