@@ -91,6 +91,40 @@ account/person/payout lifecycle remain unverified. Native stack registration
 could not be inspected or changed because GitHub CLI authentication was blocked
 by the hosted DNS proxy; the ordinary dependent PR base is verified.
 
+### Hosted validation record
+
+Exact tested implementation head:
+`5d969f9e4bce4872071e3debe69c9057324f449d`. On the GitHub runner, from
+`/home/runner/work/nantty/nantty/services/go`, with the disposable PostgreSQL
+database reachable through `MONEY_TEST_DATABASE_URL`, the uncached command was:
+
+```sh
+go test -race -count=1 -json ./modules/payments/... ./deployables/bachsFlows/tests
+```
+
+| Suite | Passed top-level tests | Passed subtests | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| Payments, including adapters and negative fake contracts | 174 | 159 | 0 | 1 |
+| Bachs fake flows, including Nigerian account reuse and Ghana direct USD | 65 | 0 | 0 | 0 |
+| Total | 239 | 159 | 0 | 1 |
+
+The only skip is `TestServeFakeBachsForLocalApiSmoke`, an opt-in blocking manual
+server, not a financial regression. No database-backed regression was skipped.
+Initial database connection/role setup and a new test helper error were corrected
+before the final run; no failing tests were removed. The previous Ghana fixture's
+non-Nigerian BVN shortcut was replaced with its existing approved-identity path.
+Focused adapter/negative-wire and Nigerian/Ghana flow runs also passed. Scoped
+`go vet`, Payments/Bachs builds, gofmt, both backend convention scripts and
+`git diff --check` passed; changed-file secret scanning found no secrets.
+
+The requested CodeQL check reported zero alerts but **skipped Go analysis because
+the database was too large**. This is not a successful Go security certification;
+current-head hosted security checks and sandbox acceptance remain required.
+Upstream #142 was subsequently observed at
+`b8b74b43819d4e822774a5b348eb95b7f4372e87`, newer than this layer's baseline.
+That concurrent work has not been merged or rebased here; revalidate integration
+and rerun current-head checks before considering this draft ready.
+
 ## Configuration
 
 | Variable | Meaning |
