@@ -1,17 +1,34 @@
 import { expect, test } from "../../src/test.js";
-import { logInThroughLoginPage } from "../../src/helpers/webappAuth.helper.js";
+import { signedInUser } from "../../src/helpers/webappAuth.helper.js";
 
 const startClipId = "clip_amaka_haul";
+const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_replacement"].map((id) => ({
+  id,
+  kind: "clip",
+  author: { id: "playback-author", name: "Playback Author", username: "playbackauthor", avatarUrl: null, verified: false, isCreator: false },
+  createdAt: "2026-12-15T12:00:00.000Z",
+  text: "A deterministic Reel playback fixture",
+  media: [{ id: `media-${id}`, type: "video", url: `https://media.example/${id}.mp4`, posterUrl: null, width: 720, height: 1280, durationSeconds: 10, status: "ready" }],
+  likes: 0,
+  comments: 0,
+  reposts: 0,
+  shares: 0,
+  views: 0,
+  liked: false,
+  bookmarked: false,
+  isFollowingAuthor: false,
+  friendsLiked: null,
+  products: [],
+  replyPolicy: "everyone",
+  viewerCanReply: true,
+  replyRestriction: null,
+  durationSeconds: 10,
+}));
 
 test.describe("suggested video playback", () => {
   test.use({ guardOptions: { allowConsoleErrors: [/status of 404.*(?:not-a-real-clip|\/bff\/realtime)/], allowServerErrors: [] } });
 
   test("rebinds the visible Reel after feedback and same-count stream replacement", async ({ page }) => {
-    let startClip: Record<string, unknown> | undefined;
-    let resolveStartClip!: (clip: Record<string, unknown>) => void;
-    const startClipReady = new Promise<Record<string, unknown>>((resolve) => {
-      resolveStartClip = resolve;
-    });
     let streamRequestCount = 0;
     let startPostRequestCount = 0;
     let replacementIds: string[] = [];
@@ -31,26 +48,23 @@ test.describe("suggested video playback", () => {
     await page.route("**/bff/api/v1/notifications/activity", (route) => route.fulfill({ status: 204 }));
     await page.route(`**/bff/api/v1/posts/${startClipId}`, async (route) => {
       startPostRequestCount += 1;
-      const response = await route.fetch();
-      startClip = await response.json();
-      resolveStartClip(startClip);
-      await route.fulfill({ response, json: startClip });
+      await route.fulfill({ status: 200, json: playbackClips[0] });
     });
     await page.route("**/bff/api/v1/clips**", async (route) => {
-      const response = await route.fetch();
-      const pageData = await response.json() as { data: Record<string, unknown>[]; nextCursor: string | null };
-      const choices = pageData.data.filter((clip) => clip.id !== startClipId);
-      const isInitialStreamRequest = streamRequestCount === 0;
       streamRequestCount += 1;
-      const selected = isInitialStreamRequest ? [startClip ?? await startClipReady, choices[0]] : [choices[1]];
-      replacementIds = selected.map((clip) => String(clip.id));
-      await route.fulfill({ response, json: { ...pageData, data: selected, nextCursor: null } });
+      const selected = streamRequestCount === 1 ? [playbackClips[0], playbackClips[1]] : [playbackClips[2]];
+      replacementIds = selected.map((clip) => clip.id);
+      await route.fulfill({ status: 200, json: { data: selected, nextCursor: null } });
+    });
+    await page.route("**/bff/api/v1/feeds/feedback", async (route) => {
+      expect(route.request().postDataJSON()).toEqual({ postId: startClipId, kind: "notInterested" });
+      await route.fulfill({ status: 204 });
     });
     await page.route("**/_next/image**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" }));
 
     const now = Date.now();
     await page.clock.setFixedTime(now);
-    await logInThroughLoginPage(page, "testnantty@yahoo.com", "playback-test-password");
+    await signedInUser(page, "suggested-playback");
     const initialStream = page.waitForResponse((response) => response.url().includes("/bff/api/v1/clips"));
     await page.goto(`/videos/suggested?start=${startClipId}`);
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
