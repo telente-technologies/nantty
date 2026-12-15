@@ -102,7 +102,7 @@ func (service *LiveService) attachSlots(view *types.LiveStageView, slots []*ent.
 	position := 0
 	for _, slot := range slots {
 		state := GuestSlotState(slot.State)
-		if IsGuestSlotVisibleOnStage(state) {
+		if IsGuestSlotVisibleOnStage(state) || (state == SlotJoining && viewer != nil && *viewer == slot.UserID) {
 			if viewer != nil && *viewer == slot.UserID && view.MyRole == "viewer" {
 				view.MyRole = "guest"
 			}
