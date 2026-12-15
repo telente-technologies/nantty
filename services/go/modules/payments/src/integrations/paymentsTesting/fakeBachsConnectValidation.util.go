@@ -48,9 +48,6 @@ func validateFakeBachsEmail(value any) string {
 	if err != nil || parsed.Address != email {
 		return "VALIDATION_ERROR: a contact email is required"
 	}
-	if strings.Contains(strings.SplitN(email, "@", 2)[0], "+") {
-		return "email_not_persons_own: an alias is not accepted"
-	}
 	return ""
 }
 
