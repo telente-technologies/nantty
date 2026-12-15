@@ -25,6 +25,14 @@ SEEDS = (
     f"{ORIGIN}/guides/billing/overview.md",
     f"{ORIGIN}/docs/openapi/openapi.json",
 )
+RENAMED_DOCUMENTATION_PATHS = {
+    "/api-reference/webhooks/get-webhook-endpoint-event": "/api-reference/webhooks/retrieve-an-endpoint-event.md",
+    "/api-reference/webhooks/get-webhook-event": "/api-reference/webhooks/retrieve-a-webhook-event.md",
+    "/api-reference/connected-accounts/get-connected-account": "/api-reference/accounts/get-an-account.md",
+    "/api-reference/products/unarchive-product": "/api-reference/products/unarchive-a-product.md",
+    "/api-reference/transfers/get-transfer": "/api-reference/transfers/get-a-transfer.md",
+    "/api-reference/platform-fees/get-platform-fee": "/api-reference/platform-fees/get-a-platform-fee.md",
+}
 
 
 def documentation_url(base, value):
@@ -117,6 +125,10 @@ def main():
                             placeholders.append(target)
                         continue
                     target = canonical_pages.get(target, target)
+                    if target:
+                        replacement = RENAMED_DOCUMENTATION_PATHS.get(urlsplit(target).path)
+                        if replacement:
+                            target = urlunsplit(("https", "docs.bachs.io", replacement, "", ""))
                     if url == SEEDS[0] and target:
                         index_links += 1
                     if target and target not in scheduled:

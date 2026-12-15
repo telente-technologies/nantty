@@ -128,14 +128,29 @@ The replacement pages were captured, not successful responses from the old URLs:
 The crawl retains real failures and does not establish a complete or healthy
 documentation snapshot.
 
-The 14 December product update describes GBP/EUR/CAD/AUD international cards
-and a separate OPay switch as possible future opportunities, not enabled Nantty
-capabilities or supported ledger currencies. The v2.0.0 Node/Python SDKs do not
-cover Connect, customers, refunds or disputes; this Go HTTP integration gains
-no reason to add them. Express dashboards could help sellers, but dashboard and
+The Bachs API changelog for the week of 14 December 2026 adds GBP/EUR/CAD/AUD
+card corridors, per-method currency restrictions and clarifies that an over-limit
+method is excluded from checkout rather than always failing the entire session.
+It also corrects checkout corridor setting keys to lowercase and the default
+USD_CARD limit to USD 1,000. Nantty still offers only NGN and USD: these provider
+changes do not enable currencies until Nantty separately stores and reconciles
+price, payment and settlement currencies and fees. The separate OPay switch is
+also not enabled by this integration. The v2.0.0 Node/Python SDKs do not cover
+Connect, customers, refunds or disputes; this Go HTTP integration gains no
+reason to add them. Express dashboards could help sellers, but dashboard and
 loss-responsibility settings are immutable: never silently change existing
 `none`/platform accounts or allow seller-controlled payouts around settlement
 holds. All such opportunities require explicit eligibility and sandbox review.
+
+Bachs' 7 December API change also removed payout-destination review and the
+account-name comparison: a saved destination is made usable immediately, and
+the bank account holder's name is no longer compared with the connected-account
+name. Nantty therefore must not treat `approved`, `is_usable` or a payout
+capability as proof of identity, account ownership or creator/seller cash-out
+eligibility. The existing Nantty identity, ownership-binding and risk gates
+remain independently required. This provider behavior is reflected in the
+current Connect launch risks; the older archived payout-destination guide is
+historical and must not override the current API changelog.
 
 Keep #154 and its upstream layers draft until upstream integration, refreshed
 current-head financial/security checks and controlled Bachs sandbox acceptance
