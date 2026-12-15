@@ -2,10 +2,10 @@ name: Frontend
 
 on:
   pull_request:
-    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "infra/local/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", ".github/workflows/frontend.yml"]
+    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "security/regression/startSandboxStack.sh", "infra/local/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", ".github/workflows/frontend.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "infra/local/**", "pnpm-lock.yaml", "scripts/checkNoMocksInBuild.mjs"]
+    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "security/regression/startSandboxStack.sh", "infra/local/**", "pnpm-lock.yaml", "scripts/checkNoMocksInBuild.mjs"]
 
 permissions:
   contents: read
