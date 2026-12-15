@@ -15,7 +15,7 @@ export function LiveStagePanel({ liveId, userId, controller }: { readonly liveId
   const [search, setSearch] = useState("");
   const stage = controller.stage;
   const host = stage?.myRole === "host";
-  const viewers = useQuery({ queryKey: ["live-stage-viewers", liveId, search], queryFn: () => liveStageService.viewers(liveId, search), enabled: !!host });
+  const viewers = useQuery({ queryKey: ["live-stage-viewers", liveId, search], queryFn: () => liveStageService.viewers(liveId, search), enabled: !!host, refetchInterval: 10_000 });
   const run = controller.run;
   if (!userId) return <button type="button" onClick={() => requireAuthThen(() => undefined, "Sign in to join the stage.")}>Ask to join the stage</button>;
   if (!stage) return <p role="status">{controller.isError ? "Stage unavailable. Reconnecting…" : "Loading stage…"}</p>;
