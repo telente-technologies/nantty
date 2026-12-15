@@ -93,7 +93,7 @@ function SuggestedVideosViewer() {
     );
     feed.querySelectorAll("[data-clip-id]").forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [clips.length]);
+  }, [clips]);
 
   const scrollByOneClip = useCallback((direction: 1 | -1) => {
     const feed = feedRef.current;
