@@ -18,6 +18,18 @@ const postListQueries: readonly QueryFilters[] = [
 
 type CachedFeedData = InfiniteData<Page<Post>> | Page<Post> | readonly Post[] | undefined;
 
+function refetchActiveEmptyPostLists(queryClient: QueryClient) {
+  const activeEmptyQueries = new Map<string, readonly unknown[]>();
+  for (const filters of postListQueries) {
+    for (const query of queryClient.getQueryCache().findAll(filters)) {
+      if (query.getObserversCount() > 0 && query.state.data === undefined) activeEmptyQueries.set(query.queryHash, query.queryKey);
+    }
+  }
+  for (const queryKey of activeEmptyQueries.values()) {
+    void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false }).catch(() => undefined);
+  }
+}
+
 const removePostFromCachedFeedData = (data: CachedFeedData, postId: ID): CachedFeedData => {
   if (!data) return data;
   if (Array.isArray(data)) return data.filter((post) => post.id !== postId);
@@ -34,4 +46,5 @@ export async function sendFeedFeedbackAndHidePost(queryClient: QueryClient, post
     queryClient.setQueriesData<CachedFeedData>(filters, (data) => removePostFromCachedFeedData(data, postId)),
   );
   queryClient.setQueryData<Post | null>(startQueryKey, null);
+  refetchActiveEmptyPostLists(queryClient);
 }

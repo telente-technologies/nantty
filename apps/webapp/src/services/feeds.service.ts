@@ -28,6 +28,18 @@ const postListQueries: readonly QueryFilters[] = [
 
 type CachedPostList = InfiniteData<Page<Post | Clip>> | Page<Post | Clip> | readonly (Post | Clip)[] | undefined;
 
+function refetchActiveEmptyPostLists(queryClient: QueryClient) {
+  const activeEmptyQueries = new Map<string, readonly unknown[]>();
+  for (const filters of postListQueries) {
+    for (const query of queryClient.getQueryCache().findAll(filters)) {
+      if (query.getObserversCount() > 0 && query.state.data === undefined) activeEmptyQueries.set(query.queryHash, query.queryKey);
+    }
+  }
+  for (const queryKey of activeEmptyQueries.values()) {
+    void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false }).catch(() => undefined);
+  }
+}
+
 export async function sendPostFeedbackAndHide(queryClient: QueryClient, postId: string, kind: "notInterested" | "hide") {
   await feedsService.sendPostFeedback(postId, kind);
   const startQueryKey = ["suggestedVideos", "start", postId] as const;
@@ -43,4 +55,5 @@ export async function sendPostFeedbackAndHide(queryClient: QueryClient, postId: 
     void queryClient.invalidateQueries({ ...filters, refetchType: "none" });
   }
   queryClient.setQueryData<Post | null>(startQueryKey, null);
+  refetchActiveEmptyPostLists(queryClient);
 }

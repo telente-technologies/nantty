@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 
 import { api } from "../core/apiClient.service";
 import { sendFeedFeedbackAndHidePost } from "../feed/feedFeedback.service";
@@ -64,6 +64,34 @@ describe("feed feedback", () => {
 
     expect(client.getQueryData(key)).toEqual({ ...original, pages: [{ data: [{ id: "post-2" }] }] });
     expect(client.getQueryData(["feed", "topics"])).toBe(topics);
+  });
+
+  it("restarts an active empty list query after hiding its starting post", async () => {
+    post.mockResolvedValue(undefined);
+    const client = createQueryClient();
+    const key = ["suggestedVideos", "stream", "clip-1"];
+    type StreamData = { pages: Array<{ data: Array<{ id: string }> }> };
+    const results: Array<(value: StreamData) => void> = [];
+    let fetchCount = 0;
+    const observer = new QueryObserver<StreamData>(client, {
+      queryKey: key,
+      retry: false,
+      queryFn: () => {
+        fetchCount += 1;
+        return new Promise((resolve) => results.push(resolve));
+      },
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetchCount).toBe(1);
+
+    await sendFeedFeedbackAndHidePost(client, "clip-1", "hide");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(fetchCount).toBe(2);
+    results[1]!({ pages: [{ data: [{ id: "clip-2" }] }] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(client.getQueryData(key)).toEqual({ pages: [{ data: [{ id: "clip-2" }] }] });
+    unsubscribe();
   });
 
   it("leaves all cached posts intact when feedback fails", async () => {

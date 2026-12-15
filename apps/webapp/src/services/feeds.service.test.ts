@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 
 import { sendPostFeedbackAndHide } from "./feeds.service";
 import { resolveSuggestedVideoStartState, suggestedVideoStartQueryFn } from "../utils/suggestedVideoStart.util";
@@ -129,5 +129,31 @@ describe("post feedback", () => {
     await fetching;
 
     assert.deepEqual(client.getQueryData(key), { ...infinite, pages: [{ ...page, data: [{ id: "post-2" }] }] });
+  });
+
+  it("restarts an active empty list query after hiding its starting post", async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    const key = ["suggestedVideos", "stream", "clip-1"];
+    const results: Array<(value: typeof infinite) => void> = [];
+    let fetchCount = 0;
+    const observer = new QueryObserver(client, {
+      queryKey: key,
+      queryFn: () => {
+        fetchCount += 1;
+        return new Promise((resolve) => results.push(resolve));
+      },
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(fetchCount, 1);
+
+    await sendPostFeedbackAndHide(client, "clip-1", "hide");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(fetchCount, 2);
+    results[1]!(infinite);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(client.getQueryData(key), infinite);
+    unsubscribe();
   });
 });
