@@ -94,7 +94,11 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 		intent.DestinationRef = "platform"
 	}
 	if observer != nil {
-		if err := observer.BeforeMoneyLeg(ctx, intent); err != nil {
+		attempt, err := observer.BeforeMoneyLeg(ctx, intent)
+		if err != nil {
+			return bachsTransferBody{}, err
+		}
+		if err := observer.BeginMoneyLegSubmission(ctx, intent, attempt); err != nil {
 			return bachsTransferBody{}, err
 		}
 	}

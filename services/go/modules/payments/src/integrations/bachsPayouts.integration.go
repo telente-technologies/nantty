@@ -157,7 +157,11 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
 	}
 	if request.LegObserver != nil {
-		if err := request.LegObserver.BeforeMoneyLeg(ctx, intent); err != nil {
+		attempt, err := request.LegObserver.BeforeMoneyLeg(ctx, intent)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		if err := request.LegObserver.BeginMoneyLegSubmission(ctx, intent, attempt); err != nil {
 			return interfaces.TransferResult{}, err
 		}
 	}

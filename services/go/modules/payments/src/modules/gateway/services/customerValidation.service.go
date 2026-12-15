@@ -43,6 +43,7 @@ type validationBinding struct {
 	LegalName          string
 	Role               string
 	RegisteredBusiness bool
+	Country            string
 	Identity           sealedOnboardingIdentity
 	BankCode           string
 	AccountNumber      string
@@ -101,13 +102,8 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 			return err
 		}
 		firstName, lastName := splitLegalName(binding.LegalName)
-		country, _, err := gateway.readIdentityFacts(ctx, transaction, userId)
-		if err != nil {
-			return err
-		}
-		country = firstNonEmpty(country, "NG")
 		customerId, err := verifier.RequestPayoutIdentityCheck(ctx, interfaces.PayoutIdentityRequest{
-			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: country, Bvn: binding.Identity.IdNumber,
+			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: binding.Country, Bvn: binding.Identity.IdNumber,
 			BankCode: binding.BankCode, AccountNumber: binding.AccountNumber, SubjectId: existingSubject,
 		})
 		if errors.Is(err, interfaces.ErrCapabilityNotSupported) {
@@ -135,7 +131,7 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 	return status, err
 }
 
-func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, executor databases.ExecutorQuerier, validation *ent.CustomerValidation) (bool, error) {
+func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, executor verificationLevelExecutor, validation *ent.CustomerValidation) (bool, error) {
 	if validation.Provider != gateway.Container.Settings.DefaultProvider {
 		return false, nil
 	}
@@ -147,7 +143,7 @@ func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, exe
 		return false, err
 	}
 	binding, err := gateway.currentValidationBinding(ctx, executor, onboarding)
-	if errors.Is(err, ErrBvnRequired) || errors.Is(err, ErrBankAccountRequired) {
+	if errors.Is(err, ErrBvnRequired) || errors.Is(err, ErrBankAccountRequired) || errors.Is(err, ErrVerificationRequired) {
 		return false, nil
 	}
 	if err != nil {
@@ -178,9 +174,17 @@ func (gateway *PaymentGateway) invalidateChangedValidation(ctx context.Context, 
 	return nil
 }
 
-func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, executor databases.ExecutorQuerier, onboarding *ent.PayoutOnboarding) (validationBinding, error) {
+func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, executor verificationLevelExecutor, onboarding *ent.PayoutOnboarding) (validationBinding, error) {
 	var binding validationBinding
 	binding.LegalName, binding.Role, binding.RegisteredBusiness = onboarding.LegalName, onboarding.Role, onboarding.RegisteredBusiness
+	country, _, err := gateway.readIdentityFacts(ctx, executor, onboarding.UserID)
+	if err != nil {
+		return binding, err
+	}
+	binding.Country = strings.ToUpper(strings.TrimSpace(country))
+	if len(binding.Country) != 2 || binding.Country[0] < 'A' || binding.Country[0] > 'Z' || binding.Country[1] < 'A' || binding.Country[1] > 'Z' {
+		return binding, ErrVerificationRequired
+	}
 	if onboarding.SealedIdentity != nil {
 		if err := gateway.openSensitivePayload(*onboarding.SealedIdentity, &binding.Identity); err != nil {
 			return binding, err

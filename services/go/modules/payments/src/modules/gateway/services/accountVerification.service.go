@@ -85,6 +85,11 @@ func (gateway *PaymentGateway) RefreshPayoutIdentityValidation(ctx context.Conte
 		return BankValidationStart{}, err
 	}
 	if !matches {
+		if err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+			return gateway.invalidateChangedValidation(ctx, transaction, userId)
+		}); err != nil {
+			return BankValidationStart{}, err
+		}
 		return BankValidationStart{Status: string(customervalidation.StatusFailed)}, nil
 	}
 	if validation.Status != customervalidation.StatusPending || validation.ProviderCustomerID == "" {
@@ -153,7 +158,11 @@ func (gateway *PaymentGateway) decideAccountVerification(ctx context.Context, ac
 			return err
 		}
 		if !matches {
-			return nil
+			if err := validation.Update().SetStatus(customervalidation.StatusFailed).SetFailureReason("").SetDecidedAt(gateway.Container.Now().UTC()).AddVersion(1).Exec(ctx); err != nil {
+				return err
+			}
+			decided = customervalidation.StatusFailed
+			return gateway.refreshVerificationLevelInTransaction(ctx, transaction, validation.UserID)
 		}
 		next := customervalidation.StatusPending
 		reason := ""

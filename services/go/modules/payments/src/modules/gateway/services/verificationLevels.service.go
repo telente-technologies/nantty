@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -82,7 +83,7 @@ func (gateway *PaymentGateway) readIdentityFacts(ctx context.Context, executor v
 	if err := executor.QueryRowContext(ctx, query, userId).Scan(&country, &verified); err != nil {
 		return "", false, err
 	}
-	return country, verified, nil
+	return strings.ToUpper(strings.TrimSpace(country)), verified, nil
 }
 
 func (gateway *PaymentGateway) RequireVerificationLevel(ctx context.Context, userId string, minimum int) error {

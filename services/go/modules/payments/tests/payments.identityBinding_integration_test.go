@@ -41,7 +41,7 @@ func (provider *blockingIdentityProvider) ReadAccountVerification(ctx context.Co
 }
 
 func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
-	for _, scenario := range []string{"bvn", "middle-name", "business", "bank-last-four", "onboarding-bank", "legacy", "same"} {
+	for _, scenario := range []string{"bvn", "middle-name", "business", "bank-last-four", "onboarding-bank", "legacy", "country", "missing-country", "same", "normalized-country"} {
 		t.Run(scenario, func(t *testing.T) {
 			harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 			container := harness.Payments.Application.Container
@@ -62,6 +62,11 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 			}
 			identity := services.OnboardingIdentityInput{Role: "creator", LegalName: "Temitope Adeyemi", DateOfBirth: "1994-02-03", AddressLine1: "4 Allen Avenue", City: "Ikeja", State: "Lagos", IdType: "bvn", IdNumber: "22212345678"}
 			switch scenario {
+			case "country", "missing-country", "normalized-country":
+				country := map[string]string{"country": "GH", "missing-country": "", "normalized-country": " ng "}[scenario]
+				if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = $2 WHERE account_id = $1::uuid", user, country); err != nil {
+					t.Fatal(err)
+				}
 			case "bvn":
 				identity.IdNumber = "33312345678"
 			case "middle-name":
@@ -96,7 +101,7 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "same" {
+			if scenario == "same" || scenario == "normalized-country" {
 				if level.Level != 1 {
 					t.Fatalf("unchanged identity lost verification: %+v", level)
 				}
@@ -105,7 +110,21 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 			if level.Level != 0 {
 				t.Fatalf("changed or unbound identity remained verified: %+v", level)
 			}
-			if _, err := gateway.StartBankAccountValidation(ctx, user); !errors.Is(err, services.ErrBankReverificationNotSupported) {
+			if scenario == "country" || scenario == "missing-country" {
+				refreshed, err := gateway.RefreshPayoutIdentityValidation(ctx, user)
+				if err != nil || refreshed.Status != "failed" {
+					t.Fatalf("country change did not invalidate verification: %+v %v", refreshed, err)
+				}
+				var status string
+				if err := harness.Database.QueryRow("SELECT status FROM "+table+" WHERE user_id = $1", user).Scan(&status); err != nil || status != "failed" {
+					t.Fatalf("country invalidation was not persisted: status=%q err=%v", status, err)
+				}
+			}
+			_, err = gateway.StartBankAccountValidation(ctx, user)
+			if scenario == "missing-country" && errors.Is(err, services.ErrVerificationRequired) {
+				return
+			}
+			if !errors.Is(err, services.ErrBankReverificationNotSupported) {
 				t.Fatalf("unsupported reverification: %v", err)
 			}
 		})
@@ -113,7 +132,7 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 }
 
 func TestStaleIdentityCallbackCannotVerifyChangedBank(t *testing.T) {
-	for _, scenario := range []string{"bank", "identity", "version"} {
+	for _, scenario := range []string{"bank", "identity", "country", "version"} {
 		t.Run(scenario, func(t *testing.T) {
 			testStaleIdentityCallback(t, scenario)
 		})
@@ -143,6 +162,10 @@ func testStaleIdentityCallback(t *testing.T, scenario string) {
 	<-blocking.started
 	table := pgx.Identifier{container.Settings.Money.DatabaseSchema, "customer_validations"}.Sanitize()
 	switch scenario {
+	case "country":
+		if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = 'GH' WHERE account_id = $1::uuid", user); err != nil {
+			t.Fatal(err)
+		}
 	case "bank":
 		bank := paymentstesting.TestBankAccountNumberFor(user)
 		other := "1" + bank[1:]

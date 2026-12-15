@@ -69,7 +69,8 @@ type ProviderMoneyLeg struct {
 }
 
 type MoneyLegObserver interface {
-	BeforeMoneyLeg(context.Context, ProviderMoneyLeg) error
+	BeforeMoneyLeg(context.Context, ProviderMoneyLeg) (int, error)
+	BeginMoneyLegSubmission(context.Context, ProviderMoneyLeg, int) error
 	AfterMoneyLeg(context.Context, ProviderMoneyLeg, string, string, string) error
 }
 

@@ -66,8 +66,9 @@ we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhook
 re-read capabilities and requirements: an active `payouts` capability verifies
 the user, `restricted` with no resolution fails them, and outstanding
 requirements keep them pending. The legacy provider's BVN consent flow is gone.
-Nantty binds the result to encrypted submitted identity details and the exact
-resolved bank account; Bachs capability status is not a bank ownership check.
+Nantty binds the result to encrypted submitted identity details, normalized
+authoritative profile country, and the exact resolved bank account; missing
+country fails closed. Bachs capability status is not a bank ownership check.
 Changing those details invalidates the result. Existing unbound records and
 existing Bachs persons cannot establish which BVN was verified, so reverification
 is refused and requires support. The committed API reference does not establish
@@ -135,7 +136,10 @@ reconciliation-required with an auditable reason, even within Bachs's
 24-hour idempotency window; provider pagination or a not-found response is not
 proof that a write never occurred. A saved provider ID is re-read directly
 and checked against the saved context. Pre-submission intents can still be sent
-after a crash because they have no submitted timestamp.
+after a crash because they have no submitted timestamp. A claim is fenced by
+its attempt number and must be current when the submission boundary is recorded.
+Once that boundary is committed, a crash before the actual HTTP request is
+indistinguishable from a lost reply and remains held for reconciliation.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
 

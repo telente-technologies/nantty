@@ -81,9 +81,10 @@ func (observer gatewayMoneyLegObserver) MoneyLegProviderID(ctx context.Context, 
 	return leg.ProviderID, nil
 }
 
-func (observer gatewayMoneyLegObserver) BeforeMoneyLeg(ctx context.Context, intent interfaces.ProviderMoneyLeg) error {
+func (observer gatewayMoneyLegObserver) BeforeMoneyLeg(ctx context.Context, intent interfaces.ProviderMoneyLeg) (int, error) {
 	now := observer.gateway.Container.Now().UTC()
 	var reconciliationRequired bool
+	var attempt int
 	err := databases.RunInMoneyTransaction(ctx, observer.gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		client := observer.gateway.Container.Client(transaction)
 		leg, err := client.ProviderMoneyLeg.Query().Where(
@@ -111,23 +112,39 @@ func (observer gatewayMoneyLegObserver) BeforeMoneyLeg(ctx context.Context, inte
 				SetReconciliationReason("provider submission outcome is unproven; a missing history entry does not prove absence").
 				Exec(ctx)
 		}
-		update := leg.Update().SetStatus(providermoneyleg.StatusProcessing).SetClaimedAt(now).AddAttempts(1)
-		if leg.SubmittedAt == nil {
-			update.SetSubmittedAt(now)
-		}
-		return update.Exec(ctx)
+		attempt = leg.Attempts + 1
+		return leg.Update().SetStatus(providermoneyleg.StatusProcessing).SetClaimedAt(now).SetAttempts(attempt).Exec(ctx)
 	})
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if reconciliationRequired {
 		observer.gateway.Container.Resources.Logger.ErrorContext(ctx, "bachs money leg requires reconciliation",
 			"reference", intent.OperationReference, "leg", intent.Leg, "reason", "provider submission outcome is unproven")
 		observer.gateway.OpenReconciliationCase(ctx, "bachsMoneyLegOutcomeUnknown", intent.OperationReference, intent.OperationReference,
 			intent.AmountMinor, 0, intent.Currency, "provider leg "+intent.Leg+" has an unproven submission and cannot be safely reissued")
-		return fmt.Errorf("%w: provider money leg %q requires reconciliation", interfaces.ErrProviderUnavailable, intent.Leg)
+		return 0, fmt.Errorf("%w: provider money leg %q requires reconciliation", interfaces.ErrProviderUnavailable, intent.Leg)
 	}
-	return nil
+	return attempt, nil
+}
+
+func (observer gatewayMoneyLegObserver) BeginMoneyLegSubmission(ctx context.Context, intent interfaces.ProviderMoneyLeg, attempt int) error {
+	now := observer.gateway.Container.Now().UTC()
+	return databases.RunInMoneyTransaction(ctx, observer.gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		leg, err := observer.gateway.Container.Client(transaction).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType(intent.OperationType), providermoneyleg.OperationReference(intent.OperationReference),
+			providermoneyleg.Leg(intent.Leg),
+		).ForUpdate().Only(ctx)
+		if err != nil {
+			return err
+		}
+		if !providerMoneyLegMatches(leg, intent) || leg.Status != providermoneyleg.StatusProcessing ||
+			leg.Attempts != attempt || leg.SubmittedAt != nil || leg.ClaimedAt == nil ||
+			!leg.ClaimedAt.Add(providerMoneyLegClaimLifetime).After(now) {
+			return errProviderMoneyLegClaimed
+		}
+		return leg.Update().SetSubmittedAt(now).Exec(ctx)
+	})
 }
 
 func (observer gatewayMoneyLegObserver) AfterMoneyLeg(ctx context.Context, intent interfaces.ProviderMoneyLeg, providerID, status, reason string) error {
