@@ -106,7 +106,7 @@ export function StageGuestsPanel({ liveId, isActive, isRealtime = false }: { rea
                 <strong>{guest.user.name || guest.user.username}</strong> <span className={styles.muted}>@{guest.user.username}</span>
               </span>
               {isHost ? <div className={styles.formActions}>
-                <Button variant="secondary" size="sm" disabled={action.isPending} onClick={() => action.mutate(() => liveSafetyService.muteGuest(liveId, guest.user.id, !guest.audioMuted))}>{guest.audioMuted ? "Unmute" : "Mute"}</Button>
+                <Button variant="secondary" size="sm" disabled={action.isPending} onClick={() => action.mutate(() => liveSafetyService.muteGuest(liveId, guest.user.id, !guest.audioMutedByHost))}>{guest.audioMutedByHost ? "Allow mic" : "Mute mic"}</Button>
                 <Button variant="danger" size="sm" disabled={action.isPending} onClick={() => { if (window.confirm(`Remove ${guest.user.name || guest.user.username} from the stage?`)) action.mutate(() => liveSafetyService.removeGuest(liveId, guest.user.id)); }}>Remove</Button>
               </div> : null}
               {reportingSlotId === guest.slotId ? null : (

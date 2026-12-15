@@ -13,7 +13,7 @@ const readMockSafety = (liveId: string): LiveSafetyState | null =>
 
 const MOCK_GUESTS: readonly StageGuest[] = [
   { slotId: "slot_1", role: "host", state: "onStage", user: { id: "u_host", name: "Host", username: "host", avatarUrl: null } },
-  { slotId: "slot_2", role: "guest", state: "onStage", user: { id: "u_guest_1", name: "Bisola Ade", username: "bisola.ade", avatarUrl: null } },
+  { slotId: "slot_2", role: "guest", state: "onStage", audioMuted: true, audioMutedBySelf: true, audioMutedByHost: false, user: { id: "u_guest_1", name: "Bisola Ade", username: "bisola.ade", avatarUrl: null } },
 ];
 const viewer = { id: "u_viewer_1", name: "Ada James", username: "ada", avatarUrl: null };
 const stages = new Map<string, LiveStage>();
@@ -51,7 +51,7 @@ export const liveSafetyMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/lives/:liveId/guests/:userId/mute", ({ params, body }) => {
     const stage = readStage(params.liveId!);
     const audio = (body as { audio?: boolean } | null)?.audio;
-    const updated = { ...stage, streamers: stage.streamers.map((guest) => guest.user.id === params.userId ? { ...guest, audioMuted: audio ?? guest.audioMuted } : guest) };
+    const updated = { ...stage, streamers: stage.streamers.map((guest) => guest.user.id === params.userId ? { ...guest, audioMutedByHost: audio ?? guest.audioMutedByHost ?? false, audioMuted: (audio ?? guest.audioMutedByHost ?? false) || guest.audioMutedBySelf === true } : guest) };
     stages.set(params.liveId!, updated);
     return updated;
   }),

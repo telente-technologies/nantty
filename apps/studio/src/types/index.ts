@@ -256,6 +256,10 @@ export interface StageGuest {
   readonly state: string;
   readonly audioMuted?: boolean;
   readonly videoMuted?: boolean;
+  readonly audioMutedByHost?: boolean;
+  readonly videoMutedByHost?: boolean;
+  readonly audioMutedBySelf?: boolean;
+  readonly videoMutedBySelf?: boolean;
   readonly user: { readonly id: ID; readonly name: string; readonly username: string; readonly avatarUrl: string | null };
 }
 

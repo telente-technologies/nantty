@@ -27,8 +27,8 @@ export function LiveStagePanel({ liveId, userId, controller }: { readonly liveId
       <ul>
         {stage.streamers.map((streamer) => <li key={streamer.slotId}>{streamer.user.name}{streamer.role === "host" ? " (host)" : ""}
           {host && streamer.role === "guest" ? <span className={styles.actions}>
-            <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.mute(liveId, streamer.user.id, { audio: !streamer.audioMuted }))}>{streamer.audioMuted ? "Allow mic" : "Mute mic"}</button>
-            <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.mute(liveId, streamer.user.id, { video: !streamer.videoMuted }))}>{streamer.videoMuted ? "Allow camera" : "Mute camera"}</button>
+            <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.mute(liveId, streamer.user.id, { audio: !streamer.audioMutedByHost }))}>{streamer.audioMutedByHost ? "Allow mic" : "Mute mic"}</button>
+            <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.mute(liveId, streamer.user.id, { video: !streamer.videoMutedByHost }))}>{streamer.videoMutedByHost ? "Allow camera" : "Mute camera"}</button>
             <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.remove(liveId, streamer.user.id))}>Remove</button>
           </span> : null}
         </li>)}

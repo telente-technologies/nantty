@@ -10,6 +10,10 @@ export interface LiveStage {
     readonly state: string;
     readonly audioMuted: boolean;
     readonly videoMuted: boolean;
+    readonly audioMutedByHost?: boolean;
+    readonly videoMutedByHost?: boolean;
+    readonly audioMutedBySelf?: boolean;
+    readonly videoMutedBySelf?: boolean;
   }[];
   readonly invitations: readonly { readonly id: string; readonly user: UserSummary; readonly state: string }[];
   readonly invitationForMe: { readonly id: string; readonly state: string } | null;

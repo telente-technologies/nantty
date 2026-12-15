@@ -94,7 +94,11 @@ export function createLiveStageMocks(readLive: (id: string) => LiveSessionDetail
       const id = params.liveId!;
       requireHost(id);
       const input = body as { audio?: boolean; video?: boolean };
-      return save(id, { ...read(id), streamers: read(id).streamers.map((entry) => entry.role === "guest" && entry.user.id === params.userId ? { ...entry, audioMuted: input.audio ?? entry.audioMuted, videoMuted: input.video ?? entry.videoMuted } : entry) });
+      return save(id, { ...read(id), streamers: read(id).streamers.map((entry) => entry.role === "guest" && entry.user.id === params.userId ? {
+        ...entry, audioMutedByHost: input.audio ?? entry.audioMutedByHost ?? false, videoMutedByHost: input.video ?? entry.videoMutedByHost ?? false,
+        audioMuted: (input.audio ?? entry.audioMutedByHost ?? false) || entry.audioMutedBySelf === true,
+        videoMuted: (input.video ?? entry.videoMutedByHost ?? false) || entry.videoMutedBySelf === true,
+      } : entry) });
     }),
   ];
 }

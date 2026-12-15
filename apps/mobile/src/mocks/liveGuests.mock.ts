@@ -100,8 +100,15 @@ export const liveGuestsMocks: MockRoute[] = [
     if (!stage.isHostedByMe && userId !== signedInMockUserSummary().id) throw new ApiError(403, "Only the host can mute other guests.");
     const streamer = findStreamerOrThrow(stage, userId);
     const { audio, video } = body as MuteStreamerInput;
+    const byHost = stage.isHostedByMe && userId !== signedInMockUserSummary().id;
+    if (!byHost && ((audio === false && streamer.audioMutedByHost) || (video === false && streamer.videoMutedByHost))) throw new ApiError(403, "The host has muted this device.", "MUTED_BY_HOST");
     stage.streamers = stage.streamers.map((candidate) =>
-      candidate === streamer ? { ...candidate, audioMuted: audio ?? candidate.audioMuted, videoMuted: video ?? candidate.videoMuted } : candidate,
+      candidate === streamer ? {
+        ...candidate,
+        ...(byHost ? { audioMutedByHost: audio ?? candidate.audioMutedByHost ?? false, videoMutedByHost: video ?? candidate.videoMutedByHost ?? false } : { audioMutedBySelf: audio ?? candidate.audioMutedBySelf ?? false, videoMutedBySelf: video ?? candidate.videoMutedBySelf ?? false }),
+        audioMuted: byHost ? (audio ?? candidate.audioMutedByHost ?? false) || candidate.audioMutedBySelf === true : (audio ?? candidate.audioMutedBySelf ?? false) || candidate.audioMutedByHost === true,
+        videoMuted: byHost ? (video ?? candidate.videoMutedByHost ?? false) || candidate.videoMutedBySelf === true : (video ?? candidate.videoMutedBySelf ?? false) || candidate.videoMutedByHost === true,
+      } : candidate,
     );
     return serializeMockStage(stage);
   }),
