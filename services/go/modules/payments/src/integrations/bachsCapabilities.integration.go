@@ -24,7 +24,13 @@ func (provider *BachsProvider) hasVerifiedAccountPerson(ctx context.Context, acc
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: bachsPath("accounts", accountID, "persons"), accountId: accountID}, &people); err != nil {
 		return false, err
 	}
-	return len(people.Items) == 1 && validBachsId(people.Items[0].ID) && people.Items[0].Verification.Status == "verified", nil
+
+	for _, person := range people.Items {
+		if validBachsId(person.ID) && person.Verification.Status == "verified" {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (provider *BachsProvider) requireTransferCapability(ctx context.Context, source, destination string) error {
