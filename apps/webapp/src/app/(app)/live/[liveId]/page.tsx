@@ -17,6 +17,7 @@ import { useLiveRoomRealtime } from "@/components/live/liveRoomRealtime.hook";
 import { LiveVideoPlayer } from "@/components/live/liveVideoPlayer";
 import { useLiveStage } from "@/components/live/liveStage.hook";
 import { LiveStagePanel } from "@/components/live/liveStagePanel";
+import { useLiveGuestNavigationGuard } from "@/components/live/useLiveGuestNavigationGuard.hook";
 import { LiveSafetyHostBanner, LiveSafetyOverlay } from "@/components/live/liveSafetyNotices";
 import styles from "@/components/live/liveRoom.module.css";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
@@ -55,6 +56,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
   const stagePresenceEnabled = !!liveQuery.data && readLiveRoomStatus(liveQuery.data.status) === "live" && !describeLiveAccessLock(liveQuery.data.access);
   const stageEnabled = stagePresenceEnabled && liveQuery.data?.safety?.state !== "paused";
   const stage = useLiveStage(liveId, viewer?.id ?? null, stagePresenceEnabled, viewer?.id === liveQuery.data?.host.id);
+  useLiveGuestNavigationGuard(stagePresenceEnabled && viewer?.id !== liveQuery.data?.host.id && stage.mayBeOnStage, liveId);
 
   if (liveQuery.isLoading) {
     return (
