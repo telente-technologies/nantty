@@ -170,6 +170,15 @@ because the database was too large**. Current-head hosted security checks and
 the restored snapshot workflow remain outstanding; no real-provider acceptance
 is claimed.
 
+Round-two head `894e257915bdcfea0a5a2d53b73ea35f4848c756` (includes upstream #142 head
+`64c653be0807e96a988aa7abfa9095507a156a12`) passed the same uncached race
+command on GitHub: **250 top-level tests and 188 subtests passed**, 0 failures,
+1 opt-in manual-server skip, all Bachs fake flows included. New regressions
+cover pinned `billing_currency`, refused GBP/EUR/CAD/AUD, fake currency
+substitution, and destination approval not authorizing payout. Go CodeQL
+remains skipped for database size. Any squash or merge message must omit
+`Co-authored-by` trailers; shared branch commits are not rewritten.
+
 Exact tested implementation head:
 `5d969f9e4bce4872071e3debe69c9057324f449d`. On the GitHub runner, from
 `/home/runner/work/nantty/nantty/services/go`, with the disposable PostgreSQL
