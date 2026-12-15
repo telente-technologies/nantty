@@ -18,7 +18,7 @@ func TestCoinShortfallHoldsUnrelatedCoinsUntilFlagResolved(t *testing.T) {
 	buyer, recipient := uuid.NewString(), uuid.NewString()
 	token := harness.Tokens.UserAccessToken(buyer)
 	a := startAndCompleteCoinPurchase(t, harness, buyer, "shortfall-a")
-	spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "spend-a", map[string]any{"recipientUserId": recipient, "coins": 100})
+	spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "spend-a-1", map[string]any{"recipientUserId": recipient, "coins": 100})
 	if spend.Status != http.StatusCreated {
 		t.Fatalf("spend A: %d %s", spend.Status, spend.Raw)
 	}
@@ -37,7 +37,7 @@ func TestCoinShortfallHoldsUnrelatedCoinsUntilFlagResolved(t *testing.T) {
 	if got := harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()); got != 100 {
 		t.Fatalf("shortfall = %d, want 100 without duplicate booking", got)
 	}
-	denied := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "held-b", map[string]any{"recipientUserId": recipient, "coins": 10})
+	denied := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "held-b-1", map[string]any{"recipientUserId": recipient, "coins": 10})
 	if denied.Status != http.StatusForbidden || denied.Body["code"] != "COIN_SPENDING_RESTRICTED" {
 		t.Fatalf("spending while shortfall unresolved: %d %s", denied.Status, denied.Raw)
 	}
