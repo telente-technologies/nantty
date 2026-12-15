@@ -9,7 +9,7 @@ import { chatSettingsRepository } from "../../../chatSettings/repositories/chatS
 import { followRepository } from "../../../follows/repositories/follow.repository.js";
 import { findDirectPeerId, requireConversationMember } from "../../../conversations/services/conversationAccess.service.js";
 import { conversationRepository } from "../../../conversations/repositories/conversation.repository.js";
-import { requireUnblockedGroup } from "../../../conversations/services/groupBlockPolicy.service.js";
+import { requireUnblockedGroupSender } from "../../../conversations/services/groupBlockPolicy.service.js";
 import { isRequestVisibleToRecipient } from "../../../conversations/services/messageRequestRules.service.js";
 import { prepareMentionsForWrite } from "../../../mentions/services/mentionWrite.service.js";
 import { deviceKeyRepository } from "../../../messagingKeys/repositories/deviceKey.repository.js";
@@ -32,7 +32,7 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
     const peerId = findDirectPeerId(conversation, command.senderId);
     if (conversation.kind === "direct" && peerId === undefined) throw notFound("CONVERSATION_NOT_FOUND", "Conversation not found.");
     if (peerId !== undefined && (await blockRepository.eitherDirection(db, command.senderId, peerId))) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
-    if (conversation.kind === "group") await requireUnblockedGroup(db, conversation.members.map((candidate) => candidate.accountId), "MESSAGE_NOT_ALLOWED");
+    if (conversation.kind === "group") await requireUnblockedGroupSender(db, command.senderId, conversation.members.map((candidate) => candidate.accountId));
     const validated = validateOutgoingMessage(command.message, now);
     const payloadHash = createMessagePayloadHash(command.message, command.mentions);
     if (validated.kind === "control" && (command.mentions?.length ?? 0) > 0) throw unprocessable("MENTIONS_NOT_ALLOWED", "Control messages can't mention anyone.");
@@ -59,7 +59,7 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
       const created = await context.database.transaction(async (transaction) => {
         const deliveryAccess = conversation.kind === "group" ? await requireConversationMember(transaction, conversation.id, command.senderId) : { conversation, member };
         const deliveryConversation = deliveryAccess.conversation;
-        if (deliveryConversation.kind === "group") await requireUnblockedGroup(transaction, deliveryConversation.members.map((candidate) => candidate.accountId), "MESSAGE_NOT_ALLOWED");
+        if (deliveryConversation.kind === "group") await requireUnblockedGroupSender(transaction, command.senderId, deliveryConversation.members.map((candidate) => candidate.accountId));
         const deliveryMentions = deliveryConversation.kind !== "group" ? mentions : await prepareMentionsForWrite(context, {
           surface: "group", authorId: command.senderId, text: null, entities: command.mentions,
           group: { memberIds: new Set(deliveryConversation.members.map((candidate) => candidate.accountId)), authorRole: deliveryAccess.member.role === "subscriber" ? "member" : deliveryAccess.member.role, onlyAdminsCanMentionAll: deliveryConversation.onlyAdminsCanMentionAll },

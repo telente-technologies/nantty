@@ -7,3 +7,13 @@ export async function requireUnblockedGroup(db: Db, memberIds: readonly string[]
   const count = await db.block.count({ where: { blockerId: { in: ids }, blockedId: { in: ids } } });
   if (count > 0) throw forbidden(code, "This group action is unavailable because accounts in the group have blocked each other.");
 }
+
+export async function requireUnblockedGroupSender(db: Db, senderId: string, memberIds: readonly string[]): Promise<void> {
+  const peerIds = [...new Set(memberIds)].filter((id) => id !== senderId);
+  if (peerIds.length === 0) return;
+  const count = await db.block.count({ where: { OR: [
+    { blockerId: senderId, blockedId: { in: peerIds } },
+    { blockedId: senderId, blockerId: { in: peerIds } },
+  ] } });
+  if (count > 0) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this group while you and another member have blocked each other.");
+}
