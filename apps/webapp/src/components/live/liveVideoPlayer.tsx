@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "@/components/live/liveRoom.module.css";
 import { MediaImage } from "@/components/ui/media";
 import { LiveGuestTiles } from "@/components/live/liveGuestTiles";
+import { LiveCaptureNotice } from "@/components/live/liveCaptureNotice";
 import stageStyles from "@/components/live/liveStagePanel.module.css";
 import { WebappRequestError } from "@/services/clientApi.service";
 import { liveStageService } from "@/services/liveStage.service";
@@ -14,6 +15,8 @@ import type { LiveStage } from "@/types/liveStage.type";
 import { canUseWebRtc, isBlockedUriForHost, liveVideoStateMessage, readUrlHost, stateAfterRoomDisconnect, type LiveVideoState } from "@/utils/liveRoom.util";
 import { approvedGuestSlot, guestGrantAllowsPublish } from "@/utils/liveStage.util";
 import { changeGuestMedia } from "@/utils/liveGuestMedia.util";
+import { disposeLiveRoom } from "@/utils/liveRoomCleanup.util";
+import { capturePolicyReloadNotice } from "@/utils/liveCapturePolicy.util";
 
 export interface LiveVideoPlayerProps {
   readonly liveId: string;
@@ -77,8 +80,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       clearTimeout(retryTimer);
       const current = roomRef.current;
       roomRef.current = null;
-      current?.removeAllListeners();
-      void current?.disconnect();
+      disposeLiveRoom(current);
       setConnectedRoom(null);
       setCanPublish(false);
       setMicOn(false);
@@ -129,8 +131,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
           if (guestSlot) report(false);
           if (next !== "retry") {
             roomRef.current = null;
-            room.removeAllListeners();
-            void room.disconnect();
+            disposeLiveRoom(room);
             setConnectedRoom(null);
             setCanPublish(false);
             setMicOn(false);
@@ -147,8 +148,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
           if (approvedGuestSlot(currentStage, userId) !== guestSlot || guestSlotRef.current !== guestSlot) {
             refreshStageRef.current();
             roomRef.current = null;
-            room.removeAllListeners();
-            void room.disconnect();
+            disposeLiveRoom(room);
             return setState("unavailable");
           }
         }
@@ -157,19 +157,17 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
         if (guestSlot && !guestGrantAllowsPublish(grant, guestSlot)) {
           refreshStageRef.current();
           roomRef.current = null;
-          room.removeAllListeners();
-          void room.disconnect();
+          disposeLiveRoom(room);
           return setState("unavailable");
         }
         mediaHost = readUrlHost(grant.url);
         await room.connect(grant.url, grant.token, { autoSubscribe: true });
-        if (isCancelled || (guestSlot && guestSlotRef.current !== guestSlot)) return void room.disconnect();
+        if (isCancelled || (guestSlot && guestSlotRef.current !== guestSlot)) return disposeLiveRoom(room);
         if (guestSlot) {
           const currentStage = await liveStageService.mute(liveId, "me", { audio: true, video: true });
           if (isCancelled || guestSlotRef.current !== guestSlot || approvedGuestSlot(currentStage, userId) !== guestSlot) {
-            room.removeAllListeners();
             if (roomRef.current === room) roomRef.current = null;
-            void room.disconnect();
+            disposeLiveRoom(room);
             refreshStageRef.current();
             return;
           }
@@ -189,8 +187,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
         if (isCancelled) return;
         if (error instanceof WebappRequestError && error.status > 0 && error.status < 500) {
           roomRef.current = null;
-          room.removeAllListeners();
-          void room.disconnect();
+          disposeLiveRoom(room);
           if (error.code === "LIVE_NOT_ACTIVE") onRoomClosedRef.current();
           setState(error.code === "LIVE_NOT_ACTIVE" ? "ended" : error.code === "LIVE_VIDEO_MOCK_PREVIEW" ? "mockPreview" : "unavailable");
           return;
@@ -207,8 +204,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       setCameraOn(false);
       const previous = roomRef.current;
       roomRef.current = null;
-      previous?.removeAllListeners();
-      void previous?.disconnect();
+      disposeLiveRoom(previous);
       if (attempt >= MAX_RETRIES) return setState("blocked");
       setState("reconnecting");
       retryTimer = setTimeout(() => void connect(), Math.min(15_000, 1_000 * 2 ** attempt));
@@ -226,8 +222,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       setCanPublish(false);
       setMicOn(false);
       setCameraOn(false);
-      room?.removeAllListeners();
-      void room?.disconnect();
+      disposeLiveRoom(room);
     };
   }, [liveId, hostId, isSignedIn, isOwnLive, guestSlot, userId]);
 
@@ -255,8 +250,13 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
     const room = roomRef.current;
     const slot = guestSlotRef.current;
     if (!room || !slot || !canPublish || mediaBusyRef.current) return;
-    mediaBusyRef.current = true;
     const enabled = kind === "audio" ? !micOn : !cameraOn;
+    const policyNotice = enabled ? capturePolicyReloadNotice(document, kind) : null;
+    if (policyNotice) {
+      setMediaError(policyNotice);
+      return;
+    }
+    mediaBusyRef.current = true;
     if (!enabled) {
       const source = kind === "audio" ? Track.Source.Microphone : Track.Source.Camera;
       const track = room.localParticipant.getTrackPublication(source)?.track;
@@ -340,7 +340,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
         <button type="button" aria-pressed={micOn} onClick={() => void toggleMedia("audio")}>{micOn ? "Turn mic off" : "Turn mic on"}</button>
         <button type="button" aria-pressed={cameraOn} onClick={() => void toggleMedia("video")}>{cameraOn ? "Turn camera off" : "Turn camera on"}</button>
       </div> : null}
-      {mediaError ? <span className={styles.videoNotice} role="alert">{mediaError} <button type="button" onClick={() => window.location.reload()}>Reload live</button></span> : null}
+      {mediaError ? <LiveCaptureNotice className={styles.videoNotice} message={mediaError} onReload={() => window.location.reload()} /> : null}
     </>
   );
 }

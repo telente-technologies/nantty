@@ -29,7 +29,7 @@ const embedBaselineHeaders = [
 
 const backendForFrontendHeaders = [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }];
 
-const everyPathExceptEmbeds = "/:path((?!(?:embed|oembed|settings/verification|live/[^/]+)(?:/|$)).*)";
+const everyPathExceptEmbeds = "/:path((?!(?:(?:embed|oembed|settings/verification)(?:/|$)|live/[^/]+/?$)).*)";
 
 const nextConfig: NextConfig = {
   experimental: { authInterrupts: true },

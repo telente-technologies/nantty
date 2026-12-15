@@ -1,5 +1,6 @@
 import type { LiveSafetyState, LiveStage, StageGuest } from "@/types";
 
+import { ApiError } from "@/errors/api.error";
 import { createMockRoute, type MockRoute } from "./registry.mock";
 
 const MOCK_PAUSED_LIVE_ID = "live_safety_paused";
@@ -25,6 +26,7 @@ const readStage = (liveId: string): LiveStage => {
 export const liveSafetyMocks: MockRoute[] = [
   createMockRoute("GET", "/api/v1/lives/:liveId/safety", ({ params }) => ({ safety: readMockSafety(params.liveId!) })),
   createMockRoute("GET", "/api/v1/lives/:liveId/stage", ({ params }) => readStage(params.liveId!)),
+  createMockRoute("POST", "/api/v1/lives/:liveId/stage/monitor-token", () => { throw new ApiError(503, "Stage media is unavailable in mock mode."); }),
   createMockRoute("GET", "/api/v1/lives/:liveId/viewers", ({ query }) => ({ data: [viewer].filter((user) => `${user.name} ${user.username}`.toLowerCase().includes((query.get("q") ?? "").toLowerCase())), nextCursor: null })),
   createMockRoute("POST", "/api/v1/lives/:liveId/guests/invitations", ({ params, body }) => {
     const stage = readStage(params.liveId!);

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { StageConversation } from "@/components/live/stageConversation";
 import { liveSafetyService } from "@/services/liveSafety.service";
 import type { GuestReportReason, ID, StageGuest } from "@/types";
 
@@ -119,7 +120,7 @@ export function StageGuestsPanel({ liveId, isActive, isRealtime = false }: { rea
         ))}
       </ul>
       {isHost && stage ? <>
-        <p className={styles.muted}>Guest audio and video are not available in Studio.</p>
+        <StageConversation liveId={liveId} guests={stage.streamers} />
         <h3 className={styles.cardTitle}>Requests to join</h3>
         {stage.joinRequests.length === 0 ? <p className={styles.muted}>No pending requests.</p> : null}
         {stage.joinRequests.map((request) => <div className={styles.guestRow} key={request.id}>

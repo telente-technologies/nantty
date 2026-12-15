@@ -4,6 +4,8 @@ import { describe, it } from "node:test";
 import type { LiveStage } from "../types/liveStage.type";
 import { changeGuestMedia } from "./liveGuestMedia.util";
 import { applyStageEvent, approvedGuestSlot, guestGrantAllowsPublish } from "./liveStage.util";
+import { disposeLiveRoom } from "./liveRoomCleanup.util";
+import type { Room } from "livekit-client";
 
 const guest = { id: "guest", name: "Guest", username: "guest", avatarUrl: null, verified: false };
 function stage(role: LiveStage["myRole"] = "guest", slotId = "slot", state = "onStage"): LiveStage {
@@ -47,7 +49,7 @@ describe("guest media authorization", () => {
     const event = { type: "guest.removed", liveId: "live", slotId: "slot", userId: "guest" };
     assert.equal(approvedGuestSlot(applyStageEvent(stage(), event, "live", "guest"), "guest"), null);
     assert.equal(approvedGuestSlot(applyStageEvent(stage("guest", "replacement"), event, "live", "guest"), "guest"), "replacement");
-    assert.equal(approvedGuestSlot(applyStageEvent(stage(), { ...event, liveId: "other" }, "live", "guest"), "slot");
+    assert.equal(approvedGuestSlot(applyStageEvent(stage(), { ...event, liveId: "other" }, "live", "guest"), "guest"), "slot");
   });
 
   it("stops a track that resolves after removal or teardown", async () => {
@@ -59,8 +61,20 @@ describe("guest media authorization", () => {
       apply: async () => { current = false; return { track: { stop: () => { stopped = true; } } }; },
       setStage: () => undefined,
     });
+
     assert.equal(result, false);
     assert.equal(stopped, true);
+  });
+
+  it("stops local devices synchronously before disconnecting a replaced room", () => {
+    const calls: string[] = [];
+    const room = {
+      removeAllListeners: () => { calls.push("listeners"); },
+      localParticipant: { trackPublications: new Map([["mic", { track: { stop: () => calls.push("mic") } }], ["cam", { track: { stop: () => calls.push("camera") } }]]) },
+      disconnect: async () => { calls.push("disconnect"); },
+    } as unknown as Room;
+    disposeLiveRoom(room);
+    assert.deepEqual(calls, ["listeners", "mic", "camera", "disconnect"]);
   });
 
   it("does not start capture when server mute authorization fails", async () => {

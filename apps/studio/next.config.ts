@@ -20,6 +20,9 @@ const whipIngestOrigins = [
   ...(isDevelopmentBuild ? ["http://localhost:*", "http://127.0.0.1:*"] : []),
 ];
 
+const liveKitOrigin = readOriginOrEmpty(process.env.STUDIO_LIVEKIT_URL ?? (isDevelopmentBuild ? "ws://localhost:7880" : undefined));
+const liveKitHttpOrigin = liveKitOrigin.replace(/^ws(s?):/, "http$1:");
+
 function readRealtimeConnectOrigin(): string {
   const apiUrl = process.env.STUDIO_API_URL ?? (isDevelopmentBuild ? "http://localhost:8080" : "");
   const socketUrl = process.env.STUDIO_REALTIME_URL?.trim() || (apiUrl ? `${apiUrl.replace(/\/+$/, "")}/ws` : "");
@@ -34,7 +37,7 @@ const contentSecurityPolicyDirectives: Record<string, string[]> = {
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "font-src": ["'self'"],
-  "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://storage.googleapis.com", readRealtimeConnectOrigin(), ...whipIngestOrigins].filter(Boolean),
+  "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://storage.googleapis.com", readRealtimeConnectOrigin(), liveKitOrigin, liveKitHttpOrigin, ...whipIngestOrigins].filter(Boolean),
   "media-src": ["'self'", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],

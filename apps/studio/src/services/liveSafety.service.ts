@@ -9,6 +9,8 @@ export const liveSafetyService = {
   appealLiveSafetyHold: (liveId: ID, message: string) =>
     sendRequestToStudioServer<{ readonly status: "received" }>(`/api/v1/live-safety/${liveId}/appeal`, { method: "POST", body: { message }, idempotencyKey: createIdempotencyKey("appeal") }),
   fetchStage: (liveId: ID) => sendRequestToStudioServer<LiveStage>(`/api/v1/lives/${liveId}/stage`),
+  issueStageMonitorToken: (liveId: ID) =>
+    sendRequestToStudioServer<{ readonly url: string; readonly token: string; readonly role: string; readonly canPublish: boolean }>(`/api/v1/lives/${liveId}/stage/monitor-token`, { method: "POST" }),
   searchViewers: async (liveId: ID, query: string) =>
     (await sendRequestToStudioServer<Page<StageGuest["user"]>>(`/api/v1/lives/${liveId}/viewers`, { query: { q: query } })).data,
   inviteGuest: (liveId: ID, userId: ID, role: "speaker" | "cohost") =>
