@@ -19,7 +19,7 @@ variable "auth_rate_limit_per_five_minutes" {
   type    = number
   default = 300
 }
-variable "flutterwave_webhook_rate_limit_per_five_minutes" {
+variable "bachs_webhook_rate_limit_per_five_minutes" {
   type    = number
   default = 600
 }

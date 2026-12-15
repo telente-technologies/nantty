@@ -17,10 +17,11 @@ func RefundNotSubmitted(err error) error {
 }
 
 type RefundLookup struct {
-	ProviderChargeId string
-	ChargeReference  string
-	RefundReference  string
-	SubmittedAfter   time.Time
+	ProviderChargeId   string
+	ProviderCheckoutId string
+	ChargeReference    string
+	RefundReference    string
+	SubmittedAfter     time.Time
 }
 
 type RefundLookupProvider interface {

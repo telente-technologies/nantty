@@ -64,11 +64,11 @@ export const contactEmailDisplayText = emailAddresses.support;
 export const siteConfig = {
   name: "Nantty",
   wordmark: "nantty",
-  tagline: "Shop the sellers you already watch.",
+  tagline: "Buy and sell online with confidence.",
   description:
     isPrelaunchMode
-      ? "Nantty is a social marketplace in development for Nigeria, bringing seller and creator discovery together with payment-partner protection for eligible orders. Join the waitlist for launch updates."
-      : "Nantty brings seller and creator discovery together with payment-partner protection for eligible orders in Nigeria.",
+      ? "Nantty is building a more accountable way to discover, connect, buy and sell online. Join the waitlist for launch updates."
+      : "Discover products, connect with businesses and buy and sell online with greater confidence on Nantty.",
   siteUrl: readPublicSiteUrl(),
   launchCountry: "Nigeria",
   contactEmailRecipients,

@@ -42,7 +42,7 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionPartially(ctx context.Co
 		return err
 	}
 	return gateway.refundBillingChargeOnce(ctx, provider, interfaces.RefundRequest{
-		ChargeReference: request.BillingReference, RefundReference: request.Reference, AmountMinor: request.AmountMinor,
+		ChargeReference: request.BillingReference, ProviderCheckoutId: gateway.billingCheckoutId(ctx, request.BillingReference), RefundReference: request.Reference, AmountMinor: request.AmountMinor,
 		Currency: request.Currency, FullRefund: false, Reason: request.Reason,
 	}, postLedger)
 }

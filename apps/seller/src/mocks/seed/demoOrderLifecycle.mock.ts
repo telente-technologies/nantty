@@ -91,7 +91,7 @@ export function buildDemoOrderTimeline({ orderKey, status, daysAgo, buyerName, c
   return events;
 }
 
-export function buildDemoPaymentReference(_provider: "flutterwave", orderNumber: string, random: () => number): string {
+export function buildDemoPaymentReference(_provider: "bachs", orderNumber: string, random: () => number): string {
   const randomPart = Math.floor(random() * 36 ** 8).toString(36).toUpperCase().padStart(8, "0");
   return `chk-${randomPart.toLowerCase()}${orderNumber.replace("ZM-", "")}`;
 }

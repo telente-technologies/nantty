@@ -79,7 +79,7 @@ export const verificationMocks: MockRoute[] = [
       subscription: { planId: plan.id, status: "active", renewsAt: isoDateHoursAgo(-24 * 30), cancelAtPeriodEnd: false },
       application: { id: applicationId, color: input.kind, status: "pending", submittedAt: new Date().toISOString(), rejectionReason: null },
     });
-    return { applicationId, checkoutUrl: `https://checkout.flutterwave.com/v3/hosted/pay/mock-verification-${applicationId}` };
+    return { applicationId, checkoutUrl: `https://sandbox-checkout.bachs.io/c/mock-verification-${applicationId}` };
   }),
   createMockRoute("POST", "/api/v1/verification/subscription/cancel", () => {
     const state = myState();
@@ -144,10 +144,10 @@ export const verificationMocks: MockRoute[] = [
     return dashboard;
   }),
   createMockRoute("POST", "/api/v1/verification/black/checkout", () => ({
-    subscriptionId: `sub_black_${Date.now()}`, authorizationUrl: "https://checkout.flutterwave.com/v3/hosted/pay/mock-black", reference: `flw_black_${Date.now()}`,
+    subscriptionId: `sub_black_${Date.now()}`, authorizationUrl: "https://sandbox-checkout.bachs.io/c/mock-black", reference: `bachs_black_${Date.now()}`,
   })),
   createMockRoute("POST", "/api/v1/verification/black/payment-method", () => ({
-    setupId: `set_${Date.now()}`, authorizationUrl: "https://checkout.flutterwave.com/v3/hosted/pay/mock-black-card", reference: `flw_card_${Date.now()}`,
+    setupId: `set_${Date.now()}`, authorizationUrl: "https://sandbox-checkout.bachs.io/c/mock-black-card", reference: `bachs_card_${Date.now()}`,
   })),
   createMockRoute("POST", "/api/v1/verification/black/reactivate", () => ({ reactivated: true })),
   createMockRoute("POST", "/api/v1/verification/black/cancel", () => ({ cancelled: true })),

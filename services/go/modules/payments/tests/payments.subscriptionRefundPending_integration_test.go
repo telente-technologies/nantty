@@ -3,7 +3,6 @@ package payments_test
 import (
 	"context"
 	"errors"
-	"strconv"
 	"testing"
 	"time"
 
@@ -19,15 +18,15 @@ import (
 func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
-	harness.Flutterwave.RefundStatus = "pending"
+	harness.Bachs.RefundStatus = "processing"
 	gateway := harness.Payments.Application.Gateway
 	ctx := context.Background()
 	client := gateway.Container.Client(harness.Database)
 	reference := "ren-" + uuid.NewString()
-	charge := harness.Flutterwave.SeedSuccessfulCharge(reference, 450_000, "NGN")
+	charge := harness.Bachs.SeedSuccessfulCharge(reference, 450_000, "NGN")
 	client.PaymentIntent.Create().SetReference(reference).SetPurpose(paymentintent.PurposeSubscriptionRenewal).
-		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("flutterwave").
-		SetProviderTransactionID(strconv.FormatInt(charge.Id, 10)).SetAmountMinor(450_000).
+		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").
+		SetProviderTransactionID(charge.Id).SetAmountMinor(450_000).
 		SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).SetMetadata([]byte(`{}`)).SaveX(ctx)
 	request := paymentservices.SubscriptionPaymentRefund{PaymentReference: reference, Reference: "verification-share:" + uuid.NewString(), AmountMinor: 450_000, Reason: "verification rejected"}
 
@@ -49,6 +48,7 @@ func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 	if status != paymentservices.BillingChargePending || !errors.Is(err, paymentservices.ErrBillingRefundPending) {
 		t.Fatalf("refund awaiting bank details must remain pending: status=%q err=%v", status, err)
 	}
+	harness.Bachs.MarkRefundStatus(refund.ProviderRefundID, "success")
 	if err := gateway.HandleRefundNotification(ctx, interfaces.WebhookNotification{ProviderObjectId: refund.ProviderRefundID, EventType: "refund.processed"}); err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 	if err != nil || status != paymentservices.BillingChargeSucceeded {
 		t.Fatalf("confirmed refund must succeed: status=%q err=%v", status, err)
 	}
-	if calls := harness.Flutterwave.CallCount("POST /transactions"); calls != 1 {
+	if calls := harness.Bachs.CallCount("POST /refunds"); calls != 1 {
 		t.Fatalf("expected one provider refund, got %d", calls)
 	}
 	assertLedgerHealthy(t, harness)
@@ -65,15 +65,15 @@ func TestSubscriptionRenewalRefundWaitsForProviderConfirmation(t *testing.T) {
 func TestSubscriptionRefundReconcilesPendingOutcomeWithoutWebhook(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
-	harness.Flutterwave.RefundStatus = "pending"
+	harness.Bachs.RefundStatus = "processing"
 	gateway := harness.Payments.Application.Gateway
 	ctx := context.Background()
 	client := gateway.Container.Client(harness.Database)
 	reference := "ren-" + uuid.NewString()
-	charge := harness.Flutterwave.SeedSuccessfulCharge(reference, 450_000, "NGN")
+	charge := harness.Bachs.SeedSuccessfulCharge(reference, 450_000, "NGN")
 	client.PaymentIntent.Create().SetReference(reference).SetPurpose(paymentintent.PurposeSubscriptionRenewal).
-		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("flutterwave").
-		SetProviderTransactionID(strconv.FormatInt(charge.Id, 10)).SetAmountMinor(450_000).
+		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").
+		SetProviderTransactionID(charge.Id).SetAmountMinor(450_000).
 		SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).SetMetadata([]byte(`{}`)).SaveX(ctx)
 	request := paymentservices.SubscriptionPaymentRefund{PaymentReference: reference, Reference: "verification-share:" + uuid.NewString(), AmountMinor: 450_000, Reason: "verification rejected"}
 
@@ -85,11 +85,11 @@ func TestSubscriptionRefundReconcilesPendingOutcomeWithoutWebhook(t *testing.T) 
 		t.Fatal("expected a provider refund id")
 	}
 	originalRefundID := refund.ProviderRefundID
-	if _, _, ok := harness.Flutterwave.RefundWebhookForCharge(reference, "successful"); !ok {
+	if _, _, ok := harness.Bachs.RefundWebhookForCharge(reference, "success"); !ok {
 		t.Fatal("expected the provider refund")
 	}
-	providerID := harness.Flutterwave.Refunds[0]["id"]
-	harness.Flutterwave.Refunds[0]["id"] = int64(999999)
+	providerID := harness.Bachs.Refunds[0].Id
+	harness.Bachs.Refunds[0].Id = "rfnd_mismatch"
 	refund.Update().SetUpdatedAt(gateway.Container.Now().Add(-11 * time.Minute)).SaveX(ctx)
 	if retried := gateway.RetryPendingRefunds(ctx, 10); retried != 1 {
 		t.Fatalf("expected one reconciliation attempt, got %d", retried)
@@ -98,7 +98,7 @@ func TestSubscriptionRefundReconcilesPendingOutcomeWithoutWebhook(t *testing.T) 
 	if refund.Status != paymentrefund.StatusProcessing || refund.ProviderRefundID != originalRefundID {
 		t.Fatalf("a different provider refund must not be adopted: status=%q providerID=%q", refund.Status, refund.ProviderRefundID)
 	}
-	harness.Flutterwave.Refunds[0]["id"] = providerID
+	harness.Bachs.Refunds[0].Id = providerID
 	refund.Update().SetUpdatedAt(gateway.Container.Now().Add(-11 * time.Minute)).SaveX(ctx)
 	if retried := gateway.RetryPendingRefunds(ctx, 10); retried != 1 {
 		t.Fatalf("expected reconciliation of the original refund, got %d", retried)
@@ -107,7 +107,7 @@ func TestSubscriptionRefundReconcilesPendingOutcomeWithoutWebhook(t *testing.T) 
 	if err != nil || status != paymentservices.BillingChargeSucceeded {
 		t.Fatalf("reconciled refund must succeed: status=%q err=%v", status, err)
 	}
-	if calls := harness.Flutterwave.CallCount("POST /transactions"); calls != 1 {
+	if calls := harness.Bachs.CallCount("POST /refunds"); calls != 1 {
 		t.Fatalf("reconciliation must not submit another refund, got %d", calls)
 	}
 	assertLedgerHealthy(t, harness)

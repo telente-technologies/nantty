@@ -1,9 +1,6 @@
 package interfaces
 
-import (
-	"context"
-	"time"
-)
+import "context"
 
 type TransferRequest struct {
 	RecipientCode   string
@@ -30,20 +27,9 @@ type ProviderBalance struct {
 	AvailableMinor int64
 }
 
-type ProviderSettlement struct {
-	ProviderSettlementId string
-	SubaccountCode       string
-	Status               string
-	AmountMinor          int64
-	Currency             string
-	SettledAt            *time.Time
-}
-
 type PayoutProvider interface {
 	CreateTransfer(ctx context.Context, request TransferRequest) (TransferResult, error)
 	VerifyTransfer(ctx context.Context, reference string) (TransferResult, error)
 	ReadPlatformBalances(ctx context.Context) ([]ProviderBalance, error)
-	ListSettlements(ctx context.Context, subaccountCode string, from, to time.Time) ([]ProviderSettlement, error)
-	ListSettlementChargeReferences(ctx context.Context, providerSettlementId string) ([]string, error)
 	QuotePayoutFee(currency string, amountMinor int64) (int64, error)
 }

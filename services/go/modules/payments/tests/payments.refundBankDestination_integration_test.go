@@ -17,7 +17,7 @@ import (
 )
 
 type bankRefundCountingProvider struct {
-	*integrations.FlutterwaveProvider
+	*integrations.BachsProvider
 	retries *atomic.Int64
 }
 
@@ -37,15 +37,15 @@ func startRefundAwaitingBankDetails(t *testing.T) (*paymentstesting.MoneyHarness
 	}
 	retries := &atomic.Int64{}
 	providers := harness.Payments.Application.Container.Providers
-	providers["flutterwave"] = bankRefundCountingProvider{FlutterwaveProvider: providers["flutterwave"].(*integrations.FlutterwaveProvider), retries: retries}
+	providers["bachs"] = bankRefundCountingProvider{BachsProvider: providers["bachs"].(*integrations.BachsProvider), retries: retries}
 	client := harness.Payments.Application.Container.Client(harness.Database)
 	intent := client.PaymentIntent.Create().SetReference("zm_ord_" + uuid.NewString()[:18]).SetPurpose(paymentintent.PurposeOrderCheckout).SetOwnerUserID(user).
-		SetSubjectID(uuid.NewString()).SetProvider("flutterwave").SetAmountMinor(80_000).SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).
+		SetSubjectID(uuid.NewString()).SetProvider("bachs").SetAmountMinor(80_000).SetCurrency("NGN").SetStatus(paymentintent.StatusSucceeded).
 		SetMetadata([]byte(`{}`)).SaveX(context.Background())
-	refund := client.PaymentRefund.Create().SetPaymentIntentID(intent.ID).SetReference("refund-" + uuid.NewString()[:12]).SetProvider("flutterwave").
-		SetAmountMinor(80_000).SetCurrency("NGN").SetStatus(paymentrefund.StatusAwaitingBankDetails).SetProviderRefundID("flw-refund-1").SaveX(context.Background())
-	harness.Flutterwave.BankAccountNames["058:0123456789"] = wallet.AccountName
-	harness.Flutterwave.BankAccountNames["058:0987654321"] = "CHUKWUEMEKA STRANGER"
+	refund := client.PaymentRefund.Create().SetPaymentIntentID(intent.ID).SetReference("refund-" + uuid.NewString()[:12]).SetProvider("bachs").
+		SetAmountMinor(80_000).SetCurrency("NGN").SetStatus(paymentrefund.StatusAwaitingBankDetails).SetProviderRefundID("rfnd_bank_1").SaveX(context.Background())
+	harness.Bachs.BankAccountNames["058:0123456789"] = wallet.AccountName
+	harness.Bachs.BankAccountNames["058:0987654321"] = "CHUKWUEMEKA STRANGER"
 	return harness, user, refund.ID, retries, "/api/v1/payments/refunds/" + refund.ID.String() + "/bank-destination"
 }
 

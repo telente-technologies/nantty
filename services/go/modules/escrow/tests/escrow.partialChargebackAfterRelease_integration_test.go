@@ -16,7 +16,7 @@ func TestAPartialChargebackOnAReleasedWalletEscrowRecoversOnlyTheDisputedShare(t
 	client := harness.escrow.Application.Container.Client(harness.Database)
 	released := client.Escrow.Query().Where(escrow.OrderID(sale.orderId)).OnlyX(context.Background())
 	sellerBefore, revenueBefore := sale.walletMoney(sale.seller), harness.balance(ledgermodels.PlatformEscrowFeeRevenueAccount("NGN"))
-	chargeback, opened := harness.Flutterwave.OpenChargeback(sale.reference, 100_000)
+	chargeback, opened := harness.Bachs.OpenChargeback(sale.reference, 100_000)
 	if !opened {
 		t.Fatal("no chargeback opened")
 	}
@@ -24,13 +24,13 @@ func TestAPartialChargebackOnAReleasedWalletEscrowRecoversOnlyTheDisputedShare(t
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	harness.Flutterwave.ResolveChargeback(fmt.Sprint(chargeback["id"]), false)
+	harness.Bachs.ResolveChargeback(fmt.Sprint(chargeback["dispute_id"]), false)
 	if _, err := gateway.PollOpenProviderDisputes(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	harness.RunMoneyWorkers()
 	sellerShare := released.ReleasedToSellerMinor * 100_000 / 400_000
-	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("flutterwave", "NGN")); receivable != 0 {
+	if receivable := harness.balance(ledgermodels.PlatformChargebackReceivableAccount("bachs", "NGN")); receivable != 0 {
 		t.Fatalf("only the 100_000 the provider took is covered: receivable %d %v", receivable, harness.NonZeroBalances())
 	}
 	if taken := sellerBefore - sale.walletMoney(sale.seller); taken != sellerShare {

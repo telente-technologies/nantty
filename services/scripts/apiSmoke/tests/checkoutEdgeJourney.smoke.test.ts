@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { addToCart, adjustStock, changeVariantPrice, createBuyerWithAddress, createStoreWithProduct, psql, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState } from "../src/fakeBachs.util.js";
 import { expectClearError, expectLedgerBalancedSince } from "../src/journeyChecks.util.js";
 import { revokeSellerBusinessVerification, verifySellerBusiness } from "../src/sellerVerification.util.js";
 

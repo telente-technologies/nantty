@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import type { UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { addToCart, checkout, createBuyerWithAddress, createStoreWithProduct, onboardPayoutAccount, psql, shipAndDeliver, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, settleCardPaymentsFor } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, settleCardPaymentsFor } from "../src/fakeBachs.util.js";
 
 const itemPriceMinor = 1_000_000;
 const shippingMinor = 150_000;

@@ -28,7 +28,7 @@ var (
 const walletCurrency = "NGN"
 
 func (gateway *PaymentGateway) walletProviderName() string {
-	return gateway.Container.Settings.DefaultProvider
+	return gateway.Container.WalletProviderName()
 }
 
 func (gateway *PaymentGateway) FindProviderWallet(ctx context.Context, executor databases.ExecutorQuerier, userId string) (*ent.ProviderWallet, error) {
@@ -96,7 +96,11 @@ func (gateway *PaymentGateway) createProviderWallet(ctx context.Context, userId,
 		return nil, err
 	}
 	alias := gateway.aliasEmailFor(userId)
-	created, err := provider.CreateWallet(ctx, interfaces.WalletOwner{UserId: userId, AccountName: accountName, AliasEmail: alias, Country: country})
+	existingAccount, err := gateway.findUserProviderAccount(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
+	created, err := provider.CreateWallet(ctx, interfaces.WalletOwner{UserId: userId, ProviderAccountId: existingAccount, AccountName: accountName, AliasEmail: alias, Country: country})
 	if err != nil {
 		gateway.Container.Resources.Logger.WarnContext(ctx, "provider wallet creation failed; it is retried by the provisioning worker", "userId", userId, "error", err)
 		return nil, ErrProviderWalletUnavailable

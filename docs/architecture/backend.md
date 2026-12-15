@@ -93,7 +93,7 @@ Updated 2026-10-11 to match the code. The `ts-social` / `ts-io` grouping above w
 | --- | --- | --- | --- | --- |
 | go-identity | auth, users, currency, admin | EXISTING, routed by the gateway (`services/go/deployables/goIdentity`) | CPU, p99 login latency | Postgres `auth/users/currency/admin`, Valkey, RabbitMQ, Smile ID |
 | go-commerce | catalog, inventory, orders, analytics (skeleton) | EXISTING, routed by the gateway | CPU, checkout p99 | Postgres `catalog/inventory/orders`, go-money gRPC |
-| go-money | payments, wallet, ledger, escrow, subscriptions, creators | EXISTING, routed by the gateway; gRPC on 9103 | CPU, DB lock wait | Postgres money schemas, Flutterwave (sole provider), Apple and Google IAP |
+| go-money | payments, wallet, ledger, escrow, subscriptions, creators | EXISTING, routed by the gateway; gRPC on 9103 | CPU, DB lock wait | Postgres money schemas, Bachs (sole provider), Apple and Google IAP |
 | go-live | live | EXISTING, routed by the gateway | CPU, active rooms | Postgres `live`, LiveKit, Valkey, go-money gRPC |
 | go-ads | ads | EXISTING, routed by the gateway | decision QPS | Valkey, intelligence, go-money gRPC |
 | go-trust | moderation | EXISTING, routed by the gateway | queue depth | intelligence trust queues |
@@ -112,7 +112,7 @@ services/go/deployables/goMoney/            (one per deployable: goIdentity, goC
 └── src/
     ├── app.go  server.go  container.go
     ├── configs/goMoney.config.go
-    ├── integrations/flutterwave*.integration.go (charges, wallets, transfers, refunds, disputes, webhooks)  sqs.integration.go
+    ├── integrations/bachs*.integration.go (charges, wallets, transfers, refunds, disputes, webhooks)  sqs.integration.go
     ├── jobs/escrowAutoRelease.job.go  trialBalance.job.go
     ├── middlewares/requireIdempotencyKey.middleware.go
     ├── generated/ent/                       (ent codegen output)

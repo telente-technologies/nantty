@@ -128,7 +128,7 @@ func (gateway *PaymentGateway) processClaimedWebhook(ctx context.Context, claim 
 		}
 	}
 	if notification != nil {
-		processingError = gateway.processVerifiedWebhook(work, *notification)
+		processingError = gateway.processVerifiedWebhook(work, claim.provider, *notification)
 	}
 	if err := gateway.finishClaimedWebhook(context.WithoutCancel(ctx), claim, processingError); err != nil {
 		return errors.Join(processingError, err)

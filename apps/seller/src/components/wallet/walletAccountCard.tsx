@@ -64,7 +64,7 @@ export function WalletAccountCard() {
           { label: "Bank", value: wallet.bankName || "—" },
           { label: "Account number", value: wallet.accountNumber ? <span>{wallet.accountNumber} <Button size="small" iconName="copy16" onClick={() => copy(wallet.accountNumber)}>Copy</Button></span> : "Being set up" },
           { label: "Account name", value: wallet.accountName || "—" },
-          ...(wallet.provider === "flutterwave" ? [{ label: "Held by", value: "Flutterwave" }] : []),
+          ...(wallet.provider === "bachs" ? [{ label: "Held by", value: "Bachs" }] : []),
         ]}
       />
     </Panel>

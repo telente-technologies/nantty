@@ -36,20 +36,20 @@ func TestRenewalWithALostProviderReplyChargesTheCardOnce(t *testing.T) {
 	if err != nil || row.NextChargeAt == nil {
 		t.Fatalf("trial: %+v %v", row, err)
 	}
-	harness.Flutterwave.LoseNextChargeReply = true
+	harness.Bachs.LoseNextChargeReply = true
 	harness.clock = row.NextChargeAt.Add(time.Minute)
 	harness.module.Billing.RunDueJobs(ctx)
 	harness.clock = harness.clock.Add(2 * time.Hour)
 	harness.module.Billing.RunDueJobs(ctx)
 	row = client.Subscription.GetX(ctx, row.ID)
 	renewals := 0
-	for _, transaction := range harness.Flutterwave.Transactions {
-		if strings.HasPrefix(transaction.TxRef, "ren-") {
+	for _, transaction := range harness.Bachs.Charges {
+		if strings.HasPrefix(transaction.Reference, "ren-") {
 			renewals++
 		}
 	}
 	if renewals != 1 || row.Status != subscription.StatusActive {
-		t.Fatalf("one renewal charge despite the lost reply: charges=%d status=%s calls=%v", renewals, row.Status, harness.Flutterwave.CallCounts)
+		t.Fatalf("one renewal charge despite the lost reply: charges=%d status=%s calls=%v", renewals, row.Status, harness.Bachs.CallCounts)
 	}
 	if authorization, err := harness.Payments.Application.Gateway.DescribeBillingAuthorization(ctx, row.BillingAuthorizationID); err != nil || !authorization.Usable {
 		t.Fatalf("a lost reply must not revoke the saved card: %+v %v", authorization, err)
@@ -95,8 +95,8 @@ func TestConcurrentRenewalWorkersClaimTheAttemptAtMostOnce(t *testing.T) {
 		}
 	}
 	renewals := 0
-	for _, transaction := range harness.Flutterwave.Transactions {
-		if strings.HasPrefix(transaction.TxRef, "ren-") {
+	for _, transaction := range harness.Bachs.Charges {
+		if strings.HasPrefix(transaction.Reference, "ren-") {
 			renewals++
 		}
 	}

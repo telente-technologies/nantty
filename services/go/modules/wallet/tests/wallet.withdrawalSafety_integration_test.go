@@ -174,7 +174,7 @@ func TestWithdrawalTimeoutThenProviderSuccessIsPaidExactlyOnce(t *testing.T) {
 	token, accountId := harness.fundWithdrawableBalance(user, 100_000)
 	created := harness.withdraw(token, "timeout-withdraw", accountId, 50_000)
 	reference := created.Body["reference"].(string)
-	harness.Flutterwave.LoseNextTransferReply = true
+	harness.Bachs.LoseNextTransferReply = true
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	if status := harness.withdrawalStatus(reference); status != "processing" {
 		t.Fatalf("a lost transfer reply must stay processing, got %s", status)
@@ -188,8 +188,8 @@ func TestWithdrawalTimeoutThenProviderSuccessIsPaidExactlyOnce(t *testing.T) {
 		harness.FinishTransfer(reference, true)
 		harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), -time.Minute)
 	}
-	if status := harness.withdrawalStatus(reference); status != "paid" || harness.Flutterwave.Calls("POST /transfers") != 1 {
-		t.Fatalf("status %s after %d transfer posts", status, harness.Flutterwave.Calls("POST /transfers"))
+	if status := harness.withdrawalStatus(reference); status != "paid" || harness.Bachs.Calls("POST /payouts") != 1 {
+		t.Fatalf("status %s after %d transfer posts", status, harness.Bachs.Calls("POST /payouts"))
 	}
 	if harness.balance(ledgermodels.WalletReservedPayoutAccount(user, "NGN")) != 0 || harness.balance(ledgermodels.WalletAvailableAccount(user, "NGN")) != 50_000 {
 		t.Fatal("a paid withdrawal must leave reserved at zero and never return money")
@@ -207,14 +207,14 @@ func TestProcessingWithdrawalWithoutATransferRowIsQueuedAgainAndPaidOnce(t *test
 		t.Fatal(err)
 	}
 	harness.wallet.Payouts.Withdrawals.FinalizeProcessingWithdrawalsOlderThan(context.Background(), 10*time.Minute)
-	if status := harness.withdrawalStatus(reference); status != "queued" || harness.Flutterwave.Calls("POST /transfers") != 0 {
+	if status := harness.withdrawalStatus(reference); status != "queued" || harness.Bachs.Calls("POST /payouts") != 0 {
 		t.Fatalf("an orphaned withdrawal must go back to the queue without a provider call, got %s", status)
 	}
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	harness.FinishTransfer(reference, true)
-	if status := harness.withdrawalStatus(reference); status != "paid" || harness.Flutterwave.Calls("POST /transfers") != 1 {
-		t.Fatalf("status %s after %d transfer posts", status, harness.Flutterwave.Calls("POST /transfers"))
+	if status := harness.withdrawalStatus(reference); status != "paid" || harness.Bachs.Calls("POST /payouts") != 1 {
+		t.Fatalf("status %s after %d transfer posts", status, harness.Bachs.Calls("POST /payouts"))
 	}
 	harness.AssertLedgerHealthy()
 }
