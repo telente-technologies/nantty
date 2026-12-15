@@ -39,7 +39,8 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 	if destination == "self" {
 		intent.DestinationRef = "platform"
 	}
-	if err := provider.requireTransferCapability(ctx, sourceAccount, destination); err != nil {
+	// Use normalized refs so aliases like "self" are not validated as account IDs.
+	if err := provider.requireTransferCapability(ctx, intent.SourceRef, intent.DestinationRef); err != nil {
 		return bachsTransferBody{}, err
 	}
 	if observer != nil {
