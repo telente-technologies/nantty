@@ -43,7 +43,7 @@ export function SuggestedVideosScreen({ navigation, route }: SuggestedVideosScre
   const [continueWithoutStartClip, setContinueWithoutStartClip] = useState(false);
   const myAvatarUrl = useAuthStore((state) => state.user?.avatarUrl ?? null);
 
-  const startClipQuery = useQuery({
+  const startClipQuery = useQuery<Post | null>({
     queryKey: suggestedVideoStartQueryKey(requestedStartId ?? ""),
     queryFn: () => postsService.fetchPostById(requestedStartId!),
     enabled: startIdIsWellFormed,
@@ -51,8 +51,8 @@ export function SuggestedVideosScreen({ navigation, route }: SuggestedVideosScre
     staleTime: 60_000,
   });
   const startClip = startClipQuery.data && isPlayableClip(startClipQuery.data) ? startClipQuery.data : null;
-  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null);
-  const streamEnabled = startClip !== null || continueWithoutStartClip;
+  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null && startClipQuery.data !== null);
+  const streamEnabled = startClip !== null || startClipQuery.data === null || continueWithoutStartClip;
 
   const stream = useInfiniteQuery({
     queryKey: ["suggestedVideos", "stream", requestedStartId],

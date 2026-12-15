@@ -1,3 +1,4 @@
+import type { InfiniteData, QueryClient, QueryFilters } from "@tanstack/react-query";
 import type { Clip, Page, Post, Topic, TopicFeedbackSentiment } from "@/types";
 import type { SuggestedClip } from "@/types/commerce.type";
 
@@ -19,3 +20,25 @@ export const feedsService = {
     Promise.allSettled(clipIds.map((postId) => sendRequestToWebappServer<void>("/api/v1/feeds/feedback", { method: "POST", body: { postId, kind: "less" } }))),
   fetchMyFollowedTopics: () => sendRequestToWebappServer<Topic[]>("/api/v1/users/me/topics"),
 };
+
+const postListQueries: readonly QueryFilters[] = [
+  ...[["feed", "for-you"], ["feed", "following"], ["feed", "popular"], ["feed", "quotes"], ["clips", "forYou"], ["clips", "following"], ["profile", "posts"], ["profile", "clips"], ["explore", "postsForYou"], ["suggestedClipsStream"], ["suggestedVideos", "stream"], ["videos", "upNext"]].map((queryKey) => ({ queryKey })),
+  { predicate: (query) => query.queryKey.length === 3 && query.queryKey[0] === "sounds" && query.queryKey[2] === "clips" },
+];
+
+type CachedPostList = InfiniteData<Page<Post | Clip>> | Page<Post | Clip> | undefined;
+
+export async function sendPostFeedbackAndHide(queryClient: QueryClient, postId: string, kind: "notInterested" | "hide") {
+  await feedsService.sendPostFeedback(postId, kind);
+  const startQueryKey = ["suggestedVideos", "start", postId] as const;
+  await Promise.all([...postListQueries.map((filters) => queryClient.cancelQueries(filters)), queryClient.cancelQueries({ queryKey: startQueryKey, exact: true })]);
+  for (const filters of postListQueries) {
+    queryClient.setQueriesData<CachedPostList>(filters, (data) => {
+      if (!data) return data;
+      if ("pages" in data) return { ...data, pages: data.pages.map((page) => ({ ...page, data: page.data.filter((post) => post.id !== postId) })) };
+      return { ...data, data: data.data.filter((post) => post.id !== postId) };
+    });
+    void queryClient.invalidateQueries({ ...filters, refetchType: "none" });
+  }
+  queryClient.setQueryData<Post | null>(startQueryKey, (data) => data === undefined ? undefined : null);
+}
