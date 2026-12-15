@@ -147,7 +147,7 @@ describe("commerce journey: seller onboarding → product → cart → checkout 
     const accounts = await callApi("GET", "/api/v1/wallets/me/payout-accounts", { token: seller.accessToken });
     expect(accounts.status, describeResponse(accounts)).toBe(200);
     const state = await readProviderState();
-    expect(state.transactions).toBeGreaterThan(0);
+    expect(state.charges).toBeGreaterThan(0);
     for (const transfer of (state.transfers ?? [])) if (isOpenProviderTransfer(transfer)) await settleTransferThroughProvider(transfer.Reference);
   });
 });

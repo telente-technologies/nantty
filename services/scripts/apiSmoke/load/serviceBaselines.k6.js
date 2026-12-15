@@ -70,7 +70,7 @@ const scenarios = {
     check(http.post(`${gateway}/api/v1/payments/initialize`, JSON.stringify({ checkoutId }), { headers: headersFor(user()), tags: { name: "payment_initialize" } }), { ok: (r) => r.status === 201 });
   },
   money_webhook: () => {
-    const body = JSON.stringify({ id: `evt_k6_${__VU}_${__ITER}`, type: "payment.succeeded", created_at: new Date().toISOString(), data: { id: `pay_k6_${__VU}_${__ITER}`, reference: `k6-unknown-${__VU}-${__ITER}`, status: "succeeded", amount: "10.00", currency: "NGN" } });
+    const body = JSON.stringify({ id: `evt_k6_${__VU}_${__ITER}`, type: "collection.succeeded", created_at: new Date().toISOString(), data: { charge_id: `chg_k6_${__VU}_${__ITER}`, reference: `k6-unknown-${__VU}-${__ITER}`, status: "succeeded", amount: "10.00", currency: "NGN" } });
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = crypto.hmac("sha256", fixtures.bachsWebhookSecret, `${timestamp}.${body}`, "hex");
     check(http.post(`${gateway}/webhooks/bachs`, body, { headers: { "content-type": "application/json", "x-bachs-timestamp": timestamp, "x-bachs-signature": signature }, tags: { name: "bachs_webhook" } }), { ok: (r) => r.status === 200 });
