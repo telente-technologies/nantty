@@ -94,7 +94,7 @@ export async function rankFeedCandidates(context: HandlerContext, request: Omit<
   const trendingSet = new Set(trendingHashtags);
   const eligible = rows.filter((row) => !privateAuthors.has(row.authorId) && !hiddenAuthors.has(row.authorId) && !mutedAuthors.has(row.authorId) && !suspended.has(row.authorId) && !dismissed.has(row.id) && row.authorId !== request.viewerId && !isPostWithheldFromViewer(row, policy) && matchesExploreCategory(row, request.category, trendingSet) && matchesTopic(row, request.topicId));
   const [mutedTopics, topicPreferences] = await Promise.all([
-    request.viewerId === undefined || !request.personalized ? new Set<string>() : feedRepository.mutedTopics(db, request.viewerId),
+    request.viewerId === undefined ? new Set<string>() : feedRepository.mutedTopics(db, request.viewerId),
     loadTopicPreferences(context, request.viewerId, request.personalized),
   ]);
   const [integrity, watchTotals] = await Promise.all([

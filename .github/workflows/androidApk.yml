@@ -1,6 +1,19 @@
 name: Android APK
 
 on:
+  pull_request:
+    paths:
+      - "apps/mobile/package.json"
+      - "apps/mobile/app.json"
+      - "apps/mobile/app.config.*"
+      - "apps/mobile/react-native.config.*"
+      - "apps/mobile/plugins/**"
+      - "apps/mobile/android/**"
+      - "apps/mobile/kaleidoscope.preset-book.ts"
+      - "patches/react-native-webrtc-kaleidoscope@2.8.8.patch"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/androidApk.yml"
   push:
     branches: [main]
     paths:
@@ -45,7 +58,7 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6.4.1
+      - uses: gradle/actions/setup-gradle@v6.5.0
 
       - name: Install mobile dependencies
         run: pnpm install --frozen-lockfile --filter @nantty/mobile...

@@ -53,6 +53,9 @@ func (service *LiveService) ImposeRestriction(ctx context.Context, actor types.A
 			if err := tx.LiveViewer.Update().Where(liveviewer.LiveID(liveId), liveviewer.UserID(targetId), liveviewer.LeftAtIsNil()).SetLeftAt(service.Now()).Exec(ctx); err != nil {
 				return err
 			}
+			if err := closePresenceIntervals(ctx, tx, liveId, []uuid.UUID{targetId}, service.Now()); err != nil {
+				return err
+			}
 		}
 		eventType := events.LiveViewerMuted
 		if input.Kind == liverestriction.KindBanned {
