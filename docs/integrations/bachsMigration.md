@@ -73,8 +73,11 @@ Changing those details invalidates the result. Existing unbound records and
 existing Bachs persons cannot establish which BVN was verified, so reverification
 is refused and requires support. The committed API reference does not establish
 that changing a person triggers a fresh BVN verification.
-Apply the Users country-revision migration before deploying the Payments
-reader. The database advances a profile's revision for every normalized
+Apply both Users country-revision and reader-lock grant migrations before
+deploying the Payments reader. The reader role receives column-scoped SELECT
+and UPDATE on `country_revision` for `FOR SHARE`; the database trigger replaces
+direct revision assignments, and no other profile fields become writable.
+The database advances a profile's revision for every normalized
 country change, including SQL writes, and retains it on same-country and
 unrelated updates. Validation binds both the profile ID and revision, so a
 change-and-restore or a recreated profile invalidates the old binding. Older
