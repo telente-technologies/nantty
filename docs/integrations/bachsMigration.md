@@ -26,8 +26,9 @@ scope, payout holds and money-leg idempotency are unchanged.
 
 The official migration and virtual-account guide identify **22 December 2026**
 as the old-API cutoff. An earlier retrieval attempt on the GitHub-hosted agent
-runner, not a workstation, saw both requested `.md` URLs fail DNS resolution. The existing
-bounded, same-origin snapshot script was then run from `/tmp` on that runner.
+runner, not a workstation, saw the requested guide seed URLs (non-`.md` pages),
+plus the OpenAPI seed, fail DNS resolution. The existing bounded, same-origin
+snapshot script was then run from `/tmp` on that runner.
 All five seed requests, including the OpenAPI seed, failed DNS resolution; the
 sixth failure records the missing documentation index. No alternate host,
 proxy, external documentation commands, or firewall workaround was used.
