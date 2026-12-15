@@ -33,7 +33,13 @@ async function createRankedSnapshot(context: HandlerContext, viewerId: string | 
   const db = context.database.client;
   const now = context.clock.now();
   const reusable = await commentRankingRepository.findReusableSnapshot(db, post.id, viewerId, new Date(now.getTime() - rankSnapshotReuseMs));
-  if (reusable !== null) return { snapshot: reusable, hasTail: (await commentRankingRepository.countRootsUpTo(db, post.id, viewerId, reusable.createdAt)) > commentKeysIn(reusable.commentIds).length };
+  if (reusable !== null) {
+    const [total, retained] = await Promise.all([
+      commentRankingRepository.countRootsUpTo(db, post.id, viewerId, reusable.createdAt),
+      commentRankingRepository.rootsByIds(db, commentKeysIn(reusable.commentIds), viewerId),
+    ]);
+    return { snapshot: reusable, hasTail: total > retained.length };
+  }
   const [candidates, authorRepliedRootIds, quotes] = await Promise.all([
     commentRankingRepository.rankingCandidates(db, post.id, post.authorId, viewerId),
     commentRankingRepository.rootsWithAuthorReplies(db, post.id, post.authorId),

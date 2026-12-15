@@ -34,9 +34,8 @@ function setup(reverse: boolean) {
   db.comment.findMany = async (args) => {
     const { take, skip, cursor, ...rest } = args;
     const rows = await findMany(rest);
-    const index = cursor === undefined ? 0 : rows.findIndex((row) => row["id"] === (cursor as { id: string }).id);
-    const start = Math.max(0, index) + Number(skip ?? 0);
-    return rows.slice(start, take === undefined ? undefined : start + Number(take));
+    const remaining = cursor === undefined ? rows.slice(Number(skip ?? 0)) : rows.filter((row) => String(row["id"]) > (cursor as { id: string }).id);
+    return remaining.slice(0, take === undefined ? undefined : Number(take));
   };
   return store;
 }
@@ -83,6 +82,17 @@ describe("blocked comments in lists and threads", () => {
     const next = await list({ viewerId, postId, cursor: first.nextCursor ?? undefined, limit: 2 });
     expect(next.data).toHaveLength(2);
     expect(next.data.map((item) => item.id)).not.toContain(keys[1]);
+  });
+
+  it("continues after the previous reply's author becomes blocked", async () => {
+    const store = setup(false);
+    store.blocks.length = 0;
+    const list = createListCommentRepliesHandler(store.context);
+    const first = await list({ viewerId, commentId: rootId, cursor: undefined, limit: 1 });
+    expect(first.data.map((row) => row.id)).toEqual([id(2)]);
+    store.blocks.push({ blockerId: blocked, blockedId: viewerId });
+    const next = await list({ viewerId, commentId: rootId, cursor: first.nextCursor ?? undefined, limit: 1 });
+    expect(next.data.map((row) => row.id)).toEqual([id(4)]);
   });
 
   it("omits blocked authors from the post owner's inbox and previews", async () => {
