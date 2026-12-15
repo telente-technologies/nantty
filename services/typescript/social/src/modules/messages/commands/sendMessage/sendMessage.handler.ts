@@ -1,4 +1,4 @@
-import { forbidden, unprocessable } from "../../../../errors/social.error.js";
+import { forbidden, notFound, unprocessable } from "../../../../errors/social.error.js";
 import { resolveEventActor } from "../../../../events/actor.event.js";
 import { appendDomainEventsToOutbox } from "../../../../events/outbox.event.js";
 import type { Prisma } from "../../../../generated/prisma/client.js";
@@ -29,6 +29,7 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
     if (conversation.kind === "channel" && member.role !== "owner" && member.role !== "admin") throw forbidden("CHANNEL_READ_ONLY", "Only channel admins can post here.");
     const now = context.clock.now();
     const peerId = findDirectPeerId(conversation, command.senderId);
+    if (conversation.kind === "direct" && peerId === undefined) throw notFound("CONVERSATION_NOT_FOUND", "Conversation not found.");
     if (peerId !== undefined && (await blockRepository.eitherDirection(db, command.senderId, peerId))) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
     const validated = validateOutgoingMessage(command.message, now);
     const payloadHash = createMessagePayloadHash(command.message, command.mentions);
