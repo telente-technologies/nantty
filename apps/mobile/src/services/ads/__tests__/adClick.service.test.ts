@@ -143,7 +143,7 @@ test("shows feedback and does not record a click when both install destinations 
     app: { appName: "Example", iosStoreUrl: "https://apps.apple.com/app/example/id1", androidStoreUrl: "", webFallbackUrl: "", iosDeepLink: "example://open", androidDeepLink: "" },
   });
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: store");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: store");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
