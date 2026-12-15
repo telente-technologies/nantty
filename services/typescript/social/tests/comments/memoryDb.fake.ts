@@ -84,6 +84,11 @@ export function memoryTable(rows: Row[], withMedia = false, defaults: () => Row 
     findFirst: async (args: { where?: Where; orderBy?: unknown } = {}) => shape(sortRows(rows.filter((row) => matches(row, args.where)), args.orderBy)[0]),
     findUnique: async ({ where }: { where: Where }) => shape(rows.find((row) => matches(row, where))),
     count: async ({ where }: { where?: Where } = {}) => rows.filter((row) => matches(row, where)).length,
+    groupBy: async ({ where }: { where?: Where }) => {
+      const counts = new Map<unknown, number>();
+      for (const row of rows.filter((candidate) => matches(candidate, where))) counts.set(row["parentCommentId"], (counts.get(row["parentCommentId"]) ?? 0) + 1);
+      return [...counts].map(([parentCommentId, count]) => ({ parentCommentId, _count: { _all: count } }));
+    },
     create: async ({ data }: { data: Row }) => {
       const nested = (data["media"] as { create?: Row[] } | undefined)?.create;
       const row = { ...defaults(), id: randomUUID(), createdAt: new Date(), ...data, ...(withMedia ? { media: nested ?? [] } : {}) };

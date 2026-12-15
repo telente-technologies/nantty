@@ -22,6 +22,10 @@ export async function findCommentVisibleToViewer(db: Db, commentId: string, view
   const comment = await commentRepository.findById(db, commentId, viewerId);
   if (comment === null) return null;
   if (viewerId !== undefined && viewerId !== comment.authorId && await blockRepository.eitherDirection(db, viewerId, comment.authorId)) return null;
+  if (viewerId !== undefined && comment.path !== "") {
+    const blocked = [...await blockRepository.everyoneBlockedByOrBlocking(db, viewerId)];
+    if (blocked.length > 0 && await db.comment.findFirst({ where: { id: { in: ancestorIdsOf(comment) }, authorId: { in: blocked } }, select: { id: true } }) !== null) return null;
+  }
   return (await isUnderHiddenAncestor(db, comment, viewerId)) ? null : comment;
 }
 

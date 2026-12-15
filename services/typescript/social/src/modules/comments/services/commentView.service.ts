@@ -5,12 +5,14 @@ import type { MentionEntity } from "../../mentions/models/mention.model.js";
 import type { CommentVideoReply, CommentView } from "../models/comment.model.js";
 import { commentRepository, type CommentRow } from "../repositories/comment.repository.js";
 import { loadQuotedPostSummaries } from "../../posts/services/quotedPostEmbed.service.js";
+import { withVisibleReplyCounts } from "../repositories/commentViewerFilter.repository.js";
 
 const placeholderAuthor = (id: string): UserSummary => ({ id, name: "", username: "", avatarUrl: null, verified: false, isCreator: false });
 
 export async function buildCommentViews(context: HandlerContext, viewerId: string | undefined, rows: readonly CommentRow[], postAuthorId?: string): Promise<CommentView[]> {
   if (rows.length === 0) return [];
   const db = context.database.client;
+  rows = await withVisibleReplyCounts(db, viewerId, rows);
   const commentIds = rows.map((row) => row.id);
   const parentIds = [...new Set(rows.flatMap((row) => (row.parentCommentId === null ? [] : [row.parentCommentId])))];
   const [parents, liked, videoReplyRows, quotedPosts] = await Promise.all([
