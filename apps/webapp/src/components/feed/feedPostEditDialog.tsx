@@ -1,27 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ModalDialog } from "@/components/ui/modalDialog";
 import { showToast } from "@/components/ui/toast";
 import { postsService } from "@/services/posts.service";
 import type { Post } from "@/types";
+import { useSession } from "@/components/providers/sessionProvider";
+import { SensitiveContentGate } from "./sensitiveContentGate";
 
 import styles from "./feedPostEditDialog.module.css";
 
 export function FeedPostEditDialog({ post, mode, onClose }: { readonly post: Post | null; readonly mode: "edit" | "history" | null; readonly onClose: () => void }) {
   const queryClient = useQueryClient();
+  const { viewer } = useSession();
   const [text, setText] = useState(post?.text ?? "");
+  const [now, setNow] = useState(Date.now());
   useEffect(() => setText(post?.text ?? ""), [post?.id, post?.text, mode]);
-  const history = useQuery({ queryKey: ["post-edit-history", post?.id], queryFn: () => postsService.fetchPostEditHistory(post?.id ?? ""), enabled: post !== null && mode === "history" });
+  const historyKey = ["post-edit-history", viewer?.id ?? "anonymous", post?.id] as const;
+  const history = useQuery({ queryKey: historyKey, queryFn: () => postsService.fetchPostEditHistory(post?.id ?? ""), enabled: post !== null && mode === "history" });
+  const visibleHistory = useMemo(() => (history.data ?? []).filter((entry) => Date.parse(entry.expiresAt) > now), [history.data, now]);
+  useEffect(() => {
+    if (mode !== "history") return;
+    const nextExpiry = (history.data ?? []).map((entry) => Date.parse(entry.expiresAt)).filter((expiry) => expiry > now).sort((left, right) => left - right)[0];
+    if (nextExpiry === undefined) return;
+    const timer = window.setTimeout(() => { setNow(Date.now()); void history.refetch(); }, Math.min(2_147_000_000, Math.max(0, nextExpiry - now + 1)));
+    return () => window.clearTimeout(timer);
+  }, [history.data, history.refetch, mode, now]);
   const save = useMutation({
     mutationFn: () => postsService.editFeedPost(post?.id ?? "", text),
     onSuccess: (updated) => {
       queryClient.setQueryData(["post", updated.id], updated);
       void queryClient.invalidateQueries({ queryKey: ["feed"] });
       void queryClient.invalidateQueries({ queryKey: ["profile", "posts"] });
-      void queryClient.invalidateQueries({ queryKey: ["post-edit-history", updated.id] });
+      void queryClient.invalidateQueries({ queryKey: ["posts", updated.id, "linkPreview"] });
+      void queryClient.invalidateQueries({ queryKey: ["post-edit-history", viewer?.id ?? "anonymous", updated.id] });
       showToast({ text: "Post updated" });
       onClose();
     },
@@ -39,7 +53,9 @@ export function FeedPostEditDialog({ post, mode, onClose }: { readonly post: Pos
     >
       {mode === "edit" ? <label className={styles.label}>Post text<textarea autoFocus maxLength={2200} value={text} onChange={(event) => setText(event.target.value)} /><span>{text.length}/2200</span></label> : (
         <div className={styles.history}>
-          {history.isLoading ? <p>Loading edit history…</p> : history.isError ? <p>Couldn't load edit history. Try again.</p> : history.data?.length ? history.data.map((entry) => <article key={`${entry.editedAt}-${entry.text}`}><time dateTime={entry.editedAt}>{new Date(entry.editedAt).toLocaleString()}</time><p>{entry.text || "(No text)"}</p></article>) : <p>No previous versions are available.</p>}
+          <SensitiveContentGate postId={post?.id ?? ""} sensitive={post?.sensitive}>
+            {history.isLoading ? <p>Loading edit history…</p> : history.isError ? <p>Couldn't load edit history. Try again.</p> : visibleHistory.length ? visibleHistory.map((entry) => <article key={`${entry.editedAt}-${entry.text}`}><time dateTime={entry.editedAt}>{new Date(entry.editedAt).toLocaleString()}</time><p>{entry.text || "(No text)"}</p></article>) : <p>No previous versions are available.</p>}
+          </SensitiveContentGate>
         </div>
       )}
     </ModalDialog>

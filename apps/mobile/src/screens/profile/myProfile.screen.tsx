@@ -11,6 +11,7 @@ import { ProfileView } from "@/components/profile/profileView";
 import { hasSubscriberOnlyPosts } from "@/components/profile/subscriberPosts.util";
 import { usePinPostMutation } from "@/components/feed/usePinPost.hook";
 import { useDeleteOwnPost } from "@/components/feed/useDeleteOwnPost.hook";
+import { FeedPostEditSheet } from "@/components/feed/feedPostEditSheet";
 import { ArrowUpRight24Icon, ChatCircle24Icon, PushPin24Icon, Trash24Icon } from "@/components/icons";
 import { BottomSheet } from "@/components/ui/bottomSheet";
 import { Screen } from "@/components/ui/screen";
@@ -35,6 +36,7 @@ export function MeScreen() {
   const subscriberPostsQuery = useUserPostsQuery(profile?.id, "subscribers", profile?.isCreator === true);
   const hasSubscriberPosts = hasSubscriberOnlyPosts(subscriberPostsQuery.data?.data);
   const [postWithOpenMenu, setPostWithOpenMenu] = useState<Post | null>(null);
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
   const pinMutation = usePinPostMutation();
   const { confirmAndDelete } = useDeleteOwnPost();
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
@@ -95,8 +97,14 @@ export function MeScreen() {
       />
       )}
       {profile ? <OwnProfileMenu visible={isProfileMenuOpen} profile={profile} onClose={() => setIsProfileMenuOpen(false)} /> : null}
+      <FeedPostEditSheet post={editingPost} mode={editingPost ? "edit" : null} onClose={() => setEditingPost(null)} />
       <BottomSheet visible={postWithOpenMenu !== null} onClose={() => setPostWithOpenMenu(null)} floating>
         <View style={styles.menu}>
+          {postWithOpenMenu?.kind === "post" && !postWithOpenMenu.sponsored && !postWithOpenMenu.isQuote && !postWithOpenMenu.resharedFrom && !postWithOpenMenu.resharedFromUnavailable ? (
+            <Pressable accessibilityRole="button" style={styles.option} onPress={() => postWithOpenMenu && openPostAction(() => setEditingPost(postWithOpenMenu))}>
+              <Text size={15} lineHeight={18}>Edit post</Text>
+            </Pressable>
+          ) : null}
           <Pressable accessibilityRole="button" style={styles.option} onPress={() => postWithOpenMenu && openPostAction(() => navigation.navigate("PromotePost", { postId: postWithOpenMenu.id }))}>
             <ArrowUpRight24Icon size={20} color={colors.primary} />
             <Text size={15} lineHeight={18} color={colors.primary}>Promote this post</Text>
