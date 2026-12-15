@@ -81,7 +81,8 @@ export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
     onError: (error, _text, context) => {
       if (error instanceof ApiError && error.status === 429) {
         const values = [error.retryAfterSeconds, Number(error.details?.retryAfterSeconds)];
-        const seconds = values.find((value) => typeof value === "number" && Number.isFinite(value) && value > 0) ?? 5;
+        const validValues = values.filter((value): value is number => Number.isFinite(value) && value > 0);
+        const seconds = validValues.length > 0 ? Math.max(...validValues) : 5;
         const deadline = Date.now() + seconds * 1_000;
         const existing = Date.parse(queryClient.getQueryData<string>(context?.cooldownKey ?? cooldownKey) ?? "");
         queryClient.setQueryData(context?.cooldownKey ?? cooldownKey, new Date(Math.max(deadline, Number.isFinite(existing) ? existing : 0)).toISOString());

@@ -65,8 +65,8 @@ describe("useLiveSessionWithActions live comment history", () => {
     jest.spyOn(Date, "now").mockReturnValue(now);
     jest.spyOn(liveService, "fetchLiveSessionById").mockResolvedValue({} as never);
     jest.spyOn(liveService, "sendCommentToLive")
-      .mockRejectedValueOnce(new ApiError(429, "Slow down", "SLOW_MODE", undefined, { retryAfterSeconds: 12 }))
-      .mockRejectedValueOnce(new ApiError(429, "Rate limited", "RATE_LIMITED", undefined, undefined, { retryAfterSeconds: 3 }));
+      .mockRejectedValueOnce(new ApiError(429, "Slow down", "SLOW_MODE", undefined, { retryAfterSeconds: 12 }, { retryAfterSeconds: 3 }))
+      .mockRejectedValueOnce(new ApiError(429, "Rate limited", "RATE_LIMITED", undefined, { retryAfterSeconds: 3 }, { retryAfterSeconds: 12 }));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
     const { result, unmount } = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
