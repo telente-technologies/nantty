@@ -30,7 +30,7 @@ export function FeedPostEditSheet({ post, mode, onClose }: { readonly post: Post
     try {
       const updated = await postsService.editFeedPost(post.id, text);
       queryClient.setQueryData(["post", post.id], updated);
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["feed"] }), queryClient.invalidateQueries({ queryKey: ["clips"] }), queryClient.invalidateQueries({ queryKey: ["profile", "posts"] })]);
+      await Promise.all([queryClient.invalidateQueries({ queryKey: ["feed"] }), queryClient.invalidateQueries({ queryKey: ["clips"] }), queryClient.invalidateQueries({ queryKey: ["users", post.author.id, "posts"] })]);
       showToast("Post updated", { tone: "success" });
       onClose();
     } catch {
