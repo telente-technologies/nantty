@@ -21,19 +21,19 @@ const sponsored: SponsoredPlacement = {
   destination: { type: "url", url: "https://shop.example" },
 };
 const navigate = jest.fn();
-let errorLog: jest.SpyInstance;
+let warningLog: jest.SpyInstance;
 const open = (ad: SponsoredPlacement) => openSponsoredTarget({
   sponsored: ad, placement: "feed", itemId: "item-1", target: { kind: "cta" }, navigation: { navigate },
 });
 
 beforeEach(() => {
   jest.resetAllMocks();
-  errorLog = jest.spyOn(console, "error").mockImplementation(() => undefined);
+  warningLog = jest.spyOn(console, "warn").mockImplementation(() => undefined);
   Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
 });
 
 afterEach(() => {
-  errorLog.mockRestore();
+  warningLog.mockRestore();
 });
 
 test("shows feedback without recording a click for missing and invalid destinations", async () => {
@@ -42,7 +42,7 @@ test("shows feedback without recording a click for missing and invalid destinati
   await open({ ...sponsored, destination: undefined, ctaUrl: "https://example.com/products/%bad" });
   expect(showAlertWithButtons).toHaveBeenCalledTimes(3);
   expect(showAlertWithButtons).toHaveBeenCalledWith("Couldn't open this ad", "Please try again.", undefined, { intent: "link" });
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: destination");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: destination");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
@@ -51,7 +51,7 @@ test("shows safe feedback without recording a click when the browser fails", asy
   jest.mocked(WebBrowser.openBrowserAsync).mockRejectedValueOnce(new Error("https://secret.example/token"));
   await open(sponsored);
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
@@ -68,7 +68,7 @@ test("reports a locked browser without recording a click", async () => {
   jest.mocked(WebBrowser.openBrowserAsync).mockResolvedValue({ type: "locked" });
   await open(sponsored);
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
@@ -97,7 +97,7 @@ test("reports a failed iOS handoff without recording a click", async () => {
   jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error("https://secret.example/token"));
   await open(sponsored);
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
