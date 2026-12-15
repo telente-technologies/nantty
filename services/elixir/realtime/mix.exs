@@ -27,8 +27,8 @@ defmodule Realtime.MixProject do
       {:jason, "~> 1.4"},
       {:jose, github: "potatosalad/erlang-jose", tag: "1.11.13"},
       {:dns_cluster, "~> 0.3.1"},
-      {:bandit, github: "mtrudel/bandit", tag: "1.15.0", override: true},
-      {:plug, github: "elixir-plug/plug", tag: "v1.20.5", override: true},
+      {:bandit, github: "mtrudel/bandit", tag: "1.16.0", override: true},
+      {:plug, github: "elixir-plug/plug", tag: "v1.20.6", override: true},
       {:plug_crypto, github: "elixir-plug/plug_crypto", tag: "v2.2.1", override: true},
       {:amqp, "~> 4.3"}
     ]
