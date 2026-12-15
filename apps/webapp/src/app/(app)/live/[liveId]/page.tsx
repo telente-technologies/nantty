@@ -52,8 +52,9 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [canPlayLiveVideo, setCanPlayLiveVideo] = useState(true);
   useEffect(() => setCanPlayLiveVideo(isLiveVideoSupported()), []);
-  const stageEnabled = !!liveQuery.data && readLiveRoomStatus(liveQuery.data.status) === "live" && !describeLiveAccessLock(liveQuery.data.access) && liveQuery.data.safety?.state !== "paused";
-  const stage = useLiveStage(liveId, viewer?.id ?? null, stageEnabled, viewer?.id === liveQuery.data?.host.id);
+  const stagePresenceEnabled = !!liveQuery.data && readLiveRoomStatus(liveQuery.data.status) === "live" && !describeLiveAccessLock(liveQuery.data.access);
+  const stageEnabled = stagePresenceEnabled && liveQuery.data?.safety?.state !== "paused";
+  const stage = useLiveStage(liveId, viewer?.id ?? null, stagePresenceEnabled, viewer?.id === liveQuery.data?.host.id);
 
   if (liveQuery.isLoading) {
     return (
