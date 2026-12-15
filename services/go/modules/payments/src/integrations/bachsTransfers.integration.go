@@ -115,7 +115,7 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 		transfer.Metadata["reference"] != reference || transfer.Metadata["leg"] != leg || transfer.Metadata["final"] != strconv.FormatBool(final) {
 		return bachsTransferBody{}, fmt.Errorf("%w: bachs returned a transfer that does not match the request", interfaces.ErrProviderUnavailable)
 	}
-	if observer != nil {
+	if observer != nil && leg != "collect" {
 		if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
 			return bachsTransferBody{}, err
 		}
@@ -173,9 +173,15 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 	}
 	transfer, found := bachsTransferBody{ID: providerID}, providerID != ""
 	if !found {
-		transfer, found, err = provider.findTransferLeg(ctx, accountRef, reference, "collect")
+		submitted, err := bachsMoneyLegWasSubmitted(ctx, observer, intent)
 		if err != nil {
 			return bachsTransferBody{}, err
+		}
+		if submitted {
+			transfer, found, err = provider.findTransferLeg(ctx, accountRef, reference, "collect")
+			if err != nil {
+				return bachsTransferBody{}, err
+			}
 		}
 	}
 	if !found {
@@ -183,6 +189,7 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 		if err != nil {
 			return bachsTransferBody{}, err
 		}
+		found = true
 	}
 	if !validBachsId(transfer.ID) {
 		return bachsTransferBody{}, fmt.Errorf("%w: invalid bachs collection id", interfaces.ErrProviderUnavailable)
@@ -191,7 +198,7 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 	if err != nil {
 		return bachsTransferBody{}, err
 	}
-	if found && observer != nil {
+	if observer != nil {
 		if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
 			return bachsTransferBody{}, err
 		}

@@ -58,7 +58,9 @@ jobs:
             services/go/modules/wallet/tests/wallet.storePurchase_integration_test.go)"
       - name: Wallet integration regressions with race detection
         working-directory: services/go
+        shell: bash
         run: |
+          set -o pipefail
           go test -race -v -count=1 -timeout=20m ./modules/wallet/tests | tee "$RUNNER_TEMP/wallet-test.log"
           if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/wallet-test.log"; then
             echo "Wallet tests were skipped"

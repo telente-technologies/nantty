@@ -15,6 +15,18 @@ func (gateway *PaymentGateway) confirmTransferWithProvider(ctx context.Context, 
 	if transfer.Status != payouttransfer.StatusProcessing {
 		return nil
 	}
+	if transfer.Provider == integrations.BachsProviderName && transfer.ProviderTransferCode == "" {
+		leg, legErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(transfer.Reference), providermoneyleg.Leg("payout"),
+		).Only(ctx)
+		if legErr != nil && !ent.IsNotFound(legErr) {
+			return legErr
+		}
+		if legErr == nil && leg.Status == providermoneyleg.StatusFailed {
+			_, err := gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
+			return err
+		}
+	}
 	provider, err := gateway.Container.Payouts(transfer.Provider)
 	if err != nil {
 		return err

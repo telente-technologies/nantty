@@ -31,6 +31,34 @@ func TestBachsRefusesExistingPersonForIdentityCheck(t *testing.T) {
 	}
 }
 
+func TestBachsConnectAccountRequestsOnlyCurrentCapabilityNames(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodPost, "/v1/accounts", http.StatusCreated, `{"id":"acct_created"}`)
+	fake.on(http.MethodGet, "/v1/accounts/acct_created/persons", http.StatusOK, `{"items":[],"total":0}`)
+	fake.on(http.MethodPost, "/v1/accounts/acct_created/persons", http.StatusCreated, `{}`)
+	_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{
+		UserId: "user-1", Email: "user@example.com", FirstName: "Ada", LastName: "Buyer", Country: "NG", Bvn: "22212345678",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := fake.last(http.MethodPost, "/v1/accounts")
+	capabilities, ok := request.body["capabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("capabilities missing from request: %#v", request.body)
+	}
+	for _, name := range []string{"payouts", "platform_transfers", "ngn_virtual_accounts"} {
+		if _, exists := capabilities[name]; !exists {
+			t.Errorf("current capability %q missing: %#v", name, capabilities)
+		}
+	}
+	for _, legacy := range []string{"transfers", "virtual_accounts"} {
+		if _, exists := capabilities[legacy]; exists {
+			t.Errorf("legacy capability %q must not be written: %#v", legacy, capabilities)
+		}
+	}
+}
+
 func bachsChargeRequest() interfaces.ChargeRequest {
 	return interfaces.ChargeRequest{
 		Reference: "chk-ref-1", AmountMinor: 75_050, Currency: "NGN", CustomerEmail: "buyer@example.com", CustomerLabel: "Ada Buyer",

@@ -208,7 +208,7 @@ func (provider *BachsProvider) VerifyBachsPayout(ctx context.Context, request in
 		if err != nil {
 			return pending, err
 		}
-		if destination.ID != request.RecipientCode || destination.Currency != currency || !destination.IsUsable {
+		if destination.ID != request.RecipientCode || destination.Currency != currency {
 			return pending, fmt.Errorf("%w: bachs payout destination mismatch", interfaces.ErrProviderUnavailable)
 		}
 	} else if validBachsId(request.RecipientCode) {

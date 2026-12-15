@@ -11,6 +11,53 @@ import (
 	"nantty/modules/payments/src/interfaces"
 )
 
+type recordingMoneyLegObserver struct {
+	statuses []string
+}
+
+func (observer *recordingMoneyLegObserver) BeforeMoneyLeg(context.Context, interfaces.ProviderMoneyLeg) (int, error) {
+	return 1, nil
+}
+
+func (*recordingMoneyLegObserver) BeginMoneyLegSubmission(context.Context, interfaces.ProviderMoneyLeg, int) error {
+	return nil
+}
+
+func (observer *recordingMoneyLegObserver) AfterMoneyLeg(_ context.Context, _ interfaces.ProviderMoneyLeg, _ string, status, _ string) error {
+	observer.statuses = append(observer.statuses, status)
+	return nil
+}
+
+func (*recordingMoneyLegObserver) MoneyLegProviderID(context.Context, interfaces.ProviderMoneyLeg) (string, error) {
+	return "", nil
+}
+
+func (*recordingMoneyLegObserver) MoneyLegSubmitted(context.Context, interfaces.ProviderMoneyLeg) (bool, error) {
+	return false, nil
+}
+
+func TestBachsCollectionOutcomeComesFromAuthoritativeReadAndNewIntentsSkipHistoryScan(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated,
+		`{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-authority","metadata":{"reference":"movement-authority","leg":"collect","final":"false"}}`)
+	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK,
+		`{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"failed","transfer_group":"movement-authority","metadata":{"reference":"movement-authority","leg":"collect","final":"false"}}`)
+	observer := &recordingMoneyLegObserver{}
+	result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
+		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-authority", LegObserver: observer,
+	})
+	if err != nil || result.Outcome != interfaces.OutcomeFailed || len(fake.calls(http.MethodPost, "/v1/transfers")) != 1 {
+		t.Fatalf("a collection must use the read-back status and must not deliver after a failed read: %+v %v", result, err)
+	}
+	if len(fake.calls(http.MethodGet, "/v1/transfers")) != 0 {
+		t.Fatal("a new unsubmitted intent must not scan unbounded transfer history")
+	}
+	if len(observer.statuses) != 1 || observer.statuses[0] != "failed" {
+		t.Fatalf("only the authoritative collection status should be persisted: %v", observer.statuses)
+	}
+}
+
 func TestBachsCollectionRequiresAuthoritativePaidMatchingTransfer(t *testing.T) {
 	for _, test := range []struct {
 		name        string

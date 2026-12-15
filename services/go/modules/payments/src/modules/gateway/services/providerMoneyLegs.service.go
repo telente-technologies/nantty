@@ -81,6 +81,21 @@ func (observer gatewayMoneyLegObserver) MoneyLegProviderID(ctx context.Context, 
 	return leg.ProviderID, nil
 }
 
+func (observer gatewayMoneyLegObserver) MoneyLegSubmitted(ctx context.Context, intent interfaces.ProviderMoneyLeg) (bool, error) {
+	leg, err := observer.gateway.Container.Client(observer.gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+		providermoneyleg.OperationType(intent.OperationType),
+		providermoneyleg.OperationReference(intent.OperationReference),
+		providermoneyleg.Leg(intent.Leg),
+	).Only(ctx)
+	if err != nil {
+		return false, err
+	}
+	if !providerMoneyLegMatches(leg, intent) {
+		return false, fmt.Errorf("provider money leg %q does not match its saved context", intent.Leg)
+	}
+	return leg.SubmittedAt != nil, nil
+}
+
 func (observer gatewayMoneyLegObserver) BeforeMoneyLeg(ctx context.Context, intent interfaces.ProviderMoneyLeg) (int, error) {
 	now := observer.gateway.Container.Now().UTC()
 	var reconciliationRequired bool

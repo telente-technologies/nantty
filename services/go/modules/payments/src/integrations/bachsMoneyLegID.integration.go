@@ -15,3 +15,13 @@ func bachsSavedMoneyLegID(ctx context.Context, observer interfaces.MoneyLegObser
 	}
 	return reader.MoneyLegProviderID(ctx, intent)
 }
+
+func bachsMoneyLegWasSubmitted(ctx context.Context, observer interfaces.MoneyLegObserver, intent interfaces.ProviderMoneyLeg) (bool, error) {
+	reader, ok := observer.(interface {
+		MoneyLegSubmitted(context.Context, interfaces.ProviderMoneyLeg) (bool, error)
+	})
+	if !ok {
+		return false, nil
+	}
+	return reader.MoneyLegSubmitted(ctx, intent)
+}

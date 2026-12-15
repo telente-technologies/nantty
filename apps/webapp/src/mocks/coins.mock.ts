@@ -70,7 +70,7 @@ export const coinsMocks: MockRoute[] = [
     if (expectedFeeBasisPoints !== COIN_TRANSFER_FEE_BASIS_POINTS) throw new ApiError(409, "The transfer fee changed. Review the updated quote before confirming.", "COIN_TRANSFER_FEE_CHANGED");
     const quote = quoteCoinTransfer(requirePositiveWholeCoins(coins));
     const balance = spendMockCoinsOrThrow(coins);
-    return { transferId: `ct_${Date.now().toString(36)}`, feeCoins: quote.feeCoins, netCoins: quote.netCoins, balance };
+    return { transferId: `ct_${Date.now().toString(36)}`, coins: quote.coins, feeCoins: quote.feeCoins, netCoins: quote.netCoins, balance };
   }),
   createMockRoute("POST", "/api/v1/tips", ({ body }) => {
     const input = body as SendTipInput;

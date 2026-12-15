@@ -50,7 +50,7 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 		}
 		if country != "NG" {
 			body := map[string]any{
-				"capabilities": map[string]any{"payouts": payouts, "transfers": map[string]any{"requested": true}, "platform_transfers": map[string]any{"requested": true}},
+				"capabilities": map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}},
 			}
 			if err := provider.reader.send(ctx, bachsCall{
 				method: http.MethodPost, path: bachsPath("accounts", owner.AccountId), body: body,
@@ -64,9 +64,12 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 	if owner.UserId == "" || owner.Email == "" {
 		return "", errors.New("bachs: a connected account needs the user and a contact email")
 	}
+	capabilities := map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}}
+	if country == "NG" {
+		capabilities["ngn_virtual_accounts"] = map[string]any{"requested": true}
+	}
 	body := map[string]any{
-		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
-		"capabilities": map[string]any{"payouts": payouts, "transfers": map[string]any{"requested": true}, "virtual_accounts": map[string]any{"requested": true}},
+		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none", "capabilities": capabilities,
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)

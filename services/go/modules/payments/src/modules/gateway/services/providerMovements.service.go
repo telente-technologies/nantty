@@ -200,6 +200,19 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 		return gateway.compensateFailedBachsMovement(ctx, movement, confirmed.FailureReason)
 	}
 	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomePending {
+		delivery, deliveryErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("deliver"),
+		).Only(ctx)
+		if deliveryErr != nil && !ent.IsNotFound(deliveryErr) {
+			return deliveryErr
+		}
+		if deliveryErr == nil && delivery.Status == providermoneyleg.StatusFailed {
+			reason := delivery.FailureReason
+			if reason == "" {
+				reason = rejection
+			}
+			return gateway.compensateFailedBachsMovement(ctx, movement, reason)
+		}
 		collection, collectionErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
 			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("collect"),
 		).Only(ctx)
