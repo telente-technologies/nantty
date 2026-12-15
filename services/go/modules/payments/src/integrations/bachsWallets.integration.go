@@ -36,6 +36,9 @@ func (provider *BachsProvider) CreateWallet(ctx context.Context, owner interface
 	if owner.AccountName == "" || owner.AliasEmail == "" || owner.UserId == "" {
 		return interfaces.ProviderWallet{}, errors.New("bachs: a wallet needs the user, the verified name and the alias email")
 	}
+	if !strings.EqualFold(strings.TrimSpace(owner.Country), "NG") {
+		return interfaces.ProviderWallet{}, fmt.Errorf("%w: bachs NGN virtual accounts require a Nigerian account", interfaces.ErrCapabilityNotSupported)
+	}
 	first, last := splitBachsName(owner.AccountName)
 	accountId, err := provider.ensureConnectedAccount(ctx, bachsAccountOwner{
 		UserId: owner.UserId, AccountId: owner.ProviderAccountId, Email: owner.AliasEmail, FirstName: first, LastName: last, Country: owner.Country,

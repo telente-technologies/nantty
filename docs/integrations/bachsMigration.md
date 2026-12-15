@@ -14,6 +14,83 @@ specification) is in [`bachs/reference/`](bachs/reference/) and is the source of
 truth for request and response shapes. Refresh it with
 `scripts/snapshotBachsDocs.py`.
 
+## Connect compatibility audit — 15 December 2026
+
+Draft dependent PR #154 targets #142, not its parent. The audited upstream head
+was `5c76fad01629e547a5075f31ead01145fac88d64`; this layer does not repair
+coin-shortfall authorization, finance resolution, country-binding persistence,
+or ambiguous money-leg recovery being handled upstream. Historical provider IDs,
+bank/identity binding, webhook authentication, exact money arithmetic, account
+scope, payout holds and money-leg idempotency are unchanged.
+
+The official migration and virtual-account guide identify **22 December 2026**
+as the old-API cutoff. Current retrieval was attempted on the GitHub-hosted runner,
+not a workstation: both requested `.md` URLs failed DNS resolution. The existing
+bounded, same-origin snapshot script was then run from `/tmp` on that runner.
+All five seed requests, including the OpenAPI seed, failed DNS resolution; the
+sixth failure records the missing documentation index. No alternate host,
+proxy, external documentation commands, or firewall workaround was used.
+
+The exact output manifest is retained in
+[`bachs/refresh-manifest.json`](bachs/refresh-manifest.json): **0 resources,
+6 failures, 0 remaining, 0 bytes; exit 1**. An empty queue is not completeness
+when the index and seeds were never retrieved. A complete current docs/OpenAPI
+refresh remains **blocked**, not successful. The archived reference is unchanged:
+all **275** unique index page URLs map to committed Markdown pages, and the
+OpenAPI parses as **3.0.3**, with **80** paths. This establishes local index
+coverage only, not current vendor completeness or acceptance. The archived
+OpenAPI still contains older 17 December cutoff descriptions; do not treat them
+as a fresh confirmation over the migration/guide's 22 December date.
+
+The verified request/response changes are:
+
+- Account creates and updates send top-level `capabilities`, using only
+  `platform_transfers`, `ngn_virtual_accounts` and unchanged `payouts` for the
+  applicable paths. Only Nigerian accounts request NGN virtual accounts; an
+  unsupported wallet country is refused before provider calls. International
+  payout accounts request `payouts.international` and `platform_transfers`,
+  never NGN virtual accounts.
+- Account contact and person email use the user's verified contact rather than
+  a generated `u+…` platform alias. Existing stored accounts/IDs are not rewritten.
+  The historical internal `AliasEmail` field name is retained.
+- Creates explicitly retain platform loss responsibility and the matching
+  platform fee collector. `responsibilities.requirements.collector` is derived,
+  read-only, and is not sent. International person addresses include their
+  country.
+- Fresh Nigerian person submission still sends `bvn`, `nationality` and
+  representative/owner flags, not `id_number`, `id_numbers`, `id_type` or
+  top-level person `country`. Existing persons still cannot establish or
+  overwrite the submitted BVN binding. Non-Nigerian BVN verification is refused;
+  international payout setup uses the existing independently approved identity
+  path, not a fictional Nigerian BVN/virtual-account entitlement.
+- The accounts created here are payout-only, so their hosted link uses
+  `type: payout_destination` and the connected-account scope, not seller-only
+  `type: onboarding`. This bank destination link does not replace an identity
+  link or prove identity/bank ownership; redirects do not grant verification.
+  URL/account response validation and subsequent authoritative checks remain.
+- `pending` with `no_resolution` remains pending; `rejected` and `unsupported`
+  payouts cannot enable verification. `restricted` with `no_resolution` remains
+  fail-closed. The capability-list endpoint is intentionally retained: its
+  legacy `transfers`/`virtual_accounts` names and their current equivalents are
+  accepted, as are both webhook forms. API paths and scope names such as
+  `/virtual-accounts` are not capability request names and are not renamed.
+
+The stricter fake rejects legacy account capabilities even alongside current
+names, legacy person fields, read-only collectors, unsupported capability
+options/countries, generated aliases and seller-only links on payout-only
+accounts. Fake acceptance is not evidence that real Bachs accepted any request.
+No live-money calls, deployment, credential requests, approval bypass or hook
+changes were performed. All execution, toolchain/cache activity and disposable
+PostgreSQL validation remain on GitHub.
+
+Keep #154 and its upstream layers draft until upstream integration, refreshed
+current-head financial/security checks and controlled Bachs sandbox acceptance
+pass. In particular, real-provider country/capability eligibility, verified
+contact policy, person identity completion, payout-only links and the full
+account/person/payout lifecycle remain unverified. Native stack registration
+could not be inspected or changed because GitHub CLI authentication was blocked
+by the hosted DNS proxy; the ordinary dependent PR base is verified.
+
 ## Configuration
 
 | Variable | Meaning |

@@ -4,9 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
@@ -51,10 +49,6 @@ func (gateway *PaymentGateway) FindActiveProviderWallet(ctx context.Context, exe
 	return wallet, nil
 }
 
-func (gateway *PaymentGateway) aliasEmailFor(userId string) string {
-	return fmt.Sprintf("u+%s@%s", strings.ReplaceAll(userId, "-", ""), gateway.Container.Settings.Wallets.AliasEmailDomain)
-}
-
 func (gateway *PaymentGateway) EnsureProviderWalletAtLevelOne(ctx context.Context, userId string) (*ent.ProviderWallet, error) {
 	if existing, err := gateway.FindProviderWallet(ctx, gateway.Container.Resources.Database, userId); err == nil || !errors.Is(err, ErrProviderWalletMissing) {
 		return existing, err
@@ -95,12 +89,15 @@ func (gateway *PaymentGateway) createProviderWallet(ctx context.Context, userId,
 	if err != nil {
 		return nil, err
 	}
-	alias := gateway.aliasEmailFor(userId)
+	contact, err := gateway.requireVerifiedContact(ctx, userId)
+	if err != nil {
+		return nil, err
+	}
 	existingAccount, err := gateway.findUserProviderAccount(ctx, userId)
 	if err != nil {
 		return nil, err
 	}
-	created, err := provider.CreateWallet(ctx, interfaces.WalletOwner{UserId: userId, ProviderAccountId: existingAccount, AccountName: accountName, AliasEmail: alias, Country: country})
+	created, err := provider.CreateWallet(ctx, interfaces.WalletOwner{UserId: userId, ProviderAccountId: existingAccount, AccountName: accountName, AliasEmail: contact.Email, Country: country})
 	if err != nil {
 		gateway.Container.Resources.Logger.WarnContext(ctx, "provider wallet creation failed; it is retried by the provisioning worker", "userId", userId, "error", err)
 		return nil, ErrProviderWalletUnavailable
@@ -115,7 +112,7 @@ func (gateway *PaymentGateway) createProviderWallet(ctx context.Context, userId,
 		client := gateway.Container.Client(transaction)
 		err := client.ProviderWallet.Create().SetUserID(userId).SetProvider(gateway.walletProviderName()).SetCurrency(walletCurrency).
 			SetAccountRef(created.AccountRef).SetBarterID(created.BarterId).SetNuban(created.Nuban).SetBankCode(created.BankCode).SetBankName(created.BankName).
-			SetAccountName(truncate(accountName, 160)).SetAliasEmail(alias).SetCreatedAt(gateway.Container.Now()).
+			SetAccountName(truncate(accountName, 160)).SetAliasEmail(contact.Email).SetCreatedAt(gateway.Container.Now()).
 			OnConflictColumns(providerwallet.FieldProvider, providerwallet.FieldUserID, providerwallet.FieldCurrency).DoNothing().Exec(ctx)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err

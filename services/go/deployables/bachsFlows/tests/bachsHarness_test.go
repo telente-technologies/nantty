@@ -108,6 +108,16 @@ func (harness *flowHarness) verifyToLevelOne(userId string) {
 		harness.T.Fatalf("bank: %v", err)
 	}
 	harness.gateway.ProcessDueConnectedAccountJobs(ctx, 20)
+	level, err := harness.gateway.ReadVerificationLevel(ctx, userId)
+	if err != nil {
+		harness.T.Fatal(err)
+	}
+	if level.Country != "NG" {
+		if !level.IdentityVerified || level.Level < paymentmodels.VerificationLevelPayout {
+			harness.T.Fatalf("international payouts require the approved identity check, got %+v", level)
+		}
+		return
+	}
 	token := harness.Tokens.UserAccessToken(userId)
 	started := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/bank-validation", token, "", nil)
 	if started.Status != http.StatusAccepted || started.Body["verificationUrl"] == nil {
@@ -117,7 +127,7 @@ func (harness *flowHarness) verifyToLevelOne(userId string) {
 	if polled.Body["status"] != "verified" {
 		harness.T.Fatalf("payout verification result: %d %s", polled.Status, polled.Raw)
 	}
-	level, err := harness.gateway.ReadVerificationLevel(ctx, userId)
+	level, err = harness.gateway.ReadVerificationLevel(ctx, userId)
 	if err != nil || level.Level < paymentmodels.VerificationLevelPayout {
 		harness.T.Fatalf("expected L1, got %+v %v", level, err)
 	}
