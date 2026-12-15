@@ -138,7 +138,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </div>
       </header>
 
-      <Dialog isOpen={endDialogOpen} onClose={() => setEndDialogOpen(false)} title="End your broadcast?" intent="stop" tone="danger" layout="sheet"
+      <Dialog isOpen={endDialogOpen} onClose={() => { if (!endLive.isPending) setEndDialogOpen(false); }} title="End your broadcast?" intent="stop" tone="danger" layout="sheet"
         description={`Viewers will be disconnected and the live cannot be restarted. Duration: ${duration} · ${session.viewers} watching.`}
         errorMessage={endLive.isError ? readLiveErrorMessage(endLive.error) : null}
         actions={[

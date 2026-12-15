@@ -14,6 +14,8 @@ import { LiveCoinDonationPanel } from "@/components/live/liveCoinDonationPanel";
 import { LiveReportDialog } from "@/components/live/liveReportDialog";
 import { useLiveRoomRealtime } from "@/components/live/liveRoomRealtime.hook";
 import { LiveVideoPlayer } from "@/components/live/liveVideoPlayer";
+import { useLiveStage } from "@/components/live/liveStage.hook";
+import { LiveStagePanel } from "@/components/live/liveStagePanel";
 import { LiveSafetyHostBanner, LiveSafetyOverlay } from "@/components/live/liveSafetyNotices";
 import styles from "@/components/live/liveRoom.module.css";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
@@ -46,6 +48,8 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
   const [isReportOpen, setIsReportOpen] = useState(false);
   const [canPlayLiveVideo, setCanPlayLiveVideo] = useState(true);
   useEffect(() => setCanPlayLiveVideo(isLiveVideoSupported()), []);
+  const stageEnabled = !!liveQuery.data && readLiveRoomStatus(liveQuery.data.status) === "live" && !describeLiveAccessLock(liveQuery.data.access) && liveQuery.data.safety?.state !== "paused";
+  const stage = useLiveStage(liveId, viewer?.id ?? null, stageEnabled, viewer?.id === liveQuery.data?.host.id);
 
   if (liveQuery.isLoading) {
     return (
@@ -101,6 +105,11 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
               isSignedIn={!!viewer}
               isOwnLive={viewer?.id === live.host.id}
               onRoomClosed={() => void liveQuery.refetch()}
+              guestSlot={stage.slot}
+              userId={viewer?.id ?? null}
+              stage={stage.stage}
+              refreshStage={stage.refresh}
+              setStage={stage.setStage}
             />
           ) : (
             <MediaImage src={live.coverUrl ?? null} alt="" sizes="(max-width: 1024px) 100vw, 720px" />
@@ -118,6 +127,8 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
               <span className={styles.liveTitle}>{live.title}</span>
             </Link>
           </div>
+          {stageEnabled ? <LiveStagePanel liveId={live.id} userId={viewer?.id ?? null} controller={stage} /> : null}
+          <Link href="/">Leave live</Link>
           {live.isFollowingHost === undefined || viewer?.id === live.host.id ? null : <FollowHostButton live={live} />}
           <ContentActionsMenu shareKind="live" reportTargetType="live" targetId={live.id} canonicalPath={`/live/${live.id}`} onReport={() => setIsReportOpen(true)} />
         </div>
