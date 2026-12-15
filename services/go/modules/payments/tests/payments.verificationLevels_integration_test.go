@@ -79,6 +79,9 @@ func TestBvnConsentMakesUsersPayoutVerifiedAndSmileIdMakesThemIdentityVerified(t
 		}
 	}
 	paymentsContainer.Settings.UsersSchema = users
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` VALUES ($1, 'personal', 'NG')`, creator); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "verification_cases"}.Sanitize()+` VALUES ($1, 'approved', 'passed', 'failed')`, creator); err != nil {
 		t.Fatal(err)
 	}

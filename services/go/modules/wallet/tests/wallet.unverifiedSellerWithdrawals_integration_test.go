@@ -48,6 +48,9 @@ func TestUnverifiedSellersCannotWithdrawUntilBusinessVerificationPasses(t *testi
 		}
 	}
 	harness.Payments.Application.Container.Settings.UsersSchema = users
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` VALUES ($1, 'personal', 'NG')`, seller); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profile_checkmarks"}.Sanitize()+` VALUES ($1, $2, 'gold', 'suspended')`, uuid.New(), seller); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +64,9 @@ func TestUnverifiedSellersCannotWithdrawUntilBusinessVerificationPasses(t *testi
 		t.Fatalf("verified seller withdrawal: %d %s", allowed.Status, allowed.Raw)
 	}
 	creator := uuid.NewString()
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` VALUES ($1, 'personal', 'NG')`, creator); err != nil {
+		t.Fatal(err)
+	}
 	creatorToken, creatorAccount := harness.fundWithdrawableBalance(creator, 50_000)
 	if creatorWithdrawal := harness.withdraw(creatorToken, "creator-withdraw-1", creatorAccount, 20_000); creatorWithdrawal.Status != http.StatusCreated {
 		t.Fatalf("a non-seller must not need business verification: %d %s", creatorWithdrawal.Status, creatorWithdrawal.Raw)

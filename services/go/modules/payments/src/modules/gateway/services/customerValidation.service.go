@@ -177,14 +177,6 @@ func (gateway *PaymentGateway) invalidateChangedValidation(ctx context.Context, 
 func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, executor verificationLevelExecutor, onboarding *ent.PayoutOnboarding) (validationBinding, error) {
 	var binding validationBinding
 	binding.LegalName, binding.Role, binding.RegisteredBusiness = onboarding.LegalName, onboarding.Role, onboarding.RegisteredBusiness
-	country, _, err := gateway.readIdentityFacts(ctx, executor, onboarding.UserID)
-	if err != nil {
-		return binding, err
-	}
-	binding.Country = strings.ToUpper(strings.TrimSpace(country))
-	if len(binding.Country) != 2 || binding.Country[0] < 'A' || binding.Country[0] > 'Z' || binding.Country[1] < 'A' || binding.Country[1] > 'Z' {
-		return binding, ErrVerificationRequired
-	}
 	if onboarding.SealedIdentity != nil {
 		if err := gateway.openSensitivePayload(*onboarding.SealedIdentity, &binding.Identity); err != nil {
 			return binding, err
@@ -192,6 +184,14 @@ func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, exe
 	}
 	if binding.Identity.IdType != "bvn" || len(binding.Identity.IdNumber) != 11 {
 		return binding, ErrBvnRequired
+	}
+	country, _, err := gateway.readIdentityFacts(ctx, executor, onboarding.UserID)
+	if err != nil {
+		return binding, err
+	}
+	binding.Country = strings.ToUpper(strings.TrimSpace(country))
+	if len(binding.Country) != 2 || binding.Country[0] < 'A' || binding.Country[0] > 'Z' || binding.Country[1] < 'A' || binding.Country[1] > 'Z' {
+		return binding, ErrVerificationRequired
 	}
 	bank, err := gateway.latestPayeeBankAccountWhereExecutor(ctx, executor, onboarding.UserID)
 	if err != nil {
