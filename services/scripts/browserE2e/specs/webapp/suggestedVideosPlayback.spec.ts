@@ -13,10 +13,6 @@ test.describe("suggested video playback", () => {
     let replacementIds: string[] = [];
 
     await page.addInitScript(() => {
-      const setInterval = window.setInterval.bind(window);
-      const clearInterval = window.clearInterval.bind(window);
-      window.setInterval = setInterval;
-      window.clearInterval = clearInterval;
       HTMLMediaElement.prototype.play = function () {
         this.dataset.playRequested = "true";
         return Promise.resolve();
@@ -46,6 +42,8 @@ test.describe("suggested video playback", () => {
     });
     await page.route("**/_next/image**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" }));
 
+    const now = Date.now();
+    await page.clock.setFixedTime(now);
     await logInThroughLoginPage(page, "testnantty@yahoo.com", "playback-test-password");
     await page.goto(`/videos/suggested?start=${startClipId}`);
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
@@ -54,24 +52,21 @@ test.describe("suggested video playback", () => {
     const retainedClipId = replacementIds[1];
     await page.getByRole("button", { name: "More options" }).first().click();
     await page.getByRole("menuitem", { name: "Not interested in this post" }).click();
+    await expect(startingCard).toHaveCount(0);
     await expect(page.locator(`[data-clip-id="${retainedClipId}"]`)).toBeVisible();
+    await expect(page.locator(`[data-clip-id="${retainedClipId}"] video`)).toHaveAttribute("data-play-requested", "true");
 
-    await page.locator(`[data-clip-id="${retainedClipId}"]`).evaluate(async (_card, id) => {
-      const fiberKey = Object.keys(_card).find((key) => key.startsWith("__reactFiber$"));
-      let fiber = fiberKey
-        ? (_card as unknown as Record<string, { return: unknown; memoizedProps?: { client?: { refetchQueries?: (filters: unknown) => Promise<void> } } }>)[fiberKey]
-        : undefined;
-      while (fiber && typeof fiber.memoizedProps?.client?.refetchQueries !== "function") fiber = fiber.return as typeof fiber;
-      const client = fiber?.memoizedProps?.client;
-      if (!client?.refetchQueries) throw new Error("Mounted query client was not found");
-      await client.refetchQueries({ queryKey: ["suggestedVideos", "start", id], exact: true, type: "active" });
-      await client.refetchQueries({ queryKey: ["suggestedVideos", "stream", id], exact: true, type: "active" });
-    }, startClipId);
+    await page.clock.setFixedTime(now + 61_000);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("offline"));
+      window.dispatchEvent(new Event("online"));
+    });
     await expect.poll(() => replacementIds[0] !== startClipId ? replacementIds[0] : "").toBeTruthy();
     await expect.poll(() => streamRequestCount).toBe(2);
     const replacementId = replacementIds[0];
     expect(replacementId).not.toBe(retainedClipId);
     expect(startPostRequestCount).toBe(1);
+    await expect(startingCard).toHaveCount(0);
     await expect(page.locator(`[data-clip-id="${replacementId}"]`)).toBeVisible();
     await expect(page.locator(`[data-clip-id="${replacementId}"] video`)).toHaveAttribute("data-play-requested", "true");
   });
