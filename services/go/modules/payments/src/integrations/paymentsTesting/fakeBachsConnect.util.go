@@ -113,6 +113,7 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 					person[key] = value
 				}
 			}
+			person["verification"] = map[string]any{"status": "verified"}
 			persons = append(persons, person)
 		}
 		return http.StatusOK, map[string]any{"items": persons, "total": len(persons)}

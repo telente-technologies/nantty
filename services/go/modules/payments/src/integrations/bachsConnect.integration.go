@@ -16,8 +16,9 @@ import (
 )
 
 type bachsAccountBody struct {
-	ID           string `json:"id"`
-	IsActive     *bool  `json:"is_active"`
+	ID           string                     `json:"id"`
+	IsActive     *bool                      `json:"is_active"`
+	Capabilities map[string]bachsCapability `json:"capabilities"`
 	Requirements *struct {
 		CurrentlyDue        []string `json:"currently_due"`
 		PastDue             []string `json:"past_due"`
@@ -172,6 +173,7 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 		}
 	}
 	payouts := ""
+	current := account.Capabilities["payouts"]
 	for _, capability := range capabilities.Items {
 		if capability.Name != "payouts" {
 			continue
@@ -190,11 +192,17 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "The payment account was deactivated.")
 	}
-	verification.PayoutsEnabled = payouts == "active" && verification.Status != interfaces.AccountVerificationRejected
+	verification.PayoutsEnabled = payouts == "active" && current.Status == "active" && verification.Status != interfaces.AccountVerificationRejected
 	if verification.Status != interfaces.AccountVerificationRejected && verification.PayoutsEnabled && len(verification.Requirements) == 0 {
-		verification.Status = interfaces.AccountVerificationVerified
+		verified, err := provider.hasVerifiedAccountPerson(ctx, accountId)
+		if err != nil {
+			return interfaces.AccountVerification{}, err
+		}
+		if verified {
+			verification.Status = interfaces.AccountVerificationVerified
+		}
 	}
-	if payouts == "unsupported" || payouts == "rejected" {
+	if payouts == "unsupported" || payouts == "rejected" || current.Status == "unsupported" || current.Status == "rejected" {
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "Payouts are not available for this account.")
 	}

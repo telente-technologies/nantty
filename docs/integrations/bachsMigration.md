@@ -11,7 +11,8 @@ mobile apps.
 
 The mirrored Bachs documentation (Markdown per page plus the OpenAPI 3.0.3
 specification) is in [`bachs/reference/`](bachs/reference/) and is the source of
-truth for request and response shapes. Refresh it with
+archived reference for request and response shapes, not proof of current provider
+behavior. Refresh it with
 `scripts/snapshotBachsDocs.py`.
 
 ## Connect compatibility audit — 15 December 2026
@@ -83,6 +84,40 @@ No live-money calls, deployment, credential requests, approval bypass or hook
 changes were performed. All execution, toolchain/cache activity and disposable
 PostgreSQL validation remain on GitHub.
 
+### Current capability and documentation follow-up
+
+The fresh connected account is read before each new connected transfer or
+payout POST. `platform_transfers` or `payouts`, respectively, must be active;
+missing, inactive, restricted or unreadable evidence holds the operation before
+money-leg submission. Recovery reads remain available. Account verification
+also requires fresh active payouts and a single person with `verification.status`
+`verified`; an automatically active payout-only capability is not identity
+verification or proof of full seller KYC. The existing identity binding and
+other settlement checks still apply. The provider's actual account and person
+responses, timing and country eligibility must be confirmed in a controlled
+sandbox before rollout.
+
+The bounded read-only `.github/workflows/bachs-docs-snapshot.yml` runs for
+relevant PR changes or manual dispatch and always retains its manifest artifact.
+The 15 December GitHub runner retry found **0 accessible resources, 6 failures**
+and no current OpenAPI fingerprint because DNS resolution was blocked. Historical
+run `48977291214`, job `150641586318`, archived 297 resources and failed ten
+links: four literal `GITHUB_PROFILE_URL`/`REPO_URL` placeholders and six older
+API-reference URLs. The script records those placeholders separately, uses index
+`.md` page links when available, and retains all real download failures.
+Artifact `16618007998` is historical, not a complete current snapshot. The
+current index, remaining real failures, full manifest completeness and OpenAPI
+SHA-256 remain unverified until the workflow actually retrieves them.
+
+The 14 December product update describes GBP/EUR/CAD/AUD international cards
+and a separate OPay switch as possible future opportunities, not enabled Nantty
+capabilities or supported ledger currencies. The v2.0.0 Node/Python SDKs do not
+cover Connect, customers, refunds or disputes; this Go HTTP integration gains
+no reason to add them. Express dashboards could help sellers, but dashboard and
+loss-responsibility settings are immutable: never silently change existing
+`none`/platform accounts or allow seller-controlled payouts around settlement
+holds. All such opportunities require explicit eligibility and sandbox review.
+
 Keep #154 and its upstream layers draft until upstream integration, refreshed
 current-head financial/security checks and controlled Bachs sandbox acceptance
 pass. In particular, real-provider country/capability eligibility, verified
@@ -120,10 +155,10 @@ Focused adapter/negative-wire and Nigerian/Ghana flow runs also passed. Scoped
 The requested CodeQL check reported zero alerts but **skipped Go analysis because
 the database was too large**. This is not a successful Go security certification;
 current-head hosted security checks and sandbox acceptance remain required.
-Upstream #142 was subsequently observed at
-`b8b74b43819d4e822774a5b348eb95b7f4372e87`, newer than this layer's baseline.
-That concurrent work has not been merged or rebased here; revalidate integration
-and rerun current-head checks before considering this draft ready.
+Upstream #142 head `fe6d487b47da659e98206713633041d89f192627` was integrated
+in merge commit `81507a80a215e822597bf54a9210413ca1e037f2`. Upstream remains
+active; recheck and integrate its current head and rerun current-head checks
+before considering this draft ready.
 
 ## Configuration
 

@@ -39,6 +39,9 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 	if destination == "self" {
 		intent.DestinationRef = "platform"
 	}
+	if err := provider.requireTransferCapability(ctx, sourceAccount, destination); err != nil {
+		return bachsTransferBody{}, err
+	}
 	if observer != nil {
 		attempt, err := observer.BeforeMoneyLeg(ctx, intent)
 		if err != nil {

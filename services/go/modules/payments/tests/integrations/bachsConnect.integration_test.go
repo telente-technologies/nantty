@@ -77,9 +77,11 @@ func TestBachsConnectInternationalPayoutRequestsExcludeNgnVirtualAccounts(t *tes
 				owner.AccountID, path = "acct_1", "/v1/accounts/acct_1"
 			}
 			fake.on(http.MethodPost, path, http.StatusOK, `{"id":"acct_1"}`)
-			fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[]}`)
+			fake.onSequence(http.MethodGet, "/v1/accounts/acct_1/persons",
+				bachsReply{http.StatusOK, `{"items":[]}`},
+				bachsReply{http.StatusOK, `{"items":[{"id":"per_1","verification":{"status":"verified"}}]}`})
 			fake.on(http.MethodPost, "/v1/accounts/acct_1/persons", http.StatusCreated, `{"id":"per_1"}`)
-			fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","country":"GH","capabilities":{"payouts":{"international":true}}}`)
+			fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","country":"GH","capabilities":{"payouts":{"international":true,"status":"active"}}}`)
 			fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, `{"items":[{"name":"payouts","status":"active"}]}`)
 			id, err := provider.EnsurePayoutDestinationAccount(context.Background(), owner)
 			if err != nil || id != "acct_1" {
@@ -149,7 +151,8 @@ func TestBachsCapabilityResponsesKeepLegacyNamesAndCurrentStatusSemantics(t *tes
 		} {
 			t.Run(names[0]+"/"+test.status+"/"+test.resolution, func(t *testing.T) {
 				fake, provider := startBachsFake(t, "")
-				fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","is_active":true,"requirements":{"currently_due":[],"past_due":[]}}`)
+				fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, fmt.Sprintf(`{"id":"acct_1","is_active":true,"capabilities":{"payouts":{"status":%q}},"requirements":{"currently_due":[],"past_due":[]}}`, test.status))
+				fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_1","verification":{"status":"verified"}}]}`)
 				fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, fmt.Sprintf(
 					`{"items":[{"name":%q,"status":"active"},{"name":%q,"status":"active"},{"name":"payouts","status":%q,"status_details":[{"resolution":%q}]}]}`,
 					names[0], names[1], test.status, test.resolution))
