@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -26,9 +25,9 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 	if err := transaction.QueryRowContext(ctx, `SELECT id, balance_minor FROM `+accounts+` WHERE code = $1 AND currency = $2`, account.Code, account.Currency).Scan(&accountId, &storedBalance); err != nil {
 		return models.CoinClawback{}, fmt.Errorf("load purchased coin ledger account: %w", err)
 	}
-	rows, err := transaction.QueryContext(ctx, `SELECT e.reference, e.kind, COALESCE(e.metadata->>'coinTransferId', ''),
+	rows, err := transaction.QueryContext(ctx, `SELECT e.reference, COALESCE(e.metadata->>'coinTransferId', ''),
 		COALESCE(e.metadata->>'clawbackSourceReference', ''), COALESCE(e.metadata->>'clawbackSourceTransferId', ''),
-		COALESCE(e.metadata->>'coinPurchaseId', ''), l.direction, l.amount_minor, l.balance_after_minor FROM `+lines+` l
+		l.direction, l.amount_minor, l.balance_after_minor FROM `+lines+` l
 		JOIN `+entries+` e ON e.id = l.entry_id WHERE l.account_id = $1
 		ORDER BY e.posted_at, e.id, l.line_number`, accountId)
 	if err != nil {
@@ -44,9 +43,9 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 	targetCredits := int64(0)
 	runningBalance := int64(0)
 	for rows.Next() {
-		var reference, kind, entrySourceId, targetReference, targetTransferId, purchaseId, direction string
+		var reference, entrySourceId, targetReference, targetTransferId, direction string
 		var amount, balanceAfter int64
-		if err := rows.Scan(&reference, &kind, &entrySourceId, &targetReference, &targetTransferId, &purchaseId, &direction, &amount, &balanceAfter); err != nil {
+		if err := rows.Scan(&reference, &entrySourceId, &targetReference, &targetTransferId, &direction, &amount, &balanceAfter); err != nil {
 			rows.Close()
 			return models.CoinClawback{}, err
 		}
@@ -73,33 +72,6 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 				targetCredits += amount
 			}
 			continue
-		}
-		// Older clawbacks predate explicit source metadata; their kind and
-		// reference (or chargeback purchase ID) still identify the source.
-		if targetReference == "" && targetTransferId == "" {
-			switch kind {
-			case "coins.refundClawedBack":
-				targetReference = "coin-purchase:" + strings.TrimPrefix(reference, "coin-purchase-refund:")
-				if !strings.HasPrefix(reference, "coin-purchase-refund:") {
-					targetReference = ""
-				}
-			case "coins.purchaseReversed":
-				if strings.HasPrefix(reference, "coin-purchase-reversal:") {
-					targetReference = "coin-purchase:" + strings.TrimPrefix(reference, "coin-purchase-reversal:")
-				}
-			case "coins.purchaseChargebackLost":
-				if purchaseId != "" {
-					targetReference = "coin-purchase:" + purchaseId
-				}
-			case "coins.transferReversed":
-				if strings.HasPrefix(reference, "coin-transfer-reversal:") {
-					targetTransferId = strings.TrimPrefix(reference, "coin-transfer-reversal:")
-				}
-			}
-			if (kind == "coins.refundClawedBack" || kind == "coins.purchaseReversed" || kind == "coins.purchaseChargebackLost" || kind == "coins.transferReversed") && targetReference == "" && targetTransferId == "" {
-				rows.Close()
-				return models.CoinClawback{}, fmt.Errorf("coin clawback source is missing")
-			}
 		}
 		if targetReference != "" && targetTransferId != "" {
 			rows.Close()
