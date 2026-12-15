@@ -71,6 +71,27 @@ func TestCountryRevisionReaderPrivileges(t *testing.T) {
 	if err := database.QueryRow("SELECT country_revision FROM "+table+" WHERE id = $1", id).Scan(&revision); err != nil || revision != 1 {
 		t.Fatalf("revision after rollback = %d: %v", revision, err)
 	}
+	for _, country := range []string{"GH", "NG"} {
+		if _, err := database.Exec("UPDATE "+table+" SET country_code = $2 WHERE id = $1", id, country); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err = database.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("SET LOCAL ROLE nantty_readers"); err != nil {
+		t.Fatal(err)
+	}
+	for _, attempted := range []int{0, 1, 999} {
+		if err := tx.QueryRow("UPDATE "+table+" SET country_revision = $2 WHERE id = $1 RETURNING country_revision", id, attempted).Scan(&revision); err != nil || revision != 3 {
+			t.Fatalf("revision after attempted reset to %d = %d: %v", attempted, revision, err)
+		}
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
 	testCountryReaderGrantRollback(t, database, schema, query, account)
 }
 
@@ -112,7 +133,7 @@ func testCountryReaderGrantRollback(t *testing.T, database *sql.DB, schema, quer
 	}
 	var country, profile string
 	var revision int64
-	if err := tx.QueryRow(query+" FOR SHARE", account).Scan(&country, &profile, &revision); err != nil || revision != 1 {
+	if err := tx.QueryRow(query+" FOR SHARE", account).Scan(&country, &profile, &revision); err != nil || revision != 3 {
 		t.Fatalf("read after migration rollback: revision=%d: %v", revision, err)
 	}
 }
