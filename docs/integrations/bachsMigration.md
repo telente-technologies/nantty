@@ -126,6 +126,38 @@ account/person/payout lifecycle remain unverified. Native stack registration
 could not be inspected or changed because GitHub CLI authentication was blocked
 by the hosted DNS proxy; the ordinary dependent PR base is verified.
 
+### Rollout activation, checkout currency and payout authority
+
+Old Connect calls stay active until Bachs switches the platform; a fake that
+accepts top-level `capabilities` does not prove an environment is on new
+Connect. Activate per environment in this order: change and test in a
+controlled sandbox against the real account; confirm Bachs has switched that
+staging platform; verify read-only account and capability responses; only then
+enable the new request shape for that environment. Never send legacy and new
+capability names together and never fall back automatically after an ambiguous
+API error. Production stays unchanged until separately authorized.
+
+Every Nantty checkout pins `billing_currency` to the server-owned intent or
+package currency, in addition to the `pricing` currency, for one-time and
+recurring-product checkouts. The committed `any-currency-checkout.md` defines
+the field. Only NGN and USD are offered; GBP, EUR, CAD and AUD are refused before
+any provider call even though the provider's USD_CARD corridor now lists them,
+because Nantty does not yet persist and reconcile price, payment and settlement
+amounts, currencies and fees separately. No client input changes the payable
+currency, and adaptive FX stays disabled. The current recurring-billing
+reference still states subscriptions bill USD cards only; one-time corridors do
+not widen subscription support.
+
+A saved payout destination that is `approved` and `is_usable` is provider
+usability only. It proves neither holder identity nor KYC nor cash-out
+entitlement: destination links and refresh are refused, and direct payouts are
+not prepared, until Nantty's own verification passes. Bachs' separate
+`identity_link` and `GET /identity_check` selfie/ID check is not called by this
+integration; Nantty's existing verification case remains the seller identity
+gate, BVN person data is not treated as completion of it, and any adoption of
+Bachs' identity check needs separate sandbox design. No official Node/Python
+SDK is added; revisit only if a future service needs one.
+
 ### Hosted validation record
 
 Follow-up implementation head `abbd47d6dcf2006346bd6e08b1911597f6c5d41e`
