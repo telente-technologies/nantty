@@ -94,18 +94,21 @@ func TestCarouselClickResolvesPerCardAndRejectsBadIndex(t *testing.T) {
 
 func TestAppInstallClickRevalidatesSelectedStoreAndFallback(t *testing.T) {
 	for _, tc := range []struct {
+		name     string
 		platform string
 		app      *types.CreativeApp
 	}{
-		{"ios", &types.CreativeApp{IosStoreUrl: "https://evil.example/app/x"}},
-		{"android", &types.CreativeApp{AndroidStoreUrl: "https://evil.example/store/apps/details?id=x"}},
-		{"web", &types.CreativeApp{WebFallbackUrl: "https://user@evil.example"}},
-		{"ios", &types.CreativeApp{WebFallbackUrl: "http://insecure.example"}},
+		{"ios_rejects_unsafe_store", "ios", &types.CreativeApp{IosStoreUrl: "https://evil.example/app/x"}},
+		{"android_rejects_unsafe_store", "android", &types.CreativeApp{AndroidStoreUrl: "https://evil.example/store/apps/details?id=x"}},
+		{"web_rejects_credentialed_fallback", "web", &types.CreativeApp{WebFallbackUrl: "https://user@evil.example"}},
+		{"ios_rejects_insecure_fallback", "ios", &types.CreativeApp{WebFallbackUrl: "http://insecure.example"}},
 	} {
-		creative := types.Creative{Type: "app_install", App: tc.app, Destination: types.CreativeDestination{Type: "app_store"}}
-		if _, err := adservices.ResolveClickTarget(creative, 0, tc.platform); !errors.Is(err, adservices.ErrDestinationUnavailable) {
-			t.Fatalf("%s: unsafe store or fallback must be rejected, got %v", tc.platform, err)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			creative := types.Creative{Type: "app_install", App: tc.app, Destination: types.CreativeDestination{Type: "app_store"}}
+			if _, err := adservices.ResolveClickTarget(creative, 0, tc.platform); !errors.Is(err, adservices.ErrDestinationUnavailable) {
+				t.Fatalf("unsafe store or fallback must be rejected, got %v", err)
+			}
+		})
 	}
 }
 

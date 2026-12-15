@@ -17,7 +17,7 @@ function isSignedRedirect(sponsored: SponsoredPlacement, url: string): boolean {
 }
 
 function reportLaunchFailure(reason: "destination" | "browser" | "store" | "navigation") {
-  console.error(`Ad destination unavailable: ${reason}`);
+  console.warn(`Ad destination unavailable: ${reason}`);
   showAlertWithButtons("Couldn't open this ad", "Please try again.", undefined, { intent: "link" });
 }
 
