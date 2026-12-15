@@ -152,7 +152,7 @@ function OrganicPostCard({ post, priority = false, swipeable = false, showPinned
           pinAction={isOwnPost ? { isPinned: optimisticPinned, onTogglePin: () => requireAuthThen(() => pinMutation.mutate(), "Sign in to pin posts."), disabled: pinMutation.isPending } : undefined}
           extraDangerActions={isOwnPost ? [{ label: "Delete", icon: <TrashIcon size={18} aria-hidden="true" />, onSelect: () => void confirmAndDelete({ id: post.id, kind: post.kind ?? "post" }) }] : undefined}
           replySettingsPost={isOwnPost && !post.sponsored ? post : undefined}
-          onEditFeedPost={isOwnPost && post.kind === "post" && !post.sponsored && !post.isQuote && !post.resharedFrom ? () => setPostEditMode("edit") : undefined}
+          onEditFeedPost={isOwnPost && post.kind === "post" && !post.sponsored && !post.isQuote && !post.resharedFrom && !post.resharedFromUnavailable ? () => setPostEditMode("edit") : undefined}
         />
       </header>
       {postEditMode ? <FeedPostEditDialog post={post} mode={postEditMode} onClose={() => setPostEditMode(null)} /> : null}
