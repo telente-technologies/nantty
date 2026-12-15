@@ -45,11 +45,14 @@ test.describe("suggested video playback", () => {
     const now = Date.now();
     await page.clock.setFixedTime(now);
     await logInThroughLoginPage(page, "testnantty@yahoo.com", "playback-test-password");
+    const initialStream = page.waitForResponse((response) => response.url().includes("/bff/api/v1/clips"));
     await page.goto(`/videos/suggested?start=${startClipId}`);
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
     await expect(startingCard).toBeVisible();
     await expect(startingCard.locator("video")).toHaveAttribute("data-play-requested", "true");
+    await initialStream;
     const retainedClipId = replacementIds[1];
+    await page.locator(`[data-clip-id="${retainedClipId}"]`).waitFor({ state: "attached" });
     await page.getByRole("button", { name: "More options" }).first().click();
     await page.getByRole("menuitem", { name: "Not interested in this post" }).click();
     await expect(startingCard).toHaveCount(0);
