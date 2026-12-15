@@ -67,7 +67,10 @@ async function resolveAdvertiserAccountId(context: HandlerContext, ad: DecidedAd
 
 async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: string, ad: DecidedAd, sourcePostAuthorId: string | null): Promise<boolean> {
   const advertiserId = await resolveAdvertiserAccountId(context, ad, sourcePostAuthorId);
-  if (advertiserId === null || advertiserId === viewerId) return false;
+  // A store ad with no resolvable owner cannot be checked against the viewer's
+  // block/mute controls. Fail closed rather than inserting it without that check.
+  if (advertiserId === null) return advertiserStoreIdForAd(ad) !== null;
+  if (advertiserId === viewerId) return false;
   const db = context.database.client;
   const [blocked, muted] = await Promise.all([blockRepository.eitherDirection(db, viewerId, advertiserId), accountControlsRepository.isMuted(db, viewerId, advertiserId)]);
   return blocked || muted;
