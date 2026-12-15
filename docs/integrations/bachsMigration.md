@@ -25,8 +25,8 @@ bank/identity binding, webhook authentication, exact money arithmetic, account
 scope, payout holds and money-leg idempotency are unchanged.
 
 The official migration and virtual-account guide identify **22 December 2026**
-as the old-API cutoff. Current retrieval was attempted on the GitHub-hosted runner,
-not a workstation: both requested `.md` URLs failed DNS resolution. The existing
+as the old-API cutoff. An earlier retrieval attempt on the GitHub-hosted agent
+runner, not a workstation, saw both requested `.md` URLs fail DNS resolution. The existing
 bounded, same-origin snapshot script was then run from `/tmp` on that runner.
 All five seed requests, including the OpenAPI seed, failed DNS resolution; the
 sixth failure records the missing documentation index. No alternate host,
@@ -35,8 +35,9 @@ proxy, external documentation commands, or firewall workaround was used.
 The exact output manifest is retained in
 [`bachs/refresh-manifest.json`](bachs/refresh-manifest.json): **0 resources,
 6 failures, 0 remaining, 0 bytes; exit 1**. An empty queue is not completeness
-when the index and seeds were never retrieved. A complete current docs/OpenAPI
-refresh remains **blocked**, not successful. The archived reference is unchanged:
+when the index and seeds were never retrieved. This historical agent attempt was
+superseded by the ordinary hosted snapshot described below; a complete refresh
+is still not established. The committed reference is unchanged:
 all **275** unique index page URLs map to committed Markdown pages, and the
 OpenAPI parses as **3.0.3**, with **80** paths. This establishes local index
 coverage only, not current vendor completeness or acceptance. The archived
@@ -99,15 +100,33 @@ sandbox before rollout.
 
 The bounded read-only `.github/workflows/bachs-docs-snapshot.yml` runs for
 relevant PR changes or manual dispatch and always retains its manifest artifact.
-The 15 December GitHub runner retry found **0 accessible resources, 6 failures**
-and no current OpenAPI fingerprint because DNS resolution was blocked. Historical
-run `48977291214`, job `150641586318`, archived 297 resources and failed ten
-links: four literal `GITHUB_PROFILE_URL`/`REPO_URL` placeholders and six older
-API-reference URLs. The script records those placeholders separately, uses index
-`.md` page links when available, and retains all real download failures.
-Artifact `16618007998` is historical, not a complete current snapshot. The
-current index, remaining real failures, full manifest completeness and OpenAPI
-SHA-256 remain unverified until the workflow actually retrieves them.
+[Run 49555989689](https://github.com/telente-technologies/nantty/actions/runs/49555989689)
+on `f8cfadfb3d7003ec1dceeb5a3a663609c11bf562` archived **301 resources**
+and exhausted its queue, but **failed** on six genuine HTTP 404s. Its
+[artifact 16890515603](https://github.com/telente-technologies/nantty/actions/runs/49555989689/artifacts/16890515603)
+contains the manifest and bodies. All 301 saved body lengths and SHA-256 hashes
+were checked against that manifest on the GitHub runner. The saved
+`https://docs.bachs.io/docs/openapi/openapi.json` SHA-256 is
+`b0baffae822a19a0823205b8c2b617c568aa291877b54dcab22242b46b61fcfe`.
+Four literal `GITHUB_PROFILE_URL`/`REPO_URL` placeholders are recorded
+separately. The older agent DNS-only attempt and artifact `16618007998` are
+historical, not the current capture status.
+
+The six failed legacy paths remain broken; the captured `llms.txt` indexes
+these replacements, and the captured OpenAPI contains the same operations.
+The replacement pages were captured, not successful responses from the old URLs:
+
+| Failed legacy `api-reference/` path | Canonical `api-reference/` path | Operation |
+| --- | --- | --- |
+| `webhooks/get-webhook-endpoint-event` | `webhooks/retrieve-an-endpoint-event` | `GET /v1/webhooks/endpoints/{endpoint_id}/events/{event_id}` |
+| `webhooks/get-webhook-event` | `webhooks/retrieve-a-webhook-event` | `GET /v1/webhooks/events/{event_id}` |
+| `connected-accounts/get-connected-account` | `accounts/get-an-account` | `GET /v1/accounts/{account_id}` |
+| `products/unarchive-product` | `products/unarchive-a-product` | `POST /v1/products/{product_id}/unarchive` |
+| `transfers/get-transfer` | `transfers/get-a-transfer` | `GET /v1/transfers/{transfer_id}` |
+| `platform-fees/get-platform-fee` | `platform-fees/get-a-platform-fee` | `GET /v1/platform_fees/{fee_id}` |
+
+The crawl retains real failures and does not establish a complete or healthy
+documentation snapshot.
 
 The 14 December product update describes GBP/EUR/CAD/AUD international cards
 and a separate OPay switch as possible future opportunities, not enabled Nantty
@@ -160,15 +179,22 @@ SDK is added; revisit only if a future service needs one.
 
 ### Hosted validation record
 
+Backend (`373921331`), Frontend (`374255294`) and Security (`374255295`)
+support manual runs on a selected branch ref. Backend and Frontend dispatch
+select all existing path-filtered jobs; Security runs its existing jobs.
+GitHub requires the workflow file on the default branch for dispatch; the
+trigger may need to reach that branch before a manual run can be initiated.
+Dispatch on this branch is not evidence that checks ran until their run URLs,
+head SHA and conclusions are inspected. Existing approvals still apply.
+
 Follow-up implementation head `abbd47d6dcf2006346bd6e08b1911597f6c5d41e`
 passed the same uncached race command below on GitHub: **245 top-level tests
 and 186 subtests passed**, with **0 failures** and the same one opt-in manual
 server skipped. All 65 Bachs fake flows ran. Scoped vet, payment builds and
 backend conventions passed. Changed-file secret scanning found no secrets.
 Embedded CodeQL found no Actions or Python alerts but **skipped Go analysis
-because the database was too large**. Current-head hosted security checks and
-the restored snapshot workflow remain outstanding; no real-provider acceptance
-is claimed.
+because the database was too large**. Current-head hosted security checks
+remain outstanding; no real-provider acceptance is claimed.
 
 Round-two head `894e257915bdcfea0a5a2d53b73ea35f4848c756` (includes upstream #142 head
 `64c653be0807e96a988aa7abfa9095507a156a12`) passed the same uncached race
