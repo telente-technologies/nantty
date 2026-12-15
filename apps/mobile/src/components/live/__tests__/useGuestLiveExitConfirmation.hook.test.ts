@@ -1,0 +1,37 @@
+import { act, renderHook } from "@testing-library/react-native";
+import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
+import { Alert } from "react-native";
+
+import { useGuestLiveExitConfirmation } from "../useGuestLiveExitConfirmation.hook";
+
+jest.mock("@react-navigation/native", () => ({ usePreventRemove: jest.fn() }));
+
+describe("on-stage guest live exit", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("preserves the seat on cancel and resumes the original back action only on confirmation", async () => {
+    const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
+    const dispatch = jest.fn();
+    await renderHook(() => useGuestLiveExitConfirmation(true, dispatch));
+    const callback = jest.mocked(usePreventRemove).mock.calls.at(-1)![1];
+    const action: NavigationAction = { type: "GO_BACK", source: "live-screen", target: "main-stack" };
+    act(() => callback({ data: { action } }));
+    expect(dispatch).not.toHaveBeenCalled();
+    const cancel = alert.mock.calls.at(-1)![2]![0]!;
+    act(() => cancel.onPress?.());
+    expect(dispatch).not.toHaveBeenCalled();
+    act(() => callback({ data: { action } }));
+    const confirm = alert.mock.calls.at(-1)![2]![1]!;
+    act(() => confirm.onPress?.());
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(dispatch).toHaveBeenCalledWith(action);
+  });
+
+  it("enables the navigation guard only while the guest is on an active stage", async () => {
+    const dispatch = jest.fn();
+    const { rerender } = await renderHook(({ enabled }) => useGuestLiveExitConfirmation(enabled, dispatch), { initialProps: { enabled: true } });
+    expect(jest.mocked(usePreventRemove).mock.calls.at(-1)![0]).toBe(true);
+    await rerender({ enabled: false });
+    expect(jest.mocked(usePreventRemove).mock.calls.at(-1)![0]).toBe(false);
+  });
+});

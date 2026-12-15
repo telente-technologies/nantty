@@ -25,6 +25,7 @@ import { useLiveEngagementPoints } from "@/components/live/points/liveNanttyPoin
 import { LiveReactionRail } from "@/components/live/liveReactionRail";
 import { useLiveSessionWithActions } from "@/components/live/liveSession.hook";
 import { useLiveViewerPresence } from "@/components/live/liveViewerPresence.hook";
+import { useGuestLiveExitConfirmation } from "@/components/live/useGuestLiveExitConfirmation.hook";
 import { useLiveHostConnection } from "@/components/live/liveHostConnection.hook";
 import { LiveHostStatusBanner } from "@/components/live/liveHostStatusBanner";
 import { LiveCoinSupportControl } from "@/components/live/liveCoinSupportControl";
@@ -88,6 +89,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const { canGoLive, isCreatorStatusLoading } = useCreatorStatus();
   const creatorEntry = useCreatorEntry();
   const session = live.session.data;
+  useGuestLiveExitConfirmation(!isHost && hasJoined && liveStage.stage?.myRole === "guest" && session?.status === "live", navigation.dispatch);
   const liveSafety = useLiveSafety(liveId, session?.safety, isHost, hasJoined && session?.status === "live");
   const refetchSessionRef = useRef(live.session.refetch);
   refetchSessionRef.current = live.session.refetch;
