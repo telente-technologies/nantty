@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 import { isLiveVideoSupported } from "@nantty/web-kit";
 
@@ -20,12 +21,14 @@ import { LiveSafetyHostBanner, LiveSafetyOverlay } from "@/components/live/liveS
 import styles from "@/components/live/liveRoom.module.css";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Avatar, MediaImage } from "@/components/ui/media";
+import { requestConfirmation } from "@/components/ui/confirmDialog";
 import { liveService } from "@/services/webActions.service";
 import { formatCountWithThousandsSuffix } from "@/utils/formatDate.util";
 import { liveRoomBadgeLabel, orderProductsWithPinnedFirst, pollIntervalForLiveStatus, readLiveRoomStatus, shouldShowLiveRoomError } from "@/utils/liveRoom.util";
 import type { LiveSessionDetails } from "@/types";
 import { describeLiveAccessLock } from "@/utils/liveAccessLock.util";
 import { rememberSaleAttribution } from "@/utils/saleAttribution.util";
+import { confirmLiveExit } from "@/utils/liveExitConfirmation.util";
 
 function FollowHostButton({ live }: { readonly live: LiveSessionDetails }) {
   const follow = useFollowUser({ userId: live.host.id, username: live.host.username, displayName: live.host.name, initialState: live.isFollowingHost ? "accepted" : "none" });
@@ -38,6 +41,7 @@ function FollowHostButton({ live }: { readonly live: LiveSessionDetails }) {
 
 export default function LiveRoomPage({ params }: { readonly params: Promise<{ readonly liveId: string }> }) {
   const { liveId } = use(params);
+  const router = useRouter();
   const { viewer } = useSession();
   const isRealtimeRef = useRef(false);
   const liveQuery = useQuery({ queryKey: ["live", liveId], queryFn: () => liveService.fetchLiveSession(liveId), retry: false, refetchInterval: (query) => pollIntervalForLiveStatus(query.state.data?.status, isRealtimeRef.current) });
@@ -128,7 +132,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
             </Link>
           </div>
           {stageEnabled ? <LiveStagePanel liveId={live.id} userId={viewer?.id ?? null} controller={stage} /> : null}
-          <Link href="/">Leave live</Link>
+          <button type="button" onClick={() => void confirmLiveExit(requestConfirmation, viewer?.id === live.host.id, stage.mayBeOnStage, () => router.push("/"))}>Leave live</button>
           {live.isFollowingHost === undefined || viewer?.id === live.host.id ? null : <FollowHostButton live={live} />}
           <ContentActionsMenu shareKind="live" reportTargetType="live" targetId={live.id} canonicalPath={`/live/${live.id}`} onReport={() => setIsReportOpen(true)} />
         </div>

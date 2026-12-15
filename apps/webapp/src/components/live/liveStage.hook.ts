@@ -20,7 +20,11 @@ export function useLiveStage(liveId: string, userId: string | null, enabled: boo
   const stage = query.isError ? null : query.data ?? null;
   const slot = leaving ? null : approvedGuestSlot(stage, userId);
   const slotRef = useRef(slot);
+  const guestForExitRef = useRef(false);
   useLayoutEffect(() => { slotRef.current = slot; }, [slot]);
+  useLayoutEffect(() => {
+    if (stage) guestForExitRef.current = !!approvedGuestSlot(stage, userId);
+  }, [stage, userId]);
   const mutation = useMutation({
     mutationFn: (action: () => Promise<LiveStage>) => action(),
     onMutate: () => queryClient.cancelQueries({ queryKey: key }),
@@ -40,14 +44,16 @@ export function useLiveStage(liveId: string, userId: string | null, enabled: boo
     if (!enabled || !userId || isHost) return;
     const release = presence.acquire(`${liveId}:${userId}`, liveId);
     return () => {
-      release(!!slotRef.current);
+      release(guestForExitRef.current);
     };
   }, [liveId, userId, enabled, isHost]);
 
   const run = (action: () => Promise<LiveStage>) => mutation.mutate(action);
-  const leave = () => {
+  const leave = (expectedSlot: string) => {
+    if (slotRef.current !== expectedSlot) return;
+    slotRef.current = null;
     setLeaving(true);
     mutation.mutate(() => liveStageService.leave(liveId), { onSettled: () => setLeaving(false) });
   };
-  return { stage, slot, isError: query.isError, isPending: mutation.isPending, error: mutation.error, run, leave, refresh: () => void query.refetch(), setStage: (next: LiveStage) => queryClient.setQueryData(key, next) };
+  return { stage, slot, mayBeOnStage: !!approvedGuestSlot(query.data, userId), isError: query.isError, isPending: mutation.isPending, error: mutation.error, run, leave, refresh: () => void query.refetch(), setStage: (next: LiveStage) => queryClient.setQueryData(key, next) };
 }

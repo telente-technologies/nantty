@@ -8,6 +8,8 @@ import type { useLiveStage } from "@/components/live/liveStage.hook";
 import styles from "@/components/live/liveStagePanel.module.css";
 import { readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { liveStageService } from "@/services/liveStage.service";
+import { requestConfirmation } from "@/components/ui/confirmDialog";
+import { confirmStageExit } from "@/utils/liveExitConfirmation.util";
 
 export function LiveStagePanel({ liveId, userId, controller }: { readonly liveId: string; readonly userId: string | null; readonly controller: ReturnType<typeof useLiveStage> }) {
   const [search, setSearch] = useState("");
@@ -35,7 +37,10 @@ export function LiveStagePanel({ liveId, userId, controller }: { readonly liveId
         <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.respond(liveId, invitation.id, "accept"))}>Accept</button>
         <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.respond(liveId, invitation.id, "decline"))}>Decline</button>
       </div> : null}
-      {controller.slot ? <button type="button" disabled={controller.isPending} onClick={controller.leave}>Leave stage</button> : !host && !invitation ? <button type="button" disabled={controller.isPending || stage.myJoinRequest?.state === "pending"} onClick={() => run(() => liveStageService.request(liveId))}>{stage.myJoinRequest?.state === "pending" ? "Request pending" : "Ask to join"}</button> : null}
+      {controller.slot ? <button type="button" disabled={controller.isPending} onClick={() => {
+        const slot = controller.slot;
+        if (slot) void confirmStageExit(requestConfirmation, () => controller.leave(slot));
+      }}>Leave stage</button> : !host && !invitation ? <button type="button" disabled={controller.isPending || stage.myJoinRequest?.state === "pending"} onClick={() => run(() => liveStageService.request(liveId))}>{stage.myJoinRequest?.state === "pending" ? "Request pending" : "Ask to join"}</button> : null}
       {host ? <>
         {stage.joinRequests.filter((request) => request.state === "pending").map((request) => <div key={request.id} className={styles.actions}>{request.user.name} wants to join
           <button type="button" disabled={controller.isPending} onClick={() => run(() => liveStageService.decide(liveId, request.id, "approve"))}>Approve</button>
