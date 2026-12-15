@@ -136,7 +136,8 @@ sequenceDiagram
     I->>I: case rejected, audit entry, verification.rejectedRefunded
     I->>M: verificationCase.refundRequested
     alt web (Bachs)
-        M->>P: POST /v3/transactions/{id}/refund (full) and disable subscription
+        M->>P: POST /v1/refunds (charge_id, reference; omit amount for full refund)
+        M->>M: cancel billing separately; refund does not imply cancellation
     else Google Play
         M->>P: subscriptionsv2.revoke with fullRefund
     else App Store
