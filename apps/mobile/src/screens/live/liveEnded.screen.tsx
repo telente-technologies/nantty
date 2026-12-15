@@ -22,8 +22,9 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const session = useQuery({ queryKey: ["live", route.params.liveId], queryFn: () => liveService.fetchLiveSessionById(route.params.liveId) });
-  const analytics = useQuery({ queryKey: ["live-analytics", route.params.liveId], queryFn: () => liveService.fetchLiveAnalytics(route.params.liveId), enabled: route.params.isHost === true });
-  const donations = useQuery({ queryKey: ["live-donations", route.params.liveId], queryFn: () => liveService.fetchLiveCoinDonations(route.params.liveId), enabled: route.params.isHost === true });
+  const confirmedEnded = session.data?.status === "ended" && !session.isFetching && !session.isError;
+  const analytics = useQuery({ queryKey: ["live-analytics", route.params.liveId], queryFn: () => liveService.fetchLiveAnalytics(route.params.liveId), enabled: route.params.isHost === true && confirmedEnded });
+  const donations = useQuery({ queryKey: ["live-donations", route.params.liveId], queryFn: () => liveService.fetchLiveCoinDonations(route.params.liveId), enabled: route.params.isHost === true && confirmedEnded });
   const hostId = session.data?.host.id;
   const suggested = useQuery({ queryKey: ["suggested-lives"], queryFn: liveService.fetchSuggestedLives });
 
@@ -38,7 +39,7 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
         </Pressable>
       </View>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + spacing[6] }}>
-      {session.isError && !session.data ? (
+      {session.isError ? (
         <ErrorState error={session.error} compact message="Couldn't load this live." onRetry={() => session.refetch()} retrying={session.isRefetching} />
       ) : null}
       <View style={styles.host}>
@@ -52,14 +53,14 @@ export function LiveEndedScreen({ navigation, route }: MainScreenProps<"LiveEnde
             <Skeleton width={140} height={18} />
           ) : null}
           <Text size={typeScale.md} lineHeight={16.8} align="center" color={colors.textMuted}>
-            Live ended
+            {session.isError ? "Live status unavailable" : session.isFetching || !session.data ? "Checking live status…" : session.data.status === "ended" ? "Live ended" : session.data.status === "live" ? "Live is still active" : "Live has not started"}
           </Text>
         </View>
         {hostId ? (
           <Button title="View profile" variant="outline" height={36} style={styles.profileButton} onPress={() => navigation.replace("UserProfile", { userId: hostId })} />
         ) : null}
       </View>
-      {route.params.isHost ? (
+      {route.params.isHost && confirmedEnded ? (
         <View style={styles.analytics}>
           <Text size={typeScale.lg} weight={700} lineHeight={24} accessibilityRole="header">Your live recap</Text>
           {analytics.isPending ? <Skeleton width="100%" height={92} /> : null}

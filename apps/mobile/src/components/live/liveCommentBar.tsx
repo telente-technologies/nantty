@@ -13,7 +13,7 @@ import { useLiveForeground } from "./liveSurface.constant";
 const LIVE_COMMENT_MAX_LENGTH = 200;
 
 export interface LiveCommentBarProps {
-  readonly onSend: (text: string) => void;
+  readonly onSend: (text: string, onSuccess: () => void) => void;
   readonly onToggleReactions: () => void;
   readonly onPressProducts?: () => void;
   readonly onPressTip?: () => void;
@@ -39,12 +39,14 @@ function RoundAction({ label, onPress, background, border, children }: { label: 
 
 export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onPressTip, isShownOverVideo = true, isSending = false, hideComposer = false, nextCommentAt = null }: LiveCommentBarProps) {
   const [text, setText] = useState("");
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const { colors, isDark } = useTheme();
   const foreground = useLiveForeground(isShownOverVideo);
   const hasText = hasSendableContent(text);
   useEffect(() => {
     if (!nextCommentAt) return;
+    const update = () => setNow(Date.now());
+    const initialTimer = setTimeout(update, 0);
     const timer = setInterval(() => {
       const current = Date.now();
       setNow(current);
@@ -52,14 +54,14 @@ export function LiveCommentBar({ onSend, onToggleReactions, onPressProducts, onP
         clearInterval(timer);
       }
     }, 250);
-    return () => clearInterval(timer);
+    return () => { clearTimeout(initialTimer); clearInterval(timer); };
   }, [nextCommentAt]);
   const cooldownSeconds = nextCommentAt ? Math.max(0, Math.ceil((Date.parse(nextCommentAt) - now) / 1_000)) : 0;
   const placeholderInk = isShownOverVideo ? "rgba(255, 255, 255, 0.72)" : colors.inputPlaceholderText;
   const sendTypedLiveComment = () => {
     if (!hasText || isSending || cooldownSeconds > 0) return;
-    onSend(text.trim());
-    setText("");
+    const submitted = text;
+    onSend(text.trim(), () => setText((current) => current === submitted ? "" : current));
   };
   return (
     <View style={styles.bar}>

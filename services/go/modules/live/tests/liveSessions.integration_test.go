@@ -43,6 +43,20 @@ func TestOnlyCreatorsGoLiveAndShoppingNeedsAStore(t *testing.T) {
 	}
 }
 
+func TestSellerRoleCannotBypassCreatorProgramEligibility(t *testing.T) {
+	harness := startLiveModuleAgainstFreshSchema(t)
+	seller := harness.newUser("seller", "seller", "creator")
+	storeId := harness.ownStore(seller, uuid.New())
+	harness.directory.Register(integrationsParticipant(seller.id, "seller", false))
+	body := map[string]any{"title": "Shop", "category": "shopping", "storeId": storeId}
+	refused := harness.expect("POST", "/api/v1/lives", &seller, "", body, http.StatusForbidden)
+	if refused["code"] != "CREATOR_PROGRAM_REQUIRED" {
+		t.Fatalf("seller without creator eligibility must be rejected: %v", refused)
+	}
+	harness.directory.Register(integrationsParticipant(seller.id, "seller", true))
+	harness.expect("POST", "/api/v1/lives", &seller, "", body, http.StatusCreated)
+}
+
 func TestViewerCountMediaTokensAndEnding(t *testing.T) {
 	harness := startLiveModuleAgainstFreshSchema(t)
 	host := harness.newUser("host", "creator")

@@ -139,7 +139,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
       </div>
       <aside className={styles.side}>
         {isLive && live.coinDonationsEnabled === true ? <LiveCoinDonationPanel liveId={live.id} hostName={live.host.name} /> : null}
-        <LiveChatPanel liveId={live.id} isRealtime={isRealtime} />
+        <LiveChatPanel key={JSON.stringify([live.id, viewer?.id])} liveId={live.id} isRealtime={isRealtime} ended={roomStatus === "ended"} />
       </aside>
       <LiveReportDialog key={isReportOpen ? "open" : "closed"} isOpen={isReportOpen} onClose={() => setIsReportOpen(false)} liveId={live.id} startedAt={live.startedAt} />
     </div>

@@ -78,7 +78,9 @@ export function StageGuestsPanel({ liveId, isActive, isRealtime = false }: { rea
   return (
     <section className={styles.card}>
       <h2 className={styles.cardTitle}>Guests on stage</h2>
-      {(guests.data?.length ?? 0) === 0 ? <p className={styles.muted}>No guests on stage right now.</p> : null}
+      {guests.isPending ? <p className={styles.muted} role="status">Loading stage guests…</p> : null}
+      {guests.isError ? <p className={styles.error} role="alert">Stage guests could not be loaded. <button type="button" className={styles.linkButton} onClick={() => void guests.refetch()}>Retry</button></p> : null}
+      {guests.isSuccess && guests.data.length === 0 ? <p className={styles.muted}>No guests on stage right now.</p> : null}
       <ul className={styles.guestList}>
         {guests.data?.map((guest) => (
           <li key={guest.slotId} className={styles.guestItem}>

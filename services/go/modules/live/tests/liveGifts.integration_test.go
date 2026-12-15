@@ -1,6 +1,7 @@
 package live_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 )
@@ -26,4 +27,12 @@ func TestLiveGiftExperienceIsRetired(t *testing.T) {
 	} {
 		harness.expect(route.method, route.path, &viewer, "", nil, http.StatusNotFound)
 	}
+
+	gift, err := harness.module.Container.Client.Gift.Get(context.Background(), "gift_rose")
+	if err != nil || !gift.IsActive {
+		t.Fatalf("expected an active seeded gift: %v", err)
+	}
+	body := map[string]any{"liveId": liveId, "giftId": gift.ID, "quantity": 1}
+	harness.expect(http.MethodPost, "/api/v1/live/gifts", &viewer, "", body, http.StatusNotFound)
+	harness.expect(http.MethodPost, "/api/v1/lives/"+liveId+"/gifts", &viewer, "", body, http.StatusNotFound)
 }
