@@ -79,7 +79,7 @@ export function StageGuestsPanel({ liveId, isActive, isRealtime = false }: { rea
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<"speaker" | "cohost">("speaker");
   const isHost = guests.data?.myRole === "host";
-  const viewers = useQuery({ queryKey: ["live-stage-viewers", liveId, search.trim()], queryFn: () => liveSafetyService.searchViewers(liveId, search.trim()), enabled: isActive && isHost });
+  const viewers = useQuery({ queryKey: ["live-stage-viewers", liveId, search.trim()], queryFn: () => liveSafetyService.searchViewers(liveId, search.trim()), enabled: isActive && isHost, refetchInterval: 10_000 });
   const action = useMutation({
     mutationFn: (operation: () => Promise<unknown>) => operation(),
     onSuccess: () => {
