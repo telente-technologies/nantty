@@ -2,10 +2,10 @@ package integrations
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/livekit/protocol/auth"
 	"github.com/livekit/protocol/livekit"
+	"nantty/modules/live/src/configs"
 )
 
 var publisherSources = []livekit.TrackSource{
@@ -30,8 +30,8 @@ type MediaGrant struct {
 }
 
 func (issuer *TokenIssuer) IssueParticipantToken(grant MediaGrant) (string, error) {
-	if grant.TimeToLive <= 0 || grant.TimeToLive > 10*time.Minute {
-		return "", fmt.Errorf("participant token TTL must be positive and no longer than 10 minutes")
+	if grant.TimeToLive <= 0 || grant.TimeToLive > configs.MaxMediaTokenTimeToLive {
+		return "", fmt.Errorf("participant token TTL must be positive and no longer than %s", configs.MaxMediaTokenTimeToLive)
 	}
 	canSubscribe := true
 	canPublishData := grant.CanPublishData
