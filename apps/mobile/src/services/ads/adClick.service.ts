@@ -49,6 +49,16 @@ export async function openSponsoredTarget(input: {
     return;
   }
   if (action.kind === "external") {
+    if (Platform.OS === "ios") {
+      try {
+        await Linking.openURL(action.url);
+      } catch {
+        reportLaunchFailure("browser");
+        return;
+      }
+      if (!isSignedRedirect(sponsored, action.url)) recordClick();
+      return;
+    }
     let result: Awaited<ReturnType<typeof WebBrowser.openBrowserAsync>>;
     try {
       result = await WebBrowser.openBrowserAsync(action.url);
@@ -56,8 +66,8 @@ export async function openSponsoredTarget(input: {
       reportLaunchFailure("browser");
       return;
     }
-    if (result.type === "cancel" && Platform.OS !== "ios") return;
-    if (result.type !== "opened" && result.type !== "dismiss" && result.type !== "cancel") {
+    if (result.type === "cancel") return;
+    if (result.type !== "opened" && result.type !== "dismiss") {
       reportLaunchFailure("browser");
       return;
     }

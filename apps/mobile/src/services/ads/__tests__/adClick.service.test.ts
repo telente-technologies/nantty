@@ -47,6 +47,7 @@ test("shows feedback without recording a click for missing and invalid destinati
 });
 
 test("shows safe feedback without recording a click when the browser fails", async () => {
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
   jest.mocked(WebBrowser.openBrowserAsync).mockRejectedValueOnce(new Error("https://secret.example/token"));
   await open(sponsored);
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
@@ -54,19 +55,16 @@ test("shows safe feedback without recording a click when the browser fails", asy
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
-test("treats a web browser cancellation as no launch and an iOS close as a successful launch", async () => {
+test("treats a web browser cancellation as no launch", async () => {
   jest.mocked(WebBrowser.openBrowserAsync).mockResolvedValue({ type: "cancel" });
   Object.defineProperty(Platform, "OS", { value: "web", configurable: true });
   await open(sponsored);
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
   expect(showAlertWithButtons).not.toHaveBeenCalled();
-  Object.defineProperty(Platform, "OS", { value: "ios", configurable: true });
-  await open(sponsored);
-  expect(adEventsService.recordSponsoredClick).toHaveBeenCalledTimes(1);
-  expect(showAlertWithButtons).not.toHaveBeenCalled();
 });
 
 test("reports a locked browser without recording a click", async () => {
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
   jest.mocked(WebBrowser.openBrowserAsync).mockResolvedValue({ type: "locked" });
   await open(sponsored);
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
@@ -75,11 +73,39 @@ test("reports a locked browser without recording a click", async () => {
 });
 
 test("records an unsigned click only after the browser opens and leaves signed clicks to the redirect", async () => {
+  Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
   jest.mocked(WebBrowser.openBrowserAsync).mockResolvedValue({ type: "dismiss" });
   await open(sponsored);
   expect(adEventsService.recordSponsoredClick).toHaveBeenCalledTimes(1);
   await open({ ...sponsored, clickLinks: { cta: "https://api.example/ads/r/signed" } });
   expect(adEventsService.recordSponsoredClick).toHaveBeenCalledTimes(1);
+});
+
+test("records an iOS click after a successful handoff without waiting for browser dismissal", async () => {
+  let completeHandoff!: () => void;
+  jest.mocked(Linking.openURL).mockReturnValueOnce(new Promise<void>((resolve) => { completeHandoff = resolve; }));
+  const opening = open(sponsored);
+  expect(Linking.openURL).toHaveBeenCalledWith("https://shop.example");
+  expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
+  completeHandoff();
+  await opening;
+  expect(adEventsService.recordSponsoredClick).toHaveBeenCalledTimes(1);
+  expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+});
+
+test("reports a failed iOS handoff without recording a click", async () => {
+  jest.mocked(Linking.openURL).mockRejectedValueOnce(new Error("https://secret.example/token"));
+  await open(sponsored);
+  expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
+  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: browser");
+  expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
+});
+
+test("leaves a successful signed iOS handoff to redirect accounting", async () => {
+  jest.mocked(Linking.openURL).mockResolvedValueOnce(undefined);
+  await open({ ...sponsored, clickLinks: { cta: "https://api.example/ads/r/signed" } });
+  expect(Linking.openURL).toHaveBeenCalledWith("https://api.example/ads/r/signed");
+  expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
 
 test("falls back to the store when a supported deep link fails to open", async () => {
