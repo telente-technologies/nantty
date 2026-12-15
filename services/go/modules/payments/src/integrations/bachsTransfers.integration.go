@@ -199,9 +199,15 @@ func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move inte
 	}
 	transfer, found := bachsTransferBody{ID: providerID}, providerID != ""
 	if !found {
-		transfer, found, err = provider.findTransferLeg(ctx, "", move.Reference, leg)
+		submitted, err := bachsMoneyLegWasSubmitted(ctx, move.LegObserver, intent)
 		if err != nil {
 			return interfaces.TransferResult{}, err
+		}
+		if submitted {
+			transfer, found, err = provider.findTransferLeg(ctx, "", move.Reference, leg)
+			if err != nil {
+				return interfaces.TransferResult{}, err
+			}
 		}
 	}
 	if found {

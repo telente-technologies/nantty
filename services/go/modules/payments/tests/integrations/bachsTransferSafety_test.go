@@ -12,14 +12,20 @@ import (
 )
 
 type recordingMoneyLegObserver struct {
-	statuses []string
+	statuses      []string
+	submitted     bool
+	submittedLegs map[string]bool
 }
 
 func (observer *recordingMoneyLegObserver) BeforeMoneyLeg(context.Context, interfaces.ProviderMoneyLeg) (int, error) {
 	return 1, nil
 }
 
-func (*recordingMoneyLegObserver) BeginMoneyLegSubmission(context.Context, interfaces.ProviderMoneyLeg, int) error {
+func (observer *recordingMoneyLegObserver) BeginMoneyLegSubmission(_ context.Context, intent interfaces.ProviderMoneyLeg, _ int) error {
+	if observer.submittedLegs == nil {
+		observer.submittedLegs = make(map[string]bool)
+	}
+	observer.submittedLegs[intent.Leg] = true
 	return nil
 }
 
@@ -32,8 +38,8 @@ func (*recordingMoneyLegObserver) MoneyLegProviderID(context.Context, interfaces
 	return "", nil
 }
 
-func (*recordingMoneyLegObserver) MoneyLegSubmitted(context.Context, interfaces.ProviderMoneyLeg) (bool, error) {
-	return false, nil
+func (observer *recordingMoneyLegObserver) MoneyLegSubmitted(_ context.Context, intent interfaces.ProviderMoneyLeg) (bool, error) {
+	return observer.submitted || observer.submittedLegs[intent.Leg], nil
 }
 
 func TestBachsCollectionOutcomeComesFromAuthoritativeReadAndNewIntentsSkipHistoryScan(t *testing.T) {
@@ -85,7 +91,10 @@ func TestBachsCollectionRequiresAuthoritativePaidMatchingTransfer(t *testing.T) 
 			read := fmt.Sprintf(`{"id":"tr_collect","source":%q,"destination":%q,"amount":%q,"currency":"NGN","status":%q,"transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":%q,"final":%q}}`, test.source, test.destination, test.amount, test.status, test.leg, test.final)
 			fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, read)
 			fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated, `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`)
-			result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
+			result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
+				FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1",
+				LegObserver: &recordingMoneyLegObserver{submitted: true},
+			})
 			if test.deliver && (err != nil || result.ProviderTransferId != "tr_delivery") {
 				t.Fatalf("paid collection should allow delivery: %+v %v", result, err)
 			}
@@ -163,6 +172,7 @@ func TestBachsFailedCollectionNeverSendsDelivery(t *testing.T) {
 	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collection)
 	result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
 		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-failed",
+		LegObserver: &recordingMoneyLegObserver{submitted: true},
 	})
 	if err != nil || result.Outcome != interfaces.OutcomeFailed || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
 		t.Fatalf("a failed collection must not trigger delivery: %+v %v", result, err)
@@ -180,7 +190,10 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 		bachsReply{status: http.StatusGatewayTimeout, body: `{"detail":"reply lost"}`},
 		bachsReply{status: http.StatusCreated, body: delivery},
 	)
-	move := interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume"}
+	move := interfaces.WalletMove{
+		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume",
+		LegObserver: &recordingMoneyLegObserver{},
+	}
 	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
 		t.Fatal("the first delivery reply should be ambiguous")
 	}
@@ -195,6 +208,37 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	}
 }
 
+func TestBachsNewDeliveryIntentSkipsTransferHistory(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated,
+		`{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-new","metadata":{"reference":"movement-new","leg":"deliver","final":"true"}}`)
+	move := interfaces.WalletMove{
+		FromPlatformBalance: true, ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-new",
+		LegObserver: &recordingMoneyLegObserver{},
+	}
+	result, err := provider.MoveBetweenWallets(context.Background(), move)
+	if err != nil || result.Outcome != interfaces.OutcomeSucceeded || len(fake.calls(http.MethodGet, "/v1/transfers")) != 0 {
+		t.Fatalf("a new delivery must submit without scanning transfer history: %+v %v", result, err)
+	}
+}
+
+func TestBachsSubmittedDeliveryIntentScansForProviderRecovery(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-recovery","metadata":{"reference":"movement-recovery","leg":"deliver","final":"true"}}`
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+delivery+`],"pagination":{"has_more":false}}`)
+	fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
+	move := interfaces.WalletMove{
+		FromPlatformBalance: true, ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-recovery",
+		LegObserver: &recordingMoneyLegObserver{submitted: true},
+	}
+	result, err := provider.MoveBetweenWallets(context.Background(), move)
+	if err != nil || result.Outcome != interfaces.OutcomeSucceeded || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
+		t.Fatalf("a submitted movement must reconcile its existing provider leg: %+v %v", result, err)
+	}
+}
+
 func TestBachsCompensationOutcomesAreReadByLegBeforeReuse(t *testing.T) {
 	for _, status := range []string{"pending", "paid", "failed"} {
 		t.Run(status, func(t *testing.T) {
@@ -206,6 +250,7 @@ func TestBachsCompensationOutcomesAreReadByLegBeforeReuse(t *testing.T) {
 			move := interfaces.WalletMove{
 				OperationType: "payout", FromAccountRef: "acct_source", FromPlatformBalance: true, ToBarterId: "acct_source",
 				AmountMinor: 6000, FeeMinor: 5000, Currency: "NGN", Reference: "payout-comp", Leg: "compensate",
+				LegObserver: &recordingMoneyLegObserver{submitted: true},
 			}
 			result, err := provider.MoveBetweenWallets(context.Background(), move)
 			if err != nil || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
@@ -229,7 +274,10 @@ func TestBachsDuplicateCollectionIsAmbiguous(t *testing.T) {
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
 	transfer := `{"id":"tr_1","transfer_group":"movement-1","metadata":{"leg":"collect"}}`
 	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+transfer+`,`+strings.Replace(transfer, "tr_1", "tr_2", 1)+`],"pagination":{"has_more":false}}`)
-	_, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
+	_, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
+		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1",
+		LegObserver: &recordingMoneyLegObserver{submitted: true},
+	})
 	if err == nil || isDefinitive(err) || len(fake.calls(http.MethodPost, "/v1/transfers")) != 0 {
 		t.Fatalf("duplicate collection must remain ambiguous: %v", err)
 	}
