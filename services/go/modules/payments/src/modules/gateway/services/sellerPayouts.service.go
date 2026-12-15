@@ -87,6 +87,9 @@ func (gateway *PaymentGateway) SendPreparedSellerPayout(ctx context.Context, ref
 	if transfer.Status != payouttransfer.StatusProcessing || transfer.ProviderTransferCode != "" {
 		return PayoutTransferStatus{Reference: reference, Status: string(transfer.Status)}, nil
 	}
+	if err := gateway.requireCurrentDirectPayoutDestination(ctx, transfer); err != nil {
+		return PayoutTransferStatus{}, err
+	}
 	provider, err := gateway.Container.Payouts(transfer.Provider)
 	if err != nil {
 		return PayoutTransferStatus{}, err
@@ -131,6 +134,9 @@ func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context,
 }
 
 func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
+	if err := gateway.requireCurrentDirectPayoutDestination(ctx, transfer); err != nil {
+		return PayoutTransferStatus{}, err
+	}
 	request := interfaces.TransferRequest{
 		RecipientCode: transfer.ProviderDestinationID, ConnectedAccountID: transfer.ConnectedAccountID,
 		AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency, Reference: transfer.Reference,

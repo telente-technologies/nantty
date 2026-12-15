@@ -492,6 +492,30 @@ and the identity verification card); nothing reports a fake success.
   fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
   `services/scripts/apiSmoke` and `services/scripts/browserE2e`.
 
+## Payout profile binding
+
+Approved USD destinations use a versioned HMAC fingerprint over the provider
+account, destination ID, personal profile ID, country revision, and country.
+The existing fingerprint column persists this binding; no schema change or
+automatic backfill of old approvals is performed. Provider account creation
+idempotency also includes the profile ID and country revision.
+
+Checkout, direct payout preparation, and payout dispatch recheck the current
+profile against the binding. Preparation takes a profile row lock inside its
+money transaction. Checkout rechecks after the provider's remote verification.
+Changing country and restoring it cannot revive an old destination. Replacing
+the profile also invalidates it, even when the country and revision match.
+Destination refresh refuses to bless a stale binding using old verification.
+The seller must complete payout identity verification and destination setup
+again. Existing unversioned destination fingerprints require the same process.
+Already prepared payouts remain pending when the binding is stale; this guard
+does not discard earnings or mark a provider payment successful.
+
+`payments.payoutProfileBinding_integration_test.go` covers unchanged bindings,
+country reversions, profile replacement, checkout rejection, preparation and
+dispatch rejection, and refresh rejection. Hosted database execution and a real
+Bachs sandbox payout remain verification gates.
+
 ## Sandbox verification gates before launch
 
 1. Connected accounts can each hold an NGN virtual account, and deposits arrive
