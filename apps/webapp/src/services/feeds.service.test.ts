@@ -3,6 +3,7 @@ import { afterEach, describe, it } from "node:test";
 import { QueryClient } from "@tanstack/react-query";
 
 import { sendPostFeedbackAndHide } from "./feeds.service";
+import { resolveSuggestedVideoStartState, suggestedVideoStartQueryFn } from "../utils/suggestedVideoStart.util";
 
 const originalFetch = globalThis.fetch;
 const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
@@ -10,6 +11,67 @@ const infinite = { pages: [page], pageParams: [null] };
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+});
+
+describe("suggested videos starting clip feedback", () => {
+  it("continues the stream after hiding its starting clip and does not restore it on refetch", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+    const queryKey = ["suggestedVideos", "start", "clip-1"];
+    queryClient.setQueryData(queryKey, null);
+    let fetchCount = 0;
+    const fetchStart = async () => {
+      fetchCount += 1;
+      return { id: "clip-1" };
+    };
+    const queryFn = suggestedVideoStartQueryFn(() => queryClient.getQueryData<{ id: string } | null>(queryKey), fetchStart);
+
+    assert.equal(await queryClient.fetchQuery({ queryKey, queryFn }), null);
+    await queryClient.refetchQueries({ queryKey, exact: true, type: "all" });
+    const state = resolveSuggestedVideoStartState({
+      data: queryClient.getQueryData<{ id: string } | null>(queryKey),
+      startClip: null,
+      startIdIsValid: true,
+      isError: false,
+      isSuccess: true,
+      canContinueWithoutStartClip: false,
+    });
+
+    assert.deepEqual(state, { feedbackHidStartClip: true, startClipUnavailable: false, streamEnabled: true });
+    assert.equal(queryClient.getQueryData(queryKey), null);
+    assert.equal(fetchCount, 0);
+    queryClient.clear();
+  });
+
+  it("keeps invalid, failed, and non-video starting posts on the unavailable state", () => {
+    const unavailable = resolveSuggestedVideoStartState({
+      data: { id: "post-1" },
+      startClip: null,
+      startIdIsValid: true,
+      isError: false,
+      isSuccess: true,
+      canContinueWithoutStartClip: false,
+    });
+    const failed = resolveSuggestedVideoStartState({
+      data: undefined,
+      startClip: null,
+      startIdIsValid: true,
+      isError: true,
+      isSuccess: false,
+      canContinueWithoutStartClip: false,
+    });
+    const invalid = resolveSuggestedVideoStartState({
+      data: undefined,
+      startClip: null,
+      startIdIsValid: false,
+      isError: false,
+      isSuccess: false,
+      canContinueWithoutStartClip: false,
+    });
+
+    assert.equal(unavailable.startClipUnavailable, true);
+    assert.equal(failed.startClipUnavailable, true);
+    assert.equal(invalid.startClipUnavailable, true);
+  });
 });
 
 describe("post feedback", () => {
@@ -24,7 +86,6 @@ describe("post feedback", () => {
     for (const key of keys) client.setQueryData(key, infinite);
     client.setQueryData(["profile", "posts", "author"], page);
     client.setQueryData(["sounds", "sound", "clips"], page.data);
-    client.setQueryData(["suggestedVideos", "start", "post-1"], { id: "post-1" });
     const otherSuggestedStart = { id: "post-2" };
     client.setQueryData(["suggestedVideos", "start", "post-2"], otherSuggestedStart);
     const topics = [{ id: "post-1", name: "Topic" }];

@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -17,6 +17,7 @@ import { feedsService } from "@/services/feeds.service";
 import { postsService } from "@/services/posts.service";
 import type { Clip, Post } from "@/types";
 import { buildSuggestedVideoSequence } from "@/utils/suggestedVideoSequence.util";
+import { resolveSuggestedVideoStartState, suggestedVideoStartQueryFn } from "@/utils/suggestedVideoStart.util";
 
 import styles from "./page.module.css";
 
@@ -45,22 +46,31 @@ function SuggestedVideosViewer() {
   const [commentsForClip, setCommentsForClip] = useState<Clip | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const interactions = useClipInteractions();
+  const queryClient = useQueryClient();
+  const startQueryKey = suggestedVideoStartQueryKey(requestedStartId ?? "");
 
   const startClipQuery = useQuery({
-    queryKey: suggestedVideoStartQueryKey(requestedStartId ?? ""),
-    queryFn: () => postsService.fetchPostById(requestedStartId!),
+    queryKey: startQueryKey,
+    queryFn: suggestedVideoStartQueryFn(() => queryClient.getQueryData<Post | null>(startQueryKey), () => postsService.fetchPostById(requestedStartId!)),
     enabled: startIdIsWellFormed,
     retry: 1,
     staleTime: 60_000,
   });
   const startClip = startClipQuery.data && isPlayableClip(startClipQuery.data) ? startClipQuery.data : null;
-  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null);
+  const { startClipUnavailable, streamEnabled } = resolveSuggestedVideoStartState({
+    data: startClipQuery.data,
+    startClip,
+    startIdIsValid: startIdIsWellFormed,
+    isError: startClipQuery.isError,
+    isSuccess: startClipQuery.isSuccess,
+    canContinueWithoutStartClip: continueWithoutStartClip,
+  });
   const stream = useInfiniteQuery({
     queryKey: ["suggestedVideos", "stream", requestedStartId],
     queryFn: ({ pageParam }) => feedsService.fetchSuggestedClipsPage(pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-    enabled: startClip !== null || continueWithoutStartClip,
+    enabled: streamEnabled,
   });
   const clips = useMemo(() => buildSuggestedVideoSequence(startClip, (stream.data?.pages ?? []).map((page) => page.data)), [startClip, stream.data]);
   const sentinelRef = useInfiniteScrollSentinel({ hasNextPage: stream.hasNextPage, isFetchingNextPage: stream.isFetchingNextPage, fetchNextPage: stream.fetchNextPage, rootMargin: "1200px" });

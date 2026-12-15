@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -21,6 +21,7 @@ import type { Clip, Post } from "@/types";
 import { buildSuggestedVideoSequence } from "@/utils/suggestedVideoSequence.util";
 
 import { buildClipsPagerItems } from "./clipsPagerItems.util";
+import { resolveSuggestedVideoStartState, suggestedVideoStartQueryFn } from "./suggestedVideosStart.util";
 
 type SuggestedVideosScreenProps = NativeStackScreenProps<MainStackParamList, "SuggestedVideos">;
 
@@ -42,17 +43,25 @@ export function SuggestedVideosScreen({ navigation, route }: SuggestedVideosScre
   const startIdIsWellFormed = requestedStartId !== null && wellFormedClipIdPattern.test(requestedStartId);
   const [continueWithoutStartClip, setContinueWithoutStartClip] = useState(false);
   const myAvatarUrl = useAuthStore((state) => state.user?.avatarUrl ?? null);
+  const queryClient = useQueryClient();
+  const startQueryKey = suggestedVideoStartQueryKey(requestedStartId ?? "");
 
   const startClipQuery = useQuery({
-    queryKey: suggestedVideoStartQueryKey(requestedStartId ?? ""),
-    queryFn: () => postsService.fetchPostById(requestedStartId!),
+    queryKey: startQueryKey,
+    queryFn: suggestedVideoStartQueryFn(() => queryClient.getQueryData<Post | null>(startQueryKey), () => postsService.fetchPostById(requestedStartId!)),
     enabled: startIdIsWellFormed,
     retry: 1,
     staleTime: 60_000,
   });
   const startClip = startClipQuery.data && isPlayableClip(startClipQuery.data) ? startClipQuery.data : null;
-  const startClipUnavailable = !startIdIsWellFormed || startClipQuery.isError || (startClipQuery.isSuccess && startClip === null);
-  const streamEnabled = startClip !== null || continueWithoutStartClip;
+  const { startClipUnavailable, streamEnabled } = resolveSuggestedVideoStartState({
+    data: startClipQuery.data,
+    startClip,
+    startIdIsValid: startIdIsWellFormed,
+    isError: startClipQuery.isError,
+    isSuccess: startClipQuery.isSuccess,
+    canContinueWithoutStartClip: continueWithoutStartClip,
+  });
 
   const stream = useInfiniteQuery({
     queryKey: ["suggestedVideos", "stream", requestedStartId],

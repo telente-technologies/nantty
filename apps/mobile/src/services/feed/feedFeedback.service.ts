@@ -33,5 +33,5 @@ export async function sendFeedFeedbackAndHidePost(queryClient: QueryClient, post
   postListQueries.forEach((filters) =>
     queryClient.setQueriesData<CachedFeedData>(filters, (data) => removePostFromCachedFeedData(data, postId)),
   );
-  queryClient.setQueryData<Post | null>(startQueryKey, (data) => data === undefined ? undefined : null);
+  queryClient.setQueryData<Post | null>(startQueryKey, null);
 }

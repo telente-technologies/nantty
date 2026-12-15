@@ -42,5 +42,5 @@ export async function sendPostFeedbackAndHide(queryClient: QueryClient, postId: 
     });
     void queryClient.invalidateQueries({ ...filters, refetchType: "none" });
   }
-  queryClient.setQueryData<Post | null>(startQueryKey, (data) => data === undefined ? undefined : null);
+  queryClient.setQueryData<Post | null>(startQueryKey, null);
 }

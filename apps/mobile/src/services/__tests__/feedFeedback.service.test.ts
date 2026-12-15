@@ -27,6 +27,7 @@ describe("feed feedback", () => {
     for (const key of [["feed", "for-you"], ["clips", "forYou"]]) {
       expect(client.getQueryData(key)).toEqual({ pages: [{ ...page, data: [{ id: "post-2" }] }], pageParams: [undefined] });
     }
+    expect(client.getQueryData(["suggestedVideos", "start", "post-1"])).toBeNull();
     expect(client.getQueryData(["clips", "followingEmpty", "creators"])).toBe(suggestions);
   });
 
