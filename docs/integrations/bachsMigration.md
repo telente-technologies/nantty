@@ -73,6 +73,10 @@ Changing those details invalidates the result. Existing unbound records and
 existing Bachs persons cannot establish which BVN was verified, so reverification
 is refused and requires support. The committed API reference does not establish
 that changing a person triggers a fresh BVN verification.
+Country mismatch is detected on verification reads and persisted when a
+validation refresh or provider callback observes it. A country changed and
+restored between observations cannot be detected from the current profile
+value; durable country-change versioning is still needed for that case.
 
 Nantty's billing scheduler is separate from Bachs-managed subscriptions. The
 [saved-card guide](bachs/reference/guides/payments/charge-a-saved-card.md)
