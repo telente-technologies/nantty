@@ -44,6 +44,8 @@ type validationBinding struct {
 	Role               string
 	RegisteredBusiness bool
 	Country            string
+	ProfileID          string
+	CountryRevision    int64
 	Identity           sealedOnboardingIdentity
 	BankCode           string
 	AccountNumber      string
@@ -185,11 +187,12 @@ func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, exe
 	if binding.Identity.IdType != "bvn" || len(binding.Identity.IdNumber) != 11 {
 		return binding, ErrBvnRequired
 	}
-	country, _, err := gateway.readIdentityFacts(ctx, executor, onboarding.UserID)
+	_, transactional := executor.(*sql.Tx)
+	country, err := gateway.readProfileCountry(ctx, executor, onboarding.UserID, transactional)
 	if err != nil {
 		return binding, err
 	}
-	binding.Country = strings.ToUpper(strings.TrimSpace(country))
+	binding.Country, binding.ProfileID, binding.CountryRevision = country.Country, country.ProfileID, country.Revision
 	if len(binding.Country) != 2 || binding.Country[0] < 'A' || binding.Country[0] > 'Z' || binding.Country[1] < 'A' || binding.Country[1] > 'Z' {
 		return binding, ErrVerificationRequired
 	}

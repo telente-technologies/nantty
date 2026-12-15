@@ -71,7 +71,7 @@ func TestBvnConsentMakesUsersPayoutVerifiedAndSmileIdMakesThemIdentityVerified(t
 	}
 	users := moneytesting.CreateEmptySchema(t, harness.Database, "users")
 	for _, statement := range []string{
-		`CREATE TABLE ` + pgx.Identifier{users, "profiles"}.Sanitize() + ` (account_id uuid, kind text, country_code text)`,
+		`CREATE TABLE ` + pgx.Identifier{users, "profiles"}.Sanitize() + ` (id uuid NOT NULL DEFAULT gen_random_uuid(), account_id uuid, kind text, country_code text)`,
 		`CREATE TABLE ` + pgx.Identifier{users, "verification_cases"}.Sanitize() + ` (account_id uuid, status text, liveness_result text, face_match_result text)`,
 	} {
 		if _, err := harness.Database.Exec(statement); err != nil {
@@ -79,7 +79,8 @@ func TestBvnConsentMakesUsersPayoutVerifiedAndSmileIdMakesThemIdentityVerified(t
 		}
 	}
 	paymentsContainer.Settings.UsersSchema = users
-	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` VALUES ($1, 'personal', 'NG')`, creator); err != nil {
+	paymentstesting.ApplyCountryRevisionMigration(t, harness.Database, users)
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` (id, account_id, kind, country_code) SELECT id, account_id, kind, country_code FROM `+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+` WHERE account_id = $1`, creator); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "verification_cases"}.Sanitize()+` VALUES ($1, 'approved', 'passed', 'failed')`, creator); err != nil {

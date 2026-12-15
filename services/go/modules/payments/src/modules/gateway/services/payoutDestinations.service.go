@@ -47,6 +47,7 @@ type payoutDestinationOwner struct {
 	LastName        string
 	IdempotencyKey  string
 	IdentityBinding string
+	ProfileCountry  profileCountry
 }
 
 func (gateway *PaymentGateway) CreatePayoutDestinationLink(ctx context.Context, userID string) (PayoutDestinationLink, error) {
@@ -225,6 +226,13 @@ func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, e
 
 func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Context, owner payoutDestinationOwner, destination *integrations.BachsPayoutDestination) error {
 	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		country, err := gateway.readProfileCountry(ctx, transaction, owner.Account.UserID, true)
+		if err != nil {
+			return err
+		}
+		if country != owner.ProfileCountry {
+			return ErrVerificationRequired
+		}
 		account, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, owner.Account.UserID)
 		if errors.Is(err, ErrConnectedAccountMissing) {
 			return ErrPayoutDestinationRequired

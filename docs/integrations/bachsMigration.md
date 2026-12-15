@@ -73,10 +73,18 @@ Changing those details invalidates the result. Existing unbound records and
 existing Bachs persons cannot establish which BVN was verified, so reverification
 is refused and requires support. The committed API reference does not establish
 that changing a person triggers a fresh BVN verification.
-Country mismatch is detected on verification reads and persisted when a
-validation refresh or provider callback observes it. A country changed and
-restored between observations cannot be detected from the current profile
-value; durable country-change versioning is still needed for that case.
+Apply the Users country-revision migration before deploying the Payments
+reader. The database advances a profile's revision for every normalized
+country change, including SQL writes, and retains it on same-country and
+unrelated updates. Validation binds both the profile ID and revision, so a
+change-and-restore or a recreated profile invalidates the old binding. Older
+sealed validations lack these fields and fail closed; Bachs reverification
+remains explicitly unsupported rather than being silently approved.
+
+The connected payout-owner snapshot is also checked after account preparation.
+This does not independently bind previously stored payout destinations or
+certify all KYC and payout paths. Authorized shortfall resolution, ambiguous
+provider-write reconciliation, and provider activation remain release gates.
 
 Nantty's billing scheduler is separate from Bachs-managed subscriptions. The
 [saved-card guide](bachs/reference/guides/payments/charge-a-saved-card.md)

@@ -47,19 +47,34 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 	if err := gateway.openSensitivePayload(*onboarding.SealedIdentity, &identity); err != nil {
 		return payoutDestinationOwner{}, err
 	}
-	view, err := gateway.ReadVerificationLevel(ctx, userID)
+	var country profileCountry
+	err = databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		if _, err := gateway.Container.Client(transaction).PayoutOnboarding.Query().Where(payoutonboarding.UserID(userID)).ForUpdate().Only(ctx); err != nil {
+			return err
+		}
+		var err error
+		country, err = gateway.readProfileCountry(ctx, transaction, userID, true)
+		if err != nil {
+			return err
+		}
+		view, err := gateway.ReadVerificationLevelInTransaction(ctx, transaction, userID)
+		if err != nil {
+			return err
+		}
+		if view.Level < models.VerificationLevelPayout || !view.IdentityVerified || country.Country == "" || country.Country != view.Country {
+			return ErrVerificationRequired
+		}
+		return nil
+	})
 	if err != nil {
 		return payoutDestinationOwner{}, err
-	}
-	if view.Country == "" || !view.IdentityVerified {
-		return payoutDestinationOwner{}, ErrVerificationRequired
 	}
 	firstName, lastName := splitLegalName(onboarding.LegalName)
 	if firstName == "" || identity.AddressLine1 == "" || identity.City == "" || identity.State == "" {
 		return payoutDestinationOwner{}, ErrOnboardingStepOrder
 	}
 	binding := strings.Join([]string{
-		view.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
+		country.Country, onboarding.LegalName, identity.DateOfBirth, identity.IdType, identity.IdNumber,
 		identity.AddressLine1, identity.City, identity.State,
 	}, "\x00")
 	fingerprint := gateway.settlementAccountFingerprint("bachs-payout-owner", binding)
@@ -74,7 +89,7 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 	}
 	providerAccount, err = provider.EnsurePayoutDestinationAccount(ctx, integrations.BachsPayoutAccountOwner{
 		UserID: userID, AccountID: providerAccount, IdempotencyKey: idempotencyKey, Email: contact.Email,
-		FirstName: firstName, LastName: lastName, DateOfBirth: identity.DateOfBirth, Country: view.Country,
+		FirstName: firstName, LastName: lastName, DateOfBirth: identity.DateOfBirth, Country: country.Country,
 		AddressLine1: identity.AddressLine1, City: identity.City, State: identity.State,
 	})
 	if err != nil {
@@ -82,9 +97,9 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 		return payoutDestinationOwner{}, convertProviderError(err)
 	}
 	owner := payoutDestinationOwner{
-		Account: account, ProviderAccount: providerAccount, Country: view.Country, LegalName: onboarding.LegalName,
+		Account: account, ProviderAccount: providerAccount, Country: country.Country, LegalName: onboarding.LegalName,
 		AddressLine1: identity.AddressLine1, City: identity.City, State: identity.State, Email: contact.Email,
-		FirstName: firstName, LastName: lastName, IdempotencyKey: idempotencyKey, IdentityBinding: binding,
+		FirstName: firstName, LastName: lastName, IdempotencyKey: idempotencyKey, IdentityBinding: binding, ProfileCountry: country,
 	}
 	if err := gateway.bindPayoutDestinationAccount(ctx, owner, userID, providerAccount); err != nil {
 		return payoutDestinationOwner{}, err
@@ -94,13 +109,6 @@ func (gateway *PaymentGateway) ensurePayoutDestinationOwner(ctx context.Context,
 
 func (gateway *PaymentGateway) bindPayoutDestinationAccount(ctx context.Context, owner payoutDestinationOwner, userID, providerAccount string) error {
 	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-		view, err := gateway.ReadVerificationLevelInTransaction(ctx, transaction, userID)
-		if err != nil {
-			return err
-		}
-		if !view.IdentityVerified || !strings.EqualFold(view.Country, owner.Country) {
-			return ErrVerificationRequired
-		}
 		onboarding, err := gateway.Container.Client(transaction).PayoutOnboarding.Query().
 			Where(payoutonboarding.UserID(userID)).ForUpdate().Only(ctx)
 		if ent.IsNotFound(err) {
@@ -108,6 +116,20 @@ func (gateway *PaymentGateway) bindPayoutDestinationAccount(ctx context.Context,
 		}
 		if err != nil {
 			return err
+		}
+		country, err := gateway.readProfileCountry(ctx, transaction, userID, true)
+		if err != nil {
+			return err
+		}
+		if country != owner.ProfileCountry {
+			return ErrVerificationRequired
+		}
+		view, err := gateway.ReadVerificationLevelInTransaction(ctx, transaction, userID)
+		if err != nil {
+			return err
+		}
+		if view.Level < models.VerificationLevelPayout || !view.IdentityVerified || !strings.EqualFold(view.Country, owner.Country) {
+			return ErrVerificationRequired
 		}
 		if onboarding.LegalName != owner.LegalName {
 			return ErrPayoutDestinationRequired

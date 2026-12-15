@@ -116,6 +116,11 @@ func CountryCode(v string) predicate.Profile {
 	return predicate.Profile(sql.FieldEQ(FieldCountryCode, v))
 }
 
+// CountryRevision applies equality check predicate on the "country_revision" field. It's identical to CountryRevisionEQ.
+func CountryRevision(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldEQ(FieldCountryRevision, v))
+}
+
 // PushNotificationsEnabled applies equality check predicate on the "push_notifications_enabled" field. It's identical to PushNotificationsEnabledEQ.
 func PushNotificationsEnabled(v bool) predicate.Profile {
 	return predicate.Profile(sql.FieldEQ(FieldPushNotificationsEnabled, v))
@@ -909,6 +914,46 @@ func CountryCodeEqualFold(v string) predicate.Profile {
 // CountryCodeContainsFold applies the ContainsFold predicate on the "country_code" field.
 func CountryCodeContainsFold(v string) predicate.Profile {
 	return predicate.Profile(sql.FieldContainsFold(FieldCountryCode, v))
+}
+
+// CountryRevisionEQ applies the EQ predicate on the "country_revision" field.
+func CountryRevisionEQ(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldEQ(FieldCountryRevision, v))
+}
+
+// CountryRevisionNEQ applies the NEQ predicate on the "country_revision" field.
+func CountryRevisionNEQ(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldNEQ(FieldCountryRevision, v))
+}
+
+// CountryRevisionIn applies the In predicate on the "country_revision" field.
+func CountryRevisionIn(vs ...int64) predicate.Profile {
+	return predicate.Profile(sql.FieldIn(FieldCountryRevision, vs...))
+}
+
+// CountryRevisionNotIn applies the NotIn predicate on the "country_revision" field.
+func CountryRevisionNotIn(vs ...int64) predicate.Profile {
+	return predicate.Profile(sql.FieldNotIn(FieldCountryRevision, vs...))
+}
+
+// CountryRevisionGT applies the GT predicate on the "country_revision" field.
+func CountryRevisionGT(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldGT(FieldCountryRevision, v))
+}
+
+// CountryRevisionGTE applies the GTE predicate on the "country_revision" field.
+func CountryRevisionGTE(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldGTE(FieldCountryRevision, v))
+}
+
+// CountryRevisionLT applies the LT predicate on the "country_revision" field.
+func CountryRevisionLT(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldLT(FieldCountryRevision, v))
+}
+
+// CountryRevisionLTE applies the LTE predicate on the "country_revision" field.
+func CountryRevisionLTE(v int64) predicate.Profile {
+	return predicate.Profile(sql.FieldLTE(FieldCountryRevision, v))
 }
 
 // ThemeEQ applies the EQ predicate on the "theme" field.

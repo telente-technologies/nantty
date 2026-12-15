@@ -3,6 +3,7 @@ package payments_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/payments/src/modules/gateway/models"
 	"nantty/modules/payments/src/modules/gateway/services"
+	"nantty/platform/secretbox"
 )
 
 type blockingIdentityProvider struct {
@@ -41,7 +43,7 @@ func (provider *blockingIdentityProvider) ReadAccountVerification(ctx context.Co
 }
 
 func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
-	for _, scenario := range []string{"bvn", "middle-name", "business", "bank-last-four", "onboarding-bank", "legacy", "country", "missing-country", "same", "normalized-country"} {
+	for _, scenario := range []string{"bvn", "middle-name", "business", "bank-last-four", "onboarding-bank", "legacy", "legacy-revision", "country", "country-restore", "country-recreated", "missing-country", "same", "normalized-country", "theme"} {
 		t.Run(scenario, func(t *testing.T) {
 			harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 			container := harness.Payments.Application.Container
@@ -62,6 +64,46 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 			}
 			identity := services.OnboardingIdentityInput{Role: "creator", LegalName: "Temitope Adeyemi", DateOfBirth: "1994-02-03", AddressLine1: "4 Allen Avenue", City: "Ikeja", State: "Lagos", IdType: "bvn", IdNumber: "22212345678"}
 			switch scenario {
+			case "legacy-revision":
+				opened, err := secretbox.OpenWithAesGcm(container.Settings.DataEncryptionKey, sealed)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var old map[string]any
+				if err := json.Unmarshal(opened, &old); err != nil {
+					t.Fatal(err)
+				}
+				delete(old, "ProfileID")
+				delete(old, "CountryRevision")
+				payload, err := json.Marshal(old)
+				if err != nil {
+					t.Fatal(err)
+				}
+				oldSealed, err := secretbox.SealWithAesGcm(container.Settings.DataEncryptionKey, payload)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := harness.Database.Exec("UPDATE "+table+" SET sealed_binding = $2 WHERE user_id = $1", user, oldSealed); err != nil {
+					t.Fatal(err)
+				}
+			case "theme":
+				if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET theme = 'dark' WHERE account_id = $1::uuid", user); err != nil {
+					t.Fatal(err)
+				}
+			case "country-recreated":
+				profiles := pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()
+				if _, err := harness.Database.Exec("DELETE FROM "+profiles+" WHERE account_id = $1::uuid", user); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := harness.Database.Exec("INSERT INTO "+profiles+" (account_id, kind, country_code) VALUES ($1::uuid, 'personal', 'NG')", user); err != nil {
+					t.Fatal(err)
+				}
+			case "country-restore":
+				for _, country := range []string{"GH", "NG"} {
+					if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = $2 WHERE account_id = $1::uuid", user, country); err != nil {
+						t.Fatal(err)
+					}
+				}
 			case "country", "missing-country", "normalized-country":
 				country := map[string]string{"country": "GH", "missing-country": "", "normalized-country": " ng "}[scenario]
 				if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = $2 WHERE account_id = $1::uuid", user, country); err != nil {
@@ -101,7 +143,7 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if scenario == "same" || scenario == "normalized-country" {
+			if scenario == "same" || scenario == "normalized-country" || scenario == "theme" {
 				if level.Level != 1 {
 					t.Fatalf("unchanged identity lost verification: %+v", level)
 				}
@@ -132,7 +174,7 @@ func TestIdentityBindingRejectsChangedDetailsAndLegacyRows(t *testing.T) {
 }
 
 func TestStaleIdentityCallbackCannotVerifyChangedBank(t *testing.T) {
-	for _, scenario := range []string{"bank", "identity", "country", "version"} {
+	for _, scenario := range []string{"bank", "identity", "country", "country-restore", "version"} {
 		t.Run(scenario, func(t *testing.T) {
 			testStaleIdentityCallback(t, scenario)
 		})
@@ -162,6 +204,12 @@ func testStaleIdentityCallback(t *testing.T, scenario string) {
 	<-blocking.started
 	table := pgx.Identifier{container.Settings.Money.DatabaseSchema, "customer_validations"}.Sanitize()
 	switch scenario {
+	case "country-restore":
+		for _, country := range []string{"GH", "NG"} {
+			if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = $2 WHERE account_id = $1::uuid", user, country); err != nil {
+				t.Fatal(err)
+			}
+		}
 	case "country":
 		if _, err := harness.Database.Exec("UPDATE "+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+" SET country_code = 'GH' WHERE account_id = $1::uuid", user); err != nil {
 			t.Fatal(err)

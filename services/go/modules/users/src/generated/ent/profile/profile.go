@@ -44,6 +44,8 @@ const (
 	FieldIsPrivate = "is_private"
 	// FieldCountryCode holds the string denoting the country_code field in the database.
 	FieldCountryCode = "country_code"
+	// FieldCountryRevision holds the string denoting the country_revision field in the database.
+	FieldCountryRevision = "country_revision"
 	// FieldTheme holds the string denoting the theme field in the database.
 	FieldTheme = "theme"
 	// FieldLanguage holds the string denoting the language field in the database.
@@ -88,6 +90,7 @@ var Columns = []string{
 	FieldBannerURL,
 	FieldIsPrivate,
 	FieldCountryCode,
+	FieldCountryRevision,
 	FieldTheme,
 	FieldLanguage,
 	FieldPushNotificationsEnabled,
@@ -141,6 +144,10 @@ var (
 	DefaultIsPrivate bool
 	// CountryCodeValidator is a validator for the "country_code" field. It is called by the builders before save.
 	CountryCodeValidator func(string) error
+	// DefaultCountryRevision holds the default value on creation for the "country_revision" field.
+	DefaultCountryRevision int64
+	// CountryRevisionValidator is a validator for the "country_revision" field. It is called by the builders before save.
+	CountryRevisionValidator func(int64) error
 	// DefaultPushNotificationsEnabled holds the default value on creation for the "push_notifications_enabled" field.
 	DefaultPushNotificationsEnabled bool
 	// DefaultVerified holds the default value on creation for the "verified" field.
@@ -388,6 +395,11 @@ func ByIsPrivate(opts ...sql.OrderTermOption) OrderOption {
 // ByCountryCode orders the results by the country_code field.
 func ByCountryCode(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCountryCode, opts...).ToFunc()
+}
+
+// ByCountryRevision orders the results by the country_revision field.
+func ByCountryRevision(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCountryRevision, opts...).ToFunc()
 }
 
 // ByTheme orders the results by the theme field.
