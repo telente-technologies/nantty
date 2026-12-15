@@ -93,6 +93,9 @@ func (live LiveMoney) donateSpaceCoinsInTransaction(ctx context.Context, transac
 	if !errors.Is(err, sql.ErrNoRows) {
 		return SpaceCoinDonationReceipt{}, err
 	}
+	if err := live.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, live.Container.Settings.WalletSchema, request.SenderUserID); err != nil {
+		return SpaceCoinDonationReceipt{}, err
+	}
 
 	var hostUserID, spaceState string
 	var donationsEnabled bool

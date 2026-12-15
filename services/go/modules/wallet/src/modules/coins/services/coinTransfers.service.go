@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	ledgerservices "nantty/modules/ledger/src/modules/journal/services"
 	"nantty/modules/wallet/src/container"
-	"nantty/modules/wallet/src/generated/ent/walletriskflag"
 	"nantty/modules/wallet/src/modules/coins/dtos"
 	"nantty/modules/wallet/src/modules/coins/models"
 	"nantty/modules/wallet/src/repositories"
@@ -22,7 +22,7 @@ var (
 	ErrInsufficientCoins       = httpserver.NewApiError(http.StatusPaymentRequired, "INSUFFICIENT_COINS", "You don't have enough coins. Buy more coins and try again.")
 	ErrInsufficientEarnedCoins = httpserver.NewApiError(http.StatusUnprocessableEntity, "INSUFFICIENT_EARNED_COINS", "You do not have enough earned coins to convert.")
 	ErrCoinTransferFeeChanged  = httpserver.NewApiError(http.StatusConflict, "COIN_TRANSFER_FEE_CHANGED", "The transfer fee changed. Review the updated quote before confirming.")
-	ErrCoinSpendingRestricted  = httpserver.NewApiError(http.StatusForbidden, "COIN_SPENDING_RESTRICTED", "Coin spending is paused while an unresolved refund or chargeback shortfall is reviewed. Contact support.")
+	ErrCoinSpendingRestricted  = ledgerservices.ErrCoinSpendingRestricted
 )
 
 type CoinTransfers struct {
@@ -72,16 +72,10 @@ func (transfers CoinTransfers) TransferCoinsInTransaction(ctx context.Context, t
 	}); err != nil {
 		return dtos.CoinTransferReceiptDto{}, err
 	}
-	client := transfers.Container.Client(transaction)
-	restricted, err := client.WalletRiskFlag.Query().Where(
-		walletriskflag.UserID(input.SenderUserId), walletriskflag.ResolvedAtIsNil(), walletriskflag.CoinsShortfallGT(0),
-	).Exist(ctx)
-	if err != nil {
+	if err := transfers.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, transfers.Container.Settings.Money.DatabaseSchema, input.SenderUserId); err != nil {
 		return dtos.CoinTransferReceiptDto{}, err
 	}
-	if restricted {
-		return dtos.CoinTransferReceiptDto{}, ErrCoinSpendingRestricted
-	}
+	client := transfers.Container.Client(transaction)
 	feeBps := transfers.Container.CoinTransferFeeBps(ctx)
 	if input.ExpectedFeeBps != nil && *input.ExpectedFeeBps != feeBps {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferFeeChanged

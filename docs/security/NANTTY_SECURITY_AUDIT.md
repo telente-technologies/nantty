@@ -47,10 +47,13 @@ silently confiscated to substitute for the refunded purchase. A resolved risk
 flag no longer restricts transfers, but no authorized resolution workflow has
 been verified. A normal review flag with no coin shortfall does not prohibit
 transfers. The test resolves the flag directly in the database. Creator tips,
-gifts, Space donations and battle contributions have
-separate spend paths that do not yet enforce this hold, so the protection is
-incomplete and must not be relied on as a global outgoing-spend restriction.
-This does not recover value already transferred to another account, establish
+live coin support, Space donations and retained legacy debit handlers use the
+same transaction-bound check after idempotent replay. It takes the shared
+spendable-account lock and fails closed on missing configuration or database
+errors. `WALLET_DATABASE_SCHEMA` defaults to `wallet` and identifies the same
+wallet schema used by the wallet module. An authorized, audited
+production risk-resolution endpoint remains a separate release blocker. This
+does not recover value already transferred to another account, establish
 automatic debt settlement, or certify the Bachs integration for launch.
 
 Explicit `clawbackSourceReference` or `clawbackSourceTransferId` journal metadata
