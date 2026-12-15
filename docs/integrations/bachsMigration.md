@@ -147,6 +147,16 @@ indistinguishable from a lost reply and remains held for reconciliation.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
 
+**Parent #116 Connect cutover blocker:** the current account-creation request
+still includes the old `transfers` and `virtual_accounts` capability names.
+The mirrored [Connect migration guide](bachs/reference/connect/migrate/changes.md)
+states that New Connect rejects those names in favor of `platform_transfers`
+and `ngn_virtual_accounts`, while capability-list and webhook responses may
+still use legacy names. The documented cutover is 22 December 2026 at 22:59
+UTC. The parent integration must migrate and verify its request and response
+handling before launch; this coin-safety follow-up does not implement that
+provider-contract migration.
+
 | Capability | Behaviour |
 | --- | --- |
 | Funding reversal of a wallet deposit | No Bachs API. The gateway releases the deposit hold and returns `422 FUNDING_REVERSAL_NOT_SUPPORTED`; finance handles the return manually |
