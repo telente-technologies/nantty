@@ -7,6 +7,8 @@ import type { CommentSectionFilter, QuoteThreadItem } from "@/types/postThread.t
 
 export const postsService = {
   fetchPostById: (postId: string) => sendRequestToWebappServer<Post>(`/api/v1/posts/${postId}`),
+  editFeedPost: (postId: string, text: string) => sendRequestToWebappServer<Post>(`/api/v1/posts/${postId}/content`, { method: "PATCH", body: { text } }),
+  fetchPostEditHistory: (postId: string) => sendRequestToWebappServer<readonly { readonly text: string; readonly editedAt: string; readonly expiresAt: string }[]>(`/api/v1/posts/${postId}/edit-history`),
   fetchPostAnalytics: (postId: string) => sendRequestToWebappServer<PostAnalytics>(`/api/v1/posts/${postId}/analytics`),
   likePost: (postId: string) => sendRequestToWebappServer<void>(`/api/v1/posts/${postId}/like`, { method: "POST", idempotencyKey: createIdempotencyKey("like") }),
   unlikePost: (postId: string) => sendRequestToWebappServer<void>(`/api/v1/posts/${postId}/like`, { method: "DELETE", idempotencyKey: createIdempotencyKey("unlike") }),

@@ -47,6 +47,7 @@ import { useMediaDownloadStore } from "@/store/mediaDownload.store";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 import { useIsOwnPost } from "@/hooks/useIsOwnPost.hook";
 import { feedInteractionsService, interactionTargetOf, type FeedInteractionSurface } from "@/services/feed/feedInteractions.service";
+import { FeedPostEditSheet } from "./feedPostEditSheet";
 
 import { PostSurfaceProvider, usePostSurface } from "./interactions/postSurface.context";
 import { usePostImpressionTracking } from "./interactions/usePostImpressionTracking.hook";
@@ -108,6 +109,7 @@ function OrganicPostCard(props: PostCardProps) {
   const isMediaLockedForViewer = isContentLockedForViewer(post);
   const [isOptionsSheetOpen, setIsOptionsSheetOpen] = useState(false);
   const [replySettingsPost, setReplySettingsPost] = useState<Post | null>(null);
+  const [postEditMode, setPostEditMode] = useState<"edit" | "history" | null>(null);
   const [hasOpenedOptionsSheet, setHasOpenedOptionsSheet] = useState(false);
   const openMoreOptions =
     props.onPressMore ??
@@ -139,6 +141,7 @@ function OrganicPostCard(props: PostCardProps) {
   const optionActions = [
     ...(canDownload ? [{ label: "Download", icon: <BoxArrowDown24Icon size={20} />, onPress: () => downloadMedia(findFirstDownloadableMedia(post)) }] : []),
     ...(isOwnPost ? [{ label: "Edit reply settings", icon: <ReplyActionIcon size={20} />, onPress: () => setReplySettingsPost(post) }] : []),
+    ...(isOwnPost && post.kind === "post" && !post.isQuote && !post.resharedFrom && !post.sponsored ? [{ label: "Edit post", icon: <ReplyActionIcon size={20} />, onPress: () => setPostEditMode("edit") }] : []),
     ...(isOwnPost
       ? [{
         label: post.isPinned === true ? "Unpin from profile" : "Pin to profile",
@@ -210,6 +213,7 @@ function OrganicPostCard(props: PostCardProps) {
                 <Text size={14} weight={500} lineHeight={16.8}>
                   {formatTimeSincePosted(post.createdAt)}
                 </Text>
+                {post.kind === "post" && post.contentEditedAt ? <Pressable accessibilityRole="button" onPress={() => setPostEditMode("history")}><Text size={12} color={colors.textMuted}>Edited</Text></Pressable> : null}
                 {post.sponsored ? <SponsoredLabel sponsored={post.sponsored} /> : null}
                 {props.showPinnedBadge === true && post.isPinned === true ? (
                   <View style={styles.pinnedBadge} accessibilityLabel="Pinned post">
@@ -327,6 +331,7 @@ function OrganicPostCard(props: PostCardProps) {
       ) : null}
       {fallbackRequest ? <PostCardFallbackActions post={post} request={fallbackRequest} /> : null}
       {isOwnPost ? <ReplySettingsSheet post={replySettingsPost} onClose={() => setReplySettingsPost(null)} /> : null}
+      {postEditMode ? <FeedPostEditSheet post={post} mode={postEditMode} onClose={() => setPostEditMode(null)} /> : null}
     </View>
     </PostSurfaceProvider>
   );

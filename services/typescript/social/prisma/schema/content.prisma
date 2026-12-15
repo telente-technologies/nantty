@@ -107,6 +107,7 @@ model Post {
   publicationFailureReason PostPublicationFailureReason?
   deletedAt          DateTime?
   createdAt          DateTime       @default(now())
+  contentEditedAt    DateTime?
   isPinned           Boolean        @default(false)
   pinnedAt           DateTime?
   pinnedCommentId    String?        @db.Uuid
@@ -117,6 +118,7 @@ model Post {
   tags       PostTag[]
   resharedFrom Post?  @relation("Reshares", fields: [resharedFromId], references: [id])
   reshares   Post[]   @relation("Reshares")
+  editHistory PostEditHistory[]
 
   @@index([authorId, id])
   @@index([publicationState, scheduledAt])
@@ -127,6 +129,20 @@ model Post {
   @@index([replyToCommentId])
   @@index([authorId, isPinned])
   @@map("posts")
+}
+
+model PostEditHistory {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  postId    String   @db.Uuid
+  authorId  String   @db.Uuid
+  text      String
+  editedAt  DateTime @default(now())
+  expiresAt DateTime
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, editedAt])
+  @@index([expiresAt])
+  @@map("post_edit_history")
 }
 
 model PostMedia {

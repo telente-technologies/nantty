@@ -82,6 +82,23 @@
   text-decoration: underline;
 }
 
+.editedBadge {
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  color: var(--ink-muted);
+  background: transparent;
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.editedBadge:hover {
+  color: var(--ink-strong);
+  text-decoration: underline;
+}
+
 
 
 .text {
