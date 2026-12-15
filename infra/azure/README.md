@@ -2,11 +2,11 @@
 
 This is an unapplied Terraform foundation, not a deployment. It declares only a resource group and an unprivileged user-assigned workload identity. It creates no federation, role assignments, network, application, database, or Azure services. See the [ecosystem mapping](../../docs/architecture/azure-foundation.md).
 
-The GitHub-hosted [validation workflow](../../.github/workflows/terraform-azure.yml) runs `terraform fmt -check`, `terraform init -backend=false`, and `terraform validate` on pull requests changing the foundation or workflow, and by manual dispatch. It needs no Azure credentials and cannot plan or deploy. Pull-request validation can run before merge; manual dispatch requires the workflow to exist on the default branch. Inspect the Actions result. No validation has been run for this change.
+The GitHub-hosted [validation workflow](../../.github/workflows/terraform-azure.yml) runs `terraform fmt -check`, `terraform init -backend=false`, and `terraform validate` on pull requests changing the foundation or workflow, and by manual dispatch. It needs no Azure credentials and cannot plan or deploy. Pull-request validation can run before merge; manual dispatch requires the workflow to exist on the default branch. These commands passed on commit `8f3ad55` in [GitHub-hosted agent run 49286810784](https://github.com/telente-technologies/nantty/actions/runs/49286810784); inspect the Actions results for the current commit.
 
 The Terraform configuration requires explicit subscription ID, region (`location`), resource-group name, and workload-identity name; optional tags default to empty. The AzureRM provider version is pinned and automatic resource-provider registration is disabled. Provider registration must be separately reviewed and performed by an authorized administrator. The workflow initializes an ephemeral runner and does not commit its generated provider lock file; before any deployment, generate and review a lock file for the approved runner platforms in CI and commit it in a separate reviewed change.
 
-The pinned [AzureRM 5.16.0](https://registry.terraform.io/providers/hashicorp/azurerm/5.16.0) and [Terraform 1.17.3](https://github.com/hashicorp/terraform/releases/tag/v1.17.3) were the latest stable releases checked on 2026-12-14. Future updates require review and GitHub-hosted validation.
+The pinned [AzureRM 5.16.0](https://registry.terraform.io/providers/hashicorp/azurerm/5.16.0) and [Terraform 1.17.3](https://github.com/hashicorp/terraform/releases/tag/v1.17.3) were the latest stable releases checked on 2026-12-15. Future updates require review and GitHub-hosted validation.
 
 ## Deployment is not enabled
 
