@@ -107,6 +107,9 @@ jobs:
         run: pnpm exec stylelint "apps/${{ matrix.app }}/src/**/*.module.css" --allow-empty-input
       - name: Contract tests
         run: pnpm --filter "./apps/${{ matrix.app }}" run --if-present test:contracts
+      - name: Feed feedback tests
+        if: matrix.app == 'webapp'
+        run: pnpm --filter @nantty/webapp exec tsx --test src/services/feeds.service.test.ts
       - name: Next build
         if: matrix.app != 'developer' && matrix.app != 'sandbox'
         run: pnpm --filter "./apps/${{ matrix.app }}" run build
@@ -146,6 +149,8 @@ jobs:
       - run: pnpm install --frozen-lockfile --filter "{./apps/mobile}..."
       - run: pnpm --filter ./apps/mobile exec tsc --noEmit
       - run: pnpm --filter ./apps/mobile run --if-present lint
+      - name: Feed feedback tests
+        run: pnpm --filter @nantty/mobile exec jest --runInBand src/services/__tests__/feedFeedback.service.test.ts src/components/moderation/contentOptionsSheet.test.tsx
       - run: pnpm --filter ./apps/mobile test --ci
       - name: Only the demo EAS profile may use mocks, and the production bundle has no mock modules
         run: pnpm run check:no-mocks:mobile

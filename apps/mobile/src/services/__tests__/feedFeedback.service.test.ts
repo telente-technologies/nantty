@@ -15,14 +15,14 @@ describe("feed feedback", () => {
     const client = new QueryClient();
     const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
     const suggestions = { data: [{ id: "post-1", user: { id: "user-1" } }] };
-    client.setQueryData(["feed", "forYou"], { pages: [page], pageParams: [undefined] });
+    client.setQueryData(["feed", "for-you"], { pages: [page], pageParams: [undefined] });
     client.setQueryData(["clips", "forYou"], { pages: [page], pageParams: [undefined] });
     client.setQueryData(["clips", "followingEmpty", "creators"], suggestions);
 
     await sendFeedFeedbackAndHidePost(client, "post-1", "not_interested");
 
     expect(post).toHaveBeenCalledWith("/api/v1/feeds/feedback", { postId: "post-1", kind: "notInterested" });
-    for (const key of [["feed", "forYou"], ["clips", "forYou"]]) {
+    for (const key of [["feed", "for-you"], ["clips", "forYou"]]) {
       expect(client.getQueryData(key)).toEqual({ pages: [{ ...page, data: [{ id: "post-2" }] }], pageParams: [undefined] });
     }
     expect(client.getQueryData(["clips", "followingEmpty", "creators"])).toBe(suggestions);
@@ -33,7 +33,7 @@ describe("feed feedback", () => {
     post.mockImplementationOnce(() => new Promise((_, reject) => { rejectFirst = reject; }));
     post.mockResolvedValueOnce(undefined);
     const client = new QueryClient();
-    client.setQueryData(["feed", "forYou"], { pages: [{ data: [{ id: "post-1" }, { id: "post-2" }] }], pageParams: [undefined] });
+    client.setQueryData(["feed", "for-you"], { pages: [{ data: [{ id: "post-1" }, { id: "post-2" }] }], pageParams: [undefined] });
 
     const first = sendFeedFeedbackAndHidePost(client, "post-1", "hide");
     const firstFailure = expect(first).rejects.toThrow("offline");
@@ -41,6 +41,61 @@ describe("feed feedback", () => {
     rejectFirst(new Error("offline"));
     await firstFailure;
 
-    expect(client.getQueryData(["feed", "forYou"])).toEqual({ pages: [{ data: [{ id: "post-1" }] }], pageParams: [undefined] });
+    expect(client.getQueryData(["feed", "for-you"])).toEqual({ pages: [{ data: [{ id: "post-1" }] }], pageParams: [undefined] });
+  });
+
+  it("preserves unrelated data and cancels an older in-flight request", async () => {
+    post.mockResolvedValue(undefined);
+    const client = new QueryClient();
+    const key = ["feed", "following"];
+    const original = { pages: [{ data: [{ id: "post-1" }, { id: "post-2" }] }], pageParams: [null] };
+    const topics = [{ id: "post-1", name: "Topic" }];
+    client.setQueryData(key, original);
+    client.setQueryData(["feed", "topics"], topics);
+    let resolveFetch: (value: typeof original) => void = () => { throw new Error("Request not started"); };
+    const fetching = client.fetchQuery({ queryKey: key, queryFn: () => new Promise<typeof original>((resolve) => { resolveFetch = resolve; }) }).catch(() => undefined);
+
+    await sendFeedFeedbackAndHidePost(client, "post-1", "hide");
+    resolveFetch(original);
+    await fetching;
+
+    expect(client.getQueryData(key)).toEqual({ ...original, pages: [{ data: [{ id: "post-2" }] }] });
+    expect(client.getQueryData(["feed", "topics"])).toBe(topics);
+  });
+
+  it("leaves all cached posts intact when feedback fails", async () => {
+    post.mockRejectedValue(new Error("offline"));
+    const client = new QueryClient();
+    const page = { data: [{ id: "post-1" }] };
+    client.setQueryData(["feed", "for-you"], page);
+    client.setQueryData(["clips", "forYou"], page);
+
+    await expect(sendFeedFeedbackAndHidePost(client, "post-1", "hide")).rejects.toThrow("offline");
+    expect(client.getQueryData(["feed", "for-you"])).toBe(page);
+    expect(client.getQueryData(["clips", "forYou"])).toBe(page);
+  });
+
+  it("removes clips from profile, explore and suggested listings without changing unrelated caches", async () => {
+    post.mockResolvedValue(undefined);
+    const client = new QueryClient();
+    const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
+    const infinite = { pages: [page], pageParams: [null] };
+    const listKeys = [["explore", "postsForYou", "for_you"], ["suggestedClipsStream"], ["suggestedVideos", "stream", "post-1"], ["sound-clips", "sound-1"]];
+    for (const key of listKeys) client.setQueryData(key, infinite);
+    client.setQueryData(["users", "author", "posts", "public"], page);
+    client.setQueryData(["users", "author", "posts", "subscribers"], page);
+    client.setQueryData(["suggestedVideos", "start", "post-1"], { id: "post-1" });
+    const otherStart = { id: "post-2" };
+    const profile = { id: "post-1", username: "author" };
+    client.setQueryData(["suggestedVideos", "start", "post-2"], otherStart);
+    client.setQueryData(["users", "author"], profile);
+
+    await sendFeedFeedbackAndHidePost(client, "post-1", "not_interested");
+
+    for (const key of listKeys) expect(client.getQueryData(key)).toEqual({ ...infinite, pages: [{ ...page, data: [{ id: "post-2" }] }] });
+    for (const visibility of ["public", "subscribers"]) expect(client.getQueryData(["users", "author", "posts", visibility])).toEqual({ ...page, data: [{ id: "post-2" }] });
+    expect(client.getQueryData(["suggestedVideos", "start", "post-1"])).toBeNull();
+    expect(client.getQueryData(["suggestedVideos", "start", "post-2"])).toBe(otherStart);
+    expect(client.getQueryData(["users", "author"])).toBe(profile);
   });
 });

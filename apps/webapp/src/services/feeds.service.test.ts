@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { afterEach, describe, it } from "node:test";
+import { QueryClient } from "@tanstack/react-query";
+
+import { sendPostFeedbackAndHide } from "./feeds.service";
+
+const originalFetch = globalThis.fetch;
+const page = { data: [{ id: "post-1" }, { id: "post-2" }], nextCursor: null };
+const infinite = { pages: [page], pageParams: [null] };
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+describe("post feedback", () => {
+  it("removes confirmed posts from feed and Reels without changing topics or creator suggestions", async () => {
+    let request: RequestInit | undefined;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      request = init;
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    const client = new QueryClient();
+    const keys = [["feed", "for-you", null], ["feed", "following", null], ["clips", "forYou"], ["clips", "following"], ["suggestedClipsStream"]];
+    for (const key of keys) client.setQueryData(key, infinite);
+    client.setQueryData(["profile", "posts", "author"], page);
+    client.setQueryData(["sounds", "sound", "clips"], page.data);
+    const topics = [{ id: "post-1", name: "Topic" }];
+    const suggestions = { data: [{ id: "post-1" }] };
+    client.setQueryData(["feed", "topics"], topics);
+    client.setQueryData(["clips", "followingEmpty", "creators"], suggestions);
+
+    await sendPostFeedbackAndHide(client, "post-1", "notInterested");
+
+    assert.deepEqual(JSON.parse(String(request?.body)), { postId: "post-1", kind: "notInterested" });
+    for (const key of keys) assert.deepEqual(client.getQueryData(key), { ...infinite, pages: [{ ...page, data: [{ id: "post-2" }] }] });
+    assert.deepEqual(client.getQueryData(["profile", "posts", "author"]), { ...page, data: [{ id: "post-2" }] });
+    assert.deepEqual(client.getQueryData(["sounds", "sound", "clips"]), [{ id: "post-2" }]);
+    assert.strictEqual(client.getQueryData(["feed", "topics"]), topics);
+    assert.strictEqual(client.getQueryData(["clips", "followingEmpty", "creators"]), suggestions);
+  });
+
+  it("leaves caches unchanged when feedback fails", async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: "offline" }), { status: 500, headers: { "content-type": "application/json" } })) as typeof fetch;
+    const client = new QueryClient();
+    client.setQueryData(["feed", "for-you"], infinite);
+    client.setQueryData(["clips", "forYou"], infinite);
+
+    await assert.rejects(sendPostFeedbackAndHide(client, "post-1", "hide"));
+    assert.strictEqual(client.getQueryData(["feed", "for-you"]), infinite);
+    assert.strictEqual(client.getQueryData(["clips", "forYou"]), infinite);
+  });
+
+  it("does not allow an older in-flight request to restore a hidden post", async () => {
+    globalThis.fetch = (async () => new Response(null, { status: 204 })) as typeof fetch;
+    const client = new QueryClient();
+    const key = ["feed", "following"];
+    client.setQueryData(key, infinite);
+    let resolveFetch: (value: typeof infinite) => void = () => { throw new Error("Request not started"); };
+    const fetching = client.fetchQuery({ queryKey: key, queryFn: () => new Promise<typeof infinite>((resolve) => { resolveFetch = resolve; }) }).catch(() => undefined);
+
+    await sendPostFeedbackAndHide(client, "post-1", "hide");
+    resolveFetch(infinite);
+    await fetching;
+
+    assert.deepEqual(client.getQueryData(key), { ...infinite, pages: [{ ...page, data: [{ id: "post-2" }] }] });
+  });
+});
