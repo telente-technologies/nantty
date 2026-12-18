@@ -45,6 +45,8 @@ jobs:
           cache-dependency-path: services/go/**/go.sum
       - name: Require a reachable database
         run: psql -v ON_ERROR_STOP=1 -c "SELECT 1"
+      - name: Create the migration reader role in the isolated test database
+        run: psql -v ON_ERROR_STOP=1 -c "CREATE ROLE nantty_readers NOLOGIN"
       - name: Formatting
         run: |
           test -z "$(gofmt -l \
