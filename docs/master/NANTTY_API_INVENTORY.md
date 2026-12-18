@@ -2,6 +2,8 @@
 
 ## Coin reversal internals — 2026-12-18
 
+`POST /api/v1/admin/coins/transactions/{id}/reverse` additionally returns `409 COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED` when the purchase has any persisted finalized lost chargeback, including a partial chargeback whose proportional coin amount rounds to zero. The existing staff permission, step-up and idempotency checks remain required. No further refund, ledger reversal or risk hold is created on rejection; finalized chargebacks must be reconciled outside this full-reversal action.
+
 No public route/schema change. Existing staff-step-up `POST /api/v1/admin/coins/transactions/{id}/reverse` and verified provider refund paths now replay persisted account posting sequences. Outgoing transfer reversals restore original FIFO source lots rather than minting unrelated provenance. Backend migration must precede application rollout; hosted regression verification is pending.
 
 ## Livestream behavior — 2026-11-28

@@ -4,7 +4,7 @@
 
 - [IMPLEMENTED_UNVERIFIED] Persist account-local posting order and restore original coin lots when reversing outgoing transfers; verify fresh-schema, upgrade, ambiguous-upgrade rollback, concurrent/idempotent posting, equal/backwards clocks and subsequent purchase refunds in GitHub CI.
 - [TODO] Keep PR #142 open until current-head required checks and review pass. Existing conventions, migration checksum, Go and Bachs compensation test failures were observed on head `538a9865896a3f536f50c9300b5aa4437a2bc302`; do not treat this focused fix as repairing every PR failure.
-- [TODO] Independently fix the remaining overlapping partial-chargeback/staff-reversal review finding; it is not covered by restoring transfer lots.
+- [IMPLEMENTED_UNVERIFIED] Overlapping finalized-chargeback/staff-reversal requests now fail closed under the shared purchase row lock, before coins, circulation, losses, holds or refunds change. Verify the new partial/full/spent/rounding/duplicate API regressions on GitHub; any residual cash-refund policy needs separate reconciliation rather than bypassing the guard.
 
 ## PR #87 current-head CI repair — 2026-11-30
 

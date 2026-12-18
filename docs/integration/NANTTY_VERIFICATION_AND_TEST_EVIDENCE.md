@@ -1,5 +1,11 @@
 # Nantty Verification & Test Evidence
 
+## PR #142 overlapping chargeback/reversal guard — 2026-12-18
+
+- IMPLEMENTED_UNVERIFIED: the existing locked staff purchase reversal now checks its finalized chargeback records and rejects with `409 COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED` before posting or requesting a refund. Provider chargeback ingestion locks the same purchase row, preventing a finalized loss from committing between that check and a permitted reversal.
+- Added API/database cases for unspent partial (100 purchased, 25 clawed, 75 preserved), full loss, already-spent coins and existing legitimate shortfall, a cash chargeback rounding to zero coins, duplicate provider notifications, repeated/different idempotency keys. Assert unchanged journal count, balance, platform loss, risk flags, purchase state, zero persisted refund requests and zero provider refund calls after rejected attempts.
+- GitHub-only command: `go test -race -v -count=1 -timeout=10m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services -run 'Test(StaffCoinReversalRejectsFinalizedChargebackWithoutFinancialChanges|ReversedTransfersRestoreOriginalPurchasedLots|AccountPostingSequenceSerializesConcurrentAndReplayedCredits|PostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity)$'`. Full Wallet race suite remains required. No local Go tests/builds or live provider operations ran; record hosted results before marking VERIFIED.
+
 ## PR #142 coin posting order / transfer restoration — 2026-12-18
 
 - Added database-owned, account-locked posting sequences and exact transfer lot restoration. Sequence is assigned by a PostgreSQL trigger, not client-supplied time/UUID; existing history is reconstructed only when stored balance transitions give one possible next posting. Ambiguous upgrades fail atomically and preserve history; automatic downgrade is blocked.

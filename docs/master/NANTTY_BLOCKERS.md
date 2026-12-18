@@ -2,6 +2,8 @@
 
 ## Coin provenance verification — 2026-12-18
 
+- Full staff refund/reversal after a finalized partial/full chargeback is intentionally blocked with `COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED`. Residual cash refunds require reconciled financial review and a separately specified safe workflow; do not remove finalized chargeback records or bypass the guard to issue another full refund. Hosted regression verification remains pending.
+
 - Local checkout fetch is blocked by an empty Git object `538a9865896a3f536f50c9300b5aa4437a2bc302`. Source and existing work are preserved; focused work uses an isolated shallow clone, not a destructive repair.
 - Account-order migration deliberately rejects ambiguous legacy balance chains. Such data requires reviewed, independently evidenced ordering before rollout; timestamps/UUID order are not accepted as proof. Automatic down-migration is disabled to avoid discarding authoritative posting order.
 - Runtime migration and accounting regression verification must run on GitHub, not this PC. Existing unrelated PR #142 CI failures remain merge blockers.

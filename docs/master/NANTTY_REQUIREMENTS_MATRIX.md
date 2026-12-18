@@ -4,6 +4,7 @@
 
 | Requirement | Status | Evidence / remaining boundary |
 |---|---|---|
+| COIN-REVERSAL-02: reject overlapping staff reversals after finalized chargebacks | IMPLEMENTED_UNVERIFIED | While holding the purchase row lock shared with chargeback handling, staff reversal checks persisted finalized chargebacks and returns `409 COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED` before ledger/refund/risk changes. Rejects even zero-coin rounding cases; no automatic residual refund is claimed. Hosted partial/full/spent/duplicate API and financial-invariant tests pending. |
 | COIN-ORDER-01: replay account postings independently of application clocks | IMPLEMENTED_UNVERIFIED | DB-owned positive unique `journal_lines.account_sequence`, assigned while locking its ledger account; provenance reads this sequence. New migration reconstructs legacy history only from an unambiguous balance chain and aborts atomically otherwise. Hosted database/race regressions pending. |
 | COIN-REVERSAL-01: transfer reversals restore consumed source lots | IMPLEMENTED_UNVERIFIED | FIFO replay records each outgoing transfer's lot allocations and restores those exact allocations on reversal, including the refunded sender fee. Missing, duplicate or mismatched allocations fail closed. Equal/backwards timestamp and multi-purchase refund regressions added; hosted execution pending. |
 

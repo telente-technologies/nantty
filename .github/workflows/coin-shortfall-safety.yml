@@ -54,6 +54,8 @@ jobs:
             services/go/modules/wallet/src/modules/coins/services/coinTransfers.service.go \
             services/go/modules/wallet/tests/wallet.coinProvenance_integration_test.go \
             services/go/modules/wallet/tests/wallet.coinReversalProvenance_integration_test.go \
+            services/go/modules/wallet/tests/wallet.coinOverlappingReversal_integration_test.go \
+            services/go/modules/wallet/src/modules/coins/services/coinReversals.service.go \
             services/go/modules/ledger/tests/modules/journal/services/accountPostingSequence_integration_test.go \
             services/go/modules/ledger/tests/modules/journal/services/accountPostingSequenceMigration_integration_test.go \
             services/go/modules/wallet/tests/wallet.coinShortfallSafety_integration_test.go \
@@ -61,7 +63,7 @@ jobs:
             services/go/modules/wallet/tests/wallet.storePurchase_integration_test.go)"
       - name: Posting sequence and reversal regressions with race detection
         working-directory: services/go
-        run: go test -race -v -count=1 -timeout=10m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services -run 'Test(ReversedTransfersRestoreOriginalPurchasedLots|AccountPostingSequenceSerializesConcurrentAndReplayedCredits|PostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity)$'
+        run: go test -race -v -count=1 -timeout=10m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services -run 'Test(StaffCoinReversalRejectsFinalizedChargebackWithoutFinancialChanges|ReversedTransfersRestoreOriginalPurchasedLots|AccountPostingSequenceSerializesConcurrentAndReplayedCredits|PostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity)$'
       - name: Wallet integration regressions with race detection
         working-directory: services/go
         shell: bash
