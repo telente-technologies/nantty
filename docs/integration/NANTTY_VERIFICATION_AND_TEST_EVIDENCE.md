@@ -1,5 +1,9 @@
 # Nantty Verification & Test Evidence
 
+## Coin safety workflow action pins — 2026-12-18
+
+Resolved official upstream GitHub refs and verified their commit signatures before pinning `actions/checkout` v7.0.1 to `3d3c42e5aac5ba805825da76410c181273ba90b1` and the existing `actions/setup-go` v7 ref (currently v7.1.0) to `d8cbb8045d7f43706b9177cceb36c1f91a6644d5`. The coin safety workflow now uses these full immutable SHAs; short release annotations preserve Dependabot readability. Existing daily GitHub Actions Dependabot configuration remains enabled. No permissions, Go version source, cache configuration or application behavior changed. `git diff --check` passed; runtime verification remains GitHub-only and pending.
+
 ## PR #142 overlapping chargeback/reversal guard — 2026-12-18
 
 - IMPLEMENTED_UNVERIFIED: the existing locked staff purchase reversal now checks its finalized chargeback records and rejects with `409 COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED` before posting or requesting a refund. Provider chargeback ingestion locks the same purchase row, preventing a finalized loss from committing between that check and a permitted reversal.
