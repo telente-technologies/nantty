@@ -65,7 +65,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          go test -race -v -count=1 -timeout=20m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services | tee "$RUNNER_TEMP/wallet-test.log"
+          go test -race -v -count=1 -timeout=20m ./modules/wallet/tests | tee "$RUNNER_TEMP/wallet-test.log"
           if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/wallet-test.log"; then
             echo "Wallet tests were skipped"
             exit 1

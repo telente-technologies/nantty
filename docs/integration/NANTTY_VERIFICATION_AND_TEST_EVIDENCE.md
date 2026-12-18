@@ -3,7 +3,7 @@
 ## PR #142 coin posting order / transfer restoration — 2026-12-18
 
 - Added database-owned, account-locked posting sequences and exact transfer lot restoration. Sequence is assigned by a PostgreSQL trigger, not client-supplied time/UUID; existing history is reconstructed only when stored balance transitions give one possible next posting. Ambiguous upgrades fail atomically and preserve history; automatic downgrade is blocked.
-- Added database regressions for concurrent/idempotent posting, unique-chain upgrade, ambiguous-upgrade rollback, equal/backwards timestamps, transfer reversal spanning purchased lots, full recovery of subsequently refunded purchases, and no false platform loss. Hosted workflow runs focused regressions and full Wallet/Ledger race suites; existing conventions gate remains enforced after the tests so unrelated file-length failures cannot prevent accounting evidence collection.
+- Added database regressions for concurrent/idempotent posting, unique-chain upgrade, ambiguous-upgrade rollback, equal/backwards timestamps, transfer reversal spanning purchased lots, full recovery of subsequently refunded purchases, and no false platform loss. Hosted workflow runs focused Wallet/Ledger regressions and the full Wallet race suite; existing conventions gate remains enforced after the tests so unrelated file-length failures cannot prevent accounting evidence collection.
 - Current status: IMPLEMENTED_UNVERIFIED. Only `git diff --check` and migration-checksum calculation ran locally; no Go builds/tests, dependency installs, provider transactions or deployments ran on this PC. Record GitHub current-head results before marking verified.
 
 ## Current PR #82/#83 verification — 2026-11-28

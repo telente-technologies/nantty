@@ -39,14 +39,16 @@ ALTER TABLE journal_lines ADD CONSTRAINT journal_lines_sequence_positive CHECK (
 CREATE UNIQUE INDEX journal_lines_account_sequence ON journal_lines (account_id, account_sequence);
 
 CREATE FUNCTION assign_account_posting_sequence() RETURNS trigger LANGUAGE plpgsql
-SECURITY DEFINER SET search_path FROM CURRENT AS $$
+SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE locked_account uuid;
 BEGIN
-  PERFORM id FROM ledger_accounts WHERE id = NEW.account_id FOR UPDATE;
-  IF NOT FOUND THEN
+  EXECUTE format('SELECT id FROM %I.ledger_accounts WHERE id = $1 FOR UPDATE', TG_TABLE_SCHEMA)
+    INTO locked_account USING NEW.account_id;
+  IF locked_account IS NULL THEN
     RAISE EXCEPTION 'Ledger account % does not exist', NEW.account_id;
   END IF;
-  SELECT coalesce(max(account_sequence), 0) + 1 INTO NEW.account_sequence
-    FROM journal_lines WHERE account_id = NEW.account_id;
+  EXECUTE format('SELECT coalesce(max(account_sequence), 0) + 1 FROM %I.journal_lines WHERE account_id = $1', TG_TABLE_SCHEMA)
+    INTO NEW.account_sequence USING NEW.account_id;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION assign_account_posting_sequence() FROM PUBLIC;
