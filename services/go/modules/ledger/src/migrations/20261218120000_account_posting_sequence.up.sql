@@ -1,3 +1,4 @@
+BEGIN;
 LOCK TABLE ledger_accounts, journal_lines IN ACCESS EXCLUSIVE MODE;
 ALTER TABLE journal_lines ADD COLUMN account_sequence bigint;
 GRANT UPDATE (account_sequence) ON journal_lines TO CURRENT_USER;
@@ -54,3 +55,4 @@ END $$;
 REVOKE ALL ON FUNCTION assign_account_posting_sequence() FROM PUBLIC;
 CREATE TRIGGER journal_lines_assign_account_sequence BEFORE INSERT ON journal_lines
   FOR EACH ROW EXECUTE FUNCTION assign_account_posting_sequence();
+COMMIT;

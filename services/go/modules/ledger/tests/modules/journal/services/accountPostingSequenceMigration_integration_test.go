@@ -43,13 +43,9 @@ func TestPostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity(t *testing
 			if err != nil {
 				t.Fatal(err)
 			}
-			transaction, err := connection.BeginTx(context.Background(), nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = transaction.ExecContext(context.Background(), string(migration))
+			_, err = connection.ExecContext(context.Background(), string(migration))
 			if ambiguous {
-				_ = transaction.Rollback()
+				_, _ = connection.ExecContext(context.Background(), "ROLLBACK")
 				if err == nil || !strings.Contains(err.Error(), "reviewed posting-order reconciliation") {
 					t.Fatalf("ambiguous upgrade must fail closed, got %v", err)
 				}
@@ -63,10 +59,7 @@ func TestPostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity(t *testing
 				return
 			}
 			if err != nil {
-				_ = transaction.Rollback()
-				t.Fatal(err)
-			}
-			if err := transaction.Commit(); err != nil {
+				_, _ = connection.ExecContext(context.Background(), "ROLLBACK")
 				t.Fatal(err)
 			}
 			harness.mustPost(issueCoinsEntry("after-upgrade", "legacy-user", 10))
