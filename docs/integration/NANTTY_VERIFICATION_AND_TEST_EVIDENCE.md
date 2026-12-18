@@ -1,5 +1,11 @@
 # Nantty Verification & Test Evidence
 
+## PR #142 coin posting order / transfer restoration — 2026-12-18
+
+- Added database-owned, account-locked posting sequences and exact transfer lot restoration. Sequence is assigned by a PostgreSQL trigger, not client-supplied time/UUID; existing history is reconstructed only when stored balance transitions give one possible next posting. Ambiguous upgrades fail atomically and preserve history; automatic downgrade is blocked.
+- Added database regressions for concurrent/idempotent posting, unique-chain upgrade, ambiguous-upgrade rollback, equal/backwards timestamps, transfer reversal spanning purchased lots, full recovery of subsequently refunded purchases, and no false platform loss. Hosted workflow runs focused regressions and full Wallet/Ledger race suites; existing conventions gate remains enforced after the tests so unrelated file-length failures cannot prevent accounting evidence collection.
+- Current status: IMPLEMENTED_UNVERIFIED. Only `git diff --check` and migration-checksum calculation ran locally; no Go builds/tests, dependency installs, provider transactions or deployments ran on this PC. Record GitHub current-head results before marking verified.
+
 ## Current PR #82/#83 verification — 2026-11-28
 
 - PR #82 country-specific coin package pricing merged to `main` as `8ca5ecf64b9e93e2e5adbf2ce11722abd605b3c5`. GitHub reported current-head Go, integration, Admin, CodeQL/security and Terraform checks passing. Its previous local full Wallet/Admin test evidence is retained in the historical section below; no browser or deployed behavior is claimed.

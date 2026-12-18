@@ -1,5 +1,9 @@
 # Nantty API inventory — focused current contracts
 
+## Coin reversal internals — 2026-12-18
+
+No public route/schema change. Existing staff-step-up `POST /api/v1/admin/coins/transactions/{id}/reverse` and verified provider refund paths now replay persisted account posting sequences. Outgoing transfer reversals restore original FIFO source lots rather than minting unrelated provenance. Backend migration must precede application rollout; hosted regression verification is pending.
+
 ## Livestream behavior — 2026-11-28
 
 | Method and route | Owner | Auth / authorization | Request and response | Status / evidence |

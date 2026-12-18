@@ -1,5 +1,12 @@
 # Nantty requirements and evidence matrix
 
+## Coin provenance corrections — 2026-12-18
+
+| Requirement | Status | Evidence / remaining boundary |
+|---|---|---|
+| COIN-ORDER-01: replay account postings independently of application clocks | IMPLEMENTED_UNVERIFIED | DB-owned positive unique `journal_lines.account_sequence`, assigned while locking its ledger account; provenance reads this sequence. New migration reconstructs legacy history only from an unambiguous balance chain and aborts atomically otherwise. Hosted database/race regressions pending. |
+| COIN-REVERSAL-01: transfer reversals restore consumed source lots | IMPLEMENTED_UNVERIFIED | FIFO replay records each outgoing transfer's lot allocations and restores those exact allocations on reversal, including the refunded sender fee. Missing, duplicate or mismatched allocations fail closed. Equal/backwards timestamp and multi-purchase refund regressions added; hosted execution pending. |
+
 ## Livestream policy update — 2026-11-28
 
 | Requirement | Status | Current evidence / remaining boundary |

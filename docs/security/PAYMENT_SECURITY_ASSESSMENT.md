@@ -1,5 +1,11 @@
 # Nantty Payment, Ledger, Escrow & Subscription Security Assessment
 
+## Coin provenance correction — 2026-12-18
+
+Account posting order is now assigned in PostgreSQL under the ledger account row lock, with a positive per-account unique sequence and the existing append-only protections. Caller-supplied sequence values are overwritten by the trigger. Timestamps and UUIDs remain descriptive, not authoritative replay order. Roll out the migration before the application; legacy histories with ambiguous balance chains require reviewed reconciliation rather than guessed order, and downgrade cannot silently remove sequence evidence.
+
+Outgoing transfer replay records the original FIFO lot allocations (gross sender debit including transfer fee). The reversal credit must match those allocations exactly and restores their original provenance; it does not create a fresh purchase/earnings lot. Missing or repeated reversals fail reconciliation rather than granting new withdrawal rights. No wallet balance, financial amount, public authorization policy or provider verification rule is weakened. Hosted database/race verification is pending; overlapping partial-chargeback/staff-reversal handling remains a separate open finding.
+
 ## Coin price selection update — 2026-11-27
 
 The country-specific coin package change keeps price selection server-side. Package discovery resolves an account/profile or trusted proxy country; checkout independently resolves the charge country and records the chosen amount/currency on the payment intent and purchase. Country override keys are validated against supported country/currency pairs and cannot override a different region's currency. Admin inputs are normalized to uppercase currency/ISO country codes, and duplicate aliases are rejected before persistence so Go map iteration cannot select an arbitrary value. The existing currency and USD fallback remains available. Idempotency binds the purchase request to country and currency, preventing replay under a changed region from silently reusing a different-priced purchase. StoreKit and Play Billing remain authoritative for app-store localized prices; a server-side amount or client callback is not proof of settlement. Focused local tests do not constitute live provider or native-store verification.
