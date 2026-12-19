@@ -26,6 +26,7 @@ export interface LiveVideoPlayerProps {
   readonly isOwnLive: boolean;
   readonly onRoomClosed: () => void;
   readonly guestSlot: string | null;
+  readonly isLeavingStage: boolean;
   readonly userId: string | null;
   readonly stage: LiveStage | null;
   readonly refreshStage: () => void;
@@ -34,20 +35,22 @@ export interface LiveVideoPlayerProps {
 
 const MAX_RETRIES = 5;
 
-export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLive, onRoomClosed, guestSlot, userId, stage, refreshStage, setStage }: LiveVideoPlayerProps) {
+export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLive, onRoomClosed, guestSlot, isLeavingStage, userId, stage, refreshStage, setStage }: LiveVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const roomRef = useRef<Room | null>(null);
   const onRoomClosedRef = useRef(onRoomClosed);
   const guestSlotRef = useRef(guestSlot);
+  const isLeavingStageRef = useRef(isLeavingStage);
   const stageRef = useRef(stage);
   const refreshStageRef = useRef(refreshStage);
   const mediaBusyRef = useRef(false);
   useLayoutEffect(() => {
     guestSlotRef.current = guestSlot;
+    isLeavingStageRef.current = isLeavingStage;
     stageRef.current = stage;
     refreshStageRef.current = refreshStage;
-  }, [guestSlot, stage, refreshStage]);
+  }, [guestSlot, isLeavingStage, stage, refreshStage]);
   const [connectedRoom, setConnectedRoom] = useState<Room | null>(null);
   const [canPublish, setCanPublish] = useState(false);
   const [micOn, setMicOn] = useState(false);
@@ -246,17 +249,32 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
     }
   }, [stage, guestSlot, micOn, cameraOn]);
 
+  useEffect(() => {
+    if (!isLeavingStage) return;
+    const room = roomRef.current;
+    if (!room) return;
+    for (const source of [Track.Source.Microphone, Track.Source.Camera]) {
+      const track = room.localParticipant.getTrackPublication(source)?.track;
+      if (!track) continue;
+      track.stop();
+      void room.localParticipant.unpublishTrack(track, true).catch(() => undefined);
+    }
+    setMicOn(false);
+    setCameraOn(false);
+  }, [isLeavingStage]);
+
   const toggleMedia = async (kind: "audio" | "video") => {
     const room = roomRef.current;
     const slot = guestSlotRef.current;
-    if (!room || !slot || !canPublish || mediaBusyRef.current) return;
+    if (!room || !slot || !canPublish) return;
     const enabled = kind === "audio" ? !micOn : !cameraOn;
+    if (enabled && mediaBusyRef.current) return;
     const policyNotice = enabled ? capturePolicyReloadNotice(document, kind) : null;
     if (policyNotice) {
       setMediaError(policyNotice);
       return;
     }
-    mediaBusyRef.current = true;
+    if (enabled) mediaBusyRef.current = true;
     if (!enabled) {
       const source = kind === "audio" ? Track.Source.Microphone : Track.Source.Camera;
       const track = room.localParticipant.getTrackPublication(source)?.track;
@@ -275,6 +293,10 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
         apply: async () => {
           if (!enabled) return undefined;
           const track = kind === "audio" ? await createLocalAudioTrack() : await createLocalVideoTrack();
+          if (isLeavingStageRef.current || guestSlotRef.current !== slot || roomRef.current !== room) {
+            track.stop();
+            return undefined;
+          }
           try {
             const fresh = await liveStageService.fetch(liveId);
             const streamer = fresh.streamers.find((entry) => entry.slotId === slot && entry.user.id === userId);
@@ -309,7 +331,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       setMediaError("Could not change media. Check your permissions and stage access, then try again. Reload this page if you navigated here from another page.");
       refreshStageRef.current();
     } finally {
-      mediaBusyRef.current = false;
+      if (enabled) mediaBusyRef.current = false;
     }
   };
 

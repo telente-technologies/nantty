@@ -113,6 +113,7 @@ export default function LiveRoomPage({ params }: { readonly params: Promise<{ re
               isOwnLive={viewer?.id === live.host.id}
               onRoomClosed={() => void liveQuery.refetch()}
               guestSlot={stage.slot}
+              isLeavingStage={stage.isLeaving}
               userId={viewer?.id ?? null}
               stage={stage.stage}
               refreshStage={stage.refresh}

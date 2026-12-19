@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	platformconfig "nantty/platform/config"
 	"nantty/modules/live/src/configs"
+	platformconfig "nantty/platform/config"
 )
 
 func TestReadLiveSettingsRejectsParticipantTokenTTLAboveIssuerLimit(t *testing.T) {
