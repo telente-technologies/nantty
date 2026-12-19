@@ -89,7 +89,8 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const { canGoLive, isCreatorStatusLoading } = useCreatorStatus();
   const creatorEntry = useCreatorEntry();
   const session = live.session.data;
-  useGuestLiveExitConfirmation(shouldRequireGuestLiveExitConfirmation(isHost, hasJoined, liveStage.stage?.myRole, session?.status), navigation.dispatch);
+  const guestStageState = liveStage.stage?.streamers.find((streamer) => streamer.user.id === liveStage.signedInUserId && streamer.role === "guest")?.state;
+  useGuestLiveExitConfirmation(shouldRequireGuestLiveExitConfirmation(isHost, hasJoined, liveStage.stage?.myRole, guestStageState, session?.status), navigation.dispatch);
   const liveSafety = useLiveSafety(liveId, session?.safety, isHost, hasJoined && session?.status === "live");
   const refetchSessionRef = useRef(live.session.refetch);
   refetchSessionRef.current = live.session.refetch;
