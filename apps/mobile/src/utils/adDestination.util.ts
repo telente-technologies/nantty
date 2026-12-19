@@ -1,8 +1,14 @@
 import type { AdAppInstall, AdDestination, AdPlatform, AdTapAction, AdTapTarget, SponsoredPlacement } from "@/types";
 
-const HTTPS_URL = /^https:\/\/[^\s/$.?#][^\s]*$/i;
-
-export const isHttpsUrl = (candidate: string | null | undefined): candidate is string => Boolean(candidate && HTTPS_URL.test(candidate));
+export function isHttpsUrl(candidate: string | null | undefined): candidate is string {
+  if (!candidate || !/^https:\/\/[^/?#]/i.test(candidate) || /[\s\\]/.test(candidate) || Array.from(candidate).some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return false;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "https:" && Boolean(url.hostname) && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
 
 export function selectAppStoreLink(app: AdAppInstall | undefined, platform: AdPlatform): string | null {
   if (!app) return null;

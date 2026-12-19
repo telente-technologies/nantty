@@ -92,6 +92,26 @@ func TestCarouselClickResolvesPerCardAndRejectsBadIndex(t *testing.T) {
 	}
 }
 
+func TestAppInstallClickRevalidatesSelectedStoreAndFallback(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		platform string
+		app      *types.CreativeApp
+	}{
+		{"ios_rejects_unsafe_store", "ios", &types.CreativeApp{IosStoreUrl: "https://evil.example/app/x"}},
+		{"android_rejects_unsafe_store", "android", &types.CreativeApp{AndroidStoreUrl: "https://evil.example/store/apps/details?id=x"}},
+		{"web_rejects_credentialed_fallback", "web", &types.CreativeApp{WebFallbackUrl: "https://user@evil.example"}},
+		{"ios_rejects_insecure_fallback", "ios", &types.CreativeApp{WebFallbackUrl: "http://insecure.example"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			creative := types.Creative{Type: "app_install", App: tc.app, Destination: types.CreativeDestination{Type: "app_store"}}
+			if _, err := adservices.ResolveClickTarget(creative, 0, tc.platform); !errors.Is(err, adservices.ErrDestinationUnavailable) {
+				t.Fatalf("unsafe store or fallback must be rejected, got %v", err)
+			}
+		})
+	}
+}
+
 func TestCarouselExternalClickPreservesDestinationAndCardAttribution(t *testing.T) {
 	creative := types.Creative{Type: "carousel", Cards: []types.CreativeCard{
 		{Destination: types.CreativeDestination{Type: "url", Url: ptr("https://one.example/sale?utm_source=partner&ref=ad#details"), Utm: &types.CreativeUtm{Campaign: "spring sale"}}},
