@@ -88,7 +88,7 @@ func TestStaffCoinReversalRejectsFinalizedChargebackWithoutFinancialChanges(t *t
 			if afterPostings != postings || afterFlags != flags || refunds != 0 || harness.Bachs.Calls("POST /refunds") != 0 {
 				t.Fatalf("rejected reversal changed postings/flags or issued refund: %d/%d, %d/%d, refunds=%d", afterPostings, postings, afterFlags, flags, refunds)
 			}
-			if updated.Status != purchase.Status || updated.ReviewStatus != purchase.ReviewStatus || updated.ClawbackShortfallCoins != purchase.ClawbackShortfallCoins || updated.ReversedAt != nil || updated.RefundedAt != nil {
+			if updated.Status != purchase.Status || updated.ReviewStatus != purchase.ReviewStatus || updated.ClawbackShortfallCoins != purchase.ClawbackShortfallCoins || updated.ReviewedByStaffID != purchase.ReviewedByStaffID || updated.ReviewNote != purchase.ReviewNote || updated.RefundedAt != nil {
 				t.Fatalf("rejected reversal changed purchase: %+v", updated)
 			}
 			if harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != balance || harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != loss {
