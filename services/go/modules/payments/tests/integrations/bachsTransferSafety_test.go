@@ -153,7 +153,7 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	)
 	move := interfaces.WalletMove{
 		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume",
-		LegObserver: &recordingMoneyLegObserver{},
+		LegObserver: &recordingMoneyLegObserver{submittedLegs: map[string]bool{"collect": true}},
 	}
 	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
 		t.Fatal("the first delivery reply should be ambiguous")
