@@ -64,6 +64,9 @@ jobs:
       - name: Checkout allocation unit regressions with race detection
         working-directory: services/go
         run: go test -race -v -count=1 -timeout=5m ./modules/payments/tests/modules/gateway/models
+      - name: Bachs provider contract regressions with race detection
+        working-directory: services/go
+        run: go test -race -v -count=1 -timeout=10m ./modules/payments/tests/integrations -run '^TestBachs'
       - name: Real-database verified checkout fee regressions
         working-directory: services/go
         shell: bash
