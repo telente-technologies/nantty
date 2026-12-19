@@ -18,25 +18,25 @@ export function createStartDirectConversationHandler(context: HandlerContext): H
     if (senderId === peerId) throw unprocessable("CANNOT_MESSAGE_SELF", "You can't message yourself.");
     const db = context.database.client;
     if (!(await context.directory.findUserSummaries([peerId])).has(peerId)) throw notFound("USER_NOT_FOUND", "User not found.");
+    if (await blockRepository.eitherDirection(db, senderId, peerId)) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
     const directKey = buildDirectKey(senderId, peerId);
     const existing = await conversationRepository.findDirectByKey(db, directKey);
     if (existing !== null) {
       if (!existing.members.some((member) => member.accountId === senderId)) await conversationRepository.upsertMember(db, existing.id, senderId, "member", "chats");
       return loadConversationViewForMember(context, existing.id, senderId);
     }
-    const [settings, recipientFollowsSender, senderFollowsRecipient, blockedEitherWay] = await Promise.all([
+    const [settings, recipientFollowsSender, senderFollowsRecipient] = await Promise.all([
       chatSettingsRepository.find(db, peerId),
       followRepository.find(db, peerId, senderId),
       followRepository.find(db, senderId, peerId),
-      blockRepository.eitherDirection(db, senderId, peerId),
     ]);
     const trusted = recipientFollowsSender?.state === "accepted";
-    const spam = trusted || blockedEitherWay ? { spam: false, reason: null } : await registerNewRecipientAndEvaluate(context, senderId);
+    const spam = trusted ? { spam: false, reason: null } : await registerNewRecipientAndEvaluate(context, senderId);
     const decision = decideMessageRouting({
       audience: toChatSettingsView(settings).messageRequestsFrom,
       recipientFollowsSender: trusted,
       senderFollowsRecipient: senderFollowsRecipient?.state === "accepted",
-      blockedEitherWay,
+      blockedEitherWay: false,
       senderFlaggedAsSpam: spam.spam,
     });
     if (decision.kind === "refused") {

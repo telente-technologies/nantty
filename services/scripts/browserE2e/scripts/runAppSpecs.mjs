@@ -38,7 +38,7 @@ function environmentFor(app) {
   const urls = { NEXT_PUBLIC_MARKETING_SITE_URL: "http://localhost:3100", NEXT_PUBLIC_SELLER_WEB_URL: "http://localhost:3200", NEXT_PUBLIC_ADS_MANAGER_URL: "http://localhost:3300", NEXT_PUBLIC_WEBAPP_URL: "http://localhost:3500", NEXT_PUBLIC_DASHBOARD_URL: "http://localhost:3200" };
   switch (app) {
     case "webapp":
-      return { ...shared, ...urls, WEBAPP_ORIGIN: origin, WEBAPP_API_URL: gateway, WEBAPP_MEDIA_URL: mediaOrigin, WEBAPP_USE_MOCKS: "false", WEBAPP_REAL_API_PREFIXES: "", WEBAPP_SESSION_SECRET: secret(), NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.E2E_TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA" };
+      return { ...shared, ...urls, WEBAPP_ORIGIN: origin, WEBAPP_API_URL: gateway, WEBAPP_MEDIA_URL: mediaOrigin, WEBAPP_USE_MOCKS: process.env.E2E_MOCK === "1" ? "true" : "false", WEBAPP_REAL_API_PREFIXES: "", WEBAPP_SESSION_SECRET: secret(), NEXT_PUBLIC_TURNSTILE_SITE_KEY: process.env.E2E_TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA" };
     case "studio":
       return { ...shared, STUDIO_ORIGIN: origin, STUDIO_API_URL: gateway, STUDIO_MEDIA_URL: mediaOrigin, STUDIO_USE_MOCKS: "false", STUDIO_REAL_API_PREFIXES: "", STUDIO_SESSION_SECRET: secret(), RTMP_INGEST_URL: "rtmp://localhost:1935/live", HLS_PLAYBACK_URL: "http://localhost:8888/hls" };
     case "seller":

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
+import { cleanup, fireEvent, render } from "@testing-library/react-native";
 import type React from "react";
 
 const mockMutate = jest.fn();
@@ -65,5 +65,13 @@ describe("ChatSettingsScreen comment audience", () => {
     const view = await render(<ChatSettingsScreen />);
     await fireEvent.press(view.getByLabelText("People I mention"));
     expect(mockMutate).toHaveBeenCalledWith({ commentAudience: "mentioned" });
+  });
+
+  it("updates message requests without changing the comment audience", async () => {
+    const view = await render(<ChatSettingsScreen />);
+    expect(view.getByLabelText("Followers, Selected")).toBeTruthy();
+    await fireEvent.press(view.getAllByLabelText("Nobody")[0]!);
+    expect(mockMutate).toHaveBeenCalledTimes(1);
+    expect(mockMutate).toHaveBeenCalledWith({ messageRequestsFrom: "nobody" });
   });
 });

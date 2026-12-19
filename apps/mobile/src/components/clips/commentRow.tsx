@@ -98,7 +98,7 @@ export function CommentRow({
   ];
   return (
     <Pressable
-      onPress={isPickingForVideoReply && onReplyWithVideo ? onReplyWithVideo : undefined}
+      onPress={canReply && isPickingForVideoReply && onReplyWithVideo ? onReplyWithVideo : undefined}
       onLongPress={hasOwnerOptions ? openCommentOptions : isPending ? undefined : offerToReportComment}
       accessibilityHint={hasOwnerOptions ? "Long press for comment options" : "Long press to report this comment"}
       accessibilityActions={[

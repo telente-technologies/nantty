@@ -21,5 +21,10 @@ export function requireGroupAdmin(access: MemberAccess): void {
 }
 
 export function findDirectPeerId(conversation: ConversationRow, viewerId: string): string | undefined {
-  return conversation.kind === "direct" ? conversation.members.find((member) => member.accountId !== viewerId)?.accountId : undefined;
+  if (conversation.kind !== "direct") return undefined;
+  const member = conversation.members.find((candidate) => candidate.accountId !== viewerId);
+  if (member !== undefined) return member.accountId;
+  const parts = conversation.directKey?.split(":");
+  if (parts?.length !== 2 || !parts.includes(viewerId)) return undefined;
+  return parts.find((id) => id !== viewerId && id !== "");
 }

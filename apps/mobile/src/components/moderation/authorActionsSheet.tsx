@@ -33,6 +33,8 @@ export function AuthorActionsSheet({ accountId, username, onClose }: AuthorActio
   const refreshFeeds = () => {
     void client.invalidateQueries({ queryKey: ["feed"] });
     void client.invalidateQueries({ queryKey: ["clips"] });
+    void client.invalidateQueries({ queryKey: ["suggestedClipsStream"] });
+    void client.invalidateQueries({ queryKey: ["suggestedVideos"] });
   };
   const muteMutation = useMutation({ mutationFn: () => muteQuery.data?.muted ? accountControlsService.unmuteUser(accountId!) : accountControlsService.muteUser(accountId!), onSuccess: () => { void client.invalidateQueries({ queryKey: ["account-controls", "mute", accountId] }); refreshFeeds(); showToast(muteQuery.data?.muted ? "Unmuted" : "Muted. They won't be notified."); }, onError: () => showToast("Couldn't update mute settings. Try again.", { tone: "error" }) });
   const followMutation = useMutation({ mutationFn: async () => { if (following) { await followsService.unfollowUser(accountId!); return "none" as const; } return (await followsService.followUser(accountId!)).state; }, onSuccess: (state) => { client.setQueryData(["account-controls", "follow", accountId], (current: typeof followQuery.data) => current ? { ...current, state } : current); refreshFeeds(); showToast(state === "requested" ? "Follow request sent" : state === "accepted" ? "Following" : followState === "requested" ? "Follow request cancelled" : "Unfollowed"); }, onError: () => showToast("Couldn't update follow. Try again.", { tone: "error" }) });

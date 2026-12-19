@@ -1,25 +1,24 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import type { Db } from "../../../types/database.type.js";
 import { publishedPostToViewers, shownToViewers } from "../../../constants/moderation.constant.js";
+import { visibleToViewer } from "./commentViewerFilter.repository.js";
+import { visibleTo } from "./commentVisibilityFilter.repository.js";
+
+export { visibleTo } from "./commentVisibilityFilter.repository.js";
 
 export type CommentRow = Prisma.CommentGetPayload<object>;
 
 const maximumPreviewParents = 50;
 const previewConcurrency = 8;
 
-const previewWorker = async (db: Db, parentIds: readonly string[], perParent: number, grouped: Map<string, CommentRow[]>, state: { index: number }): Promise<void> => {
+const previewWorker = async (db: Db, parentIds: readonly string[], perParent: number, grouped: Map<string, CommentRow[]>, state: { index: number }, filter: Prisma.CommentWhereInput): Promise<void> => {
   while (state.index < parentIds.length) {
     const parentId = parentIds[state.index];
     state.index += 1;
     if (parentId === undefined) continue;
-    grouped.set(parentId, await db.comment.findMany({ where: { parentCommentId: parentId, ...visibleTo() }, orderBy: { id: "asc" }, take: perParent }));
+    grouped.set(parentId, await db.comment.findMany({ where: { parentCommentId: parentId, ...filter }, orderBy: { id: "asc" }, take: perParent }));
   }
 };
-
-export const visibleTo = (viewerId?: string): Prisma.CommentWhereInput => ({
-  ...shownToViewers,
-  AND: [viewerId === undefined ? { hiddenAt: null } : { OR: [{ hiddenAt: null }, { authorId: viewerId }] }],
-});
 
 export const commentRepository = {
   create: (db: Db, data: Prisma.CommentUncheckedCreateInput): Promise<CommentRow> => db.comment.create({ data }),
@@ -34,20 +33,21 @@ export const commentRepository = {
 
   incrementReplies: (db: Db, id: string, by: number) => db.comment.update({ where: { id }, data: { replyCount: { increment: by } } }),
 
-  pageReplies: (db: Db, parentCommentId: string, viewerId: string | undefined, limit: number, cursor: string | undefined): Promise<CommentRow[]> =>
+  pageReplies: async (db: Db, parentCommentId: string, viewerId: string | undefined, limit: number, cursor: string | undefined): Promise<CommentRow[]> =>
     db.comment.findMany({
-      where: { parentCommentId, ...visibleTo(viewerId) },
+      where: { parentCommentId, ...await visibleToViewer(db, viewerId) },
       orderBy: { id: "asc" },
       take: limit + 1,
       ...(cursor === undefined ? {} : { cursor: { id: cursor }, skip: 1 }),
     }),
 
-  previewRepliesFor: async (db: Db, parentIds: readonly string[], perParent: number): Promise<Map<string, CommentRow[]>> => {
+  previewRepliesFor: async (db: Db, parentIds: readonly string[], perParent: number, viewerId?: string): Promise<Map<string, CommentRow[]>> => {
     const grouped = new Map<string, CommentRow[]>();
     const bounded = parentIds.slice(0, maximumPreviewParents);
     const workers = Math.min(previewConcurrency, bounded.length);
     const state = { index: 0 };
-    await Promise.all(Array.from({ length: workers }, () => previewWorker(db, bounded, perParent, grouped, state)));
+    const filter = await visibleToViewer(db, viewerId);
+    await Promise.all(Array.from({ length: workers }, () => previewWorker(db, bounded, perParent, grouped, state, filter)));
     return grouped;
   },
 

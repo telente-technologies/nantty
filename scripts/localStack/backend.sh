@@ -77,7 +77,7 @@ buildGo() {
 migrateTypescript() {
   for svc in "${PRISMA_SERVICES[@]}"; do
     log "prisma migrate deploy: $svc"
-    (cd "$ROOT/services/typescript/$svc" && set -a && . ./.env.example && set +a && npx prisma migrate deploy >"$ZLOGS/migrate-$svc.log" 2>&1) \
+    (cd "$ROOT/services/typescript/$svc" && set -a && . ./.env.example && set +a && npx prisma migrate deploy 2>&1 | tee "$ZLOGS/migrate-$svc.log") \
       || { log "migration failed for $svc, see $ZLOGS/migrate-$svc.log"; return 1; }
   done
 }

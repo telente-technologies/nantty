@@ -48,6 +48,7 @@ export default function ChatSettingsPage() {
     },
     onError: (_error, _change, context) => {
       if (context?.previous) queryClient.setQueryData(settingsKey, context.previous);
+      void queryClient.invalidateQueries({ queryKey: settingsKey });
     },
     onSuccess: (saved) => queryClient.setQueryData(settingsKey, saved),
   });
@@ -73,6 +74,7 @@ export default function ChatSettingsPage() {
             </label>
           ))}
         </fieldset>
+        {update.isError && update.variables?.messageRequestsFrom !== undefined ? <p className={settingsStyles.errorText} role="alert">Couldn’t confirm the message request setting. Check the saved choice and try again. {readErrorMessageForDisplay(update.error)}</p> : null}
       </section>
       <section className={settingsStyles.block}>
         <h2 className={settingsStyles.blockHeading}>Who can comment on your posts and reels</h2>
@@ -86,6 +88,7 @@ export default function ChatSettingsPage() {
             </label>
           ))}
         </fieldset>
+        {update.isError && update.variables?.commentAudience !== undefined ? <p className={settingsStyles.errorText} role="alert">Couldn’t confirm the comment setting. Check the saved choice and try again. {readErrorMessageForDisplay(update.error)}</p> : null}
       </section>
       <section className={settingsStyles.block}>
         <h2 className={settingsStyles.blockHeading}>Group invitations</h2>
@@ -109,7 +112,7 @@ export default function ChatSettingsPage() {
         <p className={settingsStyles.muted}>Photos, videos and voice notes in chats are deleted automatically 30 days after they are sent.</p>
         <p className={settingsStyles.muted}>Messages, locations, polls, reactions and group names are end-to-end encrypted. Only you and the people in the chat can read them.</p>
       </section>
-      {update.isError ? <p className={settingsStyles.errorText} role="alert">{readErrorMessageForDisplay(update.error)}</p> : null}
+      {update.isError && update.variables?.notifications !== undefined ? <p className={settingsStyles.errorText} role="alert">{readErrorMessageForDisplay(update.error)}</p> : null}
     </div>
   );
 }

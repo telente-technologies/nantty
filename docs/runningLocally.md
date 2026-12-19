@@ -69,6 +69,8 @@ pnpm backend:down
 
 The services, logs and PID files live in `.data/localStack/` (`logs/goIdentity.log` holds the one-time codes, since `AUTH_OTP_DELIVERY=log`). If the stack is already running, for example because someone else started `security/regression/startSandboxStack.sh`, `backend:up` reuses it instead of starting a second copy, and `backend:down` leaves it alone.
 
+PostgreSQL readiness uses TCP so migrations wait until database initialization has finished, rather than accepting the temporary initialization server's Unix socket. Prisma migration output is visible in the console and saved in `.data/localStack/logs/migrate-<service>.log`; a failed migration still stops startup.
+
 Realtime (chat and live sockets) runs natively with `mix phx.server` on 127.0.0.1:4000 when Elixir is installed, with the same internal tokens and JWKS as the Go services. Without a local `ffmpeg`, `backend:up` builds a small `nantty-local-ffmpeg` Docker image (`scripts/localStack/ffmpeg/`) and puts its `ffmpeg`/`ffprobe` wrappers on the media service's PATH, so video clips process like in production.
 
 Payments: go-money uses Flutterwave, the only payment provider (`PAYMENTS_PROVIDER=flutterwave`). The sandbox stack points it at the fake Flutterwave on 127.0.0.1:18998; never put live `FLWSECK-` keys in a local env file.
