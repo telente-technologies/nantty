@@ -28,6 +28,9 @@ func notifyCoinPurchaseDispute(t *testing.T, harness *walletHarness, reference, 
 		ProviderDisputeId: disputeId, ProviderChargeId: intent.ProviderTransactionID, ChargeReference: reference,
 		AmountMinor: amountMinor, Currency: purchase.Currency, Status: status, Reason: "test dispute",
 	}
+	if !harness.Bachs.SetDisputeForCharge(reference, disputeId, status, amountMinor) {
+		t.Fatalf("seed provider dispute %s for %s", disputeId, reference)
+	}
 	if err := harness.Payments.Application.Gateway.HandleProviderDisputeNotification(ctx, intent.Provider, interfaces.WebhookNotification{
 		Kind: interfaces.WebhookKindDispute, Dispute: &dispute,
 	}); err != nil {

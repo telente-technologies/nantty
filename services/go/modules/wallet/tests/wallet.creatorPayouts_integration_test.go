@@ -121,6 +121,11 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
 	stepUp := staff.StepUp
 	harness.Bachs.FundMainBalance("NGN", 1_000_000)
+	harness.suspendCreator(creator)
+	if report := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, stepUp()); report.Body["creatorTransfers"].(float64) != 0 || harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 180_000 {
+		t.Fatalf("suspended Creator Program member must not be paid: %v", report.Body)
+	}
+	harness.setCreatorStatus(creator, "approved")
 	if report := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, stepUp()); report.Body["creatorTransfers"].(float64) != 1 {
 		t.Fatalf("creator earnings: %v", report.Body)
 	}
@@ -134,7 +139,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	}
 	accountId := account.Body["id"].(string)
 	quote := harness.Call(http.MethodGet, "/api/v1/wallets/me/withdrawals/quote?payoutAccountId="+accountId+"&amountMinor=100000&currency=NGN", token, "", nil)
-	if quote.Body["fee"].(map[string]any)["amountMinor"].(float64) != 1_075 || quote.Body["netAmount"].(map[string]any)["amountMinor"].(float64) != 98_925 {
+	if quote.Body["fee"].(map[string]any)["amountMinor"].(float64) != 5_000 || quote.Body["netAmount"].(map[string]any)["amountMinor"].(float64) != 95_000 {
 		t.Fatalf("quote must use the provider transfer fee: %v", quote.Body)
 	}
 	first := harness.withdraw(token, "withdraw-key-1", accountId, 100_000)

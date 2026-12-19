@@ -25,7 +25,7 @@ const isPendingCoinTransfer = (value: unknown, accountId: string): value is Pend
   return attempt.accountId === accountId && typeof attempt.idempotencyKey === "string" && attempt.idempotencyKey.length >= 8 &&
     typeof attempt.recipientUserId === "string" && attempt.recipientUserId.length > 0 &&
     Number.isSafeInteger(attempt.coins) && Number(attempt.coins) > 0 &&
-    Number.isSafeInteger(attempt.feeBasisPoints) && Number(attempt.feeBasisPoints) >= 0 && Number(attempt.feeBasisPoints) <= 10_000 &&
+    Number.isSafeInteger(attempt.feeBasisPoints) && Number(attempt.feeBasisPoints) >= 0 && Number(attempt.feeBasisPoints) <= 9_999 &&
     Number.isSafeInteger(attempt.feeCoins) && Number(attempt.feeCoins) >= 0 &&
     Number.isSafeInteger(attempt.netCoins) && Number(attempt.netCoins) > 0 && Number(attempt.feeCoins) + Number(attempt.netCoins) === Number(attempt.coins);
 };

@@ -48,6 +48,9 @@ type ProviderCustomer func(*sql.Selector)
 // ProviderDispute is the predicate function for providerdispute builders.
 type ProviderDispute func(*sql.Selector)
 
+// ProviderMoneyLeg is the predicate function for providermoneyleg builders.
+type ProviderMoneyLeg func(*sql.Selector)
+
 // ProviderMovement is the predicate function for providermovement builders.
 type ProviderMovement func(*sql.Selector)
 

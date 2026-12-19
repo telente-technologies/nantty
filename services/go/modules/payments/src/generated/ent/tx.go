@@ -42,6 +42,8 @@ type Tx struct {
 	ProviderCustomer *ProviderCustomerClient
 	// ProviderDispute is the client for interacting with the ProviderDispute builders.
 	ProviderDispute *ProviderDisputeClient
+	// ProviderMoneyLeg is the client for interacting with the ProviderMoneyLeg builders.
+	ProviderMoneyLeg *ProviderMoneyLegClient
 	// ProviderMovement is the client for interacting with the ProviderMovement builders.
 	ProviderMovement *ProviderMovementClient
 	// ProviderPayoutDestination is the client for interacting with the ProviderPayoutDestination builders.
@@ -211,6 +213,7 @@ func (tx *Tx) init() {
 	tx.PayoutTransfer = NewPayoutTransferClient(tx.config)
 	tx.ProviderCustomer = NewProviderCustomerClient(tx.config)
 	tx.ProviderDispute = NewProviderDisputeClient(tx.config)
+	tx.ProviderMoneyLeg = NewProviderMoneyLegClient(tx.config)
 	tx.ProviderMovement = NewProviderMovementClient(tx.config)
 	tx.ProviderPayoutDestination = NewProviderPayoutDestinationClient(tx.config)
 	tx.ProviderWallet = NewProviderWalletClient(tx.config)

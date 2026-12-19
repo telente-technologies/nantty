@@ -106,6 +106,12 @@ func (_c *CustomerValidationCreate) SetNillableAccountLast4(v *string) *Customer
 	return _c
 }
 
+// SetSealedBinding sets the "sealed_binding" field.
+func (_c *CustomerValidationCreate) SetSealedBinding(v []byte) *CustomerValidationCreate {
+	_c.mutation.SetSealedBinding(v)
+	return _c
+}
+
 // SetFailureReason sets the "failure_reason" field.
 func (_c *CustomerValidationCreate) SetFailureReason(v string) *CustomerValidationCreate {
 	_c.mutation.SetFailureReason(v)
@@ -369,6 +375,10 @@ func (_c *CustomerValidationCreate) createSpec() (*CustomerValidation, *sqlgraph
 		_spec.SetField(customervalidation.FieldAccountLast4, field.TypeString, value)
 		_node.AccountLast4 = value
 	}
+	if value, ok := _c.mutation.SealedBinding(); ok {
+		_spec.SetField(customervalidation.FieldSealedBinding, field.TypeBytes, value)
+		_node.SealedBinding = &value
+	}
 	if value, ok := _c.mutation.FailureReason(); ok {
 		_spec.SetField(customervalidation.FieldFailureReason, field.TypeString, value)
 		_node.FailureReason = value
@@ -494,6 +504,24 @@ func (u *CustomerValidationUpsert) SetAccountLast4(v string) *CustomerValidation
 // UpdateAccountLast4 sets the "account_last4" field to the value that was provided on create.
 func (u *CustomerValidationUpsert) UpdateAccountLast4() *CustomerValidationUpsert {
 	u.SetExcluded(customervalidation.FieldAccountLast4)
+	return u
+}
+
+// SetSealedBinding sets the "sealed_binding" field.
+func (u *CustomerValidationUpsert) SetSealedBinding(v []byte) *CustomerValidationUpsert {
+	u.Set(customervalidation.FieldSealedBinding, v)
+	return u
+}
+
+// UpdateSealedBinding sets the "sealed_binding" field to the value that was provided on create.
+func (u *CustomerValidationUpsert) UpdateSealedBinding() *CustomerValidationUpsert {
+	u.SetExcluded(customervalidation.FieldSealedBinding)
+	return u
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (u *CustomerValidationUpsert) ClearSealedBinding() *CustomerValidationUpsert {
+	u.SetNull(customervalidation.FieldSealedBinding)
 	return u
 }
 
@@ -678,6 +706,27 @@ func (u *CustomerValidationUpsertOne) SetAccountLast4(v string) *CustomerValidat
 func (u *CustomerValidationUpsertOne) UpdateAccountLast4() *CustomerValidationUpsertOne {
 	return u.Update(func(s *CustomerValidationUpsert) {
 		s.UpdateAccountLast4()
+	})
+}
+
+// SetSealedBinding sets the "sealed_binding" field.
+func (u *CustomerValidationUpsertOne) SetSealedBinding(v []byte) *CustomerValidationUpsertOne {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.SetSealedBinding(v)
+	})
+}
+
+// UpdateSealedBinding sets the "sealed_binding" field to the value that was provided on create.
+func (u *CustomerValidationUpsertOne) UpdateSealedBinding() *CustomerValidationUpsertOne {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.UpdateSealedBinding()
+	})
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (u *CustomerValidationUpsertOne) ClearSealedBinding() *CustomerValidationUpsertOne {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.ClearSealedBinding()
 	})
 }
 
@@ -1039,6 +1088,27 @@ func (u *CustomerValidationUpsertBulk) SetAccountLast4(v string) *CustomerValida
 func (u *CustomerValidationUpsertBulk) UpdateAccountLast4() *CustomerValidationUpsertBulk {
 	return u.Update(func(s *CustomerValidationUpsert) {
 		s.UpdateAccountLast4()
+	})
+}
+
+// SetSealedBinding sets the "sealed_binding" field.
+func (u *CustomerValidationUpsertBulk) SetSealedBinding(v []byte) *CustomerValidationUpsertBulk {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.SetSealedBinding(v)
+	})
+}
+
+// UpdateSealedBinding sets the "sealed_binding" field to the value that was provided on create.
+func (u *CustomerValidationUpsertBulk) UpdateSealedBinding() *CustomerValidationUpsertBulk {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.UpdateSealedBinding()
+	})
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (u *CustomerValidationUpsertBulk) ClearSealedBinding() *CustomerValidationUpsertBulk {
+	return u.Update(func(s *CustomerValidationUpsert) {
+		s.ClearSealedBinding()
 	})
 }
 
