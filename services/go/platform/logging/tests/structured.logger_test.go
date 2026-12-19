@@ -45,7 +45,7 @@ func TestTopLevelSensitiveKeysAreStillRedacted(t *testing.T) {
 	}
 }
 
-func TestFlutterwavePayloadsHeadersAndIdentityNumbersAreRedacted(t *testing.T) {
+func TestProviderPayloadsHeadersAndIdentityNumbersAreRedacted(t *testing.T) {
 	var output bytes.Buffer
 	payload := map[string]any{
 		"tx_ref":   "ref-kept",
@@ -54,7 +54,7 @@ func TestFlutterwavePayloadsHeadersAndIdentityNumbersAreRedacted(t *testing.T) {
 		"nin":      "12345678901",
 		"bank":     map[string]any{"account_number": "0690000031", "bank_code": "044"},
 	}
-	headers := map[string][]string{"X-Api-Key": {"live-api-key-1"}, "verif-hash": {"webhook-hash-2"}, "X-Signature": {"sig-3"}, "Accept": {"application/json"}}
+	headers := map[string][]string{"X-Api-Key": {"live-api-key-1"}, "X-Bachs-Signature": {"webhook-hash-2"}, "X-Signature": {"sig-3"}, "Accept": {"application/json"}}
 	NewJsonLoggerWritingTo(&output, "test", "info").Info("provider call", slog.Any("payload", payload), slog.Any("headers", headers),
 		slog.String("stepUpToken", "step-4"), slog.String("widget-token", "widget-5"), slog.String("x-api-key", "key-6"))
 	logged := output.String()

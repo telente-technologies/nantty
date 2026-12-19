@@ -8,6 +8,7 @@ import (
 	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/billingsubscription"
+	"nantty/modules/payments/src/generated/ent/paymentintent"
 	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/platform/httpserver"
@@ -27,7 +28,7 @@ func (gateway *PaymentGateway) RefundBillingSubscriptionCharge(ctx context.Conte
 	if err != nil {
 		return interfaces.RefundResult{}, err
 	}
-	result, err := gateway.refundBillingChargeOnce(ctx, provider, interfaces.RefundRequest{ChargeReference: billingReference, RefundReference: reference, FullRefund: true, Reason: reason}, nil)
+	result, err := gateway.refundBillingChargeOnce(ctx, provider, interfaces.RefundRequest{ChargeReference: billingReference, ProviderCheckoutId: gateway.billingCheckoutId(ctx, billingReference), RefundReference: reference, FullRefund: true, Reason: reason}, nil)
 	if err != nil {
 		return result, err
 	}
@@ -47,6 +48,28 @@ func (gateway *PaymentGateway) billingRefundProvider(ctx context.Context, refere
 		return nil, err
 	}
 	return gateway.Container.Provider(row.Provider)
+}
+
+// ProviderForBillingReference returns the provider persisted with the original
+// payment intent or subscription checkout. It deliberately does not consult
+// current configuration, which may have changed since the charge was created.
+func (gateway *PaymentGateway) ProviderForBillingReference(ctx context.Context, reference string) (string, error) {
+	client := gateway.Container.Client(gateway.Container.Resources.Database)
+	intent, err := client.PaymentIntent.Query().Where(paymentintent.Reference(reference)).Only(ctx)
+	if err == nil {
+		return intent.Provider, nil
+	}
+	if !ent.IsNotFound(err) {
+		return "", err
+	}
+	row, err := client.BillingSubscription.Query().Where(billingsubscription.Reference(reference)).Only(ctx)
+	if err == nil {
+		return row.Provider, nil
+	}
+	if ent.IsNotFound(err) {
+		return "", ErrPaymentNotFound
+	}
+	return "", err
 }
 
 func IsDefinitiveProviderRejection(err error) bool {
@@ -70,4 +93,12 @@ func (gateway *PaymentGateway) RevokeStoreSubscriptionWithRefund(ctx context.Con
 		return ErrStoreRefundNotSupported
 	}
 	return revoker.RevokeSubscriptionWithFullRefund(ctx, purchaseToken)
+}
+
+func (gateway *PaymentGateway) billingCheckoutId(ctx context.Context, billingReference string) string {
+	row, err := gateway.Container.Client(gateway.Container.Resources.Database).BillingSubscription.Query().Where(billingsubscription.Reference(billingReference)).Only(ctx)
+	if err != nil {
+		return ""
+	}
+	return row.ProviderCheckoutID
 }

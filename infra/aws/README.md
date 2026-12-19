@@ -15,7 +15,7 @@ infra/aws/
     kms/            one rotated key per purpose: data, secrets, logs, kyc, ecr, backup, sns
     storage/        S3 media, private KYC (Object Lock, KMS, TLS only), logs; CloudFront + OAC (+ signed URLs); CRR to the DR region
     dns/            Cloudflare authoritative app/API records and ACM validation; Route 53 shadow zone remains for state compatibility
-    edge/           public ALB + WAF (managed rules, auth/global rate rules, Flutterwave webhook hash + rate rules, /internal block), internal ALB + private zone
+    edge/           public ALB + WAF (managed rules, auth/global rate rules, Bachs webhook signature + rate rules, /internal block), internal ALB + private zone
     ecs-cluster/    Fargate cluster, Container Insights, Cloud Map namespace
     ecs-service/    task def, roles, log group, target group + rules, autoscaling, ECS rolling or CodeDeploy blue/green
     aurora/         Aurora PostgreSQL cluster, RDS Proxy (writer + reader endpoints), AWS Backup with cross-region copy
@@ -43,9 +43,10 @@ Fourteen Fargate services, all private, no public IPs: `gateway`, `go-identity`,
 | internal ALB, host `<service>.svc.<env>.nantty.internal` | each service (HTTP inside the VPC), health checks per target group |
 
 Provider webhooks (`/webhooks/*`) enter through the gateway, which routes them only to `go-money` and passes the raw
-request bytes and the `verif-hash` header through untouched (gateway test `webhook passthrough`). Flutterwave is the only
-payment provider. The WAF refuses `/webhooks/flutterwave` requests without a `verif-hash` header, rate-limits that path
-(`flutterwave_webhook_rate_limit_per_five_minutes`), redacts the header from WAF logs, and blocks any `/internal` path. This replaces the older plan of
+request bytes and the `x-bachs-timestamp`, `x-bachs-signature` and `x-bachs-signature-v2` headers through untouched
+(gateway test `webhook passthrough`). Bachs is the only fiat payment provider. The WAF refuses `/webhooks/bachs` requests
+without an `x-bachs-timestamp` header, rate-limits that path (`bachs_webhook_rate_limit_per_five_minutes`), redacts the
+signature headers from WAF logs, and blocks any `/internal` path. This replaces the older plan of
 an ALB rule straight to go-money, which cannot coexist with CodeDeploy blue/green on the money service.
 
 `go-money` uses CodeDeploy blue/green (10 percent canary for 5 minutes) with automatic rollback on the ledger
@@ -182,8 +183,10 @@ LiveKit Cloud project URL, key and secret. `self_hosted` runs LiveKit on EC2-bac
    arguments. The script does not contact AWS itself and must never be pointed
    at a production broker without the approved change procedure.
 7. Fill the placeholders `CHANGE_ME` in `nantty/<env>/<service>/app` (JWT/OTP keys, internal tokens, and for go-money
-   `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_HASH` (32+ characters) and `FLUTTERWAVE_MERCHANT_ID` for that environment;
-   go-money refuses to start in production without them). Register `terraform output nat_public_ips` in Flutterwave's IP whitelist. Replace the LiveKit credentials when using LiveKit Cloud.
+   `BACHS_SECRET_KEY` (`sk_live_` in prod, `sk_sandbox_` elsewhere) and `BACHS_WEBHOOK_SECRET` (`whsec_`) for that environment;
+   go-money refuses to start outside development without them). `BACHS_ENVIRONMENT` is live in prod and sandbox elsewhere
+   (override with `bachs_environment`). Register the webhook endpoint `https://<api host>/webhooks/bachs` in the Bachs
+   dashboard. If the API key uses IP allowlisting, add `terraform output nat_public_ips`. Replace the LiveKit credentials when using LiveKit Cloud.
 8. In GitHub, create environments `staging` and `production` (required reviewers on production) and add repository
    variables `AWS_ACCOUNT_ID_STAGING`, `AWS_ACCOUNT_ID_PROD`, `AWS_REGION`, `STAGING_API_URL`, `PROD_API_URL`,
    `MIGRATE_TASK_DEFINITION[_PROD]`, `*_PRIVATE_SUBNETS`, `*_TASKS_SECURITY_GROUP`, and the snapshot/restore gate

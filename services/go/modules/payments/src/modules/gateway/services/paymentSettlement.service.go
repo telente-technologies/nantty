@@ -36,7 +36,10 @@ func (gateway *PaymentGateway) verifyAndSettlePaymentIntent(ctx context.Context,
 	if err != nil {
 		return models.PaymentIntentView{}, err
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: providerChargeIdHint})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: providerChargeIdHint, ProviderCheckoutId: intent.ProviderCheckoutID})
+	if isProviderNotFound(err) && providerChargeIdHint == "" {
+		verification, err = interfaces.ChargeVerification{Reference: reference, Outcome: interfaces.OutcomePending}, nil
+	}
 	if err != nil {
 		return models.PaymentIntentView{}, convertProviderError(err)
 	}
@@ -48,6 +51,9 @@ func (gateway *PaymentGateway) verifyAndSettlePaymentIntent(ctx context.Context,
 	}
 	if verification.Outcome == interfaces.OutcomePending {
 		return ConvertPaymentIntentToView(intent), nil
+	}
+	if intent.Status == paymentintent.StatusCancelled && (verification.AmountMinor != intent.AmountMinor || verification.Currency != intent.Currency) {
+		return ConvertPaymentIntentToView(intent), ErrPaymentAmountMismatch
 	}
 	if verification.Outcome == interfaces.OutcomeSucceeded && (!validProviderFee(verification.ProviderFeeMinor, verification.AmountMinor) ||
 		(IsConnectedAccountCharge(intent) && (intent.PlatformFeeMinor < 0 || intent.PlatformFeeMinor > verification.AmountMinor || verification.ProviderFeeMinor > verification.AmountMinor-intent.PlatformFeeMinor))) {
@@ -240,7 +246,7 @@ func (gateway *PaymentGateway) buildSettledPayment(ctx context.Context, client *
 	query := client.OrderPayable.Query().Where(orderpayable.OrderID(intent.SubjectID))
 	if len(groups) > 0 {
 		query = client.OrderPayable.Query().Where(orderpayable.CheckoutID(intent.SubjectID))
-		payment.GroupAllocations = models.SettleCheckoutGroups(groups, intent.ProviderFeeMinor)
+		payment.GroupAllocations = models.SettleCheckoutGroups(groups, intent.ProviderFeeMinor, constants.ProviderCollectsDirectSharesOnPlatform(intent.Provider))
 	}
 	payables, err := query.Order(ent.Asc(orderpayable.FieldCreatedAt)).All(ctx)
 	if err != nil {

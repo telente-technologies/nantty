@@ -86,8 +86,20 @@ func (billing Billing) detailsOf(ctx context.Context, row *ent.Subscription) (Se
 		details.PaymentMethodSummary = &row.CardLabel
 	}
 	if IsWebCheckoutChannel(row.Channel) {
-		provider := "flutterwave"
-		details.Provider = &provider
+		provider := ""
+		if row.BillingAuthorizationID != "" {
+			if authorization, err := billing.Container.Payments.DescribeBillingAuthorization(ctx, row.BillingAuthorizationID); err == nil {
+				provider = authorization.Provider
+			}
+		}
+		if provider == "" && row.BillingReference != "" {
+			if persistedProvider, err := billing.Container.Payments.ProviderForBillingReference(ctx, row.BillingReference); err == nil {
+				provider = persistedProvider
+			}
+		}
+		if provider != "" {
+			details.Provider = &provider
+		}
 	}
 	periods, err := billing.Container.Client(billing.Container.Resources.Database).SubscriptionPeriod.Query().Where(subscriptionperiod.SubscriptionID(row.ID.String())).
 		Order(ent.Desc(subscriptionperiod.FieldPeriodStartsAt)).Limit(24).All(ctx)

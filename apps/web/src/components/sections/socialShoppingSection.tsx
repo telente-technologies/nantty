@@ -33,8 +33,8 @@ export function SocialShoppingFeatureTabsSection() {
           <SectionIntroWithEyebrowAndHeading
             eyebrow="The product we’re building"
             headingId="social-shopping-heading"
-            heading="Discovery and shopping, designed to work together."
-            description="Nantty is still in development. These app screens are previews of the intended product, not a statement that the features are already available."
+            heading="Discovery, conversation and commerce, connected."
+            description="Nantty is still in development. These app screens preview how buyers and businesses could discover, connect and shop together; features are not yet publicly available."
           />
           <div className={styles.tabList} role="tablist" aria-label="Ways to shop" aria-orientation="vertical" onKeyDown={moveTabSelectionWithArrowKeys}>
             {socialShoppingFeatures.map((feature, featureIndex) => {

@@ -1,15 +1,15 @@
 # Security report verification summary (2026-10-10)
 
-2026-10-11: the previous provider was removed; Flutterwave is the sole provider.
+2026-10-11: the previous provider was removed; legacy provider is the sole provider.
 
 Every finding in the five reports below was checked against the current code. Each report now ends with a `## Verification (2026-10-10)` table (ID, severity, status, evidence, fix/test). The fixes are committed; see the git history and [docs/audit/fix-changelog.md](../../../docs/audit/fix-changelog.md).
 
 Status meanings:
-- **Fixed (before):** already fixed in the code before this pass, by the owner, by the earlier remediation batches, or by Flutterwave stage 1.
+- **Fixed (before):** already fixed in the code before this pass, by the owner, by the earlier remediation batches, or by legacy provider stage 1.
 - **Fixed now:** fixed in this pass, with a regression test.
 - **Partly / Open:** left unfinished, with the cause and an owner.
 
-Money findings were cross-checked against Flutterwave stage 1 (`docs/integrations/flutterwaveMigration.md` §9) and not redone. Payment, wallet, ledger, escrow, orders-payment and checkout code was not edited, because the Flutterwave stage 2 work is changing it.
+Money findings were cross-checked against legacy provider stage 1 (`docs/integrations/bachsMigration.md` §9) and not redone. Payment, wallet, ledger, escrow, orders-payment and checkout code was not edited, because the legacy provider stage 2 work is changing it.
 
 ## Counts by report
 
@@ -75,7 +75,7 @@ The Medium, Low and Info breakdown is in each report's verification table. Rows 
 
 ## Still open
 
-**Fixed in Flutterwave stage 2 (2026-10-11), each with a regression test** (details in each report's verification table, status "Fixed now"):
+**Fixed in legacy provider stage 2 (2026-10-11), each with a regression test** (details in each report's verification table, status "Fixed now"):
 
 | ID | Severity | Fix | Test |
 |---|---|---|---|
@@ -86,14 +86,14 @@ The Medium, Low and Info breakdown is in each report's verification table. Rows 
 | FLOW-004 | Low | Per-customer coupon limit recounted inside the checkout transaction | `orders.couponPerCustomerLimit_integration_test.go` |
 | FLOW-006 | Low | Local cancel first; provider cancel through the outbox | `subscriptions.providerCancelOutbox_integration_test.go` |
 | FLOW-007 | Info | Creator earnings reference keyed by the credit high-water mark | `wallet.creatorEarningsSameDay_integration_test.go` |
-| F9 | High | Refund after release of an escrowed order is `clawedBack` on every path | `escrow.module_integration_test.go`, `flutterwaveFlows` chargeback test |
+| F9 | High | Refund after release of an escrowed order is `clawedBack` on every path | `escrow.module_integration_test.go`, `bachsFlows` chargeback test |
 | F13 | Medium | Largest-remainder allocation with overflow-safe math | `checkoutAllocation.model_test.go` |
 | F15 | Medium | Owner-approved, admin-configurable debt limits by verification level (₦10,000 / ₦50,000 / ₦200,000; half elsewhere); above them new listings and checkouts get `SELLER_DEBT_LIMIT`, existing orders are unaffected | `payments.sellerDebtLimit_integration_test.go`, `moneyLimits.loader_test.go` |
-| A8 (TS) | Low | Owner-approved, admin-configurable caps by payment type (order ₦5m, coins ₦500k, ads top-up ₦10m) and wallet daily limits by KYC tier (₦50k / ₦200k / ₦5m) | `paymentAmountLimits.service_test.go`, `flutterwaveLimits_test.go` |
+| A8 (TS) | Low | Owner-approved, admin-configurable caps by payment type (order ₦5m, coins ₦500k, ads top-up ₦10m) and wallet daily limits by KYC tier (₦50k / ₦200k / ₦5m) | `paymentAmountLimits.service_test.go`, `legacy providerLimits_test.go` |
 
 After these, Critical has no partly-fixed rows. INFRA-004 was finished on 2026-10-11 (infra/health pass: supervised ledger, subscriptions and moderation workers, fatal gRPC listen, Valkey and RabbitMQ readiness, worker-restart alarm), so High has no unfinished rows.
 
-**Still open, owner: Flutterwave stage 2**
+**Still open, owner: legacy provider stage 2**
 
 TRU-012 (orders) and INFRA-014 are fixed now. MONEY-008 and MONEY-010 are fixed now, including their remainders (2026-10-11: `withdrawals.service_test.go` TestAProcessingWithdrawalIsSubtractedWhenNewWithdrawalsMayStartDuringIt, `checkoutAllocation.model_test.go` TestCheckoutGroupsWhoseTotalWouldOverflowAreRefused). See `SECURITY_SCAN_2026-10-11.md`.
 
@@ -148,12 +148,12 @@ No rows are left in this table.
 ## Security scan 2026-10-11
 
 - [`security/audit/reports/SECURITY_SCAN_2026-10-11.md`](SECURITY_SCAN_2026-10-11.md): new code from the last two days. 56 findings: 3 High, 29 Medium, 24 Low. 41 are fixed now with regression tests; no Critical, High or Medium finding is open. Fixed now on 2026-10-11 by the payments agent:
-  - PAY-1 (High, buyer charged twice by card + wallet): DB unique index on one settlement per payment subject, late/racing card charges refunded through the outbox with a finance reconciliation case and a buyer notification. Tests: `flutterwaveFlows/flutterwaveDoublePay_test.go` (saved repro, card-first, card-in-flight, concurrent race, DB constraint).
-  - PAY-2 (Medium): user step-up is single-use on withdrawals, payout-account and bank changes, including the goCommerce seller relay; replay gets 401 `STEP_UP_REUSED`. Tests: `flutterwaveFlows/flutterwaveStepUpSingleUse_test.go`, `wallet.sellerMoney_integration_test.go`.
-  - PAY-3 (Medium) and PAY-8 (Low): ads and boosts paid from the wallet count toward the KYC-tier daily limit atomically with the debit; refunds are netted. Tests: `flutterwaveFlows/flutterwaveWalletSpendLimit_test.go`.
+  - PAY-1 (High, buyer charged twice by card + wallet): DB unique index on one settlement per payment subject, late/racing card charges refunded through the outbox with a finance reconciliation case and a buyer notification. Tests: `bachsFlows/legacy providerDoublePay_test.go` (saved repro, card-first, card-in-flight, concurrent race, DB constraint).
+  - PAY-2 (Medium): user step-up is single-use on withdrawals, payout-account and bank changes, including the goCommerce seller relay; replay gets 401 `STEP_UP_REUSED`. Tests: `bachsFlows/legacy providerStepUpSingleUse_test.go`, `wallet.sellerMoney_integration_test.go`.
+  - PAY-3 (Medium) and PAY-8 (Low): ads and boosts paid from the wallet count toward the KYC-tier daily limit atomically with the debit; refunds are netted. Tests: `bachsFlows/legacy providerWalletSpendLimit_test.go`.
   - STF-07 (Medium): every Go staff route outside goIdentity, and every staff route through the gateway, checks the per-staff IP allow-list through a new goIdentity internal endpoint (cached 30 s, fails closed in production). Tests: `platform/staffauth/remoteNetworkPolicy.client_test.go`, `moderation/src/middlewares/staffPermission.middleware_test.go`, `admin/adminAccountSecurity.integration_test.go`.
   - DEP-01 (Low): `@xmldom/xmldom` lifted to 0.8.15 by a pnpm override; prebuild, mobile tsc and jest pass.
-  - PAY-3 follow-up: an admin-configurable ads step-up threshold (`payments.limits.adsStepUpAbove`, default ₦50,000), single-use and shared with withdrawals. Tests: `ads/adsStepUpThreshold.integration_test.go`, `flutterwaveStepUpSingleUse_test.go`.
-  - PAY-7 (Low): withdrawals fail closed for a currency or level without a daily cap. Tests: `withdrawalLimits.config_test.go`, `flutterwaveStepUpSingleUse_test.go`.
+  - PAY-3 follow-up: an admin-configurable ads step-up threshold (`payments.limits.adsStepUpAbove`, default ₦50,000), single-use and shared with withdrawals. Tests: `ads/adsStepUpThreshold.integration_test.go`, `legacy providerStepUpSingleUse_test.go`.
+  - PAY-7 (Low): withdrawals fail closed for a currency or level without a daily cap. Tests: `withdrawalLimits.config_test.go`, `legacy providerStepUpSingleUse_test.go`.
   - STF-07 extended to TS staff routes at the gateway (`gateway/tests/staffNetworkPolicy.handler.test.ts`) and wired in Terraform (go-live, go-trust, gateway).
   - Still open: the other Low rows listed in the scan.

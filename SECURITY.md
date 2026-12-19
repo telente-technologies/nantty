@@ -33,7 +33,7 @@ Every module follows these. A pull request that breaks one needs a written reaso
 - Amounts are integers in minor units (kobo) with an explicit currency. No floating point.
 - Prices and totals are computed on the server at checkout; client-sent prices are ignored.
 - A payment counts as paid only after the server verifies it with the provider (webhook or verify call), never on a client redirect.
-- Payment webhooks are rejected unless the signature verifies (`services/go/modules/payments/src/integrations/flutterwaveWebhooks.integration.go`), and each provider event is stored once.
+- Payment webhooks are rejected unless the signature verifies (`services/go/modules/payments/src/integrations/bachsWebhooks.integration.go`), and each provider event is stored once.
 - Money-moving endpoints (checkout, withdrawal, escrow release, refund) require an `Idempotency-Key` header.
 - Wallet balances change only through append-only journal entries (`services/go/modules/ledger/src/modules/journal/services/ledgerPosting.service.go`) inside a database transaction, so concurrent requests cannot overdraw a balance.
 - Escrow release, refunds, dispute decisions, payouts and staff role changes are written to the staff audit log (`services/go/modules/admin/src/modules/auditLog`) and the money ledger.

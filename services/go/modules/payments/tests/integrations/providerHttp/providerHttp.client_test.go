@@ -99,9 +99,9 @@ func TestBreakerOpensAfterRepeatedFailuresAndFailsFastWithoutSending(t *testing.
 }
 
 func TestRedactSecretsMasksKeysTokensAndAccountNumbers(t *testing.T) {
-	raw := `Bearer sk_live_abc123 FLWSECK_TEST-9f8e7d-X verif-hash: hunter2 {"account_number":"0123456789","bvn":"22222222222"} pk_test_zz`
+	raw := `Bearer sk_live_abc123 sk_sandbox_9f8e7d whsec_rotate1 x-bachs-signature: hunter2 {"account_number":"0123456789","bvn":"22222222222"} pk_test_zz`
 	redacted := providerhttp.RedactSecrets(raw)
-	for _, secret := range []string{"sk_live_abc123", "FLWSECK_TEST-9f8e7d", "hunter2", "0123456789", "22222222222", "pk_test_zz"} {
+	for _, secret := range []string{"sk_live_abc123", "sk_sandbox_9f8e7d", "whsec_rotate1", "hunter2", "0123456789", "22222222222", "pk_test_zz"} {
 		if strings.Contains(redacted, secret) {
 			t.Fatalf("%q survived redaction: %s", secret, redacted)
 		}

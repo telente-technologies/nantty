@@ -2,7 +2,7 @@ import { expect } from "vitest";
 
 import { registerUser, stepUpStaff, type StaffActor, type UserActor } from "./actors.util.js";
 import { callApi, describeResponse, uniqueSuffix, waitFor } from "./apiClient.util.js";
-import { payCheckoutThroughProvider } from "./fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider } from "./fakeBachs.util.js";
 
 export async function refreshAccessToken(actor: UserActor): Promise<UserActor> {
   const refreshed = await callApi("POST", "/api/v1/auth/refresh", { body: { refreshToken: actor.refreshToken } });

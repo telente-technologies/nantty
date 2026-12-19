@@ -60,7 +60,7 @@ func (gateway *PaymentGateway) HandleProviderWebhook(ctx context.Context, provid
 	return WebhookReceipt{Received: true, Duplicate: !inserted}, nil
 }
 
-func (gateway *PaymentGateway) processVerifiedWebhook(ctx context.Context, notification interfaces.WebhookNotification) error {
+func (gateway *PaymentGateway) processVerifiedWebhook(ctx context.Context, providerName string, notification interfaces.WebhookNotification) error {
 	switch notification.Kind {
 	case interfaces.WebhookKindCharge, interfaces.WebhookKindChargeRejected:
 		return gateway.settleFromChargeNotification(ctx, notification)
@@ -69,15 +69,13 @@ func (gateway *PaymentGateway) processVerifiedWebhook(ctx context.Context, notif
 	case interfaces.WebhookKindTransfer:
 		return gateway.HandleTransferNotification(ctx, notification)
 	case interfaces.WebhookKindDispute:
-		return gateway.HandleProviderDisputeNotification(ctx, notification)
+		return gateway.HandleProviderDisputeNotification(ctx, providerName, notification)
 	case interfaces.WebhookKindSubscription, interfaces.WebhookKindInvoice:
 		return gateway.HandleSubscriptionNotification(ctx, notification)
-	case interfaces.WebhookKindIdentification:
-		return gateway.HandleCustomerIdentificationNotification(ctx, notification)
 	case interfaces.WebhookKindWalletFunding:
 		return gateway.HandleWalletFundingNotification(ctx, notification)
-	case interfaces.WebhookKindBvnConsent:
-		return gateway.HandleBvnConsentNotification(ctx, notification.Reference)
+	case interfaces.WebhookKindAccount:
+		return gateway.HandleAccountVerificationNotification(ctx, notification.ProviderObjectId)
 	}
 	return nil
 }

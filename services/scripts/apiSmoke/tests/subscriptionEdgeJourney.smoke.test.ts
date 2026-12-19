@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, stepUpStaff, type StaffActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { createStoreWithProduct, psql, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState } from "../src/fakeBachs.util.js";
 import { expectClearError, expectLedgerBalancedSince } from "../src/journeyChecks.util.js";
 
 const moneyUrl = process.env["SMOKE_MONEY_URL"] ?? "http://127.0.0.1:8103";

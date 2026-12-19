@@ -85,7 +85,7 @@ func (service EscrowService) HandleFailedPayment(context.Context, *sql.Tx, payme
 
 func (service EscrowService) holdFundsForPaidOrder(ctx context.Context, transaction *sql.Tx, payment paymentmodels.SettledPayment, payable paymentmodels.OrderPayable) error {
 	if !usesBuyerWallet(payment) {
-		return fmt.Errorf("order %s was paid through %q; escrow only holds funds in Flutterwave wallets", payable.OrderId, payment.Provider)
+		return fmt.Errorf("order %s was paid through %q; escrow only holds funds in provider buyer wallets", payable.OrderId, payment.Provider)
 	}
 	return service.holdFundsInProviderWallets(ctx, transaction, payment, payable)
 }

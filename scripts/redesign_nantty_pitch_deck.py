@@ -351,7 +351,7 @@ def main():
     model = [
         ("STORE OPENING", "$1 once", "A clear, low-friction fee to open a store."),
         ("SALES", "0% commission", "Nantty does not take a commission on completed sales."),
-        ("PAYMENTS & WITHDRAWALS", "Provider-set", "Flutterwave processing and withdrawal charges apply at its published rates."),
+        ("PAYMENTS & WITHDRAWALS", "Provider-set", "Bachs processing and withdrawal charges apply at its published rates."),
         ("ADS & PROMOTION", "Campaign spend", "Businesses can promote products, stores or profiles; eligible placements can share revenue with creators."),
         ("CREATOR PROGRAM", "Accepted creators", "Live streams and voice Spaces are available only to creators accepted into the program."),
         ("PREMIUM & COINS", "In-app services", "Subscriptions and coin gifts add optional creator and identity features; coins are not withdrawable cash."),
@@ -525,7 +525,7 @@ def main():
     s = base_slide(prs, 16, "Appendix · trust", "Trust architecture is part of the product thesis",
                    "The described payment flow is designed to avoid Nantty taking custody of customer funds.", dark=True)
     trust = [
-        (0.72, "CUSTOMER FUNDS", "Nigeria escrow is represented as a lock on the buyer’s own Flutterwave balance; Nantty does not claim to hold customer funds."),
+        (0.72, "CUSTOMER FUNDS", "Nigeria escrow is represented as a lock on the buyer’s own Bachs balance; Nantty does not claim to hold customer funds."),
         (4.79, "MONEY CONTROLS", "The source deck describes double-entry records, idempotency on money writes and verified payment webhooks."),
         (8.86, "DATA & SAFETY", "The source deck describes versioned consent, data export/deletion and retention by data type."),
     ]

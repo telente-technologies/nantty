@@ -18,7 +18,7 @@ locals {
     go-money = {
       port         = 8080, cpu = 1024, memory = 2048, health = "/healthz", ready = "/readyz", database = true, rabbit = true, min = 2, max = 8, extra_ports = [9103]
       public_rules = [], internal = true, request_target = 0, valkey = true, node = false
-      secret_keys  = ["FLUTTERWAVE_SECRET_KEY", "FLUTTERWAVE_WEBHOOK_HASH", "FLUTTERWAVE_MERCHANT_ID", "MONEY_INTERNAL_GRPC_TOKEN", "MONEY_INTERNAL_API_TOKEN", "DATA_ENCRYPTION_KEY", "ADMIN_INTERNAL_API_TOKEN", "SAVED_CARD_FINGERPRINT_KEY", "SOCIAL_INTERNAL_API_TOKEN"]
+      secret_keys  = ["BACHS_SECRET_KEY", "BACHS_WEBHOOK_SECRET", "MONEY_INTERNAL_GRPC_TOKEN", "MONEY_INTERNAL_API_TOKEN", "DATA_ENCRYPTION_KEY", "ADMIN_INTERNAL_API_TOKEN", "SAVED_CARD_FINGERPRINT_KEY", "SOCIAL_INTERNAL_API_TOKEN"]
     }
     go-live = {
       port         = 8080, cpu = 1024, memory = 2048, health = "/healthz", ready = "/readyz", database = true, rabbit = true, min = 2, max = 10

@@ -10,7 +10,7 @@ The topic documents below go deeper. Most were written as design notes on 2026-1
 - Transactional outbox into RabbitMQ (Amazon MQ in AWS). No Kafka. The SNS/SQS adapters remain in the code behind `EVENT_BUS=sqs` but are not used.
 - ECS on Fargate via Terraform; no Kubernetes or service mesh.
 - Six Go deployables (ent + Atlas), a TypeScript gateway and five TypeScript services (Prisma), Phoenix realtime, and Python intelligence that returns scores only.
-- Flutterwave is the only payment provider. Nantty never holds customer money: in Nigeria each user's money is in their own payout subaccount and escrow is a lock on the buyer's balance; outside Nigeria payment is direct, with no escrow, and sellers must be identity-verified.
+- Bachs is the only payment provider. Nantty never holds customer money: in Nigeria each user's money is in their own payout subaccount and escrow is a lock on the buyer's balance; outside Nigeria payment is direct, with no escrow, and sellers must be identity-verified.
 - go-money's ledger is the single financial truth. Points are never money.
 - LiveKit for live video; chat is end-to-end encrypted with no plaintext fallback.
 - One store or one business page per personal account, plus one brand.
@@ -22,7 +22,7 @@ The topic documents below go deeper. Most were written as design notes on 2026-1
 | Document | Summary | State |
 | --- | --- | --- |
 | [system.md](system.md) | Whole-system overview | Current (2026-10-11; refreshed 2026-10-21) |
-| [payments.md](payments.md) | Two economies, ledger, escrow, wallets, coins, payouts, reconciliation | Current (2026-10-11); flows in [flutterwaveMigration.md](../integrations/flutterwaveMigration.md) |
+| [payments.md](payments.md) | Two economies, ledger, escrow, wallets, coins, payouts, reconciliation | Current (2026-10-11); flows in [bachsMigration.md](../integrations/bachsMigration.md) |
 | [widgetsApiContract.md](widgetsApiContract.md) | Home-screen widgets and the embeddable web widget API | Current |
 | [liveSafety.md](liveSafety.md) | Live reports, frame sampling, safety holds, Live incidents queue | Design (2026-10-04) |
 | [events.md](events.md) | Outbox, event catalogue, queue choice, background jobs | Dated (2026-10-03) |

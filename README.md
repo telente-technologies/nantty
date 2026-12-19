@@ -14,14 +14,14 @@ A social network and a marketplace in one, built for African buyers, sellers and
 </div>
 
 > [!NOTE]
-> Nantty is **pre-launch**. The public marketing landing pages are deployed as static Cloudflare Pages sites. The product apps and API/backend are not a production service; they run in mock mode or against a developer's local backend. The AWS Terraform is a blueprint and has not been applied. Production payments still require approved live Flutterwave configuration and provider confirmation.
+> Nantty is **pre-launch**. The public marketing landing pages are deployed as static Cloudflare Pages sites. The product apps and API/backend are not a production service; they run in mock mode or against a developer's local backend. The AWS Terraform is a blueprint and has not been applied. Production payments still require approved live Bachs configuration and provider confirmation.
 
 ## What it is
 
 - **Social:** feed, clips, stories, comments, follows, mentions and end-to-end encrypted chat.
 - **Live:** live streams on LiveKit, with guests, battles, gifts and Nantty Points. Creators can go live from the mobile app, from the browser in Studio (WHIP), or from OBS.
 - **Marketplace:** stores, products, carts grouped by seller, seller-run shipping, orders, returns, disputes and reviews. The seller dashboard is an e-commerce back office; it has no in-store register.
-- **Money:** Flutterwave is the only payment provider. In Nigeria each user's money sits in their own Flutterwave payout subaccount, and escrow is a lock on the buyer's own balance, so Nantty never holds customer money. Outside Nigeria there is no escrow: buyers pay the seller directly, and nobody can sell until they are identity-verified.
+- **Money:** Bachs is the only payment provider. In Nigeria each user's money sits in their own Bachs payout subaccount, and escrow is a lock on the buyer's own balance, so Nantty never holds customer money. Outside Nigeria there is no escrow: buyers pay the seller directly, and nobody can sell until they are identity-verified.
 - **Profiles:** a personal account can own one store **or** one business page (never both), plus one brand.
 - **Creators and ads:** gifts, creator subscriptions, affiliates, an ads revenue share, an Ads Manager and boosts.
 - **Widgets:** iOS and Android home-screen widgets, and an embeddable web widget for stores and products.
@@ -93,7 +93,7 @@ pnpm mode:mock
 pnpm backend:down
 ```
 
-The demo accounts, phone testing and LiveKit set-up are in [docs/runningLocally.md](docs/runningLocally.md). One-time codes go to `.data/localStack/logs/goIdentity.log`. Locally, go-money talks to a fake Flutterwave server; never put live `FLWSECK-` keys in a local env file.
+The demo accounts, phone testing and LiveKit set-up are in [docs/runningLocally.md](docs/runningLocally.md). One-time codes go to `.data/localStack/logs/goIdentity.log`. Locally, go-money talks to a fake Bachs server; never put live `sk_live_` keys in a local env file.
 
 The development machine has 15 GB of RAM: run one dev server, build or test suite at a time.
 
@@ -122,7 +122,7 @@ The development machine has 15 GB of RAM: run one dev server, build or test suit
 - [docs/architecture/README.md](docs/architecture/README.md): the topic documents.
 - [docs/runningLocally.md](docs/runningLocally.md): mocks or the real backend, demo accounts, phones, LiveKit.
 - [services/README.md](services/README.md) and [services/fastifyPlatformMigration.md](services/fastifyPlatformMigration.md): running each service; the shared code layout.
-- [docs/integrations/flutterwaveMigration.md](docs/integrations/flutterwaveMigration.md): the payments design.
+- [docs/integrations/bachsMigration.md](docs/integrations/bachsMigration.md): the payments design.
 - [docs/README.md](docs/README.md): every document, one line each.
 - [SECURITY.md](SECURITY.md): security rules and how to report a vulnerability.
 

@@ -9,7 +9,7 @@ import (
 func TestWalletAccountsAreUserOwnedAndProviderHeld(t *testing.T) {
 	for _, account := range []models.AccountRef{
 		models.WalletAvailableAccount("u1", "NGN"), models.WalletDepositHoldAccount("u1", "NGN"), models.WalletReservedPayoutAccount("u1", "NGN"),
-		models.WalletEscrowLockedAccount("u1", "e1", "NGN"), models.ProviderWalletMirrorAccount("flutterwave", "PSA123", "NGN"),
+		models.WalletEscrowLockedAccount("u1", "e1", "NGN"), models.ProviderWalletMirrorAccount("bachs", "PSA123", "NGN"),
 	} {
 		if account.Custody() != models.CustodyProviderHeldUserOwned || account.AllowNegativeBalance || !account.Kind.IsValid() {
 			t.Errorf("%s: custody=%s allowNegative=%v", account.Code, account.Custody(), account.AllowNegativeBalance)
@@ -18,7 +18,7 @@ func TestWalletAccountsAreUserOwnedAndProviderHeld(t *testing.T) {
 	if got := models.WalletEscrowLockedAccount("u1", "e1", "NGN").Code; got != "wallet:u1:escrowLocked:e1" {
 		t.Errorf("escrow lock code = %s", got)
 	}
-	if models.PlatformProviderPendingAccount("flutterwave", "NGN").Custody() != models.CustodyPlatformOwned {
+	if models.PlatformProviderPendingAccount("bachs", "NGN").Custody() != models.CustodyPlatformOwned {
 		t.Error("provider pending must be platform owned")
 	}
 }
@@ -32,8 +32,8 @@ func TestEscrowHoldingAccountKeepsLegacySellerEscrowByDefault(t *testing.T) {
 	}
 }
 
-func TestUserCashAccountsAreAlwaysTheFlutterwaveWallet(t *testing.T) {
-	for _, provider := range []string{"flutterwave", "anything"} {
+func TestUserCashAccountsAreAlwaysTheProviderWallet(t *testing.T) {
+	for _, provider := range []string{"bachs", "anything"} {
 		cash := models.UserCashAccountsForProvider(provider, "u1", "NGN")
 		if cash.Available.Code != "wallet:u1:available" || cash.DepositHold == nil || cash.DepositHold.Code != "wallet:u1:depositHold" || cash.ReservedPayout.Code != "wallet:u1:reservedPayout" {
 			t.Errorf("%s accounts = %+v", provider, cash)

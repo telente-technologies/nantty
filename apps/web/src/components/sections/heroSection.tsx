@@ -14,14 +14,12 @@ export function HomeHeroSectionWithPhoneStage() {
     <section className={styles.hero} aria-labelledby="hero-heading">
       <div className={`pageContainer ${styles.layout}`}>
         <div className={styles.copyColumn}>
-          <p className="eyebrowLabel">{isPrelaunchMode ? "Social commerce, being built for Nigeria" : "Social commerce, made for Nigeria"}</p>
+          <p className="eyebrowLabel">{isPrelaunchMode ? "Buy and sell online with confidence · in development" : "Buy and sell online with confidence"}</p>
           <h1 id="hero-heading" className={styles.heading}>
-            {isPrelaunchMode ? "Discover the sellers you already " : "Shop the sellers you already "}<span className={styles.priceTag}>watch.</span>
+            Discover more. Buy with <span className={styles.priceTag}>confidence.</span>
           </h1>
           <p className={styles.lede}>
-            {isPrelaunchMode
-              ? "We’re building one place to discover independent sellers and creators, explore what they share, and shop with clearer protections. Nantty is still in development; join the waitlist for launch updates."
-              : "Discover independent sellers and creators, explore what they share, and shop with clearer protections."}
+            Discover products, connect with businesses, and shop with greater confidence. Natty brings discovery, communication, and more accountable transactions together in one place.
           </p>
           <div className={styles.actions}>
             {isPrelaunchMode
@@ -36,7 +34,7 @@ export function HomeHeroSectionWithPhoneStage() {
             </li>
             <li>
               <FigmaIconTintedWithCurrentColor name="sealCheck20" size={18} />
-              {isPrelaunchMode ? "Seller verification is part of the plan" : "Seller verification supports trust"}
+              {isPrelaunchMode ? "Seller information designed to build confidence" : "Explore seller information before you buy"}
             </li>
             <li>
               <FigmaIconTintedWithCurrentColor name="apple24" size={18} />

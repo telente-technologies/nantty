@@ -42,10 +42,10 @@ func TestSellerWalletViewsPayoutAccountsAndPayoutsThroughTheInternalApi(t *testi
 	harness.OnboardConnectedAccount(seller, false)
 	walletRef := harness.WalletRef(seller)
 	harness.post(ledgermodels.JournalEntryRequest{Reference: "seed-seller-" + seller, Kind: "escrow.released", Description: "Escrow released for ZM-1001", Lines: []ledgermodels.JournalLineRequest{
-		{Account: ledgermodels.ProviderWalletMirrorAccount("flutterwave", walletRef, "NGN"), Direction: ledgermodels.Debit, AmountMinor: 500_000},
+		{Account: ledgermodels.ProviderWalletMirrorAccount("bachs", walletRef, "NGN"), Direction: ledgermodels.Debit, AmountMinor: 500_000},
 		{Account: ledgermodels.WalletAvailableAccount(seller, "NGN"), Direction: ledgermodels.Credit, AmountMinor: 500_000},
 	}})
-	harness.Flutterwave.CreditWalletWithoutFee(walletRef, 500_000, "seed-seller-"+seller)
+	harness.Bachs.CreditWalletWithoutFee(walletRef, 500_000, "seed-seller-"+seller)
 	balances := harness.Call(http.MethodGet, prefix+"/wallet/balances", "", "", nil, headers)
 	if balances.Status != http.StatusOK || balances.Body["available"].(map[string]any)["amountMinor"].(float64) != 500_000 {
 		t.Fatalf("balances: %d %s", balances.Status, balances.Raw)
@@ -127,7 +127,7 @@ func TestSellerFinanceGroupsReleasedEscrowIntoWeeklySettlements(t *testing.T) {
 	released := time.Now().Add(-10 * 24 * time.Hour)
 	for index, status := range []string{"released", "held", "refunded"} {
 		create := client.Escrow.Create().SetOrderID(uuid.NewString()).SetOrderReference("ZM-200" + string(rune('1'+index))).SetCheckoutID(uuid.NewString()).
-			SetPaymentIntentID(uuid.New()).SetPaymentReference("ref-" + uuid.NewString()[:8]).SetProvider("flutterwave").SetBuyerUserID(uuid.NewString()).
+			SetPaymentIntentID(uuid.New()).SetPaymentReference("ref-" + uuid.NewString()[:8]).SetProvider("bachs").SetBuyerUserID(uuid.NewString()).
 			SetStoreID(storeId).SetSellerUserID(seller).SetAmountMinor(100_000).SetCurrency("NGN").SetCommissionBps(150).SetCommissionMinor(1_500).
 			SetSellerAmountMinor(97_000).SetProcessingFeeMinor(1_500).SetStatus(escrowStatus(status))
 		switch status {

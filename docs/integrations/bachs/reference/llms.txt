@@ -1,0 +1,524 @@
+# Bachs
+
+> Payments and billing infrastructure for internet businesses. Accept payments globally through hosted or overlay checkout, run subscriptions and free trials, and settle in your currency. REST API with a full sandbox.
+
+## Conventions
+
+- Money is always a decimal string at the currency's precision (for example "29.00"), paired with an ISO 4217 currency field. Never use minor units.
+- Build against the sandbox first: base URL https://sandbox-api.bachs.io with sk_sandbox_ keys. Production is https://api.bachs.io with sk_live_ keys; going live is a key swap.
+- Treat webhooks (for example collection.succeeded) as the source of truth for fulfilment, never client-side events or redirects.
+- Subscriptions are created by completing a checkout for a recurring product. There is no direct create-subscription endpoint.
+- IDs carry resource prefixes (cust_, prod_, sub_, chk_, inv_, ref_) and timestamps are ISO 8601 UTC.
+
+## Get started
+
+### Overview
+
+- [Documentation](https://docs.bachs.io/index): Your customer pays in naira or shillings. You settle in dollars or naira. Guides, references and working code for Bachs payments, billing, payouts and sub accounts.
+- [Get started](https://docs.bachs.io/get-started): Create an account and learn how to build on Bachs.
+- [How Bachs works](https://docs.bachs.io/concepts/overview): The mental model behind every Bachs integration: who is involved, how a payment moves from checkout to payout, which currencies sit where, and how the sandbox relates to live.
+- [Glossary](https://docs.bachs.io/get-started/glossary): Plain definitions of the terms used across the Bachs docs, each with a link to the page that covers it in full.
+
+### Start building
+
+- [Set up your development environment](https://docs.bachs.io/get-started/development-environment): Get a sandbox key, the Bachs CLI and a server SDK ready, and send your first request to the sandbox.
+- [API keys and authentication](https://docs.bachs.io/authentication): Create a sandbox key in the Developer Portal, send your first authenticated request, and keep keys out of the places they do not belong.
+- [Quickstarts](https://docs.bachs.io/get-started/quickstarts): Every step-by-step guide that takes you from an empty sandbox to a working integration.
+- [Build with AI using the Bachs skill](https://docs.bachs.io/build/ai/skills): Install the Bachs skill once, and your AI coding assistant follows the Bachs rules on every task: payments, subscriptions, marketplaces and pre-launch reviews.
+- [Connect Bachs to an AI app](https://docs.bachs.io/build/ai/mcp): Connect your Bachs account to Claude, ChatGPT, Cursor or another AI app, and ask about your payments, payouts, disputes, compliance and API calls in plain words. Read-only, and you can disconnect it at any time.
+- [Use tested AI prompts](https://docs.bachs.io/build/ai/prompts): Three tested prompts that get a coding assistant to build Bachs one-time payments or subscriptions in your app, or review your integration before go-live. Nothing to install.
+- [Go-live checklist](https://docs.bachs.io/get-started/go-live-checklist): The technical checks to run before you swap your sandbox keys for live keys.
+
+#### Create an account
+
+- [Create and verify your account](https://docs.bachs.io/go-live): Verify your account once to accept payments and withdraw funds. Build in the sandbox now; going live is a key swap.
+- [Check if your business is supported](https://docs.bachs.io/for-you/supported-businesses): Business types accepted on Bachs and those that are not permitted on the platform.
+- [Age requirements](https://docs.bachs.io/for-you/age-requirements): Who can open a Bachs account, and how registration works for anyone below the age of majority in their country.
+
+### Common use cases
+
+- [Common use cases](https://docs.bachs.io/build/overview): End-to-end walkthroughs for the most common ways to build on Bachs, each tested in the sandbox.
+- [Sell SaaS subscriptions](https://docs.bachs.io/build/use-cases/saas-subscriptions): Sell monthly and yearly plans, give access from webhooks, and let customers manage billing themselves. The full flow, end to end, in the sandbox.
+- [Sell digital products](https://docs.bachs.io/build/use-cases/digital-products): Sell ebooks, templates, courses or software at a fixed price or pay what you want, and release the download only when Bachs confirms the payment.
+- [Build an escrow platform](https://docs.bachs.io/build/use-cases/escrow): Hold a buyer's payment until the deal is done, then release it to the seller or refund the buyer.
+
+### More resources
+
+- [Test your integration in the sandbox](https://docs.bachs.io/integrate/sandbox): A separate Bachs environment where every flow runs on simulated money, so you can test the whole integration before you go live.
+- [Try SnapKit, the live demo](https://docs.bachs.io/demo): A fully working storefront on the Bachs sandbox: one-time payments, subscriptions, free trials, pay-what-you-want, and the overlay checkout, all clickable.
+- [Starter templates](https://docs.bachs.io/build/starters/overview): Choose working starter code by framework and use case, run it in the Bachs sandbox, and adapt it to your product.
+- [Community projects](https://docs.bachs.io/community/overview): SDKs, plugins, and boilerplates built by the Bachs community.
+- [Project directory](https://docs.bachs.io/community/projects): Community-built SDKs, plugins, and boilerplates for Bachs.
+- [Submit your project](https://docs.bachs.io/community/submit): How to add your open-source project to the Bachs community directory.
+
+## Payments
+
+### Overview
+
+- [Payments](https://docs.bachs.io/guides/payments/overview): Accept payments online in your customer's currency, with the methods they already use, and settle in yours.
+- [How payments work](https://docs.bachs.io/for-you/payins-payouts): How customers pay you, and how you receive your funds.
+
+### Checkout
+
+- [Accept a payment with Checkout](https://docs.bachs.io/guides/checkout/checkout-sessions): Create a hosted checkout, send your customer to it, and confirm the payment with a webhook.
+- [Charge in any currency](https://docs.bachs.io/guides/checkout/any-currency-checkout): Price a product in your customer's currency, collect on a local payment method, and settle to the balance you hold.
+- [Set a one-off price for a checkout](https://docs.bachs.io/guides/checkout/adhoc-pricing): Charge a catalog product at a one-off price for a single checkout, without changing your catalog.
+- [Add an overlay checkout](https://docs.bachs.io/guides/checkout/overlay-checkout): Open the Bachs hosted checkout in a modal on your own site with bachs.js, so customers pay without leaving your page.
+- [Discounts and promo codes](https://docs.bachs.io/guides/payments/discounts): Take a percent or a fixed amount off a checkout, and give buyers codes like LAUNCH20 to type on the checkout page.
+
+### Plugins
+
+- [Accept payments on WooCommerce](https://docs.bachs.io/integrate/woocommerce): Install the official Bachs plugin on your WordPress store, connect it to your Bachs account, test it in the sandbox and take live payments.
+
+### Payment methods
+
+- [Supported payment methods](https://docs.bachs.io/guides/payments/payment-method-support): Every payment method Bachs supports, the currencies each one accepts, and which products they work with.
+- [Request a capability](https://docs.bachs.io/guides/payments/request-a-capability): See what your account can do, and ask for what is missing.
+- [Accept bank transfers with a virtual account](https://docs.bachs.io/guides/virtual-accounts/overview): Get a permanent NGN bank account number, receive bank transfers into it, and match each deposit to the customer who sent it.
+- [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card): Save a customer's card at checkout, then charge it off-session later with no customer present.
+
+### Customers
+
+- [Manage customers](https://docs.bachs.io/guides/customers): Create, find, and update the customers you bill through the Bachs API.
+
+### After a payment
+
+- [Payment statuses](https://docs.bachs.io/guides/payments/statuses): Understand payment charge statuses, what each one means, and how substatuses add detail.
+- [Issue a refund](https://docs.bachs.io/guides/refunds): Refund a payment in full or in part, see which payments can be refunded, and know when the money reaches the customer.
+- [Handle disputes](https://docs.bachs.io/guides/disputes/overview): When a customer files a chargeback or payment dispute through their card network or payment provider, we create a dispute record in your account and email the account owner. You have a limited window to submit evidence countering the claim before the deadline passes.
+- [Ask buyers to confirm card payments with 3D Secure](https://docs.bachs.io/guides/disputes/3d-secure): Ask buyers to confirm international card payments with their bank. Choose how often in All Settings, under Checkouts.
+
+### Account health
+
+- [Payment health](https://docs.bachs.io/guides/account-health/payment-health): Use the Payment health page to see your dispute rate on each card network, why your customers dispute, and the limits on your account.
+- [Dispute monitoring programs](https://docs.bachs.io/guides/account-health/dispute-monitoring-programs): The dispute and fraud programmes the card networks run, the limit each one sets, and how each network counts your disputes.
+- [Payment controls](https://docs.bachs.io/guides/account-health/payment-controls): The controls placed on an account with a high dispute rate, what each one does, and how they lift.
+- [Reserves](https://docs.bachs.io/guides/account-health/reserves): Why part of your card payments can be held in reserve, how a reserve works, and when the held money is released.
+- [Managing dispute rates](https://docs.bachs.io/guides/account-health/managing-dispute-rates): The steps that bring your dispute rate down.
+
+### Dashboard
+
+- [View transactions](https://docs.bachs.io/guides/transactions): The complete record of every charge attempt on your account: successful, failed, pending, and everything in between.
+- [Dashboard home and analytics](https://docs.bachs.io/guides/dashboard-analytics): Your real-time view of revenue, payment activity, and customer growth, filterable by date range and fully customizable.
+
+### Fees, currencies and limits
+
+- [Fees](https://docs.bachs.io/for-you/fees): A complete breakdown of every fee on Bachs processing, withdrawals, conversions, and more.
+- [Supported currencies](https://docs.bachs.io/for-you/supported-currencies): Currencies accepted for payment collection and available for withdrawals.
+- [Deposit limits](https://docs.bachs.io/guides/payments/deposit-limits): Per-payment-method caps on the maximum amount a customer can pay in a single charge.
+
+## Billing
+
+### Overview
+
+- [Billing](https://docs.bachs.io/guides/billing/overview): Sell plans that renew every month or year, recover failed renewals, and let customers manage their own billing.
+
+### Products and pricing
+
+- [Create and manage products](https://docs.bachs.io/guides/products/overview): Define your billing catalog with fixed, free, or custom pricing, multi-currency.
+- [Sell in local currencies](https://docs.bachs.io/guides/products/local-pricing): Set prices in your customers' local currencies to build trust and improve payment acceptance.
+
+### Subscriptions
+
+- [How subscriptions work](https://docs.bachs.io/guides/subscriptions/overview): Recurring billing on top of your products. A subscription is one customer's ongoing relationship with a recurring product.
+- [Subscription lifecycle and events](https://docs.bachs.io/guides/subscriptions/lifecycle): Every stage of a subscription from checkout to cancellation, the status it moves to, and the webhook that tells you.
+- [Offer a free trial](https://docs.bachs.io/guides/subscriptions/trials): Give customers a free period before their first charge. The card is saved at checkout and charged when the trial ends.
+- [Change or cancel a subscription](https://docs.bachs.io/guides/subscriptions/manage): Change the plan or the seat count, move a trial, or cancel, using the API or your dashboard.
+- [How proration works](https://docs.bachs.io/guides/subscriptions/proration): How Bachs settles the price difference when a subscription changes mid-cycle.
+- [Recover failed payments](https://docs.bachs.io/guides/subscriptions/failed-payments): How Bachs retries failed renewal charges, emails the customer a link to update their card, and what happens when retries run out.
+
+### Customer portal
+
+- [Set up the customer portal](https://docs.bachs.io/guides/customer-portal/overview): A hosted page where your customers manage their own subscriptions, invoices, cards, and contact details, without you building any of it.
+- [Create a portal session](https://docs.bachs.io/guides/customer-portal/create-portal-session): Mint an authenticated customer portal session and get the URL to redirect your customer to.
+
+## Payouts
+
+### Overview
+
+- [Payouts](https://docs.bachs.io/guides/payouts/overview): Move money from your Bachs balance to your own bank account, mobile money wallet or crypto wallet.
+- [How payouts work](https://docs.bachs.io/guides/payouts/how-payouts-work): What a payout needs, how one moves from your balance to your destination, and how to tell when it has arrived.
+- [Understand your balance](https://docs.bachs.io/guides/payouts/balances): What is in your Bachs balance, when collected money becomes available to pay out, and how to read it from the API.
+- [Get a low balance alert](https://docs.bachs.io/guides/payouts/low-balance-alerts): Set an amount for each currency, and Bachs emails you and sends a webhook when your available balance drops below it.
+
+### Send payouts
+
+- [Create a payout](https://docs.bachs.io/guides/payouts/payout-using-api): Create and track a payout from the dashboard or through the API.
+- [Set up automatic payouts](https://docs.bachs.io/guides/payouts/payout-schedules): Pay out settled customer collections on a schedule, set from the dashboard or the API.
+- [Save and manage payout destinations](https://docs.bachs.io/guides/payouts/destinations): Save the bank accounts and wallets you pay out to, get them approved, choose a default, and change or remove them safely.
+
+### Track and reconcile
+
+- [Reconcile payouts](https://docs.bachs.io/guides/payouts/reconcile): Match every payout to your own records, check what left your balance against what arrived, and trace a transfer with the receiving bank.
+
+### Currencies and methods
+
+- [Payout currencies and methods](https://docs.bachs.io/guides/payouts/global-payouts): Where you can pay out, by currency, method and mobile money network, and the details each destination needs.
+
+## Connect (Sub accounts)
+
+### Get started
+
+- [Connect: take payments for the businesses on your platform, and pay them](https://docs.bachs.io/connect/overview): Connect gives each business or person on your platform their own Bachs account, so you can take payments for them and pay them out.
+- [Choose your Connect setup](https://docs.bachs.io/connect/choose-your-integration): Two questions, who your customer pays and who is responsible for your users' negative balances, decide which of three setups is yours.
+- [Pay your sellers: build a marketplace on Connect](https://docs.bachs.io/connect/guides/marketplace): Open an account for each seller, take the customer's payment yourself, keep your commission and pay the seller the rest, from first call to going live.
+- [Platform: your users take payments, and you manage their risk](https://docs.bachs.io/connect/guides/platform-you-manage-risk): Open an account for each user, collect their details in your own product, take payments as them with direct charges and a fee for you, and pay their negative balances, from first call to going live.
+- [Platform: your users take payments, and Bachs manages their risk](https://docs.bachs.io/connect/guides/platform-bachs-manages-risk): Open an account for each user, send them through Bachs-hosted onboarding, take payments as them with direct charges and a fee for you, and give them the Express dashboard, while Bachs manages their risk.
+- [Become a platform: who can use Connect](https://docs.bachs.io/connect/become-a-platform): Who can create connected accounts, how to check that your account can, and what you choose for each account you create.
+
+### Move to the new Connect
+
+- [Moving to the new Connect](https://docs.bachs.io/connect/migrate/overview): What changes in the Connect API, why, and when the old calls stop working.
+- [Every change in the new Connect](https://docs.bachs.io/connect/migrate/changes): Old to new, for every endpoint, field, value, webhook and error that changes.
+- [Move your integration to the new Connect](https://docs.bachs.io/connect/migrate/steps): The changes to make, in order, and how to test them in sandbox before your platform is switched.
+
+### How Connect works
+
+- [Connected accounts: an account for each of your users](https://docs.bachs.io/connect/accounts): A connected account is the Bachs account you open for one business or person on your platform. You open it, you act for it, and Bachs knows who is behind it.
+- [Who is responsible for negative balances](https://docs.bachs.io/connect/responsibilities): When a lost dispute takes more than your user has, their balance goes negative and someone pays the difference: you, or Bachs. You choose once, when you open the account, and the choice decides what else you control.
+- [Capabilities: what each of your users can do with money](https://docs.bachs.io/connect/capabilities): A capability lets one connected account do one thing with money, such as take naira card payments or be paid out. You ask for each one, and it goes on once its checks pass.
+- [Requirements: what your users give before they can use Bachs](https://docs.bachs.io/connect/requirements): Requirements are the details a connected account gives before a capability goes on. They follow from what the account can do, so a user who does less gives less.
+- [Onboarding: how your users give their details](https://docs.bachs.io/connect/onboarding): Your users give their details either through Bachs-hosted onboarding, or through your own onboarding built on the API. Which one follows from who is responsible for their negative balances and whether they log in to Bachs.
+- [Give your users a dashboard](https://docs.bachs.io/connect/seller-dashboard): Choose whether your users see their money only in your app, in the Express dashboard with your logo, or in the full Bachs dashboard with their own login.
+
+### How money moves
+
+- [How money moves between your customers, you and your users](https://docs.bachs.io/connect/money-movement): Money comes in as a charge, moves between you and your users as a transfer, and leaves to a bank as a payout. This page shows the path, with naira amounts.
+- [Balances: when your users' money can move](https://docs.bachs.io/connect/balances): Every account has a balance in each currency, split into pending, reserve and available money. Only available money can be transferred or paid out.
+- [Fees: what Bachs charges and what you keep](https://docs.bachs.io/connect/fees): Two fees can leave a sale on Connect: Bachs's processing fee and your platform's fee. Who pays each depends on who the customer paid.
+- [Transfers: moving money between you and your users](https://docs.bachs.io/connect/transfers): A transfer moves available money between your platform and one of your connected accounts, in either direction. It is how you pay a share, and how you take one back.
+- [Payouts: getting your users' money to their bank](https://docs.bachs.io/connect/payouts): A payout sends a connected account's available money to a bank account or wallet in its own name, on a schedule or when you ask.
+- [Refunds and disputes: who gives the money back](https://docs.bachs.io/connect/refunds-and-disputes): A refund or a lost dispute comes out of whoever the customer paid. This page shows whose balance pays, what happens when it is short, and how to take back a share you already sent.
+
+### Manage accounts
+
+- [Remove a connected account](https://docs.bachs.io/connect/guides/remove-an-account): Check an account's balances and obligations, then close it while retaining its records and financial history.
+
+### Go live
+
+- [Testing Connect](https://docs.bachs.io/connect/testing): How account creation, capabilities, checks and settlement behave in sandbox, and where that differs from live.
+- [Take Connect live](https://docs.bachs.io/connect/go-live): What changes between sandbox and production for a platform, and what to check first.
+
+### Reference
+
+- [Setups, field by field](https://docs.bachs.io/connect/reference/setups): What each of the three Connect setups sends when you create an account, what the account owes, and why each rule is there.
+- [Account fields: everything on a connected account](https://docs.bachs.io/connect/reference/fields): Every field you send to open and update a connected account, every capability, status and reason code, the requirements block, people, links, identity checks, dashboards and requests for information.
+- [Money fields: charges, fees, balances, transfers and payouts](https://docs.bachs.io/connect/reference/money): Every field and rule for moving money on Connect: the three kinds of charge, platform fees and processing fees, balances, transfers, payouts, refunds and disputes.
+- [Connect errors: every code and what to do](https://docs.bachs.io/connect/reference/errors): Every error code Connect returns, for accounts, capabilities, responsibilities, dashboards, links, charges, transfers, payouts and refunds, with what causes it and what to do.
+
+## Developers
+
+### Overview
+
+- [Developers](https://docs.bachs.io/developers/overview): The tools for building on Bachs from code: the CLI, the SDKs, webhooks and the Developer portal.
+
+### Developer portal
+
+- [Developer portal](https://docs.bachs.io/developer-portal/overview): Where you manage API keys and webhook endpoints, and inspect every request and delivery.
+- [Manage API keys](https://docs.bachs.io/developer-portal/api-keys): Secret keys that authenticate your backend requests to Bachs. Scoped, rotatable, and revocable on demand.
+- [Monitor webhook deliveries](https://docs.bachs.io/developer-portal/events): Monitor webhook delivery health per endpoint. Inspect every attempt, see the exact payload delivered, and retry anything that didn't land.
+- [Inspect request logs](https://docs.bachs.io/developer-portal/logs): A full record of every API request your keys have made. Method, path, status code, duration, and the exact request and response bodies.
+
+### Bachs Apps
+
+- [Bachs Apps](https://docs.bachs.io/apps/overview): Build an app that other businesses on Bachs connect with one click.
+- [How Bachs Apps work](https://docs.bachs.io/apps/how-apps-work): One app followed from the day it is built to the day it is removed.
+- [Create an app](https://docs.bachs.io/apps/create-an-app): Make an app in sandbox, set it up, get its client secret and test a connection.
+- [Connect a business](https://docs.bachs.io/apps/connect-a-business): Send a business to Bachs to approve your app, swap the code for tokens and call the API for it.
+- [When a connection ends](https://docs.bachs.io/apps/disconnect): How a connection to your app ends, how to end one from your side, and what your app is told.
+- [Move from Connect with Bachs](https://docs.bachs.io/apps/migrate): Your Connect with Bachs client for app access is now an unlisted app with the same client id.
+
+#### Distribute
+
+- [Who can install your app](https://docs.bachs.io/apps/distribution): Keep an app to your own businesses, share it by link, or list it in the Bachs app directory.
+- [Publish your app](https://docs.bachs.io/apps/publish): The eight automatic checks an app passes to be unlisted or public, and how it stays published.
+
+#### Reference
+
+- [OAuth endpoints](https://docs.bachs.io/apps/reference/oauth): Authorize, token, revoke and discovery for Bachs Apps, with every field and error.
+- [Permissions for apps](https://docs.bachs.io/apps/reference/permissions): What an app can ask for, the reason it gives for each permission, and which events need which permission.
+
+### Webhooks
+
+- [Set up webhooks](https://docs.bachs.io/guides/webhooks/overview): Receive real-time notifications when payment or withdrawal state changes. No polling required.
+- [Test webhooks locally](https://docs.bachs.io/developer-portal/local-testing): Receive live webhook events on your own machine and verify a real signature, before you have anything deployed.
+- [Replay webhook events](https://docs.bachs.io/guides/webhooks/replay-events): Create a new outbound delivery attempt for a previously generated webhook event.
+
+#### Events
+
+##### Checkout
+
+- [checkout.completed](https://docs.bachs.io/guides/webhooks/events/checkout-completed): Occurs when a customer finishes a checkout session, whether or not a payment was collected.
+- [checkout.expired](https://docs.bachs.io/guides/webhooks/events/checkout-expired): Occurs when an open checkout session lapses past its expiry without the customer completing it.
+
+##### Payments
+
+- [collection.succeeded](https://docs.bachs.io/guides/webhooks/events/collection-succeeded): Occurs when a payment is successfully collected, including a virtual account deposit.
+- [collection.failed](https://docs.bachs.io/guides/webhooks/events/collection-failed): Occurs when a payment attempt fails. The checkout stays open, so the customer can try again.
+- [collection.underpaid](https://docs.bachs.io/guides/webhooks/events/collection-underpaid): Occurs when a crypto payment arrives for less than the amount due.
+
+##### Subscriptions
+
+- [customer.subscription.created](https://docs.bachs.io/guides/webhooks/events/customer-subscription-created): Occurs when a subscription is created after a customer completes a recurring checkout.
+- [customer.subscription.updated](https://docs.bachs.io/guides/webhooks/events/customer-subscription-updated): Occurs when a subscription changes: a plan change, trial move, payment-method swap, or status transition.
+- [customer.subscription.deleted](https://docs.bachs.io/guides/webhooks/events/customer-subscription-deleted): Occurs when a subscription is canceled and will no longer renew.
+
+##### Invoices
+
+- [invoice.created](https://docs.bachs.io/guides/webhooks/events/invoice-created): Occurs when an invoice is created for a subscription cycle or a one-off charge.
+- [invoice.paid](https://docs.bachs.io/guides/webhooks/events/invoice-paid): Occurs when an invoice is paid in full.
+- [invoice.payment_failed](https://docs.bachs.io/guides/webhooks/events/invoice-payment-failed): Occurs when an attempt to collect an invoice fails.
+
+##### Balances
+
+- [balance_alert.triggered](https://docs.bachs.io/guides/webhooks/events/balance-alert-triggered): Occurs when your available balance in a currency drops below the low balance amount you set.
+
+##### Payouts
+
+- [payout.created](https://docs.bachs.io/guides/webhooks/events/payout-created): Occurs when a payout is created and begins processing.
+- [payout.paid](https://docs.bachs.io/guides/webhooks/events/payout-paid): Occurs when a payout is delivered to its destination.
+- [payout.failed](https://docs.bachs.io/guides/webhooks/events/payout-failed): Occurs when a payout fails to be delivered.
+
+##### Payout destinations
+
+- [payout_destination.approved](https://docs.bachs.io/guides/webhooks/events/payout-destination-approved): Occurs when a payout destination becomes usable.
+- [payout_destination.rejected](https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected): Occurs when a payout destination is rejected in review.
+
+##### Refunds
+
+- [refund.created](https://docs.bachs.io/guides/webhooks/events/refund-created): Occurs when a refund is created and begins processing.
+- [refund.paid](https://docs.bachs.io/guides/webhooks/events/refund-paid): Occurs when a refund is successfully delivered to the customer.
+- [refund.failed](https://docs.bachs.io/guides/webhooks/events/refund-failed): Occurs when a refund fails to be delivered.
+
+##### Disputes
+
+- [dispute.created](https://docs.bachs.io/guides/webhooks/events/dispute-created): Occurs when a customer's bank raises a dispute (chargeback) against a charge.
+- [dispute.updated](https://docs.bachs.io/guides/webhooks/events/dispute-updated): Occurs when a dispute's status changes on the network side. Saving or submitting evidence does not send this event.
+
+##### Conversions
+
+- [conversion.completed](https://docs.bachs.io/guides/webhooks/events/conversion-completed): Occurs when a currency conversion completes successfully.
+- [conversion.failed](https://docs.bachs.io/guides/webhooks/events/conversion-failed): Occurs when a currency conversion fails.
+
+##### Customers
+
+- [customer.created](https://docs.bachs.io/guides/webhooks/events/customer-created): Occurs when a new customer is created.
+- [customer.updated](https://docs.bachs.io/guides/webhooks/events/customer-updated): Occurs when a customer's details change.
+
+##### Connect (Sub accounts)
+
+- [account.updated](https://docs.bachs.io/guides/webhooks/events/account-updated): Occurs when an account's onboarding state or its access mode changes.
+- [app.deauthorized](https://docs.bachs.io/guides/webhooks/events/app-deauthorized): Occurs when a business's connection to your app ends.
+- [account.tasks_requested](https://docs.bachs.io/guides/webhooks/events/account-tasks-requested): Sent only to platforms on the old Connect API, when an account gets new tasks. Not sent on the new Connect.
+- [capability.updated](https://docs.bachs.io/guides/webhooks/events/capability-updated): Occurs when a capability on an account changes status.
+- [transfer.created](https://docs.bachs.io/guides/webhooks/events/transfer-created): Occurs when a transfer is created between a platform and an account it owns.
+
+#### Endpoint API
+
+- [The webhook endpoint object](https://docs.bachs.io/api-reference/webhooks/object): A webhook endpoint is a URL Bachs delivers events to, together with the set of events it is subscribed to. Manage endpoints with an API key that has the webhooks scopes, or from your dashboard.
+- [POST /v1/webhooks/endpoints](https://docs.bachs.io/api-reference/webhooks/create-a-webhook-endpoint): Create a webhook endpoint
+- [GET /v1/webhooks/endpoints](https://docs.bachs.io/api-reference/webhooks/list-webhook-endpoints): List webhook endpoints
+- [GET /v1/webhooks/endpoints/{endpoint_id}](https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-endpoint): Retrieve a webhook endpoint
+- [PATCH /v1/webhooks/endpoints/{endpoint_id}](https://docs.bachs.io/api-reference/webhooks/update-a-webhook-endpoint): Update a webhook endpoint
+- [DELETE /v1/webhooks/endpoints/{endpoint_id}](https://docs.bachs.io/api-reference/webhooks/delete-a-webhook-endpoint): Delete a webhook endpoint
+- [POST /v1/webhooks/endpoints/{endpoint_id}/rotate-secret](https://docs.bachs.io/api-reference/webhooks/rotate-an-endpoints-signing-secret): Rotate an endpoint's signing secret
+- [GET /v1/webhooks/endpoints/{endpoint_id}/metrics](https://docs.bachs.io/api-reference/webhooks/retrieve-endpoint-delivery-metrics): Retrieve endpoint delivery metrics
+- [GET /v1/webhooks/endpoints/{endpoint_id}/events](https://docs.bachs.io/api-reference/webhooks/list-events-for-an-endpoint): List events for an endpoint
+- [GET /v1/webhooks/endpoints/{endpoint_id}/events/{event_id}](https://docs.bachs.io/api-reference/webhooks/retrieve-an-endpoint-event): Retrieve an endpoint event
+- [POST /v1/webhooks/endpoints/{endpoint_id}/events/{event_id}/resend](https://docs.bachs.io/api-reference/webhooks/resend-an-event-to-an-endpoint): Resend an event to an endpoint
+- [GET /v1/webhooks/events](https://docs.bachs.io/api-reference/webhooks/list-webhook-events): List webhook events
+- [GET /v1/webhooks/events/{event_id}](https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-event): Retrieve a webhook event
+- [POST /v1/webhooks/replay](https://docs.bachs.io/api-reference/webhooks/replay-webhook-event): Replay a webhook event
+
+### SDKs
+
+- [Bachs SDKs](https://docs.bachs.io/sdks/overview): Official libraries and tools for building with Bachs: the Node.js and TypeScript and Python server SDKs, the browser checkout overlay, the CLI, and community SDKs for other languages.
+- [Node.js and TypeScript SDK](https://docs.bachs.io/sdks/node): Install @bachs/sdk, create a client, send requests, walk lists, handle errors and uncertain writes, and verify webhook signatures from a Node.js server.
+- [Python SDK](https://docs.bachs.io/sdks/python): Install bachs, create a sync or async client, send requests, walk lists, handle errors and uncertain writes, and verify webhook signatures from a Python server.
+- [SDK versioning and support](https://docs.bachs.io/sdks/versioning): How official Bachs SDKs are versioned, how SDK versions relate to the API version, and which runtimes are supported.
+
+### CLI
+
+- [Install the Bachs CLI](https://docs.bachs.io/cli/overview): Drive your Bachs integration from the terminal. Pair your machine through the browser, forward live events to localhost, and call every API operation as a command.
+- [CLI command reference](https://docs.bachs.io/cli/commands): Every Bachs CLI command, flag, and argument.
+- [CLI roadmap](https://docs.bachs.io/cli/roadmap): What we are building next for the Bachs CLI, and what we are deliberately not building.
+
+### Changelog
+
+- [Product updates](https://docs.bachs.io/changelog/product): New features and improvements to Bachs.
+- [API changelog](https://docs.bachs.io/changelog/api): Changes to the Bachs API: breaking changes, additions, and fixes.
+
+## API reference
+
+### General
+
+- [Introduction](https://docs.bachs.io/api-reference/overview): The Bachs API: your first request and where to go next.
+- [API Standards](https://docs.bachs.io/api-reference/api-standards): The conventions every Bachs API endpoint follows: authentication, request and response format, HTTP status codes, and query parameters.
+- [Permissions](https://docs.bachs.io/api-reference/permissions): Limit an API key's access to specific resources and actions in Bachs.
+- [Success responses](https://docs.bachs.io/api-reference/success-responses): The shape and status code of a successful Bachs API response, for single objects and lists.
+- [Error Reference](https://docs.bachs.io/api-reference/error-reference): Every error code the Bachs API returns, grouped by category, with the cause and how to resolve it.
+- [Errors](https://docs.bachs.io/errors): How the Bachs API reports errors: the error object, HTTP status codes, and how to handle them.
+- [Pagination](https://docs.bachs.io/guides/pagination): List endpoints return results in pages. Use the cursor to walk from one page to the next.
+- [Idempotency](https://docs.bachs.io/guides/idempotency): Use Idempotency-Key on public POST and PATCH requests, and recover uncertain writes without creating a new operation.
+
+### Checkout Sessions
+
+- [The checkout session object](https://docs.bachs.io/api-reference/checkout-sessions/object): A checkout session ties one or more products to a customer, provided at creation or collected on the hosted page, and produces a hosted checkout URL. It tracks the customer through payment and, once paid, links to the payment it created.
+- [POST /v1/checkout-sessions](https://docs.bachs.io/api-reference/payments/create-checkout-session): Create a checkout session
+- [GET /v1/checkout-sessions/{checkout_id}](https://docs.bachs.io/api-reference/checkout-sessions/get-checkout-session): Retrieve a checkout session
+
+### Connected Accounts
+
+- [POST /v1/accounts](https://docs.bachs.io/api-reference/accounts/create-an-account): Create an account
+- [GET /v1/accounts](https://docs.bachs.io/api-reference/organizations/list-connected-accounts): List accounts
+- [GET /v1/accounts/{account_id}](https://docs.bachs.io/api-reference/accounts/get-an-account): Get an account
+- [POST /v1/accounts/{account_id}](https://docs.bachs.io/api-reference/accounts/update-an-account): Update an account
+- [POST /v1/accounts/{account_id}/account-links](https://docs.bachs.io/api-reference/accounts/create-an-account-link): Create an account link
+- [POST /v1/accounts/{account_id}/login_links](https://docs.bachs.io/api-reference/accounts/create-a-login-link): Create a login link
+- [POST /v1/accounts/{account_id}/dashboard_invite](https://docs.bachs.io/api-reference/accounts/send-a-dashboard-invite): Send a dashboard invite
+- [POST /v1/accounts/{account_id}/documents](https://docs.bachs.io/api-reference/connected-accounts/attach-a-company-document): Attach a company document
+- [GET /v1/accounts/{account_id}/capabilities](https://docs.bachs.io/api-reference/accounts/list-capabilities): List capabilities
+- [GET /v1/accounts/{account_id}/closure-check](https://docs.bachs.io/api-reference/accounts/check-account-closure): Check account closure
+- [DELETE /v1/accounts/{account_id}](https://docs.bachs.io/api-reference/accounts/delete-a-connected-account): Delete a connected account
+
+### Bachs Apps
+
+- [GET /connect/oauth/authorize](https://docs.bachs.io/api-reference/connect-with-bachs/authorize-business-access): Authorize business access
+- [POST /v1/connect/oauth/token](https://docs.bachs.io/api-reference/connect-with-bachs/exchange-or-refresh-tokens): Exchange or refresh tokens
+- [POST /v1/connect/oauth/revoke](https://docs.bachs.io/api-reference/connect-with-bachs/end-an-app-connection): End an app connection
+- [GET /connect/oauth/.well-known/oauth-authorization-server](https://docs.bachs.io/api-reference/connect-with-bachs/app-oauth-discovery): App OAuth discovery
+
+### Products
+
+- [The product object](https://docs.bachs.io/api-reference/products/object): A product is an item you sell, with its pricing. Products are sold through checkout sessions and subscriptions.
+- [POST /v1/products](https://docs.bachs.io/api-reference/products/create-a-product): Create a product
+- [GET /v1/products/{product_id}](https://docs.bachs.io/api-reference/products/retrieve-a-product): Retrieve a product
+- [PATCH /v1/products/{product_id}](https://docs.bachs.io/api-reference/products/update-a-product): Update a product
+- [GET /v1/products](https://docs.bachs.io/api-reference/products/list-products): List products
+- [POST /v1/products/{product_id}/archive](https://docs.bachs.io/api-reference/products/archive-a-product): Archive a product
+- [POST /v1/products/{product_id}/unarchive](https://docs.bachs.io/api-reference/products/unarchive-a-product): Unarchive a product
+
+### Subscriptions
+
+- [The subscription object](https://docs.bachs.io/api-reference/subscriptions/object): A subscription bills a customer for a recurring product on a fixed cadence. It is created when a customer completes a checkout for a recurring product, and it renews automatically until canceled.
+- [GET /v1/subscriptions](https://docs.bachs.io/api-reference/subscriptions/list-subscriptions): List subscriptions
+- [GET /v1/subscriptions/{subscription_id}](https://docs.bachs.io/api-reference/subscriptions/get-subscription): Retrieve a subscription
+- [PATCH /v1/subscriptions/{subscription_id}](https://docs.bachs.io/api-reference/subscriptions/update-subscription): Update a subscription
+- [DELETE /v1/subscriptions/{subscription_id}](https://docs.bachs.io/api-reference/subscriptions/cancel-subscription): Cancel a subscription
+
+### Customers
+
+- [The customer object](https://docs.bachs.io/api-reference/customers/object): A customer groups a buyer's payments, subscriptions, and saved payment methods under one record.
+- [POST /v1/customers](https://docs.bachs.io/api-reference/customers/create-a-customer): Create a customer
+- [GET /v1/customers/{customer_id}](https://docs.bachs.io/api-reference/customers/retrieve-a-customer): Retrieve a customer
+- [PATCH /v1/customers/{customer_id}](https://docs.bachs.io/api-reference/customers/update-a-customer): Update a customer
+- [GET /v1/customers](https://docs.bachs.io/api-reference/customers/list-customers): List customers
+
+### Customer sessions
+
+- [The customer session object](https://docs.bachs.io/api-reference/customer-sessions/object): A short-lived, pre-authenticated session that opens the customer portal as one specific customer.
+- [POST /v1/customers/{customer_id}/portal-sessions](https://docs.bachs.io/api-reference/customer-sessions/create-a-customer-portal-session): Create a customer portal session
+
+### Payments
+
+- [The payment object](https://docs.bachs.io/api-reference/payments/object): A payment tracks a charge and its outcome, whether started by checkout, an off-session API call, or a virtual-account deposit. It carries the amount, status, fees, and refunds when supported.
+- [GET /v1/payments](https://docs.bachs.io/api-reference/payments/list-payments): List payments
+- [GET /v1/payments/{payment_id}](https://docs.bachs.io/api-reference/payments/get-payment): Retrieve a payment
+- [POST /v1/charges](https://docs.bachs.io/api-reference/payments/create-a-charge): Create a charge
+
+### Refunds
+
+- [The refund object](https://docs.bachs.io/api-reference/refunds/object): A refund returns money to a customer for a payment you already collected. Refunds settle asynchronously and are reported through the refund.* webhook events.
+- [POST /v1/refunds](https://docs.bachs.io/api-reference/refunds/create-refund): Create a refund
+- [GET /v1/refunds](https://docs.bachs.io/api-reference/refunds/list-refunds): List refunds
+- [GET /v1/refunds/{refund_id}](https://docs.bachs.io/api-reference/refunds/get-refund): Retrieve a refund
+- [GET /v1/refunds/by-charge/{payment_id}](https://docs.bachs.io/api-reference/refunds/get-refund-by-charge): Retrieve a refund by charge
+
+### Disputes
+
+- [GET /v1/disputes/{dispute_id}](https://docs.bachs.io/api-reference/disputes/get-dispute): Get Dispute
+- [GET /v1/disputes](https://docs.bachs.io/api-reference/disputes/list-disputes): List Disputes
+- [POST /v1/disputes/{dispute_id}/submit](https://docs.bachs.io/api-reference/disputes/submit-dispute): Submit Dispute
+- [PATCH /v1/disputes/{dispute_id}/evidence](https://docs.bachs.io/api-reference/disputes/update-dispute-evidence): Update Dispute Evidence
+- [POST /v1/disputes/uploads](https://docs.bachs.io/api-reference/disputes/upload-dispute-document): Upload Dispute Document
+
+### Payouts
+
+- [The payout object](https://docs.bachs.io/api-reference/payouts/object): A payout moves money out of a balance to a bank account, mobile money wallet, or crypto wallet. Payouts settle asynchronously and are reported through the payout.paid and payout.failed webhook events.
+- [POST /v1/payouts](https://docs.bachs.io/api-reference/payouts/create-payout): Create Payout
+- [POST /v1/payouts/quotes](https://docs.bachs.io/api-reference/payouts/create-payout-quote): Create Payout Quote
+- [GET /v1/payouts/{withdrawal_id}](https://docs.bachs.io/api-reference/payouts/get-payout): Get Payout
+- [GET /v1/payouts](https://docs.bachs.io/api-reference/payouts/list-payouts): List Payouts
+
+### Payout Destinations
+
+- [The payout destination object](https://docs.bachs.io/api-reference/payout-destinations/object): A saved bank account, mobile money wallet or crypto wallet belonging to the account holder. Payouts reference its ID; check is_usable before sending. Most destinations are approved at once; changing routing details checks it again.
+- [POST /v1/payouts/destinations](https://docs.bachs.io/api-reference/payouts/create-payout-destination): Create Payout Destination
+- [GET /v1/payouts/destinations](https://docs.bachs.io/api-reference/payouts/list-payout-destinations): List Payout Destinations
+- [GET /v1/payouts/destinations/{destination_id}](https://docs.bachs.io/api-reference/payouts/get-payout-destination): Get Payout Destination
+- [PATCH /v1/payouts/destinations/{destination_id}](https://docs.bachs.io/api-reference/payouts/update-payout-destination): Update Payout Destination
+- [DELETE /v1/payouts/destinations/{destination_id}](https://docs.bachs.io/api-reference/payouts/delete-payout-destination): Delete Payout Destination
+
+### Balance
+
+- [The balance object](https://docs.bachs.io/api-reference/balance/object): A balance snapshot across every currency an account holds, separating what is spendable now from what is still settling.
+- [GET /v1/balances](https://docs.bachs.io/api-reference/accounts/get-balances): Retrieve balances
+- [GET /v1/balance_settings](https://docs.bachs.io/api-reference/payouts/get-payout-schedule): Get payout schedule
+- [POST /v1/balance_settings](https://docs.bachs.io/api-reference/payouts/update-payout-schedule): Update payout schedule
+
+### Virtual accounts
+
+- [The virtual account object](https://docs.bachs.io/api-reference/virtual-accounts/object): A fixed bank account number belonging to your platform or a connected account. It does not expire, and each deposit becomes a payment on that account.
+- [POST /v1/virtual-accounts](https://docs.bachs.io/api-reference/virtual-accounts/create-a-virtual-account): Create a virtual account
+- [GET /v1/virtual-accounts](https://docs.bachs.io/api-reference/virtual-accounts/get-a-virtual-account): Get a virtual account
+
+### Your account
+
+- [GET /v1/accounts/me](https://docs.bachs.io/api-reference/organizations/get-my-organization): Get your own account
+- [GET /v1/accounts/checkout/settings](https://docs.bachs.io/api-reference/organizations/get-checkout-settings): Get checkout settings
+- [PUT /v1/accounts/checkout/settings](https://docs.bachs.io/api-reference/organizations/update-checkout-settings): Update checkout settings
+
+### Files
+
+- [POST /v1/files](https://docs.bachs.io/api-reference/files/upload-a-compliance-file): Upload a compliance file
+
+### Media
+
+- [POST /v1/utilities/uploads](https://docs.bachs.io/api-reference/media/upload-a-file): Upload a file
+- [GET /v1/utilities/uploads/{upload_id}](https://docs.bachs.io/api-reference/media/retrieve-an-upload): Retrieve an upload
+- [DELETE /v1/utilities/uploads/{upload_id}](https://docs.bachs.io/api-reference/media/delete-an-upload): Delete an upload
+
+### Misc
+
+- [GET /v1/payment-methods](https://docs.bachs.io/api-reference/payments/list-payment-methods): List payment methods
+- [GET /v1/payment-methods/rails](https://docs.bachs.io/api-reference/payments/list-payment-rails): List payment rails
+- [GET /v1/currencies/payout-supported](https://docs.bachs.io/api-reference/payments/list-payout-supported-currencies): List payout supported currencies
+- [GET /v1/currencies/supported](https://docs.bachs.io/api-reference/payments/list-supported-currencies): List supported currencies
+
+### Transfers
+
+- [POST /v1/transfers](https://docs.bachs.io/api-reference/transfers/create-a-transfer): Create a transfer
+- [GET /v1/transfers](https://docs.bachs.io/api-reference/transfers/list-transfers): List transfers
+- [GET /v1/transfers/{transfer_id}](https://docs.bachs.io/api-reference/transfers/get-a-transfer): Get a transfer
+
+### Persons
+
+- [GET /v1/accounts/{account_id}/persons](https://docs.bachs.io/api-reference/persons/list-persons): List persons
+- [POST /v1/accounts/{account_id}/persons](https://docs.bachs.io/api-reference/persons/add-a-person): Add a person
+- [GET /v1/accounts/{account_id}/persons/{person_id}](https://docs.bachs.io/api-reference/persons/read-a-person): Read a person
+- [POST /v1/accounts/{account_id}/persons/{person_id}](https://docs.bachs.io/api-reference/persons/update-a-person): Update a person
+- [POST /v1/accounts/{account_id}/persons/{person_id}/documents](https://docs.bachs.io/api-reference/persons/attach-a-document-to-a-person): Attach a document to a person
+- [DELETE /v1/accounts/{account_id}/persons/{person_id}](https://docs.bachs.io/api-reference/persons/remove-a-person): Remove a person
+
+### Platform Fees
+
+- [GET /v1/platform_fees](https://docs.bachs.io/api-reference/platform-fees/list-platform-fees): List platform fees
+- [GET /v1/platform_fees/{fee_id}](https://docs.bachs.io/api-reference/platform-fees/get-a-platform-fee): Get a platform fee
+
+### Reference
+
+- [GET /v1/reference/banks](https://docs.bachs.io/api-reference/reference/list-banks): List banks
+- [GET /v1/reference/momo](https://docs.bachs.io/api-reference/reference/list-mobile-money-providers): List mobile money providers
+- [GET /v1/reference/business-structures](https://docs.bachs.io/api-reference/reference/list-business-structures): List business structures
+- [GET /v1/reference/product-categories](https://docs.bachs.io/api-reference/reference/list-product-categories): List product categories
+- [POST /v1/misc/bank-accounts/resolve](https://docs.bachs.io/api-reference/misc/resolve-a-bank-account): Resolve a bank account
