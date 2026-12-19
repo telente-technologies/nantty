@@ -1,5 +1,5 @@
 import { expect, test } from "../../src/test.js";
-import { signedInUser } from "../../src/helpers/webappAuth.helper.js";
+import { logInThroughLoginPage } from "../../src/helpers/webappAuth.helper.js";
 
 const startClipId = "clip_amaka_haul";
 const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_replacement"].map((id) => ({
@@ -67,7 +67,7 @@ test.describe("suggested video playback", () => {
 
     const now = Date.now();
     await page.clock.setFixedTime(now);
-    await signedInUser(page, "suggested-playback");
+    await logInThroughLoginPage(page, "testnantty@yahoo.com", "mock-password");
     const initialStream = page.waitForResponse((response) => response.url().includes("/bff/api/v1/clips"));
     await page.goto(`/videos/suggested?start=${startClipId}`);
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
