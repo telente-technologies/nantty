@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -51,6 +52,12 @@ type validationBinding struct {
 	AccountNumber      string
 }
 
+type customerValidationIntent struct {
+	request interfaces.PayoutIdentityRequest
+	id      string
+	version int64
+}
+
 func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, userId string) (string, error) {
 	if gateway.customerValidationMode() == models.CustomerValidationOff {
 		return "not_required", nil
@@ -64,6 +71,7 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 		return "", err
 	}
 	var status string
+	var intent *customerValidationIntent
 	err = databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		client, now := gateway.Container.Client(transaction), gateway.Container.Now().UTC()
 		onboarding, err := client.PayoutOnboarding.Query().Where(payoutonboarding.UserID(userId)).ForUpdate().Only(ctx)
@@ -91,12 +99,19 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 				return err
 			}
 			sameBinding = matches && existing.Provider == gateway.Container.Settings.DefaultProvider
-			if sameBinding && (existing.Status == customervalidation.StatusVerified || (existing.Status == customervalidation.StatusPending && (existing.Provider == constants.ProviderBachs || now.Sub(existing.RequestedAt) < customerValidationRetryAfter))) {
+			if sameBinding && existing.Status == customervalidation.StatusVerified {
+				status = string(existing.Status)
+				return nil
+			}
+			if sameBinding && existing.Status == customervalidation.StatusPending &&
+				(existing.ProviderCustomerID != "" || now.Sub(existing.RequestedAt) < customerValidationRetryAfter) {
 				status = string(existing.Status)
 				return nil
 			}
 			if gateway.Container.Settings.DefaultProvider == constants.ProviderBachs {
-				return ErrBankReverificationNotSupported
+				if !sameBinding || existing.Status != customervalidation.StatusPending || existing.ProviderCustomerID != "" {
+					return ErrBankReverificationNotSupported
+				}
 			}
 		}
 		sealed, err := gateway.sealSensitivePayload(binding)
@@ -104,33 +119,100 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 			return err
 		}
 		firstName, lastName := splitLegalName(binding.LegalName)
-		customerId, err := verifier.RequestPayoutIdentityCheck(ctx, interfaces.PayoutIdentityRequest{
+		var intentID string
+		var intentVersion int64
+		retryExisting := false
+		requestTime := now
+		if existing != nil && sameBinding && existing.Status == customervalidation.StatusPending && existing.ProviderCustomerID == "" {
+			intentID, intentVersion, requestTime, retryExisting = existing.ID.String(), existing.Version, existing.RequestedAt, true
+		} else if existing != nil {
+			intentID, intentVersion = existing.ID.String(), existing.Version+1
+			if err := existing.Update().SetProvider(gateway.Container.Settings.DefaultProvider).SetProviderCustomerID("").SetStatus(customervalidation.StatusPending).
+				SetBankCode(binding.BankCode).SetAccountLast4(lastFour(binding.AccountNumber)).SetSealedBinding(sealed).SetFailureReason("").SetRequestedAt(now).ClearDecidedAt().AddVersion(1).Exec(ctx); err != nil {
+				return err
+			}
+		} else {
+			created, err := client.CustomerValidation.Create().SetUserID(userId).SetProvider(gateway.Container.Settings.DefaultProvider).
+				SetStatus(customervalidation.StatusPending).SetRequestedAt(now).SetBankCode(binding.BankCode).
+				SetAccountLast4(lastFour(binding.AccountNumber)).SetSealedBinding(sealed).Save(ctx)
+			if err != nil {
+				return err
+			}
+			intentID, intentVersion = created.ID.String(), created.Version
+		}
+		request := interfaces.PayoutIdentityRequest{
 			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: binding.Country, Bvn: binding.Identity.IdNumber,
 			BankCode: binding.BankCode, AccountNumber: binding.AccountNumber, SubjectId: existingSubject,
-		})
-		if errors.Is(err, interfaces.ErrCapabilityNotSupported) {
-			return ErrBankReverificationNotSupported
+			IdempotencyKey: fmt.Sprintf("payout-identity:%s:%d", intentID, intentVersion), RetryExisting: retryExisting,
 		}
-		if err != nil || customerId == "" {
-			gateway.Container.Resources.Logger.WarnContext(ctx, "payout identity check request failed", "userId", userId, "error", err)
-			return ErrBankValidationUnavailable
-		}
-		if existing != nil && customerId == existing.ProviderCustomerID && (!sameBinding || existing.Status != customervalidation.StatusPending) {
-			return ErrBankReverificationNotSupported
-		}
-		err = client.CustomerValidation.Create().SetUserID(userId).SetProvider(gateway.Container.Settings.DefaultProvider).SetRequestedAt(now).
-			OnConflictColumns(customervalidation.FieldUserID).DoNothing().Exec(ctx)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err := client.CustomerValidation.Update().Where(customervalidation.UserID(userId)).SetProviderCustomerID(customerId).SetStatus(customervalidation.StatusPending).
-			SetBankCode(binding.BankCode).SetAccountLast4(lastFour(binding.AccountNumber)).SetSealedBinding(sealed).SetFailureReason("").SetRequestedAt(now).ClearDecidedAt().AddVersion(1).Exec(ctx); err != nil {
-			return err
-		}
+		intent = &customerValidationIntent{request: request, id: intentID, version: intentVersion}
 		status = string(customervalidation.StatusPending)
 		return gateway.refreshVerificationLevelInTransaction(ctx, transaction, userId)
 	})
-	return status, err
+	if err != nil || intent == nil {
+		return status, err
+	}
+	customerID, requestErr := verifier.RequestPayoutIdentityCheck(ctx, intent.request)
+	if errors.Is(requestErr, interfaces.ErrCapabilityNotSupported) {
+		if persistErr := gateway.finishCustomerValidationIntent(ctx, userId, *intent, "", false); persistErr != nil {
+			return "", persistErr
+		}
+		return "", ErrBankReverificationNotSupported
+	}
+	if requestErr != nil || customerID == "" {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "payout identity check request failed", "userId", userId, "error", requestErr)
+		return "", ErrBankValidationUnavailable
+	}
+	if err := gateway.finishCustomerValidationIntent(ctx, userId, *intent, customerID, true); err != nil {
+		return "", err
+	}
+	return status, nil
+}
+
+func (gateway *PaymentGateway) finishCustomerValidationIntent(ctx context.Context, userId string, intent customerValidationIntent, customerID string, providerAccepted bool) error {
+	stale := false
+	err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		client := gateway.Container.Client(transaction)
+		validation, err := client.CustomerValidation.Query().Where(customervalidation.UserID(userId)).ForUpdate().Only(ctx)
+		if err != nil {
+			return err
+		}
+		if validation.ID.String() != intent.id || validation.Version != intent.version || validation.Status != customervalidation.StatusPending {
+			stale = true
+			return nil
+		}
+		bindingCurrent := false
+		onboarding, err := client.PayoutOnboarding.Query().Where(payoutonboarding.UserID(userId)).ForUpdate().Only(ctx)
+		if err != nil {
+			return err
+		}
+		binding, err := gateway.currentValidationBinding(ctx, transaction, onboarding)
+		if err != nil {
+			return err
+		}
+		bindingCurrent, err = gateway.validationBindingMatches(validation, binding)
+		if err != nil {
+			return err
+		}
+		update := validation.Update().SetProviderCustomerID(customerID).AddVersion(1)
+		if !providerAccepted || !bindingCurrent {
+			stale = !bindingCurrent
+			update.SetStatus(customervalidation.StatusFailed).SetFailureReason("").SetDecidedAt(gateway.Container.Now().UTC())
+		} else {
+			update.SetStatus(customervalidation.StatusPending).SetFailureReason("").ClearDecidedAt()
+		}
+		if err := update.Exec(ctx); err != nil {
+			return err
+		}
+		return gateway.refreshVerificationLevelInTransaction(ctx, transaction, userId)
+	})
+	if err != nil {
+		return err
+	}
+	if stale {
+		return ErrBankValidationUnavailable
+	}
+	return nil
 }
 
 func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, executor verificationLevelExecutor, validation *ent.CustomerValidation) (bool, error) {

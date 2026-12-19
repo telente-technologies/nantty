@@ -109,7 +109,7 @@ func (provider *BachsProvider) RequestPayoutIdentityCheck(ctx context.Context, r
 	if persons.Items == nil {
 		return "", fmt.Errorf("%w: bachs returned no person list", interfaces.ErrProviderUnavailable)
 	}
-	if len(persons.Items) > 0 || persons.Total > 0 {
+	if (len(persons.Items) > 0 || persons.Total > 0) && !request.RetryExisting {
 		return "", fmt.Errorf("%w: bachs cannot confirm or reverify an existing person's BVN", interfaces.ErrCapabilityNotSupported)
 	}
 	person := map[string]any{
@@ -119,7 +119,11 @@ func (provider *BachsProvider) RequestPayoutIdentityCheck(ctx context.Context, r
 	if request.Email != "" {
 		person["email"] = request.Email
 	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "persons"), body: person, idempotencyKey: "person:" + accountId}, nil); err != nil {
+	idempotencyKey := request.IdempotencyKey
+	if idempotencyKey == "" {
+		idempotencyKey = "person:" + accountId
+	}
+	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "persons"), body: person, idempotencyKey: idempotencyKey}, nil); err != nil {
 		return "", err
 	}
 	return accountId, nil

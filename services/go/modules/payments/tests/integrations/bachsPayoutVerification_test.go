@@ -30,6 +30,21 @@ func TestBachsMovementVerificationChecksBothLegs(t *testing.T) {
 	}
 }
 
+func TestBachsMovementVerificationReturnsPendingDeliveryID(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	collect := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"collect","final":"false"}}`
+	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"processing","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collect+`,`+delivery+`],"pagination":{"has_more":false}}`)
+	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collect)
+	fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
+
+	result, err := provider.VerifyBachsMovement(context.Background(), interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
+	if err != nil || result.Outcome != interfaces.OutcomePending || result.ProviderTransferId != "tr_delivery" {
+		t.Fatalf("pending delivery must retain its provider id: %+v %v", result, err)
+	}
+}
+
 func TestBachsPayoutVerificationChecksFinancialContext(t *testing.T) {
 	for _, destination := range []string{"dst_1", "dst_other"} {
 		t.Run(destination, func(t *testing.T) {
