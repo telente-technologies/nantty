@@ -7,7 +7,10 @@ import { useGuestLiveExitConfirmation } from "../useGuestLiveExitConfirmation.ho
 jest.mock("@react-navigation/native", () => ({ usePreventRemove: jest.fn() }));
 
 describe("on-stage guest live exit", () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.clearAllMocks();
+    jest.restoreAllMocks();
+  });
 
   it("preserves the seat on cancel and resumes the original back action only on confirmation", async () => {
     const alert = jest.spyOn(Alert, "alert").mockImplementation(() => undefined);
@@ -31,7 +34,9 @@ describe("on-stage guest live exit", () => {
     const dispatch = jest.fn();
     const { rerender } = await renderHook(({ enabled }) => useGuestLiveExitConfirmation(enabled, dispatch), { initialProps: { enabled: true } });
     expect(jest.mocked(usePreventRemove).mock.calls.at(-1)![0]).toBe(true);
-    await rerender({ enabled: false });
+    await act(async () => {
+      await rerender({ enabled: false });
+    });
     expect(jest.mocked(usePreventRemove).mock.calls.at(-1)![0]).toBe(false);
   });
 });
