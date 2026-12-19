@@ -1,14 +1,16 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
+import { useCommentCooldown } from "@/components/live/useCommentCooldown.hook";
+import { useSession } from "@/components/providers/sessionProvider";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/feedback";
 import { readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { livesService } from "@/services/lives.service";
 import type { ID } from "@/types";
-import { readCommentCooldownDeadline, readCommentRetryDeadline, remainingCommentCooldownSeconds } from "@/utils/liveCommentCooldown.util";
+import { readCommentCooldownDeadline, readCommentRetryDeadline } from "@/utils/liveCommentCooldown.util";
 import { formatTimeSincePosted } from "@/utils/formatDate.util";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 import { readLiveErrorMessage } from "@/utils/liveStoreErrors.util";
@@ -56,30 +58,20 @@ function PinnedProductsCard({ liveId }: { readonly liveId: ID }) {
 
 function LiveChatCard({ liveId, ended, isRealtime }: { readonly liveId: ID; readonly ended: boolean; readonly isRealtime: boolean }) {
   const queryClient = useQueryClient();
+  const { viewer } = useSession();
   const [draft, setDraft] = useState("");
-  const [nextCommentAt, setNextCommentAt] = useState<number | null>(null);
-  const [now, setNow] = useState(Date.now());
-  const remainingSeconds = remainingCommentCooldownSeconds(nextCommentAt, now);
-  useEffect(() => {
-    if (nextCommentAt === null) return;
-    const timer = window.setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (current >= nextCommentAt) setNextCommentAt(null);
-    }, 250);
-    return () => window.clearInterval(timer);
-  }, [nextCommentAt]);
+  const cooldown = useCommentCooldown(liveId, viewer?.id ?? null);
   const comments = useQuery({ queryKey: ["live-comments", liveId], queryFn: () => livesService.listComments(liveId), refetchInterval: ended ? false : isRealtime ? 30_000 : 5000 });
   const postComment = useMutation({
     mutationFn: () => livesService.postComment(liveId, draft.trim()),
     onSuccess: (comment) => {
       setDraft("");
-      setNextCommentAt(readCommentCooldownDeadline(comment.nextCommentAt));
+      cooldown.setDeadline(readCommentCooldownDeadline(comment.nextCommentAt));
       void queryClient.invalidateQueries({ queryKey: ["live-comments", liveId] });
     },
     onError: (error) => {
       const retryDeadline = readCommentRetryDeadline(error);
-      if (retryDeadline !== null) setNextCommentAt(retryDeadline);
+      if (retryDeadline !== null) cooldown.setDeadline(retryDeadline);
     },
   });
 
@@ -102,23 +94,24 @@ function LiveChatCard({ liveId, ended, isRealtime }: { readonly liveId: ID; read
           className={styles.commentForm}
           onSubmit={(event) => {
             event.preventDefault();
-            if (draft.trim() && !postComment.isPending) postComment.mutate();
+            if (draft.trim() && !postComment.isPending && cooldown.ready && (cooldown.deadline === null || cooldown.deadline <= Date.now())) postComment.mutate();
           }}
         >
           <input className={styles.commentInput} aria-label="Comment" maxLength={300} placeholder="Say something to your viewers" value={draft} onChange={(event) => setDraft(event.target.value)} />
-          <Button type="submit" busy={postComment.isPending} disabled={!draft.trim() || remainingSeconds > 0}>{remainingSeconds > 0 ? `Wait ${remainingSeconds}s` : "Send"}</Button>
+          <Button type="submit" busy={postComment.isPending} disabled={!draft.trim() || !cooldown.ready || cooldown.seconds > 0}>{cooldown.seconds > 0 ? `Wait ${cooldown.seconds}s` : "Send"}</Button>
         </form>
       )}
-      {remainingSeconds > 0 ? <p className={styles.muted} role="status" aria-live="polite">You can comment again in {remainingSeconds} seconds.</p> : null}
+      {!ended && cooldown.seconds > 0 ? <p className={styles.muted} role="status" aria-live="polite">You can comment again in {cooldown.seconds} seconds.</p> : null}
     </section>
   );
 }
 
 export function LiveControlColumns({ liveId, canPinProducts, ended, isRealtime = false }: { readonly liveId: ID; readonly canPinProducts: boolean; readonly ended: boolean; readonly isRealtime?: boolean }) {
+  const { viewer } = useSession();
   return (
     <div className={styles.columns}>
       {canPinProducts && !ended ? <PinnedProductsCard liveId={liveId} /> : null}
-      <LiveChatCard liveId={liveId} ended={ended} isRealtime={isRealtime} />
+      <LiveChatCard key={JSON.stringify([liveId, viewer?.id])} liveId={liveId} ended={ended} isRealtime={isRealtime} />
     </div>
   );
 }

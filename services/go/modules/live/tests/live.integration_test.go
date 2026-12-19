@@ -96,7 +96,7 @@ type liveUser struct {
 	token string
 }
 
-func startLiveModuleAgainstFreshSchema(t *testing.T) *liveHarness {
+func startLiveModuleAgainstFreshSchema(t *testing.T, configure ...func(*configs.LiveSettings)) *liveHarness {
 	t.Helper()
 	databaseUrl := os.Getenv("LIVE_TEST_DATABASE_URL")
 	if databaseUrl == "" {
@@ -125,6 +125,9 @@ func startLiveModuleAgainstFreshSchema(t *testing.T) *liveHarness {
 		MediaTokenTimeToLive: 10 * time.Minute, TimerPollInterval: 50 * time.Millisecond,
 		LiveAdTermsCurrentVersion: "2026-10", GiftPlatformBurstLimitPerSecond: 50, InternalApiToken: testInternalToken,
 		PlatformBlockedWords: []string{"platformbad"}, RecordingDownloadTimeToLive: time.Hour, LiveKitWebhookEnabled: true,
+	}
+	for _, apply := range configure {
+		apply(&settings)
 	}
 	verifier := jwtauth.NewAccessTokenVerifierFromKeySetProvider(func(context.Context) (jwk.Set, error) { return publicSet, nil }, testIssuer, testAudience)
 	logSink := io.Writer(harness.logs)

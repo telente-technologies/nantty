@@ -25,9 +25,10 @@ With **External**, you get a **Server URL** and **Stream key** for that session,
 
 - Read chat and pin a comment.
 - Pin products if it's a store live (**Pin a product**).
-- Invite guests and start battles. See [Guests and battles](/help/live/live-guests-and-battles).
-- Set a gift goal. See [Gift goals](/help/live/live-goals).
-- See your top supporters. See [Supporters leaderboard](/help/live/supporters-leaderboard).
+- Invite guests to the conversation stage. See [Guests on the live stage](/help/live/live-guests-and-battles).
+- Turn coin donations on or off. Viewers can donate an amount of coins to the host when enabled. See [Coin donations on a live](/help/live/gifts-and-coins-on-live).
+
+Live gift catalogs, gift goals and battles are no longer available.
 
 ## End your live
 

@@ -47,7 +47,9 @@ The handoff work has since been committed; this page is kept as the owner-action
 - **Allowed origins:** the realtime service's `ALLOWED_ORIGINS` must include the webapp, studio and seller origins.
 - **Realtime URLs:**
   - Set `WEBAPP_REALTIME_URL` and `STUDIO_REALTIME_URL` to the public `wss://` URL if the API URL the apps use is internal.
-  - Studio's CSP is fixed at build time, so set `STUDIO_REALTIME_URL` / `STUDIO_API_URL` and `STUDIO_WHIP_CONNECT_ORIGINS` when building studio.
+  - Studio's CSP is fixed at build time, so set `STUDIO_REALTIME_URL` / `STUDIO_API_URL`, `STUDIO_WHIP_CONNECT_ORIGINS`, and `STUDIO_LIVEKIT_URL` when building Studio.
+  - Set the GitHub Actions repository variable `STUDIO_LIVEKIT_URL` to the public `wss://` LiveKit URL. The Frontend workflow passes it into the Studio build. Its origin must match go-live's `LIVEKIT_PUBLIC_URL`, which supplies the media URL returned to browsers. Studio permits both that WebSocket origin and its corresponding HTTPS origin in `connect-src`; do not use a private service hostname or put an API secret in this variable.
+  - Supply the same variable in any Studio deployment build and rebuild after changing the public media host. A runtime-only change cannot update the built CSP. The existing Pages landing-page deployment does not deploy the authenticated Studio application or verify guest connections.
 - **Local-only setting:** `UPSTREAM_REALTIME_URL` (the gateway's local `/ws` proxy) must stay unset in production. The load balancer routes `/ws*` to realtime.
 - **Database migrations:**
   - The social migration `20261011170000_comment_hiding` adds a foreign key from replies to their parent comment. Before applying it to production, check that no reply points to a missing parent.

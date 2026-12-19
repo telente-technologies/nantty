@@ -29,7 +29,7 @@ const embedBaselineHeaders = [
 
 const backendForFrontendHeaders = [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }];
 
-const everyPathExceptEmbeds = "/:path((?!(?:embed|oembed|settings/verification)(?:/|$)).*)";
+const everyPathExceptEmbeds = "/:path((?!(?:(?:embed|oembed|settings/verification)(?:/|$)|live/[^/]+/?$)).*)";
 
 const nextConfig: NextConfig = {
   experimental: { authInterrupts: true },
@@ -44,6 +44,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: everyPathExceptEmbeds, headers: securityHeaders },
+      { source: "/live/:liveId", headers: [...securityHeaders.filter((header) => header.key !== "Permissions-Policy"), { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=()" }] },
       { source: "/settings/verification", headers: identityVerificationHeaders },
       { source: "/bff/:path*", headers: backendForFrontendHeaders },
       { source: "/embed/:path*", headers: embedBaselineHeaders },
