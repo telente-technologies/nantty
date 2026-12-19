@@ -179,8 +179,8 @@ importers:
   apps/messenger:
     dependencies:
       '@expo-google-fonts/inter':
-        specifier: ^0.4.2
-        version: 0.4.2
+        specifier: ^0.4.3
+        version: 0.4.3
       '@nantty/chat-crypto':
         specifier: workspace:*
         version: link:../../packages/chatCrypto
@@ -264,8 +264,8 @@ importers:
         specifier: ^15.0.2
         version: 15.0.2(expo@58.0.26)
       '@expo-google-fonts/inter':
-        specifier: ^0.4.2
-        version: 0.4.2
+        specifier: ^0.4.3
+        version: 0.4.3
       '@livekit/react-native':
         specifier: ^3.2.0
         version: 3.2.0(@livekit/react-native-webrtc@150.2.0(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(supports-color@10.2.2))(livekit-client@2.25.0(@types/dom-mediacapture-record@1.0.22))(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(react@19.3.1)(tslib@2.8.1)
@@ -2293,8 +2293,8 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@expo-google-fonts/inter@0.4.2':
-    resolution: {integrity: sha512-syfiImMaDmq7cFi0of+waE2M4uSCyd16zgyWxdPOY7fN2VBmSLKEzkfbZgeOjJq61kSqPBNNtXjggiQiSD6gMQ==}
+  '@expo-google-fonts/inter@0.4.3':
+    resolution: {integrity: sha512-wXmsU0xo/mE4B6MblYXLa0QAXbSnkHXqqaX31sXVbI2ZH9A+dMX7zukR+a0UeU3s46GdUt9ehZtsqKsJoDoptw==}
 
   '@expo/cli@58.1.21':
     resolution: {integrity: sha512-E+27FQ1Y26fVb0p1wVHBFkbe5oQubUXLwF/au5Vy8OCqDWrmbekBQamRI4mBhY15FhZQxAkyK0e6hXcEFKVBOw==}
@@ -9949,7 +9949,7 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.0
 
-  '@expo-google-fonts/inter@0.4.2': {}
+  '@expo-google-fonts/inter@0.4.3': {}
 
   '@expo/cli@58.1.21(@expo/dom-webview@58.0.2)(expo-constants@58.0.16(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(supports-color@10.2.2)(typescript@6.0.3))(expo-font@58.0.12(expo@58.0.26)(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(react@19.3.1))(expo@58.0.26)(react-dom@19.3.1(react@19.3.1))(react-native@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.3)(react@19.3.1)(supports-color@10.2.2))(react@19.3.1)(supports-color@10.2.2)(typescript@6.0.3)':
     dependencies:
