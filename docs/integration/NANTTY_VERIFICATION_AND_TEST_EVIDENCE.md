@@ -1,5 +1,12 @@
 # Nantty Verification & Test Evidence
 
+## PR #142 hosted verification refresh — 2026-12-19
+
+- Head `a032ef3e5605b4e31e44bfe884d531d095440e6d`: [Bachs payment safety](https://github.com/telente-technologies/nantty/actions/runs/50486295747) passed all formatting, model allocation race, verified checkout fee database and payout compensation regressions. This supersedes the pending scoped fee/recovery results below; it is not live Bachs verification.
+- [Coin shortfall safety](https://github.com/telente-technologies/nantty/actions/runs/50486295868): the posting-sequence/reversal step passed, including finalized-chargeback overlap rejection, original transfer lot restoration with equal/backwards clocks, concurrent/replayed postings and unique/ambiguous legacy migration chains. Command: `go test -race -v -count=1 -timeout=10m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services -run 'Test(StaffCoinReversalRejectsFinalizedChargebackWithoutFinancialChanges|ReversedTransfersRestoreOriginalPurchasedLots|AccountPostingSequenceSerializesConcurrentAndReplayedCredits|PostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity)$'`.
+- Full `go test -race -v -count=1 -timeout=20m ./modules/wallet/tests` failed one legacy staff-review expectation. A 100-coin purchase restored by transfer reversal, then spent by 30 coins, correctly recovers 70 and records 30 shortfall; the old test expected 30 recovered and 70 shortfall. Its correction now expects zero remaining buyer coins and total platform loss 50 (20 transfer plus 30 purchase), without changing production accounting. Rerun pending.
+- Current-head Backend conventions and Atlas migration validation passed. Overall required checks/review remain incomplete; no merge or deployment is claimed. All Go execution above occurred on GitHub, not the user's PC.
+
 ## Verified checkout fees for platform-collected direct sales — 2026-12-19
 
 - IMPLEMENTED_UNVERIFIED: group settlement receives an explicit provider capability. Platform-collected direct groups participate in actual fee allocation alongside escrow groups; their returned net share uses the verified fee while applied gross stays aligned with collection. Externally split settlement and original quote metadata retain their prior semantics.
