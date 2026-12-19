@@ -42,7 +42,7 @@ func TestBachsIdentityRetryUsesPersistedIdempotencyKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sent := fake.last(http.MethodPost, "/v1/accounts/acct_1/persons"); sent == nil || sent.header.Get("Idempotency-Key") != key {
+	if sent := fake.last(http.MethodPost, "/v1/accounts/acct_1/persons"); sent.header.Get("Idempotency-Key") != key {
 		t.Fatalf("retry must preserve the persisted identity request key: %+v", sent)
 	}
 }

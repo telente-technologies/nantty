@@ -122,9 +122,8 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 		var intentID string
 		var intentVersion int64
 		retryExisting := false
-		requestTime := now
 		if existing != nil && sameBinding && existing.Status == customervalidation.StatusPending && existing.ProviderCustomerID == "" {
-			intentID, intentVersion, requestTime, retryExisting = existing.ID.String(), existing.Version, existing.RequestedAt, true
+			intentID, intentVersion, retryExisting = existing.ID.String(), existing.Version, true
 		} else if existing != nil {
 			intentID, intentVersion = existing.ID.String(), existing.Version+1
 			if err := existing.Update().SetProvider(gateway.Container.Settings.DefaultProvider).SetProviderCustomerID("").SetStatus(customervalidation.StatusPending).
