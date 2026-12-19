@@ -21,7 +21,7 @@
     "@aws-sdk/client-sns": "3.1189.0",
     "@nantty/fastify-platform": "workspace:*",
     "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/context-async-hooks": "3.1.1",
+    "@opentelemetry/context-async-hooks": "3.1.2",
     "@opentelemetry/exporter-metrics-otlp-http": "0.302.0",
     "@opentelemetry/exporter-trace-otlp-http": "0.301.2",
     "@opentelemetry/instrumentation": "0.302.0",
