@@ -1,5 +1,13 @@
 # Nantty Verification & Test Evidence
 
+## Current coin/store verification correction — 2026-12-19
+
+- Current `main`: `1df1c4ec298f426a7d94172676715cad4e317c92`. PR #79 merged as `319c229aa166e6e98971679a0165b87399631746`; GitHub current-head checks passed for Go, integration, Mobile, CodeQL, security, Terraform, conventions and dependency audit ([PR #79](https://github.com/telente-technologies/nantty/pull/79), [Backend run 49132448448](https://github.com/telente-technologies/nantty/actions/runs/49132448448)).
+- PR #83 native purchase/account binding merged as `68eea11cd4267adb5232d852a6422f737e3d625f`; current-head Go, integration, Mobile, CodeQL, security, and Terraform checks passed ([PR #83](https://github.com/telente-technologies/nantty/pull/83), [Backend run 46148246353](https://github.com/telente-technologies/nantty/actions/runs/46148246353)). No live App Store/Play purchase or refund was exercised.
+- Source inspection of current `main` confirms Apple Store Server Notification V2 signed-payload verification and fixture coverage in `services/go/modules/payments/src/integrations/appleAppStore.integration.go` and `services/go/modules/payments/tests/integrations/appleAppStore.integration_test.go`. The gateway routes verified full-refund notifications through the idempotent store-purchase/wallet transaction in `storePurchases.service.go`. Google Play RTDN authorization and full-refund path are present; quantity-based partial refunds return the fail-closed reconciliation error before a database mutation.
+- Not verified: cumulative Google Play partial-refund accounting, externally authorized provider refund reconciliation, delayed/out-of-order live Apple/Google notification recovery in a store environment, production keys, installed-device store flow, and cross-device balance synchronization. These remain open; fixture tests are not live-provider evidence.
+- Historical entries below describing PR #79/#83 as open, conflicting, unpushed, or awaiting initial CI reflect earlier snapshots and are superseded by this dated current-main record.
+
 ## Current PR #82/#83 verification — 2026-11-28
 
 - PR #82 country-specific coin package pricing merged to `main` as `8ca5ecf64b9e93e2e5adbf2ce11722abd605b3c5`. GitHub reported current-head Go, integration, Admin, CodeQL/security and Terraform checks passing. Its previous local full Wallet/Admin test evidence is retained in the historical section below; no browser or deployed behavior is claimed.
