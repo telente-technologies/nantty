@@ -1,5 +1,17 @@
 # Nantty blockers and verification gaps
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+Prior full Backend run `50280646110` failed `TestRejectedPayoutWithoutProviderIDResumesSavedCompensation` (pending and lost-reply), so this recovery was not verified. The earlier guard was bypassed by the wallet finalizer's generic provider lookup. A shared early recovery guard and focused PostgreSQL/race workflow now address that path; new hosted results are pending. Provider sandbox credentials/live payout verification remain external and are not inferred from fake-provider regressions. Existing unrelated PR CI failures still prevent merge.
+
+## Coin provenance verification — 2026-12-18
+
+- Full staff refund/reversal after a finalized partial/full chargeback is intentionally blocked with `COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED`. Residual cash refunds require reconciled financial review and a separately specified safe workflow; do not remove finalized chargeback records or bypass the guard to issue another full refund. Hosted regression verification remains pending.
+
+- Local checkout fetch is blocked by an empty Git object `538a9865896a3f536f50c9300b5aa4437a2bc302`. Source and existing work are preserved; focused work uses an isolated shallow clone, not a destructive repair.
+- Account-order migration deliberately rejects ambiguous legacy balance chains. Such data requires reviewed, independently evidenced ordering before rollout; timestamps/UUID order are not accepted as proof. Automatic down-migration is disabled to avoid discarding authoritative posting order.
+- Runtime migration and accounting regression verification must run on GitHub, not this PC. Existing unrelated PR #142 CI failures remain merge blockers.
+
 ## Account-wide comment privacy — 2026-11-30
 
 | Blocker | Impact | Evidence | Resolution gate |

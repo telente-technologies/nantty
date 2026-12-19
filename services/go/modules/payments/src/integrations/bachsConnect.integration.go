@@ -39,18 +39,37 @@ type bachsAccountOwner struct {
 }
 
 func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner bachsAccountOwner) (string, error) {
+	country := firstNonEmptyString(strings.ToUpper(owner.Country), "NG")
+	payouts := map[string]any{"requested": true}
+	if country != "NG" {
+		payouts["international"] = true
+	}
 	if owner.AccountId != "" {
 		if !validBachsId(owner.AccountId) {
 			return "", errors.New("bachs: invalid connected account id")
+		}
+		if country != "NG" {
+			body := map[string]any{
+				"capabilities": map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}},
+			}
+			if err := provider.reader.send(ctx, bachsCall{
+				method: http.MethodPost, path: bachsPath("accounts", owner.AccountId), body: body,
+				idempotencyKey: "account-international:" + owner.AccountId,
+			}, nil); err != nil {
+				return "", err
+			}
 		}
 		return owner.AccountId, nil
 	}
 	if owner.UserId == "" || owner.Email == "" {
 		return "", errors.New("bachs: a connected account needs the user and a contact email")
 	}
+	capabilities := map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}}
+	if country == "NG" {
+		capabilities["ngn_virtual_accounts"] = map[string]any{"requested": true}
+	}
 	body := map[string]any{
-		"contact_email": owner.Email, "country": firstNonEmptyString(strings.ToUpper(owner.Country), "NG"), "entity_type": "individual", "dashboard": "none",
-		"capabilities": map[string]any{"payouts": map[string]any{"requested": true}, "transfers": map[string]any{"requested": true}, "virtual_accounts": map[string]any{"requested": true}},
+		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none", "capabilities": capabilities,
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)
@@ -69,25 +88,29 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 }
 
 func (provider *BachsProvider) RequestPayoutIdentityCheck(ctx context.Context, request interfaces.PayoutIdentityRequest) (string, error) {
+	if request.Bvn == "" {
+		return "", errors.New("bachs: a payout identity check needs a BVN")
+	}
 	accountId, err := provider.ensureConnectedAccount(ctx, bachsAccountOwner{
 		UserId: request.UserId, AccountId: request.SubjectId, Email: request.Email, FirstName: request.FirstName, LastName: request.LastName, Country: request.Country,
 	})
 	if err != nil {
 		return "", err
 	}
-	if request.Bvn == "" {
-		return accountId, nil
-	}
 	var persons struct {
 		Items []struct {
 			ID string `json:"id"`
 		} `json:"items"`
+		Total int `json:"total"`
 	}
 	if err := provider.reader.get(ctx, bachsPath("accounts", accountId, "persons"), &persons); err != nil {
 		return "", err
 	}
-	if len(persons.Items) > 0 {
-		return accountId, nil
+	if persons.Items == nil {
+		return "", fmt.Errorf("%w: bachs returned no person list", interfaces.ErrProviderUnavailable)
+	}
+	if len(persons.Items) > 0 || persons.Total > 0 {
+		return "", fmt.Errorf("%w: bachs cannot confirm or reverify an existing person's BVN", interfaces.ErrCapabilityNotSupported)
 	}
 	person := map[string]any{
 		"first_name": request.FirstName, "last_name": request.LastName, "bvn": request.Bvn, "nationality": firstNonEmptyString(strings.ToUpper(request.Country), "NG"),

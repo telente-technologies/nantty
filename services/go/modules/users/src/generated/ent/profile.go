@@ -46,6 +46,8 @@ type Profile struct {
 	IsPrivate bool `json:"is_private,omitempty"`
 	// CountryCode holds the value of the "country_code" field.
 	CountryCode *string `json:"country_code,omitempty"`
+	// CountryRevision holds the value of the "country_revision" field.
+	CountryRevision int64 `json:"country_revision,omitempty"`
 	// Theme holds the value of the "theme" field.
 	Theme profile.Theme `json:"theme,omitempty"`
 	// Language holds the value of the "language" field.
@@ -93,6 +95,8 @@ func (*Profile) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case profile.FieldIsPrivate, profile.FieldPushNotificationsEnabled, profile.FieldVerified, profile.FieldPublishingHeld:
 			values[i] = new(sql.NullBool)
+		case profile.FieldCountryRevision:
+			values[i] = new(sql.NullInt64)
 		case profile.FieldKind, profile.FieldCreatorStatus, profile.FieldHandle, profile.FieldDisplayName, profile.FieldBio, profile.FieldWebsite, profile.FieldAvatarMediaKey, profile.FieldAvatarURL, profile.FieldBannerMediaKey, profile.FieldBannerURL, profile.FieldCountryCode, profile.FieldTheme, profile.FieldLanguage, profile.FieldProfileType, profile.FieldStatus:
 			values[i] = new(sql.NullString)
 		case profile.FieldCreatedAt, profile.FieldUpdatedAt:
@@ -209,6 +213,12 @@ func (_m *Profile) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.CountryCode = new(string)
 				*_m.CountryCode = value.String
+			}
+		case profile.FieldCountryRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field country_revision", values[i])
+			} else if value.Valid {
+				_m.CountryRevision = value.Int64
 			}
 		case profile.FieldTheme:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -352,6 +362,9 @@ func (_m *Profile) String() string {
 		builder.WriteString("country_code=")
 		builder.WriteString(*v)
 	}
+	builder.WriteString(", ")
+	builder.WriteString("country_revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.CountryRevision))
 	builder.WriteString(", ")
 	builder.WriteString("theme=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Theme))

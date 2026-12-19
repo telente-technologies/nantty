@@ -35,7 +35,7 @@ func TestCheckoutAllocationKeepsEveryKoboAndSplitsOnlyDirectGroups(t *testing.T)
 	if direct.ShareMinor != direct.AmountMinor-direct.EstimatedFeeMinor || direct.EscrowFeeMinor != 0 || groups[0].ShareMinor != 0 {
 		t.Fatalf("groups %+v", groups)
 	}
-	settled := models.SettleCheckoutGroups(groups, 52_000)
+	settled := models.SettleCheckoutGroups(groups, 52_000, false)
 	var applied, fees int64
 	for _, group := range settled {
 		applied += group.AppliedAmountMinor

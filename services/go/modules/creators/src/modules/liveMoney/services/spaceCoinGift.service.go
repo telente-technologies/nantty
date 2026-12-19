@@ -94,6 +94,9 @@ func (live LiveMoney) chargeSpaceCoinGiftInTransaction(ctx context.Context, tran
 	if !errors.Is(err, sql.ErrNoRows) {
 		return SpaceCoinGiftReceipt{}, err
 	}
+	if err := live.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, live.Container.Settings.WalletSchema, request.SenderUserID); err != nil {
+		return SpaceCoinGiftReceipt{}, err
+	}
 
 	// Host identity and gift eligibility are authoritative Space state, never caller input.
 	var hostUserID, spaceState string
