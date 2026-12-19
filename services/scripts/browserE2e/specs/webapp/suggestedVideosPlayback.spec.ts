@@ -24,6 +24,9 @@ const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_rep
   replyRestriction: null,
   durationSeconds: 10,
 }));
+const startingClip = playbackClips[0]!;
+const retainedClip = playbackClips[1]!;
+const replacementClip = playbackClips[2]!;
 
 test.describe("suggested video playback", () => {
   test.use({ guardOptions: { allowConsoleErrors: [/status of 404.*(?:not-a-real-clip|\/bff\/realtime)/], allowServerErrors: [] } });
@@ -48,11 +51,11 @@ test.describe("suggested video playback", () => {
     await page.route("**/bff/api/v1/notifications/activity", (route) => route.fulfill({ status: 204 }));
     await page.route(`**/bff/api/v1/posts/${startClipId}`, async (route) => {
       startPostRequestCount += 1;
-      await route.fulfill({ status: 200, json: playbackClips[0] });
+      await route.fulfill({ status: 200, json: startingClip });
     });
     await page.route("**/bff/api/v1/clips**", async (route) => {
       streamRequestCount += 1;
-      const selected = streamRequestCount === 1 ? [playbackClips[0], playbackClips[1]] : [playbackClips[2]];
+      const selected = streamRequestCount === 1 ? [startingClip, retainedClip] : [replacementClip];
       replacementIds = selected.map((clip) => clip.id);
       await route.fulfill({ status: 200, json: { data: selected, nextCursor: null } });
     });
@@ -71,7 +74,7 @@ test.describe("suggested video playback", () => {
     await expect(startingCard).toBeVisible();
     await expect(startingCard.locator("video")).toHaveAttribute("data-play-requested", "true");
     await initialStream;
-    const retainedClipId = replacementIds[1];
+    const retainedClipId = retainedClip.id;
     await page.locator(`[data-clip-id="${retainedClipId}"]`).waitFor({ state: "attached" });
     await page.getByRole("button", { name: "More options" }).first().click();
     await page.getByRole("menuitem", { name: "Not interested in this post" }).click();
