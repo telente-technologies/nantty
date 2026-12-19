@@ -1,0 +1,11 @@
+{
+  "kind": "androidpublisher#productPurchase",
+  "purchaseTimeMillis": "1790000000000",
+  "purchaseState": 1,
+  "consumptionState": 1,
+  "orderId": "GPA.3301-1111-2222-33333",
+  "acknowledgementState": 1,
+  "regionCode": "NG",
+  "quantity": 3,
+  "refundableQuantity": 0
+}

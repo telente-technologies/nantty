@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"testing"
 
@@ -38,6 +39,21 @@ func TestProviderFeeMustFitVerifiedChargeAndSellerProceeds(t *testing.T) {
 	}
 	if !services.ValidProviderFeeForIntent(connected, 9_000, connected.AmountMinor) {
 		t.Fatal("provider fee equal to gross less platform fee leaves zero seller proceeds and is valid")
+	}
+}
+
+func TestStoreFeeRoundedUpAvoidsOverflowForLargeVerifiedQuantityPrice(t *testing.T) {
+	cases := []struct {
+		price, basisPoints, want int64
+	}{
+		{price: 100_000, basisPoints: 300, want: 3_000},
+		{price: 1, basisPoints: 1, want: 1},
+		{price: math.MaxInt64, basisPoints: 9_999, want: 9_222_449_699_651_090_330},
+	}
+	for _, testCase := range cases {
+		if got := services.StoreFeeRoundedUp(testCase.price, testCase.basisPoints); got != testCase.want {
+			t.Fatalf("StoreFeeRoundedUp(%d, %d) = %d, want %d", testCase.price, testCase.basisPoints, got, testCase.want)
+		}
 	}
 }
 

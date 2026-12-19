@@ -67,7 +67,7 @@ func (CoinPurchase) Fields() []ent.Field {
 		field.Int64("amount_minor").Immutable(),
 		field.String("currency").NotEmpty().MaxLen(3).Immutable(),
 		field.Int64("store_fee_minor").Default(0),
-		field.Enum("status").Values("pending", "succeeded", "failed", "refunded").Default("pending"),
+		field.Enum("status").Values("pending", "succeeded", "failed", "partially_refunded", "refunded").Default("pending"),
 		field.UUID("payment_intent_id", uuid.UUID{}).Optional().Nillable(),
 		field.String("authorization_url").MaxLen(2000).Default(""),
 		field.Time("credited_at").Optional().Nillable(),

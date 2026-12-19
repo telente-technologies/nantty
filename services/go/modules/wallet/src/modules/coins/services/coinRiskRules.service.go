@@ -36,7 +36,7 @@ func (rules CoinRiskRules) FlagsForPurchase(ctx context.Context, transaction *sq
 		return nil, err
 	}
 	recent, err := rules.Container.Client(transaction).CoinPurchase.Query().Where(coinpurchase.UserID(userId), coinpurchase.IDNEQ(purchaseId),
-		coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusRefunded), coinpurchase.CreditedAtGT(rules.Container.Now().Add(-24*time.Hour))).Count(ctx)
+		coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusPartiallyRefunded, coinpurchase.StatusRefunded), coinpurchase.CreditedAtGT(rules.Container.Now().Add(-24*time.Hour))).Count(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (rules CoinRiskRules) accountHistoryFlags(ctx context.Context, transaction 
 	if open {
 		flags = append(flags, RuleOpenWalletRiskFlag)
 	}
-	refunded, err := client.CoinPurchase.Query().Where(coinpurchase.UserIDIn(userIds...), coinpurchase.StatusEQ(coinpurchase.StatusRefunded), coinpurchase.ChannelEQ(coinpurchase.ChannelStoreIap)).Exist(ctx)
+	refunded, err := client.CoinPurchase.Query().Where(coinpurchase.UserIDIn(userIds...), coinpurchase.StatusIn(coinpurchase.StatusPartiallyRefunded, coinpurchase.StatusRefunded), coinpurchase.ChannelEQ(coinpurchase.ChannelStoreIap)).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
