@@ -174,12 +174,18 @@ async def test_post_updated_content_is_rescored_for_safety(
     application_container: ApplicationContainer, reference_now: datetime
 ) -> None:
     consumer = application_container.domain_event_consumer_service
-    event = domain_event("evt_post_updated", "post.updated", "author_updated", reference_now, {
-        "postId": "post_updated",
-        "kind": "post",
-        "text": "edited text requiring moderation",
-        "mediaIds": ["media_updated"],
-    })
+    event = domain_event(
+        "evt_post_updated",
+        "post.updated",
+        "author_updated",
+        reference_now,
+        {
+            "postId": "post_updated",
+            "kind": "post",
+            "text": "edited text requiring moderation",
+            "mediaIds": ["media_updated"],
+        },
+    )
     with patch.object(consumer.content_scoring_service, "score_created_post", new_callable=AsyncMock) as score:
         assert (await consumer.process_message_body(event)).status == "processed"
     score.assert_awaited_once_with(
