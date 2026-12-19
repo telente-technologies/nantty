@@ -89,6 +89,9 @@ func (fake *FakeBachs) createCheckout(body map[string]any) (int, any) {
 	} else {
 		return http.StatusBadRequest, "VALIDATION_ERROR: pricing or product_cart is required"
 	}
+	if text(body["billing_currency"]) != charge.Currency {
+		return http.StatusBadRequest, "VALIDATION_ERROR: billing_currency must match the checkout currency"
+	}
 	fake.Charges[charge.Id] = charge
 	return http.StatusCreated, map[string]any{
 		"checkout_id": charge.CheckoutId, "checkout_url": "https://sandbox-checkout.bachs.io/c/" + charge.CheckoutId, "status": "open", "reference": reference,
