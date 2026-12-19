@@ -1,5 +1,9 @@
 # Nantty API inventory — focused current contracts
 
+## Bachs payout recovery internals — 2026-12-19
+
+No public route, request or response schema changed. `FinalizeTransferByReferenceWithProvider`, provider confirmation and `SendPreparedSellerPayout` now enter saved failed-leg compensation recovery before querying/resending the original payout. Unconfirmed/failed compensation remains `processing` with the original wallet hold; verified returned gross funds permit the existing terminal-failure transition. No fresh payout instruction is inferred from an absent provider resource.
+
 ## Coin reversal internals — 2026-12-18
 
 `POST /api/v1/admin/coins/transactions/{id}/reverse` additionally returns `409 COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED` when the purchase has any persisted finalized lost chargeback, including a partial chargeback whose proportional coin amount rounds to zero. The existing staff permission, step-up and idempotency checks remain required. No further refund, ledger reversal or risk hold is created on rejection; finalized chargebacks must be reconciled outside this full-reversal action.

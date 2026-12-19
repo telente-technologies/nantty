@@ -1,5 +1,11 @@
 # Nantty requirements and evidence matrix
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+| Requirement | Status | Evidence / remaining boundary |
+|---|---|---|
+| PAYOUT-RECOVERY-01: recover gross compensation from a persisted failed payout leg without a provider payout resource | IMPLEMENTED_UNVERIFIED | Shared failed-leg recovery now precedes generic provider lookup in the public finalizer, confirmation and prepared-send paths. Saved provider, amount, fee, currency and destination must match. Existing compensation idempotency/reconciliation and wallet holds remain authoritative. Added missing-resource pending/lost-reply/failed-compensation regressions and a focused GitHub PostgreSQL/race workflow; execution pending. The prior regression failed on head `7e8dd144`; earlier implementation claims were not verification. |
+
 ## Coin provenance corrections — 2026-12-18
 
 | Requirement | Status | Evidence / remaining boundary |

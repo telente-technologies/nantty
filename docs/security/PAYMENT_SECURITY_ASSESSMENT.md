@@ -1,5 +1,9 @@
 # Nantty Payment, Ledger, Escrow & Subscription Security Assessment
 
+## Saved payout-failure recovery — 2026-12-19
+
+The finalizer checks persisted definitive payout-leg failure before generic provider queries, avoiding a missing-resource response hiding a compensation obligation. Confirmation and prepared sending use the same guard. Saved provider, amount, fee, currency and destination must match the transfer or recovery fails closed. The guard does not infer failure from timeout/absence and does not retry a bank payout. Compensation still uses the existing stable money-leg identity and verified original gross amount; pending, ambiguous, absent-history or failed compensation keeps the hold and reconciliation state. Only verified returned funds allow the existing terminal-failure transition and hold release. Hosted regressions are pending; no real provider payout is claimed.
+
 ## Coin provenance correction — 2026-12-18
 
 Account posting order is now assigned in PostgreSQL under the ledger account row lock, with a positive per-account unique sequence and the existing append-only protections. Caller-supplied sequence values are overwritten by the trigger. Timestamps and UUIDs remain descriptive, not authoritative replay order. Roll out the migration before the application; legacy histories with ambiguous balance chains require reviewed reconciliation rather than guessed order, and downgrade cannot silently remove sequence evidence.

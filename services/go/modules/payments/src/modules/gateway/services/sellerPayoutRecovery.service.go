@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"fmt"
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
@@ -11,21 +12,35 @@ import (
 	"nantty/modules/payments/src/interfaces"
 )
 
+func (gateway *PaymentGateway) resumeFailedBachsPayout(ctx context.Context, transfer *ent.PayoutTransfer) (PayoutTransferStatus, bool, error) {
+	if transfer.Provider != integrations.BachsProviderName || transfer.Status != payouttransfer.StatusProcessing {
+		return PayoutTransferStatus{}, false, nil
+	}
+	leg, err := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+		providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(transfer.Reference), providermoneyleg.Leg("payout"),
+	).Only(ctx)
+	if ent.IsNotFound(err) {
+		return PayoutTransferStatus{}, false, nil
+	}
+	if err != nil {
+		return PayoutTransferStatus{}, true, err
+	}
+	if leg.Status != providermoneyleg.StatusFailed {
+		return PayoutTransferStatus{}, false, nil
+	}
+	if leg.Provider != transfer.Provider || leg.AmountMinor != transfer.AmountMinor || leg.FeeMinor != transfer.FeeMinor || leg.Currency != transfer.Currency || leg.DestinationRef != transfer.ProviderDestinationID {
+		return PayoutTransferStatus{}, true, fmt.Errorf("failed payout leg does not match its saved transfer")
+	}
+	status, err := gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
+	return status, true, err
+}
+
 func (gateway *PaymentGateway) confirmTransferWithProvider(ctx context.Context, transfer *ent.PayoutTransfer, eventType string) error {
 	if transfer.Status != payouttransfer.StatusProcessing {
 		return nil
 	}
-	if transfer.Provider == integrations.BachsProviderName && transfer.ProviderTransferCode == "" {
-		leg, legErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
-			providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(transfer.Reference), providermoneyleg.Leg("payout"),
-		).Only(ctx)
-		if legErr != nil && !ent.IsNotFound(legErr) {
-			return legErr
-		}
-		if legErr == nil && leg.Status == providermoneyleg.StatusFailed {
-			_, err := gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
-			return err
-		}
+	if _, handled, err := gateway.resumeFailedBachsPayout(ctx, transfer); handled {
+		return err
 	}
 	provider, err := gateway.Container.Payouts(transfer.Provider)
 	if err != nil {
@@ -72,6 +87,9 @@ func (gateway *PaymentGateway) FinalizeTransferByReferenceWithProvider(ctx conte
 	}
 	if err != nil {
 		return PayoutTransferStatus{}, err
+	}
+	if status, handled, err := gateway.resumeFailedBachsPayout(ctx, transfer); handled {
+		return status, err
 	}
 	if transfer.Status == payouttransfer.StatusProcessing {
 		if transfer.Provider == integrations.BachsProviderName && transfer.ConnectedAccountID != "" && transfer.ProviderTransferCode == "" {

@@ -1,5 +1,11 @@
 # Nantty implementation backlog
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+- [IMPLEMENTED_UNVERIFIED] Route every payout finalizer through saved definitive-failure recovery before generic provider lookup, sharing the same logic with confirmation and prepared sending. Preserve gross hold until compensation verifies; never send another rejected payout or duplicate an ambiguous compensation.
+- [TODO] Verify focused `Bachs payout recovery safety` PostgreSQL/race CI, then full Backend integration and current-head required checks. Prior Backend run `50280646110` failed both missing-resource pending/lost-reply cases despite the original review thread being resolved. Do not merge on that earlier claim.
+- [TODO] Resume the separate direct-sale verified-fee allocation finding after payout recovery; that work has not been implemented by this change.
+
 ## Coin posting order and reversal provenance — 2026-12-18
 
 - [IMPLEMENTED_UNVERIFIED] Persist account-local posting order and restore original coin lots when reversing outgoing transfers; verify fresh-schema, upgrade, ambiguous-upgrade rollback, concurrent/idempotent posting, equal/backwards clocks and subsequent purchase refunds in GitHub CI.

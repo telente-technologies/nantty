@@ -1,5 +1,13 @@
 # Nantty Verification & Test Evidence
 
+## Rejected payout without a provider resource — 2026-12-19
+
+- Inspected current PR #142 head `7e8dd14440de34fbe11c9b0e9f1befef56dceef1`. Backend run [50280646110](https://github.com/telente-technologies/nantty/actions/runs/50280646110) failed the missing-resource pending/lost-reply regression: no compensation was created. `FinalizeTransferByReferenceWithProvider` could return during generic provider lookup before the existing confirmation guard.
+- Implemented shared saved-definitive-failure recovery before generic lookup in finalization, confirmation and prepared sending. The persisted failed leg must match provider, amount, fee, currency and destination. Existing gross compensation verification, retry identity and hold-release controls are preserved.
+- Extended the regression to assert no payout lookup/resend and healthy ledger after recovery. Added missing-resource failed-compensation coverage: repeated recovery must not duplicate a transfer or release the original gross hold.
+- New focused GitHub workflow uses immutable action pins, isolated PostgreSQL and required migration reader role. Command: `go test -race -v -count=1 -timeout=20m ./deployables/bachsFlows/tests -run 'Test(RejectedPayoutWithoutProviderID|FailedBachsWalletPayout|PendingBachsPayoutCompensation|FailedBachsPayoutCompensation|LostBachsCompensationReply|AmbiguousBachsCompensation|KnownBachsCompensationID)'`. Skipped tests fail the job. Full Backend integration remains required independently.
+- IMPLEMENTED_UNVERIFIED: `git diff --check` passed. No local Go tests/builds, dependency installations, provider transactions or deployments ran. Replace pending status only with current-head GitHub evidence.
+
 ## Coin safety workflow action pins — 2026-12-18
 
 Resolved official upstream GitHub refs and verified their commit signatures before pinning `actions/checkout` v7.0.1 to `3d3c42e5aac5ba805825da76410c181273ba90b1` and the existing `actions/setup-go` v7 ref (currently v7.1.0) to `d8cbb8045d7f43706b9177cceb36c1f91a6644d5`. The coin safety workflow now uses these full immutable SHAs; short release annotations preserve Dependabot readability. Existing daily GitHub Actions Dependabot configuration remains enabled. No permissions, Go version source, cache configuration or application behavior changed. `git diff --check` passed; runtime verification remains GitHub-only and pending.

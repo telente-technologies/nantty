@@ -1,5 +1,9 @@
 # Nantty blockers and verification gaps
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+Prior full Backend run `50280646110` failed `TestRejectedPayoutWithoutProviderIDResumesSavedCompensation` (pending and lost-reply), so this recovery was not verified. The earlier guard was bypassed by the wallet finalizer's generic provider lookup. A shared early recovery guard and focused PostgreSQL/race workflow now address that path; new hosted results are pending. Provider sandbox credentials/live payout verification remain external and are not inferred from fake-provider regressions. Existing unrelated PR CI failures still prevent merge.
+
 ## Coin provenance verification — 2026-12-18
 
 - Full staff refund/reversal after a finalized partial/full chargeback is intentionally blocked with `COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED`. Residual cash refunds require reconciled financial review and a separately specified safe workflow; do not remove finalized chargeback records or bypass the guard to issue another full refund. Hosted regression verification remains pending.
