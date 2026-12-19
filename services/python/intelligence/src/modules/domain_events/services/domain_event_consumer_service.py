@@ -82,7 +82,12 @@ class DomainEventConsumerService:
                 )
             elif isinstance(event, PostUpdatedDomainEvent) and event.payload.text is not None:
                 await self.content_scoring_service.score_created_post(
-                    event.payload.post_id, event.actor_id, event.payload.kind, event.payload.text, event.payload.media_ids, event.occurred_at
+                    event.payload.post_id,
+                    event.actor_id,
+                    event.payload.kind,
+                    event.payload.text,
+                    event.payload.media_ids,
+                    event.occurred_at,
                 )
             elif isinstance(event, MediaProcessedDomainEvent):
                 await self.content_scoring_service.score_processed_media(

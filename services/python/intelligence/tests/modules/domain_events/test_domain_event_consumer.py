@@ -182,7 +182,14 @@ async def test_post_updated_content_is_rescored_for_safety(
     })
     with patch.object(consumer.content_scoring_service, "score_created_post", new_callable=AsyncMock) as score:
         assert (await consumer.process_message_body(event)).status == "processed"
-    score.assert_awaited_once_with("post_updated", "author_updated", "post", "edited text requiring moderation", ["media_updated"], reference_now)
+    score.assert_awaited_once_with(
+        "post_updated",
+        "author_updated",
+        "post",
+        "edited text requiring moderation",
+        ["media_updated"],
+        reference_now,
+    )
 
 
 async def test_cancelled_processing_releases_the_claim_for_redelivery(

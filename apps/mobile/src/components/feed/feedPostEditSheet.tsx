@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 
 import { postsService } from "@/services/content/posts.service";
 import { showToast } from "@/store/toast.store";
 import type { Post } from "@/types";
+import { KeyboardAwareForm } from "@/components/ui/keyboardAwareForm";
 import { Text } from "@/components/ui/text";
 import { makeThemedStyles, useTheme } from "@/theme";
 import { SensitiveContentGate } from "./sensitiveContentGate";
@@ -54,14 +55,16 @@ export function FeedPostEditSheet({ post, mode, onClose }: { readonly post: Post
   };
   return (
     <Modal visible={post !== null && mode !== null} transparent animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.scrim} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <View style={styles.scrim}>
         <View style={styles.sheet}>
           <View style={styles.header}><Text size={18} weight={700}>{mode === "history" ? "Edit history" : "Edit post"}</Text><Pressable accessibilityRole="button" onPress={onClose}><Text color={colors.primary}>Close</Text></Pressable></View>
           {mode === "edit" ? <>
             <Text size={13} color={colors.textMuted}>Only original feed post text can be edited. Reels are not editable here.</Text>
-            <TextInput accessibilityLabel="Post text" multiline maxLength={2200} value={text} onChangeText={setText} style={styles.input} textAlignVertical="top" />
-            <Text size={12} color={colors.textMuted}>{text.length}/2200</Text>
-            <Pressable accessibilityRole="button" disabled={saving || text.trim() === post?.text} onPress={() => void save()} style={[styles.save, (saving || text.trim() === post?.text) && styles.disabled]}><Text color={colors.white} weight={700}>{saving ? "Saving…" : "Save changes"}</Text></Pressable>
+            <KeyboardAwareForm style={styles.editForm} contentContainerStyle={styles.editFormContent}>
+              <TextInput accessibilityLabel="Post text" multiline maxLength={2200} value={text} onChangeText={setText} style={styles.input} textAlignVertical="top" />
+              <Text size={12} color={colors.textMuted}>{text.length}/2200</Text>
+              <Pressable accessibilityRole="button" disabled={saving || text.trim() === post?.text} onPress={() => void save()} style={[styles.save, (saving || text.trim() === post?.text) && styles.disabled]}><Text color={colors.white} weight={700}>{saving ? "Saving…" : "Save changes"}</Text></Pressable>
+            </KeyboardAwareForm>
           </> : <>
             <Text size={13} color={colors.textMuted}>Previous versions are available for 30 days after each edit.</Text>
             <SensitiveContentGate postId={post?.id ?? ""} sensitive={post?.sensitive}>
@@ -69,7 +72,7 @@ export function FeedPostEditSheet({ post, mode, onClose }: { readonly post: Post
             </SensitiveContentGate>
           </>}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
@@ -77,6 +80,8 @@ export function FeedPostEditSheet({ post, mode, onClose }: { readonly post: Post
 const useStyles = makeThemedStyles((colors) => StyleSheet.create({
   scrim: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.42)" },
   sheet: { maxHeight: "88%", padding: 20, gap: 14, borderTopLeftRadius: 20, borderTopRightRadius: 20, backgroundColor: colors.surface },
+  editForm: { height: 280 },
+  editFormContent: { gap: 14 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   input: { minHeight: 140, maxHeight: 280, padding: 12, borderWidth: 1, borderColor: colors.divider, borderRadius: 12, color: colors.text, backgroundColor: colors.elevated, fontSize: 16 },
   save: { alignItems: "center", padding: 13, borderRadius: 10, backgroundColor: colors.primary },
