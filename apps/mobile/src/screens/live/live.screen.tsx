@@ -52,7 +52,7 @@ import { ReportSheet, type ReportTarget } from "@/components/moderation/reportSh
 import { openCreatorProgramOrSettings, useCreatorEntry, useCreatorStatus } from "@/hooks/useCreatorStatus.hook";
 import type { MainScreenProps } from "@/navigation/navigation.types";
 import { liveService } from "@/services/live/live.service";
-import { shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
+import { shouldRequireGuestLiveExitConfirmation, shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
 import { requireAuthAfterClosingModal, requireAuthThen } from "@/utils/requireAuth.util";
 import { makeThemedStyles, useTheme } from "@/theme";
 import { webAppLinks } from "@/config/webAppLinks.config";
@@ -89,7 +89,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const { canGoLive, isCreatorStatusLoading } = useCreatorStatus();
   const creatorEntry = useCreatorEntry();
   const session = live.session.data;
-  useGuestLiveExitConfirmation(!isHost && hasJoined && liveStage.stage?.myRole === "guest" && session?.status === "live", navigation.dispatch);
+  useGuestLiveExitConfirmation(shouldRequireGuestLiveExitConfirmation(isHost, hasJoined, liveStage.stage?.myRole, session?.status), navigation.dispatch);
   const liveSafety = useLiveSafety(liveId, session?.safety, isHost, hasJoined && session?.status === "live");
   const refetchSessionRef = useRef(live.session.refetch);
   refetchSessionRef.current = live.session.refetch;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 
-import { shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
+import { shouldRequireGuestLiveExitConfirmation, shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
 
 describe("live host exit policy", () => {
   it("requires confirmation when a host leaves before the server reports the live ended", () => {
@@ -12,5 +12,15 @@ describe("live host exit policy", () => {
     expect(shouldRequireLiveExitConfirmation(false, "live", false)).toBe(false);
     expect(shouldRequireLiveExitConfirmation(true, "live", true)).toBe(false);
     expect(shouldRequireLiveExitConfirmation(true, "ended", false)).toBe(false);
+  });
+});
+
+describe("live guest stage exit policy", () => {
+  it("guards only joined guests who are actively on stage during a live session", () => {
+    expect(shouldRequireGuestLiveExitConfirmation(false, true, "guest", "live")).toBe(true);
+    expect(shouldRequireGuestLiveExitConfirmation(true, true, "host", "live")).toBe(false);
+    expect(shouldRequireGuestLiveExitConfirmation(false, false, "viewer", "live")).toBe(false);
+    expect(shouldRequireGuestLiveExitConfirmation(false, true, "joining", "live")).toBe(false);
+    expect(shouldRequireGuestLiveExitConfirmation(false, true, "guest", "ended")).toBe(false);
   });
 });
