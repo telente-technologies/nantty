@@ -1,5 +1,13 @@
 # Nantty Verification & Test Evidence
 
+## Verified checkout fees for platform-collected direct sales — 2026-12-19
+
+- IMPLEMENTED_UNVERIFIED: group settlement receives an explicit provider capability. Platform-collected direct groups participate in actual fee allocation alongside escrow groups; their returned net share uses the verified fee while applied gross stays aligned with collection. Externally split settlement and original quote metadata retain their prior semantics.
+- Model regressions cover direct-only higher/lower/zero actual fees, mixed higher/lower fees, all-direct and mixed largest-remainder rounding, large integer weights, conserved total fees/gross and immutable input quotes. Existing externally split allocation test remains in place with the explicit non-platform flag.
+- Database regressions process authoritative fake-provider verification/webhooks twice for direct-only and mixed NGN checkouts; assert persisted verified fees, exact-once 98,000 direct payable on 100,000 gross/2,000 fee, 6,000 escrow share on a 100,000/300,000 checkout with 8,000 total fee, cleared payment-application balance and healthy ledger. Existing USD direct-payout test now expects 49,000 rather than the erroneous estimated 49,300, and no 300-unit platform deficit.
+- Hosted commands in `Bachs payment safety`: `go test -race -v -count=1 -timeout=5m ./modules/payments/tests/modules/gateway/models`; `go test -race -v -count=1 -timeout=15m ./deployables/bachsFlows/tests -run 'Test(BachsCheckoutVerifiedFeesAllocateAcrossDirectAndEscrowGroups|GhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSettlement)$'`. Full Backend integration remains a separate merge requirement.
+- `git diff --check` passed; no local Go tests/builds, dependency installation, live provider transaction or deployment ran. Hosted results are pending.
+
 ## Rejected payout without a provider resource — 2026-12-19
 
 - Inspected current PR #142 head `7e8dd14440de34fbe11c9b0e9f1befef56dceef1`. Backend run [50280646110](https://github.com/telente-technologies/nantty/actions/runs/50280646110) failed the missing-resource pending/lost-reply regression: no compensation was created. `FinalizeTransferByReferenceWithProvider` could return during generic provider lookup before the existing confirmation guard.

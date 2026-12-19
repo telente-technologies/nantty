@@ -1,5 +1,11 @@
 # Nantty requirements and evidence matrix
 
+## Verified checkout fee allocation — 2026-12-19
+
+| Requirement | Status | Evidence / remaining boundary |
+|---|---|---|
+| CHECKOUT-FEE-01: allocate verified fees across platform-collected direct and escrow groups | IMPLEMENTED_UNVERIFIED | Settlement explicitly uses the provider's platform-collection capability. All platform-collected group amounts are fee weights; largest-remainder allocation preserves the verified total. Direct net share is gross minus its actual fee; gross application still reconciles with collection. Externally split providers retain their prior split contract, and original quote metadata is unchanged. Added model and PostgreSQL webhook/ledger regressions, updated the existing USD payout expectations; GitHub execution pending. |
+
 ## Bachs rejected-payout recovery — 2026-12-19
 
 | Requirement | Status | Evidence / remaining boundary |

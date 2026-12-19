@@ -172,13 +172,13 @@ func TestGhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSet
 	for _, transfer := range harness.fake.Transfers {
 		if transfer.Kind == "transfer" && transfer.Destination == providerAccountID {
 			fundingTransfers++
-			if transfer.AmountMinor != 49_300 {
+			if transfer.AmountMinor != 49_000 {
 				t.Fatalf("platform funding sends the gross payable, got %d", transfer.AmountMinor)
 			}
 		}
 		if transfer.Kind == "payout" && transfer.Reference == paidOut.DirectPayoutReference {
 			payouts++
-			if transfer.Source != providerAccountID || transfer.DestinationId != destinationID || transfer.AmountMinor+transfer.FeeMinor != 49_300 {
+			if transfer.Source != providerAccountID || transfer.DestinationId != destinationID || transfer.AmountMinor+transfer.FeeMinor != 49_000 {
 				t.Fatalf("payout uses the seller-owned account, destination and gross amount: %+v", transfer)
 			}
 		}
@@ -193,8 +193,8 @@ func TestGhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSet
 	if accountBalance := harness.fake.Accounts[providerAccountID].Balances["USD"]; accountBalance != 0 {
 		t.Fatalf("connected USD balance after exact-once payout is %d, want 0", accountBalance)
 	}
-	if platformBalance := harness.fake.MainBalanceOf("USD"); platformBalance != 99_700 {
-		t.Fatalf("platform balance after card collection and gross payout is %d, want 99700", platformBalance)
+	if platformBalance := harness.fake.MainBalanceOf("USD"); platformBalance != 100_000 {
+		t.Fatalf("platform balance after card collection and gross payout is %d, want 100000", platformBalance)
 	}
 	for _, expected := range []string{
 		"POST /v1/accounts/" + providerAccountID + "/account-links " + providerAccountID,

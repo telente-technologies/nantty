@@ -1,5 +1,9 @@
 # Nantty Payment, Ledger, Escrow & Subscription Security Assessment
 
+## Verified direct-sale fee allocation — 2026-12-19
+
+Platform-collected checkouts allocate the verified provider processing fee across all direct and escrow groups using integer largest-remainder weights. They no longer retain a direct group's old 1.4%-capped estimate or push its variance into escrow groups. A 100,000 payment with a verified 2,000 fee produces a 98,000 direct payable; original quote metadata is not mutated. Gross group application matches platform collection and direct-sale fee recovery remains represented in the balanced ledger. Provider-split collections retain the existing externally committed share contract. This changes future settlement only; already settled financial rows are not edited. Runtime verification remains pending in GitHub.
+
 ## Saved payout-failure recovery — 2026-12-19
 
 The finalizer checks persisted definitive payout-leg failure before generic provider queries, avoiding a missing-resource response hiding a compensation obligation. Confirmation and prepared sending use the same guard. Saved provider, amount, fee, currency and destination must match the transfer or recovery fails closed. The guard does not infer failure from timeout/absence and does not retry a bank payout. Compensation still uses the existing stable money-leg identity and verified original gross amount; pending, ambiguous, absent-history or failed compensation keeps the hold and reconciliation state. Only verified returned funds allow the existing terminal-failure transition and hold release. Hosted regressions are pending; no real provider payout is claimed.

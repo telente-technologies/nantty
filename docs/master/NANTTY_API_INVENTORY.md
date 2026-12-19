@@ -1,5 +1,9 @@
 # Nantty API inventory — focused current contracts
 
+## Verified checkout fees — 2026-12-19
+
+No public route/schema changed. Payment settlement now passes the provider's platform-collection capability into group allocation. For Bachs, direct and escrow groups receive pro-rata shares of the verified provider fee; direct seller payable is gross less that fee. Largest-remainder rounding conserves the fee total. Original checkout estimates remain quote history, not settlement authority. Existing provider-split behavior remains unchanged for non-platform-collected groups.
+
 ## Bachs payout recovery internals — 2026-12-19
 
 No public route, request or response schema changed. `FinalizeTransferByReferenceWithProvider`, provider confirmation and `SendPreparedSellerPayout` now enter saved failed-leg compensation recovery before querying/resending the original payout. Unconfirmed/failed compensation remains `processing` with the original wallet hold; verified returned gross funds permit the existing terminal-failure transition. No fresh payout instruction is inferred from an absent provider resource.

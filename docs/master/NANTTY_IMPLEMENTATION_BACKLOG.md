@@ -4,7 +4,7 @@
 
 - [IMPLEMENTED_UNVERIFIED] Route every payout finalizer through saved definitive-failure recovery before generic provider lookup, sharing the same logic with confirmation and prepared sending. Preserve gross hold until compensation verifies; never send another rejected payout or duplicate an ambiguous compensation.
 - [TODO] Verify focused `Bachs payout recovery safety` PostgreSQL/race CI, then full Backend integration and current-head required checks. Prior Backend run `50280646110` failed both missing-resource pending/lost-reply cases despite the original review thread being resolved. Do not merge on that earlier claim.
-- [TODO] Resume the separate direct-sale verified-fee allocation finding after payout recovery; that work has not been implemented by this change.
+- [IMPLEMENTED_UNVERIFIED] Direct-sale verified fee allocation now includes every platform-collected group, including direct groups; validate the hosted integer allocation, direct-only/mixed ledger and USD payout regressions. True provider-split settlement remains separate; no historical settlement amounts are rewritten.
 
 ## Coin posting order and reversal provenance — 2026-12-18
 

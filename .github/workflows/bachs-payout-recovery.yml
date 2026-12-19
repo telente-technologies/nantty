@@ -1,4 +1,4 @@
-name: Bachs payout recovery safety
+name: Bachs payment safety
 
 on:
   pull_request:
@@ -54,7 +54,28 @@ jobs:
           test -z "$(gofmt -l \
             services/go/modules/payments/src/modules/gateway/services/sellerPayoutRecovery.service.go \
             services/go/modules/payments/src/modules/gateway/services/sellerPayouts.service.go \
-            services/go/deployables/bachsFlows/tests/bachsRejectedPayoutRecovery.integration_test.go)"
+            services/go/deployables/bachsFlows/tests/bachsRejectedPayoutRecovery.integration_test.go \
+            services/go/modules/payments/src/modules/gateway/models/checkoutAllocation.model.go \
+            services/go/modules/payments/src/modules/gateway/services/paymentSettlement.service.go \
+            services/go/modules/payments/tests/modules/gateway/models/checkoutAllocation.model_test.go \
+            services/go/modules/payments/tests/modules/gateway/models/checkoutVerifiedFees.model_test.go \
+            services/go/deployables/bachsFlows/tests/bachsVerifiedCheckoutFees.integration_test.go \
+            services/go/deployables/bachsFlows/tests/bachsCardAndDirect_test.go)"
+      - name: Checkout allocation unit regressions with race detection
+        working-directory: services/go
+        run: go test -race -v -count=1 -timeout=5m ./modules/payments/tests/modules/gateway/models
+      - name: Real-database verified checkout fee regressions
+        working-directory: services/go
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -race -v -count=1 -timeout=15m ./deployables/bachsFlows/tests \
+            -run 'Test(BachsCheckoutVerifiedFeesAllocateAcrossDirectAndEscrowGroups|GhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSettlement)$' \
+            | tee "$RUNNER_TEMP/checkout-fees.log"
+          if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/checkout-fees.log"; then
+            echo "Checkout fee regressions were skipped"
+            exit 1
+          fi
       - name: Real-database payout recovery regressions with race detection
         working-directory: services/go
         shell: bash
