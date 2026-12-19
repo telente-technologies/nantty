@@ -180,6 +180,6 @@ test("shows feedback when internal navigation fails", async () => {
   navigate.mockImplementationOnce(() => { throw new Error("sensitive navigation details"); });
   await open({ ...sponsored, destination: { type: "product", targetId: "product-1" } });
   expect(showAlertWithButtons).toHaveBeenCalledTimes(1);
-  expect(errorLog).toHaveBeenCalledWith("Ad destination unavailable: navigation");
+  expect(warningLog).toHaveBeenCalledWith("Ad destination unavailable: navigation");
   expect(adEventsService.recordSponsoredClick).not.toHaveBeenCalled();
 });
