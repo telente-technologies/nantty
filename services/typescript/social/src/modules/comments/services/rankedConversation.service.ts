@@ -2,6 +2,7 @@ import { badRequest } from "../../../errors/social.error.js";
 import type { HandlerContext } from "../../../types/handlerContext.type.js";
 import { filterAuthorsVisibleToViewer } from "../../follows/services/profileAccess.service.js";
 import type { CommentRow } from "../repositories/comment.repository.js";
+import { withVisibleReplyCounts } from "../repositories/commentViewerFilter.repository.js";
 import { commentRankingRepository, rankingCandidateLimit, rankSnapshotLifetimeMs, rankSnapshotReuseMs } from "../repositories/commentRanking.repository.js";
 import type { QuoteThreadItem } from "../models/comment.model.js";
 import { chooseConversationChain, maximumPreviewChainLength } from "./commentChain.service.js";
@@ -45,7 +46,9 @@ async function createRankedSnapshot(context: HandlerContext, viewerId: string | 
     commentRankingRepository.rootsWithAuthorReplies(db, post.id, post.authorId),
     rankableQuotesForViewer(context, viewerId, post),
   ]);
-  const ranked = rankConversationRoots([...(await keepVisibleAuthors(context, viewerId, candidates)), ...quotes], { postAuthorId: post.authorId, authorRepliedRootIds, now });
+  const visibleCandidates = await keepVisibleAuthors(context, viewerId, candidates);
+  const candidatesWithVisibleReplies = await withVisibleReplyCounts(db, viewerId, visibleCandidates);
+  const ranked = rankConversationRoots([...candidatesWithVisibleReplies, ...quotes], { postAuthorId: post.authorId, authorRepliedRootIds, now });
   const snapshot = await commentRankingRepository.createSnapshot(db, { postId: post.id, viewerId, pinnedCommentId: ranked.find((row) => row.isPinned)?.id ?? null, commentIds: ranked.map((row) => row.id), createdAt: now });
   return { snapshot, hasTail: candidates.length >= rankingCandidateLimit };
 }

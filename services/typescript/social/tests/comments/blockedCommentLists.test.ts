@@ -70,6 +70,25 @@ describe("blocked comments in lists and threads", () => {
     expect(second.nextCursor).toBeNull();
   });
 
+  it("does not rank a root higher using replies hidden by the block filter", async () => {
+    const rootWithHiddenReplies = id(20);
+    const rootWithVisibleReply = id(21);
+    const blockedAuthor = "0192f0a0-0000-7000-8000-00000000c003";
+    const store = createMemoryStore({
+      posts: [buildPostRow({ id: postId, authorId }) as unknown as Row],
+      comments: [
+        buildComment({ id: rootWithHiddenReplies, postId, authorId: other, replyCount: 20 }),
+        buildComment({ id: rootWithVisibleReply, postId, authorId: other, replyCount: 1 }),
+        buildComment({ id: id(22), postId, authorId: blockedAuthor, parentCommentId: rootWithHiddenReplies, rootCommentId: rootWithHiddenReplies, path: rootWithHiddenReplies, depth: 1 }),
+        buildComment({ id: id(23), postId, authorId: "visible-replier", parentCommentId: rootWithVisibleReply, rootCommentId: rootWithVisibleReply, path: rootWithVisibleReply, depth: 1 }),
+      ],
+    });
+    store.blocks.push({ blockerId: viewerId, blockedId: blockedAuthor });
+
+    const page = await createGetPostConversationHandler(store.context)({ viewerId, postId, sort: "relevant", filter: undefined, cursor: undefined, limit: 10 });
+    expect(page.data.filter((item) => item.type === "comment").map((item) => item.id)).toEqual([rootWithVisibleReply, rootWithHiddenReplies]);
+  });
+
   it("refills a ranked snapshot when an author is blocked between pages", async () => {
     const store = setup(false);
     store.blocks.length = 0;

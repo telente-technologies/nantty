@@ -7,7 +7,7 @@ import { conversationRepository } from "../../repositories/conversation.reposito
 import { requireConversationMember, requireGroupAdmin } from "../../services/conversationAccess.service.js";
 import { listMemberViews, resolveAddableMemberIds } from "../../services/groupMembers.service.js";
 import { requireDirectGroupAddsAllowed } from "../../services/directGroupAddPolicy.service.js";
-import { requireUnblockedGroup } from "../../services/groupBlockPolicy.service.js";
+import { requireUnblockedGroupAdditions } from "../../services/groupBlockPolicy.service.js";
 import type { AddGroupMembersCommand } from "./addGroupMembers.command.js";
 
 export function createAddGroupMembersHandler(context: HandlerContext): Handler<AddGroupMembersCommand, ConversationMemberView[]> {
@@ -23,7 +23,7 @@ export function createAddGroupMembersHandler(context: HandlerContext): Handler<A
       const currentIds = current.conversation.members.map((member) => member.accountId);
       const additions = await resolveAddableMemberIds(context, actorId, addable, currentIds);
       await requireDirectGroupAddsAllowed(transaction, additions);
-      if (additions.length > 0) await requireUnblockedGroup(transaction, [...currentIds, ...additions], "GROUP_MEMBERS_BLOCKED");
+      await requireUnblockedGroupAdditions(transaction, currentIds, additions);
       for (const accountId of additions) await conversationRepository.upsertMember(transaction, conversationId, accountId, "member", "chats");
       if (additions.length > 0) await appendDomainEventsToOutbox(transaction, [conversationUpdatedEvent(conversationId, { membersAdded: additions }, context.clock.now(), { memberIds: [...currentIds, ...additions] })]);
     });

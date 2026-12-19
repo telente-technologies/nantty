@@ -73,6 +73,12 @@ describe("group block policy", () => {
     expect(state.db.conversationMember.upsert).toHaveBeenCalledTimes(1);
   });
 
+  it("does not prevent adding an unrelated member because existing members blocked each other", async () => {
+    const state = setup([{ blockerId: "actor", blockedId: "existing" }]);
+    await expect(state.add(["new"])).rejects.toBe(state.reachedWrite);
+    expect(state.db.conversationMember.upsert).toHaveBeenCalledTimes(1);
+  });
+
   it("enforces direct-add opt out even when no blocks exist", async () => {
     const state = setup();
     state.optedOut.push("new");

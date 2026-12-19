@@ -11,7 +11,7 @@ export const commentRankingRepository = {
   rankingCandidates: async (db: Db, postId: string, postAuthorId: string, viewerId: string | undefined): Promise<CommentRow[]> => {
     const filter = await visibleToViewer(db, viewerId);
     const [engaged, byAuthor] = await Promise.all([
-      db.comment.findMany({ where: { postId, parentCommentId: null, ...filter }, orderBy: [{ isPinned: "desc" }, { likeCount: "desc" }, { replyCount: "desc" }, { id: "desc" }], take: rankingCandidateLimit }),
+      db.comment.findMany({ where: { postId, parentCommentId: null, ...filter }, orderBy: [{ isPinned: "desc" }, { likeCount: "desc" }, { id: "desc" }], take: rankingCandidateLimit }),
       db.comment.findMany({ where: { postId, parentCommentId: null, ...filter, AND: [filter, { authorId: postAuthorId }] }, orderBy: { id: "desc" }, take: rankingCandidateLimit }),
     ]);
     const unique = new Map<string, CommentRow>();
