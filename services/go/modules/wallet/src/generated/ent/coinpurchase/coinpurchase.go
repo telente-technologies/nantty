@@ -205,10 +205,11 @@ const DefaultStatus = StatusPending
 
 // Status values.
 const (
-	StatusPending   Status = "pending"
-	StatusSucceeded Status = "succeeded"
-	StatusFailed    Status = "failed"
-	StatusRefunded  Status = "refunded"
+	StatusPending           Status = "pending"
+	StatusSucceeded         Status = "succeeded"
+	StatusFailed            Status = "failed"
+	StatusPartiallyRefunded Status = "partially_refunded"
+	StatusRefunded          Status = "refunded"
 )
 
 func (s Status) String() string {
@@ -218,7 +219,7 @@ func (s Status) String() string {
 // StatusValidator is a validator for the "status" field enum values. It is called by the builders before save.
 func StatusValidator(s Status) error {
 	switch s {
-	case StatusPending, StatusSucceeded, StatusFailed, StatusRefunded:
+	case StatusPending, StatusSucceeded, StatusFailed, StatusPartiallyRefunded, StatusRefunded:
 		return nil
 	default:
 		return fmt.Errorf("coinpurchase: invalid enum value for status field: %q", s)
