@@ -57,7 +57,11 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const [localStats, setLocalStats] = useState<PublisherStats | null>(null);
   const isRealtimeRef = useRef(false);
   const endingRef = useRef(false);
-  const live = useQuery({ queryKey: ["live", liveId], queryFn: () => livesService.fetchLiveById(liveId), refetchInterval: () => (isRealtimeRef.current ? 30_000 : 5000) });
+  const live = useQuery({
+    queryKey: ["live", liveId],
+    queryFn: () => livesService.fetchLiveById(liveId),
+    refetchInterval: (query) => query.state.data?.state === "ended" ? false : isRealtimeRef.current ? 30_000 : 5000,
+  });
   const isOwner = Boolean(live.data && viewer && (live.data.hostId === null || live.data.hostId === viewer.id));
   const ended = live.data?.state === "ended";
   const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus, refetchInterval: 30_000 });
