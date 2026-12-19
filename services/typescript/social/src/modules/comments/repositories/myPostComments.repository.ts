@@ -3,7 +3,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import type { Db } from "../../../types/database.type.js";
 import type { MyPostCommentsFilter } from "../models/myPostComments.model.js";
 import type { CommentRow } from "./comment.repository.js";
-import { blockedAuthorFilter } from "./commentViewerFilter.repository.js";
+import { hiddenAuthorFilter } from "./commentViewerFilter.repository.js";
 
 export interface MyPostCommentsPageInput {
   readonly ownerId: string;
@@ -31,7 +31,7 @@ export const myPostCommentsRepository = {
         ...(input.search === undefined ? {} : { text: { contains: input.search, mode: "insensitive" } }),
         ...(input.cursor === undefined ? {} : { id: { lt: input.cursor } }),
         ...filterClause(input.ownerId, input.filter),
-        AND: [await blockedAuthorFilter(db, input.ownerId)],
+        AND: [await hiddenAuthorFilter(db, input.ownerId)],
       },
       orderBy: { id: "desc" },
       take: input.limit + 1,

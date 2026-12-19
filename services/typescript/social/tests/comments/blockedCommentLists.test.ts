@@ -6,6 +6,7 @@ import { createGetPostConversationHandler } from "../../src/modules/comments/que
 import { createListCommentRepliesHandler } from "../../src/modules/comments/queries/listCommentReplies/listCommentReplies.handler.js";
 import { createListPostCommentsHandler } from "../../src/modules/comments/queries/listPostComments/listPostComments.handler.js";
 import { createListMyPostCommentsHandler } from "../../src/modules/comments/queries/listMyPostComments/listMyPostComments.handler.js";
+import { commentRankingRepository } from "../../src/modules/comments/repositories/commentRanking.repository.js";
 import { authorId, buildPostRow, viewerId } from "../posts/socialPostFakes.fake.js";
 import { createMemoryStore, type Row } from "./memoryDb.fake.js";
 import { buildComment } from "./pinStore.fake.js";
@@ -70,23 +71,31 @@ describe("blocked comments in lists and threads", () => {
     expect(second.nextCursor).toBeNull();
   });
 
-  it("does not rank a root higher using replies hidden by the block filter", async () => {
+  it("does not rank roots using replies or authors hidden by mute controls", async () => {
     const rootWithHiddenReplies = id(20);
     const rootWithVisibleReply = id(21);
-    const blockedAuthor = "0192f0a0-0000-7000-8000-00000000c003";
+    const hiddenAuthor = "0192f0a0-0000-7000-8000-00000000c003";
     const store = createMemoryStore({
       posts: [buildPostRow({ id: postId, authorId }) as unknown as Row],
       comments: [
         buildComment({ id: rootWithHiddenReplies, postId, authorId: other, replyCount: 20 }),
         buildComment({ id: rootWithVisibleReply, postId, authorId: other, replyCount: 1 }),
-        buildComment({ id: id(22), postId, authorId: blockedAuthor, parentCommentId: rootWithHiddenReplies, rootCommentId: rootWithHiddenReplies, path: rootWithHiddenReplies, depth: 1 }),
+        buildComment({ id: id(22), postId, authorId: hiddenAuthor, parentCommentId: rootWithHiddenReplies, rootCommentId: rootWithHiddenReplies, path: rootWithHiddenReplies, depth: 1 }),
         buildComment({ id: id(23), postId, authorId: "visible-replier", parentCommentId: rootWithVisibleReply, rootCommentId: rootWithVisibleReply, path: rootWithVisibleReply, depth: 1 }),
+        buildComment({ id: id(24), postId, authorId: hiddenAuthor }),
       ],
     });
-    store.blocks.push({ blockerId: viewerId, blockedId: blockedAuthor });
+    store.mutedAccounts.push({ muterId: viewerId, mutedId: hiddenAuthor });
 
     const page = await createGetPostConversationHandler(store.context)({ viewerId, postId, sort: "relevant", filter: undefined, cursor: undefined, limit: 10 });
     expect(page.data.filter((item) => item.type === "comment").map((item) => item.id)).toEqual([rootWithVisibleReply, rootWithHiddenReplies]);
+  });
+
+  it("invalidates cached rankings for affected viewers after block or mute changes", async () => {
+    const store = createMemoryStore();
+    store.snapshots.push({ id: "viewer-snapshot", viewerId, commentIds: [] }, { id: "other-snapshot", viewerId: "other-viewer", commentIds: [] });
+    await commentRankingRepository.invalidateViewerSnapshots(store.context.database.client, [viewerId]);
+    expect(store.snapshots.map((snapshot) => snapshot["id"])).toEqual(["other-snapshot"]);
   });
 
   it("refills a ranked snapshot when an author is blocked between pages", async () => {

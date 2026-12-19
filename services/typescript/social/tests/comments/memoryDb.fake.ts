@@ -126,6 +126,7 @@ export interface MemoryStore {
   readonly posts: Row[];
   readonly comments: Row[];
   readonly blocks: Row[];
+  readonly mutedAccounts: Row[];
   readonly follows: Row[];
   readonly snapshots: Row[];
   readonly postMutes: Row[];
@@ -136,11 +137,12 @@ export interface MemoryStore {
 }
 
 export function createMemoryStore(seed: { posts?: Row[]; comments?: Row[]; postDefaults?: () => Row; commentDefaults?: () => Row } = {}): MemoryStore {
-  const store = { posts: seed.posts ?? [], comments: seed.comments ?? [], blocks: [] as Row[], follows: [] as Row[], snapshots: [] as Row[], postMutes: [] as Row[], events: [] as Row[], privateAccountIds: new Set<string>(), now: new Date("2026-10-10T12:00:00Z") } as MemoryStore;
+  const store = { posts: seed.posts ?? [], comments: seed.comments ?? [], blocks: [] as Row[], mutedAccounts: [] as Row[], follows: [] as Row[], snapshots: [] as Row[], postMutes: [] as Row[], events: [] as Row[], privateAccountIds: new Set<string>(), now: new Date("2026-10-10T12:00:00Z") } as MemoryStore;
   const tables: Row = {
     post: memoryTable(store.posts, true, seed.postDefaults),
     comment: memoryTable(store.comments, false, seed.commentDefaults, (where) => resolveCommentRelations(store, where)),
     block: memoryTable(store.blocks),
+    mutedAccount: memoryTable(store.mutedAccounts),
     follow: memoryTable(store.follows),
     commentRankSnapshot: memoryTable(store.snapshots),
     postNotificationMute: memoryTable(store.postMutes),

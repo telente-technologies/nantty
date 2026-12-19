@@ -44,6 +44,9 @@ export const commentRankingRepository = {
   findReusableSnapshot: (db: Db, postId: string, viewerId: string | undefined, createdSince: Date) =>
     db.commentRankSnapshot.findFirst({ where: { postId, viewerId: viewerId ?? null, createdAt: { gt: createdSince } }, orderBy: { createdAt: "desc" } }),
 
+  invalidateViewerSnapshots: (db: Db, viewerIds: readonly string[]) =>
+    viewerIds.length === 0 ? Promise.resolve({ count: 0 }) : db.commentRankSnapshot.deleteMany({ where: { viewerId: { in: [...new Set(viewerIds)] } } }),
+
   countRootsUpTo: async (db: Db, postId: string, viewerId: string | undefined, createdUpTo: Date): Promise<number> =>
     db.comment.count({ where: { postId, parentCommentId: null, createdAt: { lte: createdUpTo }, ...await visibleToViewer(db, viewerId) } }),
 
