@@ -94,21 +94,16 @@ func AllocateCheckoutGroups(groups []CheckoutGroupAllocation) ([]CheckoutGroupAl
 }
 
 func SettleCheckoutGroups(groups []CheckoutGroupAllocation, actualFeeMinor int64) []SettledGroupAllocation {
-	var directFees int64
-	escrowWeights := make([]int64, len(groups))
+	weights := make([]int64, len(groups))
 	for index, group := range groups {
-		if group.IsDirect() {
-			directFees += group.EstimatedFeeMinor
-		} else {
-			escrowWeights[index] = group.AmountMinor
-		}
+		weights[index] = group.AmountMinor
 	}
-	escrowFees := AllocateProRata(max(actualFeeMinor-directFees, 0), escrowWeights)
+	fees := AllocateProRata(actualFeeMinor, weights)
 	settled := make([]SettledGroupAllocation, len(groups))
 	for index, group := range groups {
-		settled[index] = SettledGroupAllocation{CheckoutGroupAllocation: group, ProviderFeeMinor: escrowFees[index], AppliedAmountMinor: group.AmountMinor}
+		settled[index] = SettledGroupAllocation{CheckoutGroupAllocation: group, ProviderFeeMinor: fees[index], AppliedAmountMinor: group.AmountMinor}
 		if group.IsDirect() {
-			settled[index].ProviderFeeMinor, settled[index].AppliedAmountMinor = group.EstimatedFeeMinor, group.ShareMinor
+			settled[index].AppliedAmountMinor = group.AmountMinor - fees[index]
 		}
 	}
 	return settled

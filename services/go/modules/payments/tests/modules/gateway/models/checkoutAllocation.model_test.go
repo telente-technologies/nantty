@@ -41,14 +41,27 @@ func TestCheckoutAllocationKeepsEveryKoboAndSplitsOnlyDirectGroups(t *testing.T)
 		applied += group.AppliedAmountMinor
 		fees += group.ProviderFeeMinor
 	}
-	if settled[1].ProviderFeeMinor != direct.EstimatedFeeMinor || settled[1].AppliedAmountMinor != direct.ShareMinor {
+	if settled[1].ProviderFeeMinor == direct.EstimatedFeeMinor || settled[1].AppliedAmountMinor != direct.AmountMinor-settled[1].ProviderFeeMinor {
 		t.Fatalf("direct settlement %+v", settled[1])
 	}
-	if fees != 52_000 || applied+direct.EstimatedFeeMinor != 3_333_333 {
+	if fees != 52_000 || applied+settled[1].ProviderFeeMinor != 3_333_333 {
 		t.Fatalf("fees %d applied %d", fees, applied)
 	}
 	if _, err := models.AllocateCheckoutGroups([]models.CheckoutGroupAllocation{{OrderId: "x", PaymentMode: "direct", AmountMinor: 100}}); err == nil {
 		t.Fatal("a direct group without a subaccount must be refused")
+	}
+}
+
+func TestVerifiedProviderFeeReplacesEstimateForDirectSale(t *testing.T) {
+	groups, err := models.AllocateCheckoutGroups([]models.CheckoutGroupAllocation{{
+		OrderId: "direct-order", PaymentMode: "direct", SellerUserId: "seller", Subaccount: "sub_seller", AmountMinor: 100_000,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settled := models.SettleCheckoutGroups(groups, 2_000)
+	if len(settled) != 1 || settled[0].ProviderFeeMinor != 2_000 || settled[0].AppliedAmountMinor != 98_000 {
+		t.Fatalf("verified fee must determine the direct seller net, got %+v", settled)
 	}
 }
 
