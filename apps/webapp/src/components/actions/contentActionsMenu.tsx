@@ -14,7 +14,7 @@ import type { ReportTargetType, ShareReferenceKind } from "@/services/webActions
 import type { DownloadTarget, Post } from "@/types";
 import { buildAbsoluteSiteUrl } from "@/utils/seoPaths.util";
 import { postNotificationMuteLabel } from "@/utils/postNotificationMute.util";
-import { feedsService } from "@/services/feeds.service";
+import { sendPostFeedbackAndHide } from "@/services/feeds.service";
 
 import styles from "./contentActionsMenu.module.css";
 import { CopyrightClaimDialog } from "@/components/copyright/copyrightClaimDialog";
@@ -60,8 +60,8 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
   const [openDialog, setOpenDialog] = useState<"share" | "report" | "author" | "interactions" | "replySettings" | null>(null);
   const [reportInitialReason, setReportInitialReason] = useState<string | undefined>(undefined);
   const feedbackMutation = useMutation({
-    mutationFn: () => feedsService.sendPostFeedback(targetId, "notInterested"),
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["feed"] }); void queryClient.invalidateQueries({ queryKey: ["clips"] }); showToast({ text: "We'll show fewer similar posts." }); },
+    mutationFn: () => sendPostFeedbackAndHide(queryClient, targetId, "notInterested"),
+    onSuccess: () => showToast({ text: "We'll show fewer similar posts." }),
     onError: () => showToast({ text: "Couldn't update your feed. Try again.", tone: "error" }),
   });
   function chooseAction(action: () => void) {
@@ -88,9 +88,9 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
         <div className={[styles.menu, sheetStyles.sheet].join(" ")} aria-label="More options" ref={menuMenuRef} {...menuMenuProps}>
           {!isOwnContent && canTuneFeed ? <>
             <button type="button" role="menuitem" className={styles.item} disabled={feedbackMutation.isPending} onClick={() => chooseAction(() => requireAuthThen(() => feedbackMutation.mutate(), "Sign in to tune your feed."))}>
-              <span>Not interested in this post</span>
+              <span>{feedbackMutation.isPending ? "Updating feed…" : "Not interested in this post"}</span>
             </button>
-            <button type="button" role="menuitem" className={[styles.item, styles.itemDanger].join(" ")} onClick={() => chooseAction(() => requireAuthThen(() => { setReportInitialReason("spam"); setOpenDialog("report"); }, "Sign in to report content."))}><FlagIcon size={18} /><span>Mark as spam</span></button>
+            <button type="button" role="menuitem" className={[styles.item, styles.itemDanger].join(" ")} disabled={feedbackMutation.isPending} onClick={() => chooseAction(() => requireAuthThen(() => { setReportInitialReason("spam"); setOpenDialog("report"); }, "Sign in to report content."))}><FlagIcon size={18} /><span>Mark as spam</span></button>
             {interactions ? <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(() => setOpenDialog("interactions"))}><EyeIcon size={18} /><span>View post interactions</span></button> : null}
             {author ? <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(() => requireAuthThen(() => setOpenDialog("author"), "Sign in to manage this account."))}><span>@{author.username}</span><span aria-hidden="true">›</span></button> : null}
           </> : null}
@@ -142,7 +142,7 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
             </button>
           ))}
           {isOwnContent ? null : (
-            <button type="button" role="menuitem" className={[styles.item, styles.itemDanger].join(" ")} onClick={() => chooseAction(() => requireAuthThen(onReport ?? (() => { setReportInitialReason(undefined); setOpenDialog("report"); }), "Sign in to report content."))}>
+            <button type="button" role="menuitem" className={[styles.item, styles.itemDanger].join(" ")} disabled={feedbackMutation.isPending} onClick={() => chooseAction(() => requireAuthThen(onReport ?? (() => { setReportInitialReason(undefined); setOpenDialog("report"); }), "Sign in to report content."))}>
               <FlagIcon size={18} aria-hidden="true" />
               <span>Report</span>
             </button>
