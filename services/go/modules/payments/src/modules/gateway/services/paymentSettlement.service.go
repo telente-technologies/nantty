@@ -246,7 +246,7 @@ func (gateway *PaymentGateway) buildSettledPayment(ctx context.Context, client *
 	query := client.OrderPayable.Query().Where(orderpayable.OrderID(intent.SubjectID))
 	if len(groups) > 0 {
 		query = client.OrderPayable.Query().Where(orderpayable.CheckoutID(intent.SubjectID))
-		payment.GroupAllocations = models.SettleCheckoutGroups(groups, intent.ProviderFeeMinor)
+		payment.GroupAllocations = models.SettleCheckoutGroups(groups, intent.ProviderFeeMinor, constants.ProviderCollectsDirectSharesOnPlatform(intent.Provider))
 	}
 	payables, err := query.Order(ent.Asc(orderpayable.FieldCreatedAt)).All(ctx)
 	if err != nil {

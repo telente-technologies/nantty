@@ -35,16 +35,16 @@ func TestCheckoutAllocationKeepsEveryKoboAndSplitsOnlyDirectGroups(t *testing.T)
 	if direct.ShareMinor != direct.AmountMinor-direct.EstimatedFeeMinor || direct.EscrowFeeMinor != 0 || groups[0].ShareMinor != 0 {
 		t.Fatalf("groups %+v", groups)
 	}
-	settled := models.SettleCheckoutGroups(groups, 52_000)
+	settled := models.SettleCheckoutGroups(groups, 52_000, false)
 	var applied, fees int64
 	for _, group := range settled {
 		applied += group.AppliedAmountMinor
 		fees += group.ProviderFeeMinor
 	}
-	if settled[1].ProviderFeeMinor == direct.EstimatedFeeMinor || settled[1].AppliedAmountMinor != direct.AmountMinor-settled[1].ProviderFeeMinor {
+	if settled[1].ProviderFeeMinor != direct.EstimatedFeeMinor || settled[1].AppliedAmountMinor != direct.ShareMinor {
 		t.Fatalf("direct settlement %+v", settled[1])
 	}
-	if fees != 52_000 || applied+settled[1].ProviderFeeMinor != 3_333_333 {
+	if fees != 52_000 || applied+direct.EstimatedFeeMinor != 3_333_333 {
 		t.Fatalf("fees %d applied %d", fees, applied)
 	}
 	if _, err := models.AllocateCheckoutGroups([]models.CheckoutGroupAllocation{{OrderId: "x", PaymentMode: "direct", AmountMinor: 100}}); err == nil {
@@ -59,10 +59,55 @@ func TestVerifiedProviderFeeReplacesEstimateForDirectSale(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	settled := models.SettleCheckoutGroups(groups, 2_000)
-	if len(settled) != 1 || settled[0].ProviderFeeMinor != 2_000 || settled[0].AppliedAmountMinor != 98_000 {
-		t.Fatalf("verified fee must determine the direct seller net, got %+v", settled)
+	settled := models.SettleCheckoutGroups(groups, 2_000, true)
+	if len(settled) != 1 || settled[0].ProviderFeeMinor != 2_000 || settled[0].ShareMinor != 98_000 || settled[0].AppliedAmountMinor != 100_000 {
+		t.Fatalf("verified fee must determine the direct seller net while preserving gross collection, got %+v", settled)
 	}
+}
+
+func TestPlatformCollectedGroupsAllocateVerifiedFeesByGrossAmount(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		amounts []int64
+		modes   []string
+		fee     int64
+		want    []int64
+	}{
+		{name: "direct lower than estimate", amounts: []int64{100_000}, modes: []string{"direct"}, fee: 500, want: []int64{500}},
+		{name: "mixed higher fee", amounts: []int64{100_000, 300_000}, modes: []string{"direct", "escrow"}, fee: 8_000, want: []int64{2_000, 6_000}},
+		{name: "mixed lower fee", amounts: []int64{100_000, 300_000}, modes: []string{"direct", "escrow"}, fee: 1_000, want: []int64{250, 750}},
+		{name: "rounding remainder", amounts: []int64{1, 1, 1}, modes: []string{"direct", "direct", "escrow"}, fee: 1, want: []int64{1, 0, 0}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			groups := make([]models.CheckoutGroupAllocation, len(test.amounts))
+			for index, amount := range test.amounts {
+				groups[index] = models.CheckoutGroupAllocation{AmountMinor: amount, PaymentMode: test.modes[index], EstimatedFeeMinor: min(amount, 1_400)}
+			}
+			settled := models.SettleCheckoutGroups(groups, test.fee, true)
+			var allocated, gross int64
+			for index, group := range settled {
+				if group.ProviderFeeMinor != test.want[index] || group.AppliedAmountMinor != group.AmountMinor {
+					t.Fatalf("group %d: got %+v, want fee %d and gross applied amount %d", index, group, test.want[index], group.AmountMinor)
+				}
+				if group.IsDirect() && group.ShareMinor != group.AmountMinor-group.ProviderFeeMinor {
+					t.Fatalf("direct group %d retained an estimated share: %+v", index, group)
+				}
+				allocated += group.ProviderFeeMinor
+				gross += group.AmountMinor
+			}
+			if allocated != test.fee || gross != sumAmounts(test.amounts) {
+				t.Fatalf("fee/gross conservation failed: allocated=%d fee=%d gross=%d", allocated, test.fee, gross)
+			}
+		})
+	}
+}
+
+func sumAmounts(amounts []int64) int64 {
+	var total int64
+	for _, amount := range amounts {
+		total += amount
+	}
+	return total
 }
 
 func TestProRataAllocationGivesRemaindersToTheFirstGroups(t *testing.T) {
