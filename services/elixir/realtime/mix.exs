@@ -19,7 +19,7 @@ defmodule Realtime.MixProject do
 
   defp deps do
     [
-      {:phoenix, github: "phoenixframework/phoenix", tag: "v1.8.18", override: true},
+      {:phoenix, github: "phoenixframework/phoenix", tag: "v1.8.19", override: true},
       {:phoenix_pubsub, github: "phoenixframework/phoenix_pubsub", tag: "v2.4.1", override: true},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
