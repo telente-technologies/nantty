@@ -34,6 +34,7 @@ test.describe("suggested video playback", () => {
   test("rebinds the visible Reel after feedback and same-count stream replacement", async ({ page }) => {
     let streamRequestCount = 0;
     let startPostRequestCount = 0;
+    let feedbackSubmitted = false;
     let replacementIds: string[] = [];
 
     await page.addInitScript(() => {
@@ -55,12 +56,13 @@ test.describe("suggested video playback", () => {
     });
     await page.route("**/bff/api/v1/clips**", async (route) => {
       streamRequestCount += 1;
-      const selected = streamRequestCount === 1 ? [startingClip, retainedClip] : [replacementClip];
+      const selected = feedbackSubmitted ? [replacementClip] : [startingClip, retainedClip];
       replacementIds = selected.map((clip) => clip.id);
       await route.fulfill({ status: 200, json: { data: selected, nextCursor: null } });
     });
     await page.route("**/bff/api/v1/feeds/feedback", async (route) => {
       expect(route.request().postDataJSON()).toEqual({ postId: startClipId, kind: "notInterested" });
+      feedbackSubmitted = true;
       await route.fulfill({ status: 204 });
     });
     await page.route("**/_next/image**", (route) => route.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" }));
