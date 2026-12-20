@@ -115,6 +115,10 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if invalidPreview.Status < 400 {
 		t.Fatalf("invalid conversion preview was accepted: %d %s", invalidPreview.Status, invalidPreview.Raw)
 	}
+	missingQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-missing", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	if missingQuote.Status != http.StatusConflict || missingQuote.Body["code"] != "CONVERSION_QUOTE_REQUIRED" || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
+		t.Fatalf("a conversion without a reviewed quote must be refused without consuming earnings: %d %s", missingQuote.Status, missingQuote.Raw)
+	}
 	staleQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-stale", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 179_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "CONVERSION_RATE_CHANGED" {
 		t.Fatalf("a mismatched expectedCashMinor quote must fail closed: %d %s", staleQuote.Status, staleQuote.Raw)
@@ -207,7 +211,7 @@ func TestCreatorConversionKeepsEarnedCoinsUntilTheTwentyThousandNairaMinimumIsMe
 		t.Fatalf("a rejected conversion must preserve all earned coins, balance=%d", balance)
 	}
 
-	atMinimum := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-at-minimum", map[string]any{"coins": 2_000, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	atMinimum := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-at-minimum", map[string]any{"coins": 2_000, "currency": "NGN", "expectedCashMinor": 2_000_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if atMinimum.Status != http.StatusCreated || atMinimum.Body["cash"].(map[string]any)["amountMinor"].(float64) != 2_000_000 || atMinimum.Body["minimumPayout"].(map[string]any)["amountMinor"].(float64) != 2_000_000 {
 		t.Fatalf("exactly ₦20,000 must be convertible and disclosed: %d %s", atMinimum.Status, atMinimum.Raw)
 	}
@@ -250,7 +254,7 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	harness.approveCreatorProgramMember(creator)
 	harness.approveCreator(creator)
 	harness.creditEarnedCoins(creator, 180)
-	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if converted.Status != http.StatusCreated {
 		t.Fatalf("approved member conversion: %d %s", converted.Status, converted.Raw)
 	}
