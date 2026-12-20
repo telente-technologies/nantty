@@ -49,6 +49,7 @@ import { feedInteractionsService } from "@/services/feedInteractions.service";
 import { PostSurfaceProvider, usePostImpressionRef, usePostSurface } from "./interactions/feedInteractions.hook";
 import { attributionSourceForPostKind, rememberSaleAttribution } from "@/utils/saleAttribution.util";
 import { isProductSponsoredFeedAd } from "@/utils/productSponsoredFeedAd.util";
+import { FeedPostEditDialog } from "./feedPostEditDialog";
 
 export interface PostCardProps {
   readonly post: Post;
@@ -69,6 +70,7 @@ export function PostCard(props: PostCardProps) {
 function OrganicPostCard({ post, priority = false, swipeable = false, showPinnedBadge = false, surface: surfaceOverride, position }: PostCardProps) {
   const router = useRouter();
   const [likePopSignal, setLikePopSignal] = useState(0);
+  const [postEditMode, setPostEditMode] = useState<"edit" | "history" | null>(null);
   const queryClient = useQueryClient();
   const { viewer } = useSession();
   const { toggleLike, likeIfNotLiked } = usePostLike(post);
@@ -135,6 +137,7 @@ function OrganicPostCard({ post, priority = false, swipeable = false, showPinned
         <Link href={`/post/${post.id}`} className={styles.timestamp}>
           <time dateTime={post.createdAt}>{formatTimeSincePosted(post.createdAt)}</time>
         </Link>
+        {post.kind === "post" && post.contentEditedAt ? <button type="button" className={styles.editedBadge} onClick={() => setPostEditMode("history")} aria-label="View post edit history">Edited</button> : null}
         <ContentActionsMenu
           shareKind={hasVideoMedia(post) ? "video" : "post"}
           reportTargetType="post"
@@ -149,8 +152,10 @@ function OrganicPostCard({ post, priority = false, swipeable = false, showPinned
           pinAction={isOwnPost ? { isPinned: optimisticPinned, onTogglePin: () => requireAuthThen(() => pinMutation.mutate(), "Sign in to pin posts."), disabled: pinMutation.isPending } : undefined}
           extraDangerActions={isOwnPost ? [{ label: "Delete", icon: <TrashIcon size={18} aria-hidden="true" />, onSelect: () => void confirmAndDelete({ id: post.id, kind: post.kind ?? "post" }) }] : undefined}
           replySettingsPost={isOwnPost && !post.sponsored ? post : undefined}
+          onEditFeedPost={isOwnPost && post.kind === "post" && !post.sponsored && !post.isQuote && !post.resharedFrom && !post.resharedFromUnavailable ? () => setPostEditMode("edit") : undefined}
         />
       </header>
+      {postEditMode ? <FeedPostEditDialog post={post} mode={postEditMode} onClose={() => setPostEditMode(null)} /> : null}
 
       {viewer?.id === post.author.id ? <CopyrightCountdownBanner contentId={post.id} /> : null}
       <SensitiveContentGate postId={post.id} sensitive={post.sensitive} previewUrl={post.media[0]?.posterUrl ?? post.media[0]?.url ?? null}>

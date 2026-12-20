@@ -1,0 +1,39 @@
+.label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.label textarea {
+  width: 100%;
+  min-height: 9rem;
+  resize: vertical;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-medium);
+  padding: var(--space-3);
+  color: var(--ink-strong);
+  background: var(--surface-card);
+  font: inherit;
+}
+
+.label span,
+.history time {
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+}
+
+.history {
+  display: grid;
+  gap: var(--space-3);
+  max-height: 55vh;
+  overflow: auto;
+}
+
+.history article {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--divider);
+}
+
+.history p {
+  margin: var(--space-2) 0 0;
+  white-space: pre-wrap;
+}

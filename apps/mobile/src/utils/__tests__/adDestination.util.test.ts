@@ -1,6 +1,6 @@
 import type { AdAppInstall, SponsoredPlacement } from "@/types";
 
-import { resolveAdTapAction, selectAppDeepLink, selectAppStoreLink } from "../adDestination.util";
+import { isHttpsUrl, resolveAdTapAction, selectAppDeepLink, selectAppStoreLink } from "../adDestination.util";
 
 const app: AdAppInstall = {
   appName: "Nantty",
@@ -43,6 +43,14 @@ describe("tap resolution", () => {
     expect(resolveAdTapAction({ ...base, destination: { type: "url", url: "https://shop.example" }, clickLinks: { cta: redirect } }, { kind: "cta" }, "ios")).toEqual({ kind: "external", url: redirect });
     expect(resolveAdTapAction({ ...base, destination: { type: "url", url: "javascript:alert(1)" } }, { kind: "cta" }, "ios")).toEqual({ kind: "none" });
     expect(resolveAdTapAction({ ...base, destination: { type: "url", url: "http://insecure.example" } }, { kind: "cta" }, "ios")).toEqual({ kind: "none" });
+  });
+  it("rejects malformed or credential-bearing HTTPS destinations and redirects", () => {
+    for (const url of ["https://user@evil.example", "https://good.example\\@evil.example", "https:///evil.example", "https://:443", "https://good.example/\npath", "https://good.example:bad"]) {
+      expect(isHttpsUrl(url)).toBe(false);
+      expect(resolveAdTapAction({ ...base, destination: { type: "url", url } }, { kind: "cta" }, "ios")).toEqual({ kind: "none" });
+    }
+    expect(isHttpsUrl("https://shop.example/path?item=1")).toBe(true);
+    expect(resolveAdTapAction({ ...base, destination: { type: "url", url: "https://shop.example" }, clickLinks: { cta: "https://user@evil.example" } }, { kind: "cta" }, "ios")).toEqual({ kind: "external", url: "https://shop.example" });
   });
   it("carousel cards resolve their own destination and signed link, and out-of-range cards do nothing", () => {
     const sponsored: SponsoredPlacement = {

@@ -44,11 +44,12 @@ interface ContentActionsMenuProps {
   readonly author?: { readonly id: string; readonly username: string; readonly isFollowing: boolean };
   readonly interactions?: { readonly likes: number; readonly reposts: number; readonly comments: number; readonly views: number };
   readonly replySettingsPost?: Post;
+  readonly onEditFeedPost?: () => void;
 }
 
 type CopyrightDialogTarget = { readonly targetType: "post" | "clip" | "live" | "sound"; readonly targetId: string };
 
-export function ContentActionsMenu({ shareKind, reportTargetType, targetId, canonicalPath, isOwnContent = false, triggerClassName, onReport, soundId, downloadTarget = null, pinAction, notificationMuteAction, promoteHref = null, extraDangerActions = [], author, interactions, replySettingsPost }: ContentActionsMenuProps) {
+export function ContentActionsMenu({ shareKind, reportTargetType, targetId, canonicalPath, isOwnContent = false, triggerClassName, onReport, soundId, downloadTarget = null, pinAction, notificationMuteAction, promoteHref = null, extraDangerActions = [], author, interactions, replySettingsPost, onEditFeedPost }: ContentActionsMenuProps) {
   const queryClient = useQueryClient();
   const { activeDownload, startDownload, cancelDownload } = useBrandedMediaDownload();
   const { isOpen: menuIsOpen, close: menuClose, containerRef: menuContainerRef, triggerRef: menuTriggerRef, menuRef: menuMenuRef, triggerProps: menuTriggerProps, menuProps: menuMenuProps } = usePopoverMenu();
@@ -127,6 +128,7 @@ export function ContentActionsMenu({ shareKind, reportTargetType, targetId, cano
               <span>Edit reply settings</span>
             </button>
           ) : null}
+          {isOwnContent && onEditFeedPost ? <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(onEditFeedPost)}><span>Edit post</span></button> : null}
           {notificationMuteAction ? (
             <button type="button" role="menuitem" className={styles.item} onClick={() => chooseAction(notificationMuteAction.onToggle)}>
               <AppIcon name={notificationMuteAction.isMuted ? "bell24" : "bellSlash24"} size={18} />
