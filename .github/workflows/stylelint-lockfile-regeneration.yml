@@ -19,8 +19,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 26.13.1
-      - name: Regenerate lockfile using pinned toolchain
-        run: pnpm install --lockfile-only --ignore-scripts --no-frozen-lockfile
+      - name: Update only Stylelint's missing peer versions
+        run: pnpm update --lockfile-only '@csstools/css-parser-algorithms@^4.0.3' '@csstools/css-tokenizer@^4.0.3'
+      - name: Verify reproducible dependency graph
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run style lint
+        run: pnpm lint:styles
       - uses: actions/upload-artifact@v6
         with:
           name: stylelint-regenerated-lockfile
