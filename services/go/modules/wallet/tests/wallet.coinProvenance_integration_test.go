@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 )
 
@@ -89,6 +91,19 @@ func TestPurchaseReversalsAndChargebacksTargetNewerLots(t *testing.T) {
 			a := startAndCompleteCoinPurchase(t, harness, buyer, "purchase-a")
 			b := startAndCompleteCoinPurchase(t, harness, buyer, "purchase-b")
 			client := harness.wallet.Coins.Container.Client(harness.Database)
+			if kind == "staff reversal" {
+				entries := pgx.Identifier{harness.LedgerSchema, "journal_entries"}.Sanitize()
+				if _, err := harness.Database.Exec(`ALTER TABLE ` + entries + ` DISABLE TRIGGER journal_entries_append_only`); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() { _, _ = harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`) })
+				if _, err := harness.Database.Exec(`UPDATE `+entries+` SET posted_at = CASE reference WHEN $1 THEN TIMESTAMPTZ '2000-01-02 00:00:00+00' WHEN $2 THEN TIMESTAMPTZ '2000-01-01 00:00:00+00' END WHERE reference IN ($1, $2)`, "coin-purchase:"+mustCoinPurchaseID(t, client, a), "coin-purchase:"+mustCoinPurchaseID(t, client, b)); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
 			for index, reference := range []string{b, a} {
 				purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
@@ -120,6 +135,15 @@ func TestPurchaseReversalsAndChargebacksTargetNewerLots(t *testing.T) {
 			harness.AssertLedgerHealthy()
 		})
 	}
+}
+
+func mustCoinPurchaseID(t *testing.T, client *ent.Client, reference string) string {
+	t.Helper()
+	purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return purchase.ID.String()
 }
 
 func TestPartialChargebacksRemainAttributedToTheNewerPurchase(t *testing.T) {
