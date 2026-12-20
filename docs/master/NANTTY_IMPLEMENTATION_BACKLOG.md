@@ -1152,9 +1152,9 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 
 ## PR #179 — cumulative Google Play partial refunds and transfer provenance (2026-12-20)
 
-- **Implemented, CI pending:** verified cumulative refunded quantities now calculate only the newly refunded coin/price/fee deltas and record each refund idempotently. Refund clawback shortfalls remain visible in platform liability/review state; unrelated creator/gift lots are not debited. Reversing a coin transfer now restores the original sender-side lot allocations so a later purchase reversal does not invent a false shortfall.
-- **Evidence:** branch head `7ede0d19267133d4542365eacc68cfdfc48467fa`; `git diff --check` passed. GitHub Go/integration and security checks are running/queued. No local tests or live Google Play calls were run.
-- **Remaining:** durable account-ordered ledger posting sequence (current provenance replay still orders by `posted_at`), Apple/store sandbox notification cases, live provider authorization, and cross-device sync. Keep refunds PARTIAL until these and current-head CI are verified.
+- **Implemented, CI pending:** verified cumulative refunded quantities calculate only newly refunded coin/price/fee deltas and record each refund idempotently. Refund clawback shortfalls remain visible in platform liability/review state; unrelated creator/gift lots are not debited. Transfer reversal restores original sender-side lot allocations. Ledger lines now receive an immutable per-account posting sequence from the locked ledger-account version; provenance replay validates and orders by that sequence rather than host timestamps.
+- **Evidence:** branch head `f7f7fbc02ad88bca609cee5a5f145dc26badf241`; `git diff --check` passed. A new PostgreSQL integration regression reverses two purchase timestamps and verifies staff reversals still replay by the persisted order. Current-head GitHub Go/integration/security checks are queued. No local tests or live Google Play calls were run.
+- **Remaining:** verify the new migration and regression in GitHub CI; reconcile any historical production rows whose original order may already be wrong due to clock skew; run Apple/store sandbox notification cases, live provider authorization, and cross-device sync. Keep refunds PARTIAL until required evidence is available.
 
 ## PR #79 follow-up — mobile transfer idempotency recovery (2026-11-27)
 
