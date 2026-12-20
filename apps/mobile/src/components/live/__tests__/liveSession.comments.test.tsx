@@ -52,10 +52,10 @@ describe("useLiveSessionWithActions live comment history", () => {
     const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
     const first = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
     await act(async () => { await first.result.current.sendComment.mutateAsync("hello"); });
-    expect(first.result.current.nextCommentAt).toBe(deadline);
+    await waitFor(() => expect(first.result.current.nextCommentAt).toBe(deadline));
     await first.unmount();
     const second = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
-    expect(second.result.current.nextCommentAt).toBe(deadline);
+    await waitFor(() => expect(second.result.current.nextCommentAt).toBe(deadline));
     await second.unmount();
     queryClient.clear();
   });
