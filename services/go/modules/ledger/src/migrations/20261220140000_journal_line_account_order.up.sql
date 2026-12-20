@@ -18,6 +18,28 @@ SELECT lines."id", lines."account_id",
 FROM "journal_lines" AS lines
 JOIN "journal_entries" AS entries ON entries."id" = lines."entry_id";
 
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM (
+      SELECT lines."balance_after_minor",
+             lag(lines."balance_after_minor", 1, 0) OVER (
+               PARTITION BY lines."account_id" ORDER BY account_order."account_version", account_order."line_number"
+             ) AS previous_balance,
+             lines."amount_minor",
+             CASE WHEN lines."direction"::text = accounts."normal_side"::text
+                  THEN lines."amount_minor" ELSE -lines."amount_minor" END AS signed_change
+      FROM "journal_line_account_order" AS account_order
+      JOIN "journal_lines" AS lines ON lines."id" = account_order."line_id"
+      JOIN "ledger_accounts" AS accounts ON accounts."id" = account_order."account_id"
+    ) AS ordered_history
+    WHERE ordered_history."balance_after_minor" <> ordered_history."previous_balance" + ordered_history."signed_change"
+  ) THEN
+    RAISE EXCEPTION 'journal account history cannot be safely ordered from posted_at; reconcile ledger history before applying account-order migration';
+  END IF;
+END $$;
+
 UPDATE "ledger_accounts" AS accounts
 SET "version" = GREATEST(accounts."version", account_order."last_version")
 FROM (
