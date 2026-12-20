@@ -1,10 +1,11 @@
 # Nantty blockers and verification gaps
 
-## Current coin/store blocker state — verified against `main` at `1df1c4ec` on 2026-12-19
+## Current coin/store blocker state — rechecked 2026-12-20
 
 - PR #79 (provenance-aware reversal) and PR #83 (native store purchase/account binding) are merged; their prior open/conflict and pending-CI entries below are historical snapshots, not current blockers.
 - Apple App Store Server Notification V2 signed-payload verification, Google Play RTDN authorization, and idempotent full-refund handling are present with fixture/contract coverage. Do not state that Apple notification verification is absent.
-- Google Play quantity-based partial refunds remain deliberately rejected before any ledger mutation until cumulative refunded-quantity reconciliation is implemented. This is an incomplete requirement, not a provider approval.
+- PR #179 at `7ede0d19267133d4542365eacc68cfdfc48467fa` implements cumulative Google Play quantity-based partial refund reconciliation and source-lot clawback. Its current-head GitHub checks are pending, so this remains IMPLEMENTED_UNVERIFIED, not verified or production-enabled.
+- Coin provenance replay still orders existing account postings by wall-clock `posted_at`; a durable account-ordered posting sequence is needed to remove cross-instance clock-skew ambiguity before this accounting path is considered robustly verified.
 - Live Apple/Google store sandbox refund events, production credentials, app-install/device behavior, delayed store-event recovery, and cross-device balance synchronization remain unverified. No real store transaction was performed.
 - Creator conversion/payout remains gated on Creator Program standing and verified wallet controls (PR #84 merged); payout policy cadence/forfeiture remains unresolved and production forfeiture stays disabled pending explicit legal/product approval.
 

@@ -1150,6 +1150,12 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 - Official Google RTDN supports full and quantity-based partial voids. Parser now validates `refundType`; full refunds proceed, partial refund notifications fail closed before mutation pending authoritative quantity/cumulative refund reconciliation. Missing or unsupported type is rejected. This is a safe guard only; partial store refunds remain incomplete.
 - Focused regression tests were added. See `docs/integration/NANTTY_VERIFICATION_AND_TEST_EVIDENCE.md` for executed commands once run. PR #79 must not be described as complete for partial store refunds.
 
+## PR #179 — cumulative Google Play partial refunds and transfer provenance (2026-12-20)
+
+- **Implemented, CI pending:** verified cumulative refunded quantities now calculate only the newly refunded coin/price/fee deltas and record each refund idempotently. Refund clawback shortfalls remain visible in platform liability/review state; unrelated creator/gift lots are not debited. Reversing a coin transfer now restores the original sender-side lot allocations so a later purchase reversal does not invent a false shortfall.
+- **Evidence:** branch head `7ede0d19267133d4542365eacc68cfdfc48467fa`; `git diff --check` passed. GitHub Go/integration and security checks are running/queued. No local tests or live Google Play calls were run.
+- **Remaining:** durable account-ordered ledger posting sequence (current provenance replay still orders by `posted_at`), Apple/store sandbox notification cases, live provider authorization, and cross-device sync. Keep refunds PARTIAL until these and current-head CI are verified.
+
 ## PR #79 follow-up — mobile transfer idempotency recovery (2026-11-27)
 
 - Review found the mobile transfer sheet discarded its idempotency key on every error. A timeout after server commit could therefore be retried as a second transfer. The client now persists the exact request in account-scoped device secure storage before sending, restores it after app restart, locks recipient/amount edits while outcome is uncertain, and replays with the same key. Secure-store read failure blocks new sends; known no-commit errors and stale-fee conflicts take an explicit reconfirmation path.
