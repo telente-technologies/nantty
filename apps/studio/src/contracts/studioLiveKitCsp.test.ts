@@ -1,3 +1,4 @@
+import { liveKitConnectOrigins } from "./liveKitCsp.util";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -30,4 +31,13 @@ test("Studio CSP permits the configured public LiveKit WebSocket and HTTPS origi
       else process.env[key] = value;
     }
   }
+});
+
+test("LiveKit CSP origins reject non-WebSocket protocols and credentials", () => {
+  assert.deepEqual(liveKitConnectOrigins("ws://localhost:7880/path", true), ["ws://localhost:7880", "http://localhost:7880"]);
+  assert.deepEqual(liveKitConnectOrigins("wss://media.staging.example.com:8443/rtc", false), ["wss://media.staging.example.com:8443", "https://media.staging.example.com:8443"]);
+  assert.deepEqual(liveKitConnectOrigins("ws://media.example.com", false), []);
+  assert.deepEqual(liveKitConnectOrigins("http://media.example.com", true), []);
+  assert.deepEqual(liveKitConnectOrigins("wss://user:secret@media.example.com", false), []);
+  assert.deepEqual(liveKitConnectOrigins("not a URL", false), []);
 });
