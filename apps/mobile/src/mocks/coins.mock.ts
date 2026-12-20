@@ -121,9 +121,13 @@ export const coinsMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/coins/transfers", ({ body }) => {
     const { recipientUserId, coins, expectedFeeBasisPoints } = body as { recipientUserId: string; coins: number; expectedFeeBasisPoints: number };
     if (!recipientUserId) throw new ApiError(400, "Choose who to send coins to");
+    const amount = requirePositiveWholeCoins(coins);
+    if (typeof expectedFeeBasisPoints !== "number" || !Number.isSafeInteger(expectedFeeBasisPoints) || expectedFeeBasisPoints < 0 || expectedFeeBasisPoints > 9_999) {
+      throw new ApiError(400, "Request and review a valid transfer quote before confirming.");
+    }
     if (expectedFeeBasisPoints !== COIN_TRANSFER_FEE_BASIS_POINTS) throw new ApiError(409, "The transfer fee changed. Review the updated quote before confirming.", "COIN_TRANSFER_FEE_CHANGED");
-    const quote = quoteCoinTransfer(requirePositiveWholeCoins(coins));
-    const balance = spendMockCoinsOrThrow(coins);
+    const quote = quoteCoinTransfer(amount);
+    const balance = spendMockCoinsOrThrow(amount);
     return { transferId: `ct_${Date.now().toString(36)}`, feeCoins: quote.feeCoins, netCoins: quote.netCoins, balance };
   }),
   createMockRoute("POST", "/api/v1/tips", ({ body }) => {
