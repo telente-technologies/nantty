@@ -176,6 +176,38 @@ func TestTransferReversalsTargetNewerReceivedLots(t *testing.T) {
 	harness.AssertLedgerHealthy()
 }
 
+func TestPurchaseRefundAfterTransferReversalRestoresPurchasedProvenance(t *testing.T) {
+	harness := startWalletHarness(t, true)
+	sender, recipient := uuid.NewString(), uuid.NewString()
+	reference := startAndCompleteCoinPurchase(t, harness, sender, "purchase-transfer-reversal")
+	client := harness.wallet.Coins.Container.Client(harness.Database)
+	purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	senderToken := harness.Tokens.UserAccessToken(sender)
+	transfer := harness.Call(http.MethodPost, "/api/v1/coins/transfers", senderToken, "transfer-before-reversal", map[string]any{"recipientUserId": recipient, "coins": 40})
+	if transfer.Status != http.StatusCreated {
+		t.Fatalf("transfer: %d %s", transfer.Status, transfer.Raw)
+	}
+	reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
+	reverseTransfer := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+transfer.Body["transferId"].(string)+"/reverse", reviewer.AccessToken, "reverse-transfer-before-purchase", map[string]any{"reason": "Restore original coin provenance"}, reviewer.StepUp())
+	if reverseTransfer.Status != http.StatusOK {
+		t.Fatalf("reverse transfer: %d %s", reverseTransfer.Status, reverseTransfer.Raw)
+	}
+	reversePurchase := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchase.ID.String()+"/reverse", reviewer.AccessToken, "reverse-purchase-after-transfer", map[string]any{"reason": "Refund restored purchase coins"}, reviewer.StepUp())
+	if reversePurchase.Status != http.StatusOK {
+		t.Fatalf("reverse purchase: %d %s", reversePurchase.Status, reversePurchase.Raw)
+	}
+	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)); got != 0 {
+		t.Fatalf("sender balance after purchase refund = %d, want 0", got)
+	}
+	if got := harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()); got != 0 {
+		t.Fatalf("false platform shortfall after transfer reversal = %d, want 0", got)
+	}
+	harness.AssertLedgerHealthy()
+}
+
 func TestLegacyClawbackReferencesRemainTargeted(t *testing.T) {
 	harness := startWalletHarness(t, true)
 	buyer := uuid.NewString()

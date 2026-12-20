@@ -40,7 +40,12 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 		purchase   bool
 		coins      int64
 	}
+	type lotAllocation struct {
+		index int
+		coins int64
+	}
 	lots := []lot{}
+	transferAllocations := map[string][]lotAllocation{}
 	targetCredits := int64(0)
 	runningBalance := int64(0)
 	for rows.Next() {
@@ -67,6 +72,23 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 			return models.CoinClawback{}, fmt.Errorf("coin ledger history order does not reconcile")
 		}
 		if direction == string(ledgermodels.Credit) {
+			if kind == "coins.transferReversed" {
+				allocations := transferAllocations[targetTransferId]
+				restored := int64(0)
+				for _, allocation := range allocations {
+					if allocation.index < 0 || allocation.index >= len(lots) || restored > amount-allocation.coins {
+						rows.Close()
+						return models.CoinClawback{}, fmt.Errorf("coin transfer reversal provenance does not reconcile")
+					}
+					lots[allocation.index].coins += allocation.coins
+					restored += allocation.coins
+				}
+				if restored != amount {
+					rows.Close()
+					return models.CoinClawback{}, fmt.Errorf("coin transfer reversal provenance does not reconcile")
+				}
+				continue
+			}
 			isSource := reference == sourceReference || entrySourceId == sourceId
 			lots = append(lots, lot{reference: reference, transferId: entrySourceId, purchase: isSource, coins: amount})
 			if isSource {
@@ -106,12 +128,16 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 			return models.CoinClawback{}, fmt.Errorf("coin clawback source is ambiguous")
 		}
 		remaining := amount
+		allocations := []lotAllocation{}
 		for index := range lots {
 			if targetReference != "" && lots[index].reference != targetReference || targetTransferId != "" && lots[index].transferId != targetTransferId {
 				continue
 			}
 			spent := min(remaining, lots[index].coins)
 			lots[index].coins -= spent
+			if kind == "coins.transferred" && entrySourceId != "" {
+				allocations = append(allocations, lotAllocation{index: index, coins: spent})
+			}
 			remaining -= spent
 			if remaining == 0 {
 				break
@@ -120,6 +146,9 @@ func (purchases CoinPurchases) unspentCoinsFromLedgerCredit(ctx context.Context,
 		if remaining != 0 {
 			rows.Close()
 			return models.CoinClawback{}, fmt.Errorf("coin ledger history does not reconcile")
+		}
+		if kind == "coins.transferred" && entrySourceId != "" {
+			transferAllocations[entrySourceId] = allocations
 		}
 	}
 	if err := rows.Err(); err != nil {
