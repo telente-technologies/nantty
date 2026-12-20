@@ -184,6 +184,20 @@ jobs:
           E2E_NO_LOCK: "1"
           E2E_BROWSER: chrome
           SMOKE_IDENTITY_LOG: ${{ github.workspace }}/.data/localStack/logs/goIdentity.log
+      - name: Show redacted Go startup diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          for service in goMoney goCommerce; do
+            log_file=".data/localStack/logs/${service}.log"
+            echo "--- ${service} startup diagnostics ---"
+            if [[ -f "$log_file" ]]; then
+              tail -n 100 "$log_file" \
+                | sed -E 's/((secret|token|password|authorization|api[_-]?key|credential)["[:space:]]*[:=]["[:space:]]*)[^,[:space:]"}]*/\1[REDACTED]/Ig; s#(://[^:/[:space:]]+):[^@/[:space:]]+@#\1:[REDACTED]@#g'
+            else
+              echo "No startup log was produced."
+            fi
+          done
       - name: Stop backend
         if: always()
         run: pnpm backend:down
