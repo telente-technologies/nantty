@@ -199,7 +199,7 @@ func TestCreatorConversionKeepsEarnedCoinsUntilTheTwentyThousandNairaMinimumIsMe
 	harness.OnboardConnectedAccount(creator, false)
 	harness.approveCreatorProgramMember(creator)
 
-	below := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-below-minimum", map[string]any{"coins": 1_999, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	below := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-below-minimum", map[string]any{"coins": 1_999, "currency": "NGN", "expectedCashMinor": 1_999_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if below.Status != http.StatusUnprocessableEntity || below.Body["code"] != "BELOW_MINIMUM_PAYOUT" {
 		t.Fatalf("₦19,990 must not pass the ₦20,000 minimum: %d %s", below.Status, below.Raw)
 	}
