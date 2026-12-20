@@ -96,7 +96,9 @@ func TestPurchaseReversalsAndChargebacksTargetNewerLots(t *testing.T) {
 				if _, err := harness.Database.Exec(`ALTER TABLE ` + entries + ` DISABLE TRIGGER journal_entries_append_only`); err != nil {
 					t.Fatal(err)
 				}
-				t.Cleanup(func() { _, _ = harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`) })
+				t.Cleanup(func() {
+					_, _ = harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`)
+				})
 				if _, err := harness.Database.Exec(`UPDATE `+entries+` SET posted_at = CASE reference WHEN $1 THEN TIMESTAMPTZ '2000-01-02 00:00:00+00' WHEN $2 THEN TIMESTAMPTZ '2000-01-01 00:00:00+00' END WHERE reference IN ($1, $2)`, "coin-purchase:"+mustCoinPurchaseID(t, client, a), "coin-purchase:"+mustCoinPurchaseID(t, client, b)); err != nil {
 					t.Fatal(err)
 				}
