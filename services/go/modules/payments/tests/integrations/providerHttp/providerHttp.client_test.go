@@ -107,3 +107,13 @@ func TestRedactSecretsMasksKeysTokensAndAccountNumbers(t *testing.T) {
 		}
 	}
 }
+
+func TestRedactSecretsMasksEveryVersionedSignature(t *testing.T) {
+	raw := `x-bachs-signature-v2: t=1700000000,v1=firstdigest,v1=rotatedigest`
+	redacted := providerhttp.RedactSecrets(raw)
+	for _, secret := range []string{"firstdigest", "rotatedigest", "v1="} {
+		if strings.Contains(redacted, secret) {
+			t.Fatalf("%q survived redaction: %s", secret, redacted)
+		}
+	}
+}
