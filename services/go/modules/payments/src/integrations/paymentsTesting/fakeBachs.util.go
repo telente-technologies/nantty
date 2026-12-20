@@ -68,37 +68,37 @@ type fakeBachsReply struct {
 }
 
 type FakeBachs struct {
-	Server                  *httptest.Server
-	mutex                   sync.Mutex
-	nextId                  int64
-	Charges                 map[string]*FakeBachsCharge
-	Accounts                map[string]*FakeBachsAccount
-	Transfers               []*FakeBachsTransfer
-	Destinations            map[string]*FakeBachsDestination
-	Refunds                 []*FakeBachsRefund
-	Disputes                []*FakeBachsDispute
-	Products                map[string]map[string]any
-	Subscriptions           map[string]string
-	MainBalance             map[string]int64
-	CallCounts              map[string]int
-	Requests                []string
-	Queries                 []string
-	BankAccountNames        map[string]string
-	DecliningCustomers      map[string]bool
-	idempotent              map[string]fakeBachsReply
-	FundingFeeMinor         int64
-	BankTransferFeeMinor    int64
-	RateLimitNext           int
-	FailNextRequests        int
-	LoseNextChargeReply     bool
+	Server                   *httptest.Server
+	mutex                    sync.Mutex
+	nextId                   int64
+	Charges                  map[string]*FakeBachsCharge
+	Accounts                 map[string]*FakeBachsAccount
+	Transfers                []*FakeBachsTransfer
+	Destinations             map[string]*FakeBachsDestination
+	Refunds                  []*FakeBachsRefund
+	Disputes                 []*FakeBachsDispute
+	Products                 map[string]map[string]any
+	Subscriptions            map[string]string
+	MainBalance              map[string]int64
+	CallCounts               map[string]int
+	Requests                 []string
+	Queries                  []string
+	BankAccountNames         map[string]string
+	DecliningCustomers       map[string]bool
+	idempotent               map[string]fakeBachsReply
+	FundingFeeMinor          int64
+	BankTransferFeeMinor     int64
+	RateLimitNext            int
+	FailNextRequests         int
+	LoseNextChargeReply      bool
 	IncompletePaymentHistory bool
-	LoseNextRefundReply     bool
-	LoseNextTransferReply   bool
-	DestinationsNeedReview  bool
-	RefundDelay             time.Duration
-	RefundStatus            string
-	NullBankCatalog         bool
-	RejectedVerificationBvn string
+	LoseNextRefundReply      bool
+	LoseNextTransferReply    bool
+	DestinationsNeedReview   bool
+	RefundDelay              time.Duration
+	RefundStatus             string
+	NullBankCatalog          bool
+	RejectedVerificationBvn  string
 }
 
 func StartFakeBachs(t *testing.T) *FakeBachs {
