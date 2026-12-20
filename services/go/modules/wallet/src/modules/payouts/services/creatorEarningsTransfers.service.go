@@ -97,6 +97,9 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 	if !approved {
 		return errCreatorProgramMembershipRequired
 	}
+	if _, err := transaction.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "creator-payout:"+userId); err != nil {
+		return err
+	}
 	inFlight, err := transfers.Container.Payments.HasOpenMovement(ctx, transaction, paymentmodels.MovementCreatorPayout, userId)
 	if err != nil {
 		return err
