@@ -81,6 +81,26 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 	}
 }
 
+func TestCreatorMetricsRejectIncompleteAndInconsistentSnapshots(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	_, token := harness.newAccount("creator.invalid-metrics", "Creator Invalid Metrics")
+	profileId := harness.profileIdOf(token)
+	path := "/api/v1/internal/profiles/" + profileId + "/signals"
+	headers := []string{"X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Metrics-Token", strings.Repeat("c", 32)}
+	for _, input := range []map[string]any{
+		{"realFollowers": 10},
+		{"originalPostsLast60Days": 10},
+		{"realFollowers": 10, "verifiedFollowers": 11, "qualifyingImpressionsLast30Days": 100, "originalPostsLast60Days": 10, "creatorMetricsSnapshotId": uuid.NewString(), "creatorMetricsAsOf": time.Now().UTC().Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1"},
+	} {
+		harness.expect("PUT", path, "", input, http.StatusUnauthorized, "X-Internal-Token", strings.Repeat("u", 32))
+		harness.expect("PUT", path, "", input, http.StatusUnprocessableEntity, headers...)
+	}
+	var count int
+	if err := harness.module.Container().Database.QueryRowContext(context.Background(), "SELECT count(*) FROM creator_eligibility_metric_snapshots WHERE profile_id = $1", mustParseUuid(profileId)).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("invalid snapshots must not persist: count=%d err=%v", count, err)
+	}
+}
+
 func TestCreatorMetricsSnapshotsAreTrustedIdempotentAndMonotonic(t *testing.T) {
 	harness := startUsersModuleAgainstFreshSchema(t)
 	_, token := harness.newAccount("creator.metrics", "Creator Metrics")

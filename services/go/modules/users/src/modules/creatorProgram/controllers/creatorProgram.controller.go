@@ -100,7 +100,7 @@ func (controller CreatorProgramController) PutSignals(writer http.ResponseWriter
 		return
 	}
 	body, err := utils.DecodeAndValidate(writer, request, acceptAny[dtos.ProfileSignalsRequest])
-	metricsProvided := body.VerifiedFollowers != nil || body.QualifyingImpressions30d != nil || body.CreatorMetricsAsOf != nil || body.CreatorMetricsSnapshotId != ""
+	metricsProvided := body.RealFollowers != nil || body.VerifiedFollowers != nil || body.QualifyingImpressions30d != nil || body.OriginalPostsLast60Days != nil || body.CreatorMetricsAsOf != nil || body.CreatorMetricsSnapshotId != ""
 	creatorMetricsToken := controller.Container.Settings.Privacy.CreatorMetricsInternalToken
 	if err == nil && metricsProvided && (creatorMetricsToken == "" || subtle.ConstantTimeCompare([]byte(creatorMetricsToken), []byte(request.Header.Get("X-Creator-Metrics-Token"))) != 1) {
 		httpserver.WriteJsonResponse(writer, http.StatusUnauthorized, httpserver.ErrUnauthorized)
