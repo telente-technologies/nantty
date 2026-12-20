@@ -5,7 +5,7 @@ import { convertUsdCentsToViewerCurrency } from "./locale.mock";
 import { mockProviderWalletState } from "./providerWallet.mock";
 import { createMockRoute, type MockRoute } from "./registry.mock";
 
-const COIN_TRANSFER_FEE_BASIS_POINTS = 2_500;
+const COIN_TRANSFER_FEE_BASIS_POINTS = 200;
 const MOCK_COIN_RETURN_PATH = "/coins/return";
 
 const mockCoinWallet = { balance: 250 };
