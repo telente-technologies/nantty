@@ -29,11 +29,11 @@ func TestCoinTransfersAreRefusedBetweenBlockedUsers(t *testing.T) {
 		t.Fatal(err)
 	}
 	token := harness.Tokens.UserAccessToken(sender)
-	blocked := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "blocked-transfer-1", map[string]any{"recipientUserId": recipient, "coins": 10})
+	blocked := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "blocked-transfer-1", map[string]any{"recipientUserId": recipient, "coins": 10, "expectedFeeBasisPoints": 200})
 	if blocked.Status != http.StatusUnprocessableEntity || blocked.Body["code"] != "COIN_TRANSFER_BLOCKED" {
 		t.Fatalf("blocked transfer: %d %s", blocked.Status, blocked.Raw)
 	}
-	if allowed := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "allowed-transfer-1", map[string]any{"recipientUserId": stranger, "coins": 10}); allowed.Status != http.StatusCreated {
+	if allowed := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "allowed-transfer-1", map[string]any{"recipientUserId": stranger, "coins": 10, "expectedFeeBasisPoints": 200}); allowed.Status != http.StatusCreated {
 		t.Fatalf("unblocked transfer: %d %s", allowed.Status, allowed.Raw)
 	}
 	if harness.balance(ledgermodels.UserSpendableCoinsAccount(recipient)) != 0 {
@@ -121,11 +121,11 @@ func TestStaffReviewAndReverseCoinTransactionsWithClawbackAndRefund(t *testing.T
 	buyer, recipient, other := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	harness.buyCoinsOnTheWeb(buyer, "web-coins-1")
 	buyerToken := harness.Tokens.UserAccessToken(buyer)
-	transfer := harness.Call(http.MethodPost, "/api/v1/coins/transfers", buyerToken, "review-transfer-1", map[string]any{"recipientUserId": recipient, "coins": 40})
+	transfer := harness.Call(http.MethodPost, "/api/v1/coins/transfers", buyerToken, "review-transfer-1", map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200})
 	if transfer.Status != http.StatusCreated {
 		t.Fatalf("transfer: %s", transfer.Raw)
 	}
-	if spent := harness.Call(http.MethodPost, "/api/v1/coins/transfers", harness.Tokens.UserAccessToken(recipient), "recipient-spend-1", map[string]any{"recipientUserId": other, "coins": 20}); spent.Status != http.StatusCreated {
+	if spent := harness.Call(http.MethodPost, "/api/v1/coins/transfers", harness.Tokens.UserAccessToken(recipient), "recipient-spend-1", map[string]any{"recipientUserId": other, "coins": 20, "expectedFeeBasisPoints": 200}); spent.Status != http.StatusCreated {
 		t.Fatalf("recipient spend: %s", spent.Raw)
 	}
 	reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
@@ -172,7 +172,7 @@ func TestStaffReviewAndReverseCoinTransactionsWithClawbackAndRefund(t *testing.T
 	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 20 {
 		t.Fatal("transfer clawback shortfall was not recorded as platform loss")
 	}
-	if spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", buyerToken, "spend-before-reversal", map[string]any{"recipientUserId": other, "coins": 30}); spend.Status != http.StatusCreated {
+	if spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", buyerToken, "spend-before-reversal", map[string]any{"recipientUserId": other, "coins": 30, "expectedFeeBasisPoints": 200}); spend.Status != http.StatusCreated {
 		t.Fatalf("spend: %s", spend.Raw)
 	}
 	purchaseReversal := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchaseId+"/reverse", reviewer.AccessToken, "reverse-key-3", body, stepUp())

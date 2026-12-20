@@ -65,7 +65,7 @@ func (transfers CoinTransfers) TransferCoinsInTransaction(ctx context.Context, t
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferBlocked
 	}
 	feeBps := transfers.Container.CoinTransferFeeBps(ctx)
-	if input.ExpectedFeeBps != nil && *input.ExpectedFeeBps != feeBps {
+	if input.ExpectedFeeBps == nil || *input.ExpectedFeeBps != feeBps {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferFeeChanged
 	}
 	split, err := models.SplitCoinTransfer(input.Coins, feeBps)

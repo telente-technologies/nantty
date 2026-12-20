@@ -215,6 +215,10 @@ func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testi
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "COIN_TRANSFER_FEE_CHANGED" {
 		t.Fatalf("stale transfer fee must require a new quote: %d %s", staleQuote.Status, staleQuote.Raw)
 	}
+	missingQuote := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-missing-quote", map[string]any{"recipientUserId": recipient, "coins": 40})
+	if missingQuote.Status != http.StatusBadRequest {
+		t.Fatalf("a transfer without a reviewed fee must be rejected: %d %s", missingQuote.Status, missingQuote.Raw)
+	}
 	invalidQuote := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-invalid-quote", map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": -1})
 	if invalidQuote.Status != http.StatusBadRequest {
 		t.Fatalf("out-of-range expected fee must be rejected: %d %s", invalidQuote.Status, invalidQuote.Raw)
@@ -222,11 +226,11 @@ func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testi
 	body := map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200}
 	first := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", body)
 	replay := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", body)
-	reused := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", map[string]any{"recipientUserId": recipient, "coins": 41})
+	reused := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-key-1", map[string]any{"recipientUserId": recipient, "coins": 41, "expectedFeeBasisPoints": 200})
 	if first.Status != http.StatusCreated || first.Body["netCoins"].(float64) != 39 || replay.Body["transferId"] != first.Body["transferId"] || reused.Status != http.StatusConflict {
 		t.Fatalf("transfer idempotency: %v / %v / %d", first.Body, replay.Body, reused.Status)
 	}
-	if self := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-self-1", map[string]any{"recipientUserId": sender, "coins": 1}); self.Status != http.StatusUnprocessableEntity {
+	if self := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "transfer-self-1", map[string]any{"recipientUserId": sender, "coins": 1, "expectedFeeBasisPoints": 200}); self.Status != http.StatusUnprocessableEntity {
 		t.Fatalf("self transfer: %d", self.Status)
 	}
 	var succeeded, refused atomic.Int64
@@ -235,7 +239,7 @@ func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testi
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			response := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, fmt.Sprintf("concurrent-transfer-%02d", attempt), map[string]any{"recipientUserId": recipient, "coins": 6})
+			response := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, fmt.Sprintf("concurrent-transfer-%02d", attempt), map[string]any{"recipientUserId": recipient, "coins": 6, "expectedFeeBasisPoints": 200})
 			switch response.Status {
 			case http.StatusCreated:
 				succeeded.Add(1)
