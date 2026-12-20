@@ -1,12 +1,12 @@
 import { act, renderHook } from "@testing-library/react-native";
-import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
+import type { NavigationAction } from "@react-navigation/native";
 import { Alert } from "react-native";
 
 import { useGuestLiveExitConfirmation } from "../useGuestLiveExitConfirmation.hook";
 
 jest.mock("@react-navigation/native", () => ({ usePreventRemove: jest.fn() }));
 
-const mockUsePreventRemove = jest.mocked(usePreventRemove);
+const mockUsePreventRemove = jest.requireMock("@react-navigation/native").usePreventRemove as jest.Mock;
 
 describe("on-stage guest live exit", () => {
   afterEach(() => {
