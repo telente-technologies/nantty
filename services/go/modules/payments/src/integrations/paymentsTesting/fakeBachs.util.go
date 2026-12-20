@@ -91,7 +91,7 @@ type FakeBachs struct {
 	RateLimitNext            int
 	FailNextRequests         int
 	LoseNextChargeReply      bool
-	IncompletePaymentHistory bool
+	incompletePaymentHistory bool
 	LoseNextRefundReply      bool
 	LoseNextTransferReply    bool
 	DestinationsNeedReview   bool
@@ -107,6 +107,12 @@ func StartFakeBachs(t *testing.T) *FakeBachs {
 	fake.Server = httptest.NewServer(http.HandlerFunc(fake.serve))
 	t.Cleanup(fake.Server.Close)
 	return fake
+}
+
+func (fake *FakeBachs) SetIncompletePaymentHistory(enabled bool) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.incompletePaymentHistory = enabled
 }
 
 func NewFakeBachs() *FakeBachs {

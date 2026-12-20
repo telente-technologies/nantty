@@ -21,7 +21,7 @@ func TestAmbiguousOldBillingChargeRemainsPending(t *testing.T) {
 	intent := gateway.Container.Client(harness.Database).PaymentIntent.Create().SetReference(reference).SetPurpose(paymentintent.PurposeSubscriptionRenewal).
 		SetOwnerUserID(uuid.NewString()).SetSubjectID(uuid.NewString()).SetProvider("bachs").SetAmountMinor(1000).SetCurrency("NGN").
 		SetStatus(paymentintent.StatusPending).SetMetadata([]byte(`{}`)).SetCreatedAt(gateway.Container.Now().Add(-2 * time.Hour)).SaveX(ctx)
-	harness.Bachs.IncompletePaymentHistory = true
+	harness.Bachs.SetIncompletePaymentHistory(true)
 
 	status, err := gateway.ConfirmPreviousBillingCharge(ctx, reference)
 	if err != nil || status != services.BillingChargePending {
