@@ -91,6 +91,7 @@ type FakeBachs struct {
 	RateLimitNext           int
 	FailNextRequests        int
 	LoseNextChargeReply     bool
+	IncompletePaymentHistory bool
 	LoseNextRefundReply     bool
 	LoseNextTransferReply   bool
 	DestinationsNeedReview  bool
