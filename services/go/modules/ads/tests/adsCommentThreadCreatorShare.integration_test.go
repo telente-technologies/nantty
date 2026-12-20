@@ -11,11 +11,32 @@ import (
 
 	"nantty/modules/ads/src/generated/ent/adimpression"
 	"nantty/modules/ads/src/jobs"
+	"nantty/modules/ads/src/services"
 	platformevents "nantty/platform/events"
 )
 
 func creatorProgramEvent(eventType, data string, occurredAt time.Time) []byte {
 	return []byte(`{"id":"` + uuid.NewString() + `","type":"` + eventType + `","occurredAt":"` + occurredAt.UTC().Format(time.RFC3339) + `","data":` + data + `}`)
+}
+
+func TestConcurrentCreatorStandingEventsPreserveNewestRestriction(t *testing.T) {
+	h := startAdsAgainstFreshSchema(t)
+	ctx := context.Background()
+	members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
+	now := h.clock.Now()
+	results := make(chan error, 3)
+	go func() { results <- members.Apply(ctx, "creator", true, now.Add(-time.Second)) }()
+	go func() { results <- members.Apply(ctx, "creator", true, now) }()
+	go func() { results <- members.Apply(ctx, "creator", false, now) }()
+	for range 3 {
+		if err := <-results; err != nil {
+			t.Fatal(err)
+		}
+	}
+	approved, err := members.IsApprovedCreator(ctx, "creator")
+	if err != nil || approved {
+		t.Fatalf("a concurrent or equally timed approval must not override suspension: approved=%v err=%v", approved, err)
+	}
 }
 
 func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {

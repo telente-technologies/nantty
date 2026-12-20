@@ -2,9 +2,13 @@ package services
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
 
 	"nantty/modules/ads/src/generated/ent"
 	"nantty/modules/ads/src/generated/ent/adcreatorprogrammember"
@@ -22,15 +26,13 @@ type CreatorProgramMembers struct {
 }
 
 func (members CreatorProgramMembers) Apply(ctx context.Context, userId string, approved bool, occurredAt time.Time) error {
-	existing, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
-	if err != nil && !ent.IsNotFound(err) {
-		return err
-	}
-	if existing != nil && occurredAt.Before(existing.StatusChangedAt) {
+	newerOrRestrictive := entsql.ExprP(`"ad_creator_program_members"."status_changed_at" < EXCLUDED."status_changed_at" OR ("ad_creator_program_members"."status_changed_at" = EXCLUDED."status_changed_at" AND "ad_creator_program_members"."approved" AND NOT EXCLUDED."approved")`)
+	err := members.Client.AdCreatorProgramMember.Create().SetID(userId).SetApproved(approved).SetStatusChangedAt(occurredAt).SetUpdatedAt(members.Now().UTC()).
+		OnConflict(entsql.ConflictColumns(adcreatorprogrammember.FieldID), entsql.ResolveWithNewValues(), entsql.UpdateWhere(newerOrRestrictive)).Exec(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
-	return members.Client.AdCreatorProgramMember.Create().SetID(userId).SetApproved(approved).SetStatusChangedAt(occurredAt).SetUpdatedAt(members.Now().UTC()).
-		OnConflictColumns(adcreatorprogrammember.FieldID).UpdateNewValues().Exec(ctx)
+	return err
 }
 
 func (members CreatorProgramMembers) IsApprovedCreator(ctx context.Context, userId string) (bool, error) {
