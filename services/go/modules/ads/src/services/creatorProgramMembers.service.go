@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	CreatorApplicationDecided = "creatorApplication.decided"
 	CreatorStandingChanged    = "creator.standingChanged"
 )
 
@@ -62,18 +61,6 @@ func (members CreatorProgramMembers) IsApprovedCreatorForUpdate(ctx context.Cont
 
 func (members CreatorProgramMembers) HandleCreatorProgramMessage(ctx context.Context, envelope platformevents.EventEnvelope) error {
 	switch envelope.Type {
-	case CreatorApplicationDecided:
-		var data struct {
-			AccountId string `json:"accountId"`
-			Status    string `json:"status"`
-		}
-		if err := json.Unmarshal(envelope.Data, &data); err != nil || data.AccountId == "" {
-			return fmt.Errorf("%w: %s data is malformed", platformevents.ErrPoisonMessage, envelope.Type)
-		}
-		if data.Status != "approved" {
-			return nil
-		}
-		return members.Apply(ctx, data.AccountId, true, envelope.OccurredAt)
 	case CreatorStandingChanged:
 		var data struct {
 			UserId string `json:"userId"`
