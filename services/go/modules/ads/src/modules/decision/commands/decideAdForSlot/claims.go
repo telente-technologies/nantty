@@ -30,21 +30,12 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 	return claims
 }
 
-func (handler Handler) sharesRevenueWithCreator(ctx context.Context, slot *slotContext) bool {
-	if slot.signal == nil || slot.signal.CreatorUserId == "" || slot.signal.CreatorUserId == slot.command.UserId {
+func (handler Handler) sharesRevenueWithCreator(_ context.Context, slot *slotContext) bool {
+	if slot.signal == nil || !slot.signal.MonetizationEligible || slot.signal.CreatorUserId == "" || slot.signal.CreatorUserId == slot.command.UserId {
 		return false
 	}
-	if services.IsContentAdjacentSlot(slot.command.Slot.Kind) {
-		return true
-	}
-	if slot.command.Slot.Kind != services.SlotFeedCommentThread {
+	if !services.IsContentAdjacentSlot(slot.command.Slot.Kind) && slot.command.Slot.Kind != services.SlotFeedCommentThread {
 		return false
 	}
-	members := services.CreatorProgramMembers{Client: handler.Container.Client, Now: handler.Container.Now}
-	paid, err := members.IsCreatorPaidForCommentThreadAds(ctx, slot.signal.CreatorUserId, slot.signal.MonetizationEligible)
-	if err != nil {
-		handler.Container.Logger.WarnContext(ctx, "creator program lookup failed; comment ad revenue stays with the platform", "error", err)
-		return false
-	}
-	return paid
+	return true
 }

@@ -33,13 +33,24 @@ func (members CreatorProgramMembers) Apply(ctx context.Context, userId string, a
 		OnConflictColumns(adcreatorprogrammember.FieldID).UpdateNewValues().Exec(ctx)
 }
 
-func (members CreatorProgramMembers) IsCreatorPaidForCommentThreadAds(ctx context.Context, userId string, signalSaysEligible bool) (bool, error) {
+func (members CreatorProgramMembers) IsApprovedCreator(ctx context.Context, userId string) (bool, error) {
 	if userId == "" {
 		return false, nil
 	}
 	row, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
 	if ent.IsNotFound(err) {
-		return signalSaysEligible, nil
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return row.Approved, nil
+}
+
+func (members CreatorProgramMembers) IsApprovedCreatorForUpdate(ctx context.Context, userId string) (bool, error) {
+	row, err := members.Client.AdCreatorProgramMember.Query().Where(adcreatorprogrammember.ID(userId)).ForUpdate().Only(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
 	}
 	if err != nil {
 		return false, err

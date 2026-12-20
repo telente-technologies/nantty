@@ -92,6 +92,17 @@ func (handler Handler) checkContentEligibility(ctx context.Context, slot *slotCo
 			return "content_too_short", nil
 		}
 	}
+	if signal != nil && signal.MonetizationEligible && signal.CreatorUserId != "" &&
+		(services.IsContentAdjacentSlot(slotData.Kind) || slotData.Kind == services.SlotFeedCommentThread) {
+		members := services.CreatorProgramMembers{Client: handler.Container.Client, Now: handler.Container.Now}
+		approved, err := members.IsApprovedCreator(ctx, signal.CreatorUserId)
+		if err != nil {
+			return "", err
+		}
+		if !approved {
+			return "creator_membership_unconfirmed", nil
+		}
+	}
 	return handler.checkNeighbours(ctx, slot)
 }
 

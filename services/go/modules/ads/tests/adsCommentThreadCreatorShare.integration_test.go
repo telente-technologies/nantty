@@ -38,7 +38,7 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	creatorOfServedImpression := func(postId string, slotIndex int) (string, string) {
+	creatorOfServedImpression := func(postId string, slotIndex int, beforeRecord ...func()) (string, string) {
 		decision := h.expect("POST", "/api/v1/ads/decide", &viewer, "", map[string]any{"slot": map[string]any{"kind": "feedCommentThread", "contentId": postId, "slotIndex": slotIndex}, "sessionId": "thread-" + postId}, http.StatusOK)
 		served, _ := decision["ad"].(map[string]any)
 		if served == nil {
@@ -47,7 +47,13 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 		if served["label"] != "Promoted" {
 			t.Fatalf("comment ads are labelled Promoted: %v", served)
 		}
-		h.expect("POST", "/api/v1/ads/events", &viewer, "", map[string]any{"events": []any{map[string]any{"token": served["impressionToken"], "type": "impression"}}}, http.StatusOK)
+		for _, change := range beforeRecord {
+			change()
+		}
+		recorded := h.expect("POST", "/api/v1/ads/events", &viewer, "", map[string]any{"events": []any{map[string]any{"token": served["impressionToken"], "type": "impression"}}}, http.StatusOK)
+		if rejected, ok := recorded["rejected"].([]any); ok && len(rejected) > 0 {
+			return "", rejected[0].(map[string]any)["reason"].(string)
+		}
 		row, err := h.module.Container.Client.AdImpression.Query().Where(adimpression.ContentID(postId)).Only(ctx)
 		if err != nil {
 			t.Fatal(err)
@@ -60,7 +66,7 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 		t.Fatalf("a non-creator's comment section still shows the ad but pays nobody: %q %q", creator, declined)
 	}
 
-	signal("post-approved", "approved-creator", false)
+	signal("post-approved", "approved-creator", true)
 	h.deliver(creatorProgramEvent("creatorApplication.decided", `{"accountId":"approved-creator","applicationId":"a1","status":"approved"}`, h.clock.Now()))
 	if creator, declined := creatorOfServedImpression("post-approved", 3); declined != "" || creator != "approved-creator" {
 		t.Fatalf("the approved creator earns from their comment section: %q %q", creator, declined)
@@ -69,13 +75,26 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	signal("post-suspended", "suspended-creator", true)
 	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"suspended-creator","status":"suspended"}`, h.clock.Now()))
 	h.deliver(creatorProgramEvent("creatorApplication.decided", `{"accountId":"suspended-creator","status":"approved"}`, h.clock.Now().Add(-time.Hour)))
-	if creator, declined := creatorOfServedImpression("post-suspended", 3); declined != "" || creator != "" {
+	if creator, declined := creatorOfServedImpression("post-suspended", 3); declined != "creator_membership_unconfirmed" || creator != "" {
 		t.Fatalf("a suspended creator earns nothing and a stale approval cannot undo it: %q %q", creator, declined)
 	}
 
 	signal("post-legacy", "legacy-creator", true)
-	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "legacy-creator" {
-		t.Fatalf("creators approved before the projection existed keep earning via the content signal: %q", creator)
+	if creator, declined := creatorOfServedImpression("post-legacy", 3); creator != "" || declined != "creator_membership_unconfirmed" {
+		t.Fatalf("a content signal cannot replace verified Creator Program membership: %q %q", creator, declined)
+	}
+
+	signal("post-ineligible", "approved-creator", false)
+	if creator, _ := creatorOfServedImpression("post-ineligible", 3); creator != "" {
+		t.Fatalf("an approved creator cannot earn from ineligible content: %q", creator)
+	}
+
+	signal("post-revoked", "approved-creator", true)
+	creator, rejected := creatorOfServedImpression("post-revoked", 3, func() {
+		h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"approved-creator","status":"suspended"}`, h.clock.Now().Add(time.Second)))
+	})
+	if creator != "" || rejected != "creator_standing_changed" {
+		t.Fatalf("a creator suspended after serving must not receive new ad revenue: %q %q", creator, rejected)
 	}
 
 	signal("post-gone", "approved-creator", true)
