@@ -27,6 +27,7 @@ type CreatorEarningsTransferReport struct {
 }
 
 var errCreatorProgramMembershipRequired = errors.New("creator program membership is not approved")
+var errCreatorPayoutInFlight = errors.New("creator payout is already in flight")
 
 func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAccounts(ctx context.Context, runId string) CreatorEarningsTransferReport {
 	report := CreatorEarningsTransferReport{}
@@ -57,7 +58,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 				continue
 			}
 			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, CreatorEarningsMoveReference(userId, currency, balance.CreditsTotalMinor)); err != nil {
-				if errors.Is(err, errCreatorProgramMembershipRequired) {
+				if errors.Is(err, errCreatorProgramMembershipRequired) || errors.Is(err, errCreatorPayoutInFlight) {
 					report.Skipped++
 					continue
 				}
@@ -97,8 +98,11 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 		return errCreatorProgramMembershipRequired
 	}
 	inFlight, err := transfers.Container.Payments.HasOpenMovement(ctx, transaction, paymentmodels.MovementCreatorPayout, userId)
-	if err != nil || inFlight {
+	if err != nil {
 		return err
+	}
+	if inFlight {
+		return errCreatorPayoutInFlight
 	}
 	if _, err := transfers.Container.Payments.EnqueueMovementInTransaction(ctx, transaction, paymentmodels.MovementRequest{
 		Kind: paymentmodels.MovementCreatorPayout, SubjectId: reference, UserId: userId, ToUserId: userId, AmountMinor: amountMinor, Currency: currency,
