@@ -131,6 +131,9 @@ func (balances CoinBalances) ConvertEarnedCoinsToCashInTransaction(ctx context.C
 	if err != nil {
 		return dtos.CoinConversionReceiptDto{}, err
 	}
+	if input.ExpectedCashMinor == nil {
+		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusConflict, "CONVERSION_QUOTE_REQUIRED", "Request a conversion quote and review the payout before confirming.")
+	}
 	valuePerCoin, minimum, cash := quote.ValuePerCoin.AmountMinor, quote.MinimumPayout.AmountMinor, quote.Cash.AmountMinor
 	if input.ExpectedCashMinor != nil && *input.ExpectedCashMinor != cash {
 		payout, formatErr := money.FormatMajorUnits(cash, input.Currency)
