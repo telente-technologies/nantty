@@ -112,8 +112,8 @@ func TestGooglePlayPartialRefundsClawBackOnlyTheVerifiedCumulativeQuantity(t *te
 		t.Fatalf("final cumulative refund: %d %s", final.Status, final.Raw)
 	}
 	var quantity, refunded int64
-	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema
-	if err := harness.Database.QueryRow(`SELECT s.purchase_quantity, s.refunded_quantity FROM "`+schema+`".store_purchase_refund_states s JOIN "`+schema+`".store_purchases p ON p.id = s.store_purchase_id WHERE p.store_transaction_id = $1`, orderID).Scan(&quantity, &refunded); err != nil {
+	paymentsSchema := harness.Payments.Application.Container.Settings.Money.DatabaseSchema
+	if err := harness.Database.QueryRow(`SELECT s.purchase_quantity, s.refunded_quantity FROM "`+paymentsSchema+`".store_purchase_refund_states s JOIN "`+paymentsSchema+`".store_purchases p ON p.id = s.store_purchase_id WHERE p.store_transaction_id = $1`, orderID).Scan(&quantity, &refunded); err != nil {
 		t.Fatal(err)
 	}
 	if quantity != 3 || refunded != 3 {
