@@ -67,10 +67,16 @@ export const coinsMocks: MockRoute[] = [
     };
   }),
   createMockRoute("POST", "/api/v1/creators/earnings/convert", ({ body }) => {
-    const { coins } = body as { coins?: unknown };
+    const { coins, expectedCashMinor } = body as { coins?: unknown; expectedCashMinor?: unknown };
     const amount = requirePositiveWholeCoins(coins);
+    if (typeof expectedCashMinor !== "number" || !Number.isSafeInteger(expectedCashMinor) || expectedCashMinor < 0) {
+      throw new ApiError(409, "Request a conversion quote and review the payout before confirming.");
+    }
     const currency = useLocaleStore.getState().currency;
     const cashMinor = amount * (COIN_CASH_VALUE_MINOR[currency] ?? 1);
+    if (expectedCashMinor !== cashMinor) {
+      throw new ApiError(409, "The conversion rate changed. Refresh the quote before confirming.");
+    }
     if (cashMinor < MINIMUM_PAYOUT_MINOR) {
       throw new ApiError(422, `Convert at least ${formatMoneyForDisplay({ amountMinor: MINIMUM_PAYOUT_MINOR, currency })}; ${amount} coins are worth ${formatMoneyForDisplay({ amountMinor: cashMinor, currency })}.`);
     }
