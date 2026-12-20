@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { liveKitConnectOrigins } from "./src/contracts/liveKitCsp.util";
+
 const isDevelopmentBuild = process.env.NODE_ENV === "development";
 
 function readOriginOrEmpty(configuredUrl: string | undefined): string {
@@ -20,8 +22,7 @@ const whipIngestOrigins = [
   ...(isDevelopmentBuild ? ["http://localhost:*", "http://127.0.0.1:*"] : []),
 ];
 
-const liveKitOrigin = readOriginOrEmpty(process.env.STUDIO_LIVEKIT_URL ?? (isDevelopmentBuild ? "ws://localhost:7880" : undefined));
-const liveKitHttpOrigin = liveKitOrigin.replace(/^ws(s?):/, "http$1:");
+const liveKitOrigins = liveKitConnectOrigins(process.env.STUDIO_LIVEKIT_URL ?? (isDevelopmentBuild ? "ws://localhost:7880" : undefined), isDevelopmentBuild);
 
 function readRealtimeConnectOrigin(): string {
   const apiUrl = process.env.STUDIO_API_URL ?? (isDevelopmentBuild ? "http://localhost:8080" : "");
@@ -37,7 +38,7 @@ const contentSecurityPolicyDirectives: Record<string, string[]> = {
   "style-src": ["'self'", "'unsafe-inline'"],
   "img-src": ["'self'", "data:", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "font-src": ["'self'"],
-  "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://storage.googleapis.com", readRealtimeConnectOrigin(), liveKitOrigin, liveKitHttpOrigin, ...whipIngestOrigins].filter(Boolean),
+  "connect-src": ["'self'", "https://cdn.jsdelivr.net", "https://storage.googleapis.com", readRealtimeConnectOrigin(), ...liveKitOrigins, ...whipIngestOrigins].filter(Boolean),
   "media-src": ["'self'", "blob:", "https:", ...(isDevelopmentBuild ? ["http:"] : [])],
   "object-src": ["'none'"],
   "base-uri": ["'self'"],
