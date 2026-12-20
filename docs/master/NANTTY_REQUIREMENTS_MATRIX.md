@@ -70,6 +70,8 @@ PR #80 is merged at `e84ededcb13a70ae5e4230b6285ba6b9c9090c27`; older rows label
 
 Current API/security contract: `GET /api/v1/creators/eligibility` (adult-authenticated); `POST /api/v1/creators/applications` (adult-authenticated, idempotency key); `PUT /api/v1/internal/profiles/{profileId}/signals` (internal token, metrics source/snapshot required); wallet `POST /api/v1/creators/earnings/convert` (authenticated + payout verification + approved Creator Program membership); automatic payout sweep also rechecks approved membership. Seller status alone is not a creator entitlement.
 
+The mobile conversion sheet requests `GET /api/v1/creators/earnings/convert/quote?coins=...` for the configured country currency and submits the quoted cash amount for a server-side rate check. The preview shows the conversion value before any later payout fees or holds. It does not authorize conversion or guarantee a payout. Implementation awaits hosted CI verification.
+
 The user-mandated metric definitions are documented in the Creator Program help article. “Verified user”, “real follower” and “qualifying impression” are enforced as trusted-source contracts, but no source producer exists yet; do not present the metrics as live or fabricated.
 
 ## Current evidence correction — 2026-11-26 (post-PR #77)

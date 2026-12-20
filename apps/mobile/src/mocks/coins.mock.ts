@@ -56,6 +56,16 @@ const requirePositiveWholeCoins = (coins: unknown) => {
 export const coinsMocks: MockRoute[] = [
   createMockRoute("GET", "/api/v1/coins/balance", () => ({ coins: mockCoinWallet.balance, earnedCoins: mockCoinWallet.earned })),
   createMockRoute("GET", "/api/v1/coins/transactions", () => ({ data: mockCoinActivity, nextCursor: null })),
+  createMockRoute("GET", "/api/v1/creators/earnings/convert/quote", ({ query }) => {
+    const coins = requirePositiveWholeCoins(Number(query.get("coins")));
+    const currency = useLocaleStore.getState().currency;
+    const rate = COIN_CASH_VALUE_MINOR[currency];
+    return {
+      coins, valuePerCoin: { amountMinor: rate, currency },
+      cash: { amountMinor: coins * rate, currency },
+      minimumPayout: { amountMinor: MINIMUM_PAYOUT_MINOR, currency },
+    };
+  }),
   createMockRoute("POST", "/api/v1/creators/earnings/convert", ({ body }) => {
     const { coins } = body as { coins?: unknown };
     const amount = requirePositiveWholeCoins(coins);

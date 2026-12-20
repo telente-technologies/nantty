@@ -107,6 +107,14 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if report := harness.wallet.Payouts.Creators.TransferCreatorEarningsToConnectedAccounts(t.Context(), "seller-without-creator-program"); report.Transferred != 0 || harness.balance(ledgermodels.CreatorEarningsPayableAccount(nonCreator, "NGN")) != 180_000 {
 		t.Fatalf("scheduled earnings sweep must keep non-creator payables untouched: %+v", report)
 	}
+	preview := harness.Call(http.MethodGet, "/api/v1/creators/earnings/convert/quote?coins=180", token, "", nil, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	if preview.Status != http.StatusOK || preview.Body["cash"].(map[string]any)["amountMinor"] != float64(180_000) || preview.Body["valuePerCoin"].(map[string]any)["amountMinor"] != float64(1_000) {
+		t.Fatalf("conversion preview must use the configured rate: %d %s", preview.Status, preview.Raw)
+	}
+	invalidPreview := harness.Call(http.MethodGet, "/api/v1/creators/earnings/convert/quote?coins=-1", token, "", nil, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	if invalidPreview.Status < 400 {
+		t.Fatalf("invalid conversion preview was accepted: %d %s", invalidPreview.Status, invalidPreview.Raw)
+	}
 	staleQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-stale", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 179_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "CONVERSION_RATE_CHANGED" {
 		t.Fatalf("a mismatched expectedCashMinor quote must fail closed: %d %s", staleQuote.Status, staleQuote.Raw)
