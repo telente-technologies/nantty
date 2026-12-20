@@ -20,7 +20,7 @@ type Handler struct {
 }
 
 func (handler Handler) Execute(ctx context.Context, command Command) error {
-	metricsProvided := command.Input.RealFollowers != nil || command.Input.VerifiedFollowers != nil || command.Input.QualifyingImpressions30d != nil || command.Input.OriginalPostsLast60Days != nil || command.Input.CreatorMetricsAsOf != nil || command.Input.CreatorMetricsSnapshotId != ""
+	metricsProvided := command.Input.VerifiedFollowers != nil || command.Input.QualifyingImpressions30d != nil || command.Input.CreatorMetricsAsOf != nil || command.Input.CreatorMetricsSnapshotId != ""
 	if metricsProvided && (command.Input.RealFollowers == nil || command.Input.VerifiedFollowers == nil || command.Input.QualifyingImpressions30d == nil || command.Input.OriginalPostsLast60Days == nil || command.Input.CreatorMetricsAsOf == nil || command.Input.CreatorMetricsSnapshotId == "" || command.Input.Source != "analytics_creator_eligibility_v1") {
 		return usersErrors.Unprocessable("Creator eligibility metrics require a complete snapshot from the trusted analytics source")
 	}
@@ -29,9 +29,6 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 	}
 	if metricsProvided && command.Input.CreatorMetricsAsOf.After(handler.Container.Now().Add(5*time.Minute)) {
 		return usersErrors.Unprocessable("Creator eligibility snapshot time cannot be in the future")
-	}
-	if metricsProvided && *command.Input.VerifiedFollowers > *command.Input.RealFollowers {
-		return usersErrors.Unprocessable("Verified followers cannot exceed real followers")
 	}
 	var metricsSnapshotID uuid.UUID
 	if metricsProvided {
