@@ -88,14 +88,14 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	}
 
 	signal("post-approved", "approved-creator", true)
-	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"approved-creator","status":"approved"}`, h.clock.Now()))
+	h.deliver(creatorProgramEvent("creatorApplication.decided", `{"accountId":"approved-creator","applicationId":"a1","status":"approved"}`, h.clock.Now()))
 	if creator, declined := creatorOfServedImpression("post-approved", 3); declined != "" || creator != "approved-creator" {
 		t.Fatalf("the approved creator earns from their comment section: %q %q", creator, declined)
 	}
 
 	signal("post-suspended", "suspended-creator", true)
 	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"suspended-creator","status":"suspended"}`, h.clock.Now()))
-	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"suspended-creator","status":"approved"}`, h.clock.Now().Add(-time.Hour)))
+	h.deliver(creatorProgramEvent("creatorApplication.decided", `{"accountId":"suspended-creator","status":"approved"}`, h.clock.Now().Add(-time.Hour)))
 	if creator, declined := creatorOfServedImpression("post-suspended", 3); declined != "creator_membership_unconfirmed" || creator != "" {
 		t.Fatalf("a suspended creator earns nothing and a stale approval cannot undo it: %q %q", creator, declined)
 	}
