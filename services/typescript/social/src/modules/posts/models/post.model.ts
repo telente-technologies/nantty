@@ -102,6 +102,7 @@ export interface PostView {
   readonly author: UserSummary;
   readonly postedAs: PostedAsView | null;
   readonly createdAt: string;
+  readonly contentEditedAt?: string | null;
   readonly publicationState?: "published" | "scheduled" | "cancelled" | "failed";
   readonly scheduledAt?: string | null;
   readonly text: string;

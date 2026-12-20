@@ -207,6 +207,15 @@ def normalize_contract_envelope(body: Any) -> Any:
             "mediaIds": data.get("mediaIds", []),
         }
         return flat
+    if event_type == "post.updated" and isinstance(data.get("text"), str):
+        flat["actorId"] = data.get("authorId") or body.get("subject")
+        flat["payload"] = {
+            "postId": data.get("postId"),
+            "kind": data.get("kind", "post"),
+            "text": data["text"],
+            "mediaIds": data.get("mediaIds", []),
+        }
+        return flat
     if event_type == "media.processed":
         flat["actorId"] = data.get("ownerId") or body.get("subject")
         flat["payload"] = {

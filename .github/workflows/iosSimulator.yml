@@ -1,0 +1,52 @@
+name: iOS Simulator
+
+on:
+  pull_request:
+    paths:
+      - "apps/mobile/**"
+      - "patches/react-native-webrtc-kaleidoscope@2.8.8.patch"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/iosSimulator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-ios-simulator:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      EXPO_PUBLIC_USE_MOCKS: "true"
+      EXPO_PUBLIC_SELLER_WEB_URL: https://dashboard.nantty.com
+      EXPO_PUBLIC_ADS_MANAGER_URL: https://ads.nantty.com
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: pnpm/action-setup@v6.1.1
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install mobile dependencies
+        run: pnpm install --frozen-lockfile --filter @nantty/mobile...
+
+      - name: Generate native iOS project
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform ios --no-install --clean
+
+      - name: Install CocoaPods dependencies
+        working-directory: apps/mobile
+        run: pod install --project-directory=ios
+
+      - name: Build unsigned iOS Simulator app
+        working-directory: apps/mobile/ios
+        run: xcodebuild -workspace Nantty.xcworkspace -scheme Nantty -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/nantty-ios-derived-data" CODE_SIGNING_ALLOWED=NO build

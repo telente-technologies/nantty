@@ -19,7 +19,7 @@
     "@nantty/web-kit": "workspace:*",
     "@phosphor-icons/react": "2.1.10",
     "@tanstack/react-query": "^5.108.7",
-    "livekit-client": "2.25.0",
+    "livekit-client": "2.26.3",
     "next": "^16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -30,8 +30,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^10.15.0",
-    "tsx": "^4.23.15",
+    "eslint": "^10.17.0",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }
 }

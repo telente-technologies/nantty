@@ -91,10 +91,11 @@ export default function ClipsPage() {
     return () => observer.disconnect();
   }, [feedItems.length]);
 
+  const hasClips = clips.length > 0;
   useEffect(() => {
-    if (!startClipId || clips.length === 0) return;
+    if (!startClipId || !hasClips) return;
     feedRef.current?.querySelector(`[data-clip-id="${CSS.escape(startClipId)}"]`)?.scrollIntoView({ block: "start" });
-  }, [startClipId, clips.length > 0]);
+  }, [startClipId, hasClips]);
 
   const scrollByOneClip = useCallback((direction: 1 | -1) => {
     const feed = feedRef.current;

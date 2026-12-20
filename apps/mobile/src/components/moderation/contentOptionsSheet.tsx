@@ -2,7 +2,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Share, View } from "react-native";
 
 import { Link24Icon, RocketLaunch24Icon, EyeClosed20Icon, EyeSlash24Icon, ShareFat24Icon, Warning20Icon } from "@/components/icons";
@@ -63,7 +63,8 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [authorActionsOpen, setAuthorActionsOpen] = useState(false);
   const [interactionsOpen, setInteractionsOpen] = useState(false);
-  // The parent clears `target` as soon as onClose runs, so keep the chosen target for follow-up sheets.
+  const [feedbackPending, setFeedbackPending] = useState(false);
+  const feedbackInFlight = useRef(false);
   const [held, setHeld] = useState<ContentOptionsTarget | null>(null);
 
   const isOwnContent = !!target?.authorId && target.authorId === signedInUserId;
@@ -72,12 +73,21 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
   const canClaimCopyright = !!target && (target.targetType === "post" || target.targetType === "clip" || target.targetType === "live");
 
   const hideContentAndSendFeedback = (type: FeedFeedbackType, targetId = target?.targetId) => {
-    if (!targetId) return;
+    if (!targetId || feedbackInFlight.current) return;
+    feedbackInFlight.current = true;
+    setFeedbackPending(true);
     sendFeedFeedbackAndHidePost(queryClient, targetId, type).then(() => {
       onContentHidden?.(targetId);
       showToast(type === "not_interested" ? "We'll show fewer similar posts." : "Post hidden.");
-    }).catch(() => showToast("Couldn't update your feed. Try again.", { tone: "error" }));
-    onClose();
+    }).catch(() => showToast("Couldn't update your feed. Try again.", { tone: "error" })).finally(() => {
+      feedbackInFlight.current = false;
+      setFeedbackPending(false);
+    });
+  };
+
+  const selectFeedback = (type: FeedFeedbackType) => {
+    const targetId = target?.targetId;
+    if (requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback(type, targetId), "tune your feed")) onClose();
   };
 
   const openReportSheetForTarget = (initialReason?: ReportTarget["initialReason"]) => {
@@ -121,15 +131,15 @@ export function ContentOptionsSheet({ target, onClose, onContentHidden, addition
           ...additionalActions.map((action) => ({ label: action.label, icon: action.icon, ...(action.destructive ? { destructive: true } : {}), onPress: () => { onClose(); action.onPress(); } })),
           ...(canGiveFeedFeedback
             ? [
-                { label: "Not interested in this post", detail: `See fewer ${noun}s like this`, icon: <EyeClosed20Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("not_interested"), "tune your feed") },
+                { label: feedbackPending ? "Updating feed…" : "Not interested in this post", detail: `See fewer ${noun}s like this`, icon: <EyeClosed20Icon />, disabled: feedbackPending, onPress: () => selectFeedback("not_interested") },
                 ...(target?.interactions ? [{ label: "View post interactions", detail: "Likes, reposts, comments and views", icon: <EyeClosed20Icon />, onPress: () => { setHeld(target); onClose(); setInteractionsOpen(true); } }] : []),
-                { label: `Hide this ${noun}`, icon: <EyeSlash24Icon />, onPress: () => requireAuthAfterClosingModal(onClose, () => hideContentAndSendFeedback("hide"), "tune your feed") },
+                { label: `Hide this ${noun}`, icon: <EyeSlash24Icon />, disabled: feedbackPending, onPress: () => selectFeedback("hide") },
               ]
             : []),
           ...(!isOwnContent && target?.authorId ? [{ label: `@${target.authorUsername ?? "author"}`, detail: "Follow, Lists, mute or block", icon: <Warning20Icon />, onPress: () => { setHeld(target); requireAuthAfterClosingModal(onClose, () => { onClose(); setAuthorActionsOpen(true); }, "manage this account"); } }] : []),
           ...(target?.shareUrl ? [{ label: "Share via…", icon: <ShareFat24Icon />, onPress: shareLinkToContent }] : []),
-          ...(!isOwnContent ? [{ label: "Report", detail: "Let us know what's wrong", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget() }] : []),
-          ...(!isOwnContent && canGiveFeedFeedback ? [{ label: "Mark as spam", detail: "Report as spam and see fewer similar posts", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("spam") }] : []),
+          ...(!isOwnContent ? [{ label: "Report", detail: "Let us know what's wrong", icon: <Warning20Icon />, destructive: true, disabled: feedbackPending, onPress: () => openReportSheetForTarget() }] : []),
+          ...(!isOwnContent && canGiveFeedFeedback ? [{ label: "Mark as spam", detail: "Report as spam and see fewer similar posts", icon: <Warning20Icon />, destructive: true, disabled: feedbackPending, onPress: () => openReportSheetForTarget("spam") }] : []),
           ...(!isOwnContent && canClaimCopyright ? [{ label: "Report copyright", icon: <Warning20Icon />, destructive: true, onPress: () => openReportSheetForTarget("intellectual_property") }] : []),
         ]}
       />

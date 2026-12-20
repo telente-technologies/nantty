@@ -19,7 +19,7 @@ defmodule Realtime.MixProject do
 
   defp deps do
     [
-      {:phoenix, github: "phoenixframework/phoenix", tag: "v1.8.18", override: true},
+      {:phoenix, github: "phoenixframework/phoenix", tag: "v1.8.19", override: true},
       {:phoenix_pubsub, github: "phoenixframework/phoenix_pubsub", tag: "v2.4.1", override: true},
       {:telemetry_metrics, "~> 1.0"},
       {:telemetry_poller, "~> 1.0"},
@@ -27,8 +27,8 @@ defmodule Realtime.MixProject do
       {:jason, "~> 1.4"},
       {:jose, github: "potatosalad/erlang-jose", tag: "1.11.13"},
       {:dns_cluster, "~> 0.3.1"},
-      {:bandit, github: "mtrudel/bandit", tag: "1.15.0", override: true},
-      {:plug, github: "elixir-plug/plug", tag: "v1.20.5", override: true},
+      {:bandit, github: "mtrudel/bandit", tag: "1.16.0", override: true},
+      {:plug, github: "elixir-plug/plug", tag: "v1.20.6", override: true},
       {:plug_crypto, github: "elixir-plug/plug_crypto", tag: "v2.2.1", override: true},
       {:amqp, "~> 4.3"}
     ]

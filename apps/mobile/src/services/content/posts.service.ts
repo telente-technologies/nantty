@@ -6,6 +6,8 @@ import type { LinkPreview } from "@/types";
 
 export const postsService = {
   fetchPostById: (postId: string) => api.get<Post>(`/api/v1/posts/${postId}`),
+  editFeedPost: (postId: string, text: string) => api.patch<Post>(`/api/v1/posts/${postId}/content`, { text }),
+  fetchPostEditHistory: (postId: string) => api.get<readonly { readonly text: string; readonly editedAt: string; readonly expiresAt: string }[]>(`/api/v1/posts/${postId}/edit-history`),
   likePost: async (postId: string) => {
     await runNowOrQueueWhenOffline({ kind: "likePost", payload: { postId } }, (idempotencyKey) =>
       api.post<void>(`/api/v1/posts/${postId}/like`, undefined, { idempotencyKey }),
