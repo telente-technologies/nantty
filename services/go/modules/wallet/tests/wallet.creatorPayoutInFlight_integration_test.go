@@ -24,27 +24,29 @@ func TestCreatorPayoutAlreadyInFlightIsReportedAsSkipped(t *testing.T) {
 		{Account: ledgermodels.CreatorEarningsPayableAccount(creator, "NGN"), Direction: ledgermodels.Credit, AmountMinor: 2_000_000},
 	}})
 	start := make(chan struct{})
-	reports := make(chan CreatorEarningsTransferReport, 2)
+	type transferReport struct { transferred, skipped, failed int }
+	reports := make(chan transferReport, 2)
 	var group sync.WaitGroup
 	for range 2 {
 		group.Add(1)
 		go func() {
 			defer group.Done()
 			<-start
-			reports <- harness.wallet.Payouts.Creators.TransferCreatorEarningsToConnectedAccounts(context.Background(), "concurrent")
+			report := harness.wallet.Payouts.Creators.TransferCreatorEarningsToConnectedAccounts(context.Background(), "concurrent")
+			reports <- transferReport{report.Transferred, report.Skipped, report.Failed}
 		}()
 	}
 	close(start)
 	group.Wait()
 	close(reports)
-	var combined CreatorEarningsTransferReport
+	var transferred, skipped, failed int
 	for report := range reports {
-		combined.Transferred += report.Transferred
-		combined.Skipped += report.Skipped
-		combined.Failed += report.Failed
+		transferred += report.transferred
+		skipped += report.skipped
+		failed += report.failed
 	}
-	if combined.Transferred != 1 || combined.Skipped != 1 || combined.Failed != 0 {
-		t.Fatalf("concurrent payout runs must enqueue exactly one payout and skip the other: %+v", combined)
+	if transferred != 1 || skipped != 1 || failed != 0 {
+		t.Fatalf("concurrent payout runs must enqueue exactly one payout and skip the other: transferred=%d skipped=%d failed=%d", transferred, skipped, failed)
 	}
 	harness.AssertLedgerHealthy()
 }
