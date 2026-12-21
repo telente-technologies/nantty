@@ -29,7 +29,10 @@ type CoinTransfers struct {
 }
 
 func (transfers CoinTransfers) QuoteTransfer(ctx context.Context, coins int64) (dtos.CoinTransferQuoteDto, error) {
-	feeBps := transfers.Container.CoinTransferFeeBps(ctx)
+	feeBps, err := transfers.Container.Resources.Platform.VerifiedCoinTransferFeeBps(ctx, transfers.Container.Settings.CoinTransferFeeBps)
+	if err != nil {
+		return dtos.CoinTransferQuoteDto{}, err
+	}
 	split, err := models.SplitCoinTransfer(coins, feeBps)
 	if err != nil {
 		return dtos.CoinTransferQuoteDto{}, err
@@ -64,7 +67,10 @@ func (transfers CoinTransfers) TransferCoinsInTransaction(ctx context.Context, t
 	if blocked {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferBlocked
 	}
-	feeBps := transfers.Container.CoinTransferFeeBps(ctx)
+	feeBps, err := transfers.Container.Resources.Platform.VerifiedCoinTransferFeeBps(ctx, transfers.Container.Settings.CoinTransferFeeBps)
+	if err != nil {
+		return dtos.CoinTransferReceiptDto{}, err
+	}
 	if input.ExpectedFeeBps == nil || *input.ExpectedFeeBps != feeBps {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferFeeChanged
 	}

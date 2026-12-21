@@ -3,6 +3,7 @@ package loaders
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 )
 
@@ -78,4 +79,25 @@ func (source *PlatformSettingsSource) CoinCashValuesMinor(ctx context.Context, e
 		values[unit.Currency] = unit.AmountMinor
 	}
 	return values
+}
+
+func (source *PlatformSettingsSource) VerifiedCoinTransferFeeBps(ctx context.Context, fallback int64) (int64, error) {
+	raw, found, err := source.ReadValueStrict(ctx, RevenueRulesSettingKey)
+	if err != nil {
+		return 0, fmt.Errorf("read coin transfer fee: %w", err)
+	}
+	rate := fallback
+	if found {
+		var rules *RevenueRules
+		if err := json.Unmarshal(raw, &rules); err != nil || rules == nil {
+			return 0, fmt.Errorf("invalid revenue settings")
+		}
+		if rules.CoinTransferFeeBasisPoints != nil {
+			rate = *rules.CoinTransferFeeBasisPoints
+		}
+	}
+	if rate < 0 || rate >= 10_000 {
+		return 0, fmt.Errorf("invalid coin transfer fee basis points: %d", rate)
+	}
+	return rate, nil
 }
