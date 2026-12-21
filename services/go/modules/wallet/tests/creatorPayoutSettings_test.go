@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"nantty/modules/ledger/src/loaders"
 	"nantty/modules/wallet/src"
 	"time"
@@ -14,6 +15,6 @@ func configureCreatorPayoutTestSchedule(module *src.Module) {
 		if key != "creator.payoutSchedule" {
 			return nil, sql.ErrNoRows
 		}
-		return json.RawMessage(`{"anchorUtc":"2020-01-01","minimumNgnMinor":10000}`), nil
+		return json.RawMessage(fmt.Sprintf(`{"anchorUtc":"2020-01-01","minimumNgnMinor":%d}`, module.Coins.Container.Settings.CreatorTransferMinimum["NGN"])), nil
 	}, time.Minute, nil)
 }
