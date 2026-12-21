@@ -282,3 +282,25 @@ func TestBachsRejectsPayoutDestinationWithDifferentBankDetails(t *testing.T) {
 		t.Fatal("mismatched destinations must never receive a payout")
 	}
 }
+
+func TestBachsCreateTransferRejectsMismatchedBankDetails(t *testing.T) {
+	for _, test := range []struct {
+		name, bankCode, accountNumber string
+	}{
+		{"different bank", "999", "0123456789"},
+		{"different account", "058", "9999999999"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			fake, provider := startBachsFake(t, "")
+			fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
+			request := bachsTransfer()
+			request.BankCode, request.AccountNumber = test.bankCode, test.accountNumber
+			if _, err := provider.CreateTransfer(context.Background(), request); !isDefinitive(err) {
+				t.Fatalf("mismatched bank details must be refused: %v", err)
+			}
+			if len(fake.calls(http.MethodPost, "/v1/payouts")) != 0 {
+				t.Fatal("mismatched destination must not receive a payout")
+			}
+		})
+	}
+}
