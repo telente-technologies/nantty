@@ -24,7 +24,7 @@ func TestCreatorPayoutAlreadyInFlightIsReportedAsSkipped(t *testing.T) {
 		{Account: ledgermodels.CreatorEarningsPayableAccount(creator, "NGN"), Direction: ledgermodels.Credit, AmountMinor: 2_000_000},
 	}})
 	start := make(chan struct{})
-	type transferReport struct { transferred, skipped, failed int }
+	type transferReport struct{ transferred, skipped, failed int }
 	reports := make(chan transferReport, 2)
 	var group sync.WaitGroup
 	for range 2 {
