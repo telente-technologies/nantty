@@ -50,6 +50,8 @@ func TestAnalyticsPostgresMigrationIngestSummaryAndRetention(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = database.Close() })
 
+	checkCreatorEvidencePostgres(t, ctx, &store.PostgresStore{Database: database})
+
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	service := services.Service{Store: &store.PostgresStore{Database: database}, Now: func() time.Time { return now }, MaxBatchSize: 50}
 	storeA, storeB := "store-a", "store-b"
