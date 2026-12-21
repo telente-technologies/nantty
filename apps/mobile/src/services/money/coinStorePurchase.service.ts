@@ -20,6 +20,7 @@ export interface CoinStoreReceiptInput {
 }
 
 export interface CoinStorePurchaseApi {
+  readonly fetchCoinStoreRecoveryProducts: (platform: "ios" | "android") => Promise<{ readonly productIds: readonly string[] }>;
   readonly getCoinStoreAccountToken: () => Promise<{ readonly appAccountToken: string; readonly obfuscatedAccountId: string }>;
   readonly redeemStoreReceipt: (input: CoinStoreReceiptInput) => Promise<{ readonly status: string; readonly coins: number }>;
 }
@@ -107,16 +108,16 @@ function purchaseAccountToken(purchase: Purchase): string {
 export async function restorePendingCoinStorePurchases(
   billing: StoreBillingModule,
   platform: "ios" | "android",
-  packages: readonly CoinPackage[],
   api: CoinStorePurchaseApi,
 ): Promise<number> {
   await billing.initConnection();
   const account = await api.getCoinStoreAccountToken();
-  const productIds = new Set(packages.map((item) => item.storeProductId).filter((id): id is string => Boolean(id)));
+  const productIds = new Set((await api.fetchCoinStoreRecoveryProducts(platform)).productIds);
+  const expectedAccount = platform === "ios" ? account.appAccountToken : account.obfuscatedAccountId;
   const purchases = await billing.getAvailablePurchases();
   let creditedCoins = 0;
   for (const purchase of purchases) {
-    if (!productIds.has(purchase.productId) || purchaseAccountToken(purchase) !== account.appAccountToken) continue;
+    if (!productIds.has(purchase.productId) || purchaseAccountToken(purchase) !== expectedAccount) continue;
     const receipt = purchase.purchaseToken ?? "";
     const transactionId = platform === "ios" ? ("transactionId" in purchase ? purchase.transactionId : null) ?? purchase.id : purchase.id;
     if (!receipt || !transactionId || purchase.purchaseState !== "purchased") continue;

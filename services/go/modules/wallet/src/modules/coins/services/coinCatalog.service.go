@@ -120,6 +120,28 @@ func (catalog CoinCatalog) ListActiveCoinPackages(ctx context.Context, platform 
 	return converted, nil
 }
 
+// ListStoreRecoveryProducts includes inactive packages so interrupted purchases can settle.
+func (catalog CoinCatalog) ListStoreRecoveryProducts(ctx context.Context, platform coinpackage.ClientPlatform) ([]string, error) {
+	products := []string{}
+	if platform != coinpackage.ClientPlatformIos && platform != coinpackage.ClientPlatformAndroid {
+		return nil, fmt.Errorf("unsupported store platform")
+	}
+	packs, err := catalog.Container.Client(catalog.Container.Resources.Database).CoinPackage.Query().
+		Where(coinpackage.ClientPlatformEQ(platform), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.StoreProductIDNEQ("")).
+		Order(ent.Asc(coinpackage.FieldStoreProductID)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, pack := range packs {
+		if !seen[pack.StoreProductID] {
+			products = append(products, pack.StoreProductID)
+			seen[pack.StoreProductID] = true
+		}
+	}
+	return products, nil
+}
+
 func DecodeCoinPackagePrices(pack *ent.CoinPackage) map[string]int64 {
 	prices := map[string]int64{}
 	_ = json.Unmarshal(pack.Prices, &prices)
