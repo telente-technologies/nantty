@@ -135,6 +135,11 @@ func TestGooglePlayPartialRefundsClawBackOnlyTheVerifiedCumulativeQuantity(t *te
 	if fullPurchase.Status != http.StatusCreated || fullPurchase.Body["balance"].(float64) != 3000 {
 		t.Fatalf("full-refund purchase: %d %s", fullPurchase.Status, fullPurchase.Raw)
 	}
+	missing := harness.Call(http.MethodPost, "/webhooks/store-notifications/google_play", "", "", []byte(fullOrderID+"|1|unverified-full-refund"))
+	if missing.Status == http.StatusOK || harness.balance(ledgermodels.UserSpendableCoinsAccount(fullBuyer)) != 3000 {
+		t.Fatal("unverified full refund must not debit coins")
+	}
+	harness.refundQuantities.Store(fullReceipt, fakeStoreRefundState{OrderID: fullOrderID, Purchased: 3, Refunded: 3})
 	full := harness.Call(http.MethodPost, "/webhooks/store-notifications/google_play", "", "", []byte(fullOrderID+"|1|full-refund-1"))
 	if full.Status != http.StatusOK || harness.balance(ledgermodels.UserSpendableCoinsAccount(fullBuyer)) != 0 {
 		t.Fatalf("Google full refund notification: %d %s", full.Status, full.Raw)
