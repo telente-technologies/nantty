@@ -40,9 +40,16 @@ test.describe("suggested video playback", () => {
     let replacementIds: string[] = [];
 
     await page.addInitScript(() => {
+      const state = window as Window & { rejectStalePlays?: () => void };
+      const pending: Array<(reason: DOMException) => void> = [];
+      let deferPlayback = true;
+      state.rejectStalePlays = () => {
+        deferPlayback = false;
+        for (const reject of pending.splice(0)) reject(new DOMException("Playback interrupted", "AbortError"));
+      };
       HTMLMediaElement.prototype.play = function () {
         this.dataset.playRequested = "true";
-        return Promise.resolve();
+        return deferPlayback ? new Promise<void>((_resolve, reject) => pending.push(reject)) : Promise.resolve();
       };
       HTMLMediaElement.prototype.pause = function () {
         this.dataset.playRequested = "false";
@@ -77,6 +84,9 @@ test.describe("suggested video playback", () => {
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
     await expect(startingCard).toBeVisible();
     await expect(startingCard.locator("video")).toHaveAttribute("data-play-requested", "true");
+    await page.getByRole("button", { name: "Unmute videos" }).click();
+    await page.evaluate(() => (window as Window & { rejectStalePlays?: () => void }).rejectStalePlays?.());
+    await expect(startingCard.getByRole("button", { name: "Play clip" })).toHaveCount(0);
     await initialStream;
     const retainedClipId = retainedClip.id;
     await page.locator(`[data-clip-id="${retainedClipId}"]`).waitFor({ state: "attached" });
