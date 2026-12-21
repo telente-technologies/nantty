@@ -106,8 +106,12 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 			}
 			intentID, intentVersion = created.ID.String(), created.Version
 		}
+		contactEmail, err := gateway.verifiedPayoutContactEmail(ctx, transaction, userId)
+		if err != nil {
+			return err
+		}
 		request := interfaces.PayoutIdentityRequest{
-			UserId: userId, Email: gateway.aliasEmailFor(userId), FirstName: firstName, LastName: lastName, Country: binding.Country, Bvn: binding.Identity.IdNumber,
+			UserId: userId, Email: contactEmail, FirstName: firstName, LastName: lastName, Country: binding.Country, Bvn: binding.Identity.IdNumber,
 			BankCode: binding.BankCode, AccountNumber: binding.AccountNumber, SubjectId: existingSubject,
 			IdempotencyKey: fmt.Sprintf("payout-identity:%s:%d", intentID, intentVersion), RetryExisting: retryExisting,
 		}
