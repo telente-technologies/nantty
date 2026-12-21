@@ -47,6 +47,9 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 		status, creatorStatus, action := creatorapplication.StatusRejected, profile.CreatorStatusRejected, "creator_application.rejected"
 		update := application.Update().SetReviewedBy(command.Actor.Id).SetReviewedByName(command.Actor.Name).SetReviewedAt(now).SetDecisionReason(reason)
 		if command.Approve {
+			if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", application.ProfileID.String()); err != nil {
+				return err
+			}
 			directory, err := identityports.Default.AccountDirectory()
 			if err != nil {
 				return err
@@ -63,7 +66,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 			if err != nil {
 				return err
 			}
-			eligibility, err := creatorservices.EvaluateCreatorEligibility(ctx, handler.Container, owner, account)
+			eligibility, err := creatorservices.EvaluateCreatorEligibility(ctx, handler.Container, owner, account, tx)
 			if err != nil {
 				return err
 			}

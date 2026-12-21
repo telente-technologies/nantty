@@ -21,6 +21,7 @@ import (
 	creatorevents "nantty/modules/users/src/modules/creatorProgram/events"
 	"nantty/modules/users/src/modules/creatorProgram/services"
 	usersservices "nantty/modules/users/src/services"
+	"nantty/platform/identityports"
 )
 
 const reapplyCooldown = 30 * 24 * time.Hour
@@ -132,23 +133,48 @@ func (handler Handler) latestApplication(ctx context.Context, owner uuid.UUID) (
 }
 
 func (handler Handler) store(ctx context.Context, command Command, personal *ent.Profile, eligibility services.Eligibility) (services.ApplicationView, error) {
-	now := handler.Container.Now()
-	status, creatorStatus := creatorapplication.StatusPending, profile.CreatorStatusPending
-	reason := ""
-	var reapply *time.Time
-	switch eligibility.Decision {
-	case services.DecisionAutoApprove:
-		status, creatorStatus = creatorapplication.StatusApproved, profile.CreatorStatusApproved
-	case services.DecisionNotEligible:
-		status, creatorStatus = creatorapplication.StatusRejected, profile.CreatorStatusRejected
-		reason = notEligibleReason(eligibility)
-		next := now.Add(reapplyCooldown)
-		reapply = &next
-	}
-	requirements, _ := json.Marshal(eligibility.Requirements)
-	links, _ := json.Marshal(command.Input.SocialLinks)
 	var created *ent.CreatorApplication
 	err := handler.Container.RunInTransaction(ctx, func(tx *ent.Tx) error {
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", personal.ID.String()); err != nil {
+			return err
+		}
+		directory, err := identityports.Default.AccountDirectory()
+		if err != nil {
+			return err
+		}
+		account, found, err := directory.FindAccountSummary(ctx, personal.AccountID)
+		if err != nil {
+			return err
+		}
+		if !found || !account.Active {
+			return usersErrors.ErrAccountUnavailable
+		}
+		eligibility, err = services.EvaluateCreatorEligibility(ctx, handler.Container, personal, account, tx)
+		if err != nil {
+			return err
+		}
+		if !eligibility.MetricsAvailable || !eligibility.StandingAvailable {
+			return usersErrors.ErrCreatorEligibilityUnavailable
+		}
+		if command.Input.PayoutAccountId == "" && eligibility.Decision == services.DecisionAutoApprove {
+			eligibility.Decision = services.DecisionManualReview
+			eligibility.DecisionNote = "Your application will be reviewed by our team. You can add a payout account later; earnings remain in your creator balance until one is available."
+		}
+		now := handler.Container.Now()
+		status, creatorStatus := creatorapplication.StatusPending, profile.CreatorStatusPending
+		reason := ""
+		var reapply *time.Time
+		switch eligibility.Decision {
+		case services.DecisionAutoApprove:
+			status, creatorStatus = creatorapplication.StatusApproved, profile.CreatorStatusApproved
+		case services.DecisionNotEligible:
+			status, creatorStatus = creatorapplication.StatusRejected, profile.CreatorStatusRejected
+			reason = notEligibleReason(eligibility)
+			next := now.Add(reapplyCooldown)
+			reapply = &next
+		}
+		requirements, _ := json.Marshal(eligibility.Requirements)
+		links, _ := json.Marshal(command.Input.SocialLinks)
 		create := tx.CreatorApplication.Create().SetAccountID(personal.AccountID).SetProfileID(personal.ID).SetStatus(status).SetDecision(creatorapplication.Decision(eligibility.Decision)).
 			SetDecisionNote(eligibility.DecisionNote).SetRequirements(requirements).SetContentCategories(command.Input.ContentCategories).SetSocialLinks(links).
 			SetSampleContentUrls(command.Input.SampleContentUrls).SetPayoutAccountID(command.Input.PayoutAccountId).SetAcceptedTermsVersion(command.Input.AcceptedCreatorTermsVersion).SetDecisionReason(reason)
@@ -162,7 +188,6 @@ func (handler Handler) store(ctx context.Context, command Command, personal *ent
 		if reapply != nil {
 			create.SetReapplyAvailableAt(*reapply)
 		}
-		var err error
 		if created, err = create.Save(ctx); err != nil {
 			return err
 		}
@@ -182,7 +207,10 @@ func (handler Handler) store(ctx context.Context, command Command, personal *ent
 			AccountId: personal.AccountID.String(), ApplicationId: created.ID.String(), Status: string(status), Decision: eligibility.Decision, Automatic: true,
 		})
 	})
-	return services.ConvertApplicationToView(created), err
+	if err != nil {
+		return services.ApplicationView{}, err
+	}
+	return services.ConvertApplicationToView(created), nil
 }
 
 func notEligibleReason(eligibility services.Eligibility) string {

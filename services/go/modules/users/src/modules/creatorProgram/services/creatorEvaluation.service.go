@@ -73,8 +73,17 @@ func CreatorAgeYears(birthday *time.Time, now time.Time) (int, bool) {
 	return years, years >= 0
 }
 
-func EvaluateCreatorEligibility(ctx context.Context, application *container.Container, profile *ent.Profile, account identityports.AccountSummary) (Eligibility, error) {
-	signals, err := LoadProfileSignals(ctx, application, profile.ID)
+func EvaluateCreatorEligibility(ctx context.Context, application *container.Container, profile *ent.Profile, account identityports.AccountSummary, transactions ...*ent.Tx) (Eligibility, error) {
+	var signals *ent.ProfileSignal
+	var err error
+	if len(transactions) > 0 {
+		signals, err = transactions[0].ProfileSignal.Query().Where(profilesignal.ProfileID(profile.ID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			signals, err = &ent.ProfileSignal{ProfileID: profile.ID}, nil
+		}
+	} else {
+		signals, err = LoadProfileSignals(ctx, application, profile.ID)
+	}
 	if err != nil {
 		return Eligibility{}, err
 	}
