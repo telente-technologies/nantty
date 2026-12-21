@@ -11,6 +11,7 @@ import (
 	paymentconstants "nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
@@ -21,9 +22,12 @@ var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIa
 func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx context.Context, transaction *sql.Tx, userId, store string, verified interfaces.VerifiedStorePurchase) (dtos.VerifiedCoinPurchaseDto, error) {
 	client := purchases.Container.Client(transaction)
 	platform := map[string]coinpackage.ClientPlatform{paymentconstants.StoreAppleIap: coinpackage.ClientPlatformIos, paymentconstants.StoreGooglePlay: coinpackage.ClientPlatformAndroid}[store]
-	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).First(ctx)
-	if err != nil {
+	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).Only(ctx)
+	if ent.IsNotFound(err) {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
+	}
+	if err != nil {
+		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
 	purchaseId := uuid.Must(uuid.NewV7())
 	recorded, err := purchases.Container.Payments.RecordVerifiedStorePurchaseInTransaction(ctx, transaction, store, userId, paymentconstants.PurposeCoinPurchase, purchaseId.String(), verified)
