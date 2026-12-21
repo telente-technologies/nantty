@@ -74,9 +74,6 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 				return usersErrors.Conflict("CREATOR_NO_LONGER_ELIGIBLE", "The applicant no longer meets Creator Program requirements.")
 			}
 			status, creatorStatus, action = creatorapplication.StatusApproved, profile.CreatorStatusApproved, "creator_application.approved"
-			if err := creatorservices.GrantCreatorRoleToAccount(ctx, application.AccountID); err != nil {
-				return err
-			}
 		} else {
 			update.SetReapplyAvailableAt(now.Add(30 * 24 * time.Hour))
 		}
