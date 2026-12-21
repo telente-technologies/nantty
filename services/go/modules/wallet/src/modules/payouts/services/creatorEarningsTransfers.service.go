@@ -82,7 +82,27 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 		if err := (coinservices.CoinBalances{Container: transfers.Container}).RequireCreatorCashoutEligibility(ctx, transaction, userId); err != nil {
 			return err
 		}
-		return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, amountMinor, reference)
+		if _, err := transaction.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "creator-payout:"+userId); err != nil {
+				return err
+		}
+		minimum := transfers.Container.Settings.CreatorTransferMinimum[currency]
+		if minimum <= 0 {
+			return errCreatorPayoutInFlight
+		}
+		balances, err := transfers.Container.Ledger.ListBalancesOfAccountsWithCodePrefix(ctx, transaction, "creator:", currency)
+		if err != nil {
+			return err
+		}
+		for _, balance := range balances {
+			if balance.Code != ledgermodels.CreatorEarningsPayableAccount(userId, currency).Code {
+				continue
+			}
+			if balance.BalanceMinor < minimum {
+				return errCreatorPayoutInFlight
+			}
+			return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, balance.BalanceMinor, CreatorEarningsMoveReference(userId, currency, balance.CreditsTotalMinor))
+		}
+		return errCreatorPayoutInFlight
 	})
 }
 
@@ -101,9 +121,6 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 	}
 	if !approved {
 		return errCreatorProgramMembershipRequired
-	}
-	if _, err := transaction.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "creator-payout:"+userId); err != nil {
-		return err
 	}
 	inFlight, err := transfers.Container.Payments.HasOpenMovement(ctx, transaction, paymentmodels.MovementCreatorPayout, userId)
 	if err != nil {
