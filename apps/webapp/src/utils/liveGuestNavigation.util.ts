@@ -9,6 +9,12 @@ export function installLiveGuestNavigationGuard(browser: Window): () => void {
   const liveState: unknown = browser.history.state;
   let approved = false;
   let traversalApproved = false;
+  let approvalTimer: ReturnType<typeof setTimeout> | undefined;
+  const approveUnload = () => {
+    approved = true;
+    clearTimeout(approvalTimer);
+    approvalTimer = setTimeout(() => { approved = false; }, 0);
+  };
   const ask = () => browser.confirm(exitMessage);
   const click = (event: MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -23,14 +29,14 @@ export function installLiveGuestNavigationGuard(browser: Window): () => void {
       event.stopImmediatePropagation();
       return;
     }
-    approved = true;
+    approveUnload();
   };
   const navigate = (event: Event) => {
     const traversal = event as TraversalEvent;
     if (traversal.navigationType !== "traverse" || !event.cancelable) return;
     traversalApproved = ask();
     if (!traversalApproved) event.preventDefault();
-    else approved = true;
+    else approveUnload();
   };
   const popstate = (event: PopStateEvent) => {
     if (traversalApproved) {
@@ -41,7 +47,7 @@ export function installLiveGuestNavigationGuard(browser: Window): () => void {
     const current = new URL(liveUrl);
     if (destination.origin === current.origin && destination.pathname === current.pathname && destination.search === current.search) return;
     if (ask()) {
-      approved = true;
+      approveUnload();
       return;
     }
     event.stopImmediatePropagation();
@@ -58,6 +64,7 @@ export function installLiveGuestNavigationGuard(browser: Window): () => void {
   browser.addEventListener("popstate", popstate, true);
   browser.addEventListener("beforeunload", unload);
   return () => {
+    clearTimeout(approvalTimer);
     browser.document.removeEventListener("click", click, true);
     navigation?.removeEventListener("navigate", navigate);
     browser.removeEventListener("popstate", popstate, true);
