@@ -47,15 +47,20 @@ func (service *LiveService) EnsureCreatorProgramMember(ctx context.Context, user
 }
 
 func (service *LiveService) ApplyHostAccountHealth(ctx context.Context, hostId string, canGoLive bool, occurredAt time.Time) error {
-	existing, err := service.Client.LiveHostRestriction.Get(ctx, hostId)
-	if err != nil && !ent.IsNotFound(err) {
-		return err
-	}
-	if existing != nil && occurredAt.Before(existing.HealthChangedAt) {
-		return nil
-	}
-	return service.Client.LiveHostRestriction.Create().SetID(hostId).SetCanGoLive(canGoLive).SetHealthChangedAt(occurredAt).SetUpdatedAt(service.Now().UTC()).
-		OnConflictColumns(livehostrestriction.FieldID).UpdateNewValues().Exec(ctx)
+	return service.RunInTransaction(ctx, func(tx *ent.Tx) error {
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "live-host-health:"+hostId); err != nil {
+			return err
+		}
+		existing, err := tx.LiveHostRestriction.Get(ctx, hostId)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if existing != nil && !occurredAt.After(existing.HealthChangedAt) {
+			return nil
+		}
+		return tx.LiveHostRestriction.Create().SetID(hostId).SetCanGoLive(canGoLive).SetHealthChangedAt(occurredAt).SetUpdatedAt(service.Now().UTC()).
+			OnConflictColumns(livehostrestriction.FieldID).UpdateNewValues().Exec(ctx)
+	})
 }
 
 func (service *LiveService) HandleAccountHealthChangedMessage(ctx context.Context, body []byte) error {
