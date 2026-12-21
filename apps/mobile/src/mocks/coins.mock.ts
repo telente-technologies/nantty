@@ -56,11 +56,27 @@ const requirePositiveWholeCoins = (coins: unknown) => {
 export const coinsMocks: MockRoute[] = [
   createMockRoute("GET", "/api/v1/coins/balance", () => ({ coins: mockCoinWallet.balance, earnedCoins: mockCoinWallet.earned })),
   createMockRoute("GET", "/api/v1/coins/transactions", () => ({ data: mockCoinActivity, nextCursor: null })),
+  createMockRoute("GET", "/api/v1/creators/earnings/convert/quote", ({ query }) => {
+    const coins = requirePositiveWholeCoins(Number(query.get("coins")));
+    const currency = useLocaleStore.getState().currency;
+    const rate = COIN_CASH_VALUE_MINOR[currency];
+    return {
+      coins, valuePerCoin: { amountMinor: rate, currency },
+      cash: { amountMinor: coins * rate, currency },
+      minimumPayout: { amountMinor: MINIMUM_PAYOUT_MINOR, currency },
+    };
+  }),
   createMockRoute("POST", "/api/v1/creators/earnings/convert", ({ body }) => {
-    const { coins } = body as { coins?: unknown };
+    const { coins, expectedCashMinor } = body as { coins?: unknown; expectedCashMinor?: unknown };
     const amount = requirePositiveWholeCoins(coins);
+    if (typeof expectedCashMinor !== "number" || !Number.isSafeInteger(expectedCashMinor) || expectedCashMinor < 0) {
+      throw new ApiError(409, "Request a conversion quote and review the payout before confirming.");
+    }
     const currency = useLocaleStore.getState().currency;
     const cashMinor = amount * (COIN_CASH_VALUE_MINOR[currency] ?? 1);
+    if (expectedCashMinor !== cashMinor) {
+      throw new ApiError(409, "The conversion rate changed. Refresh the quote before confirming.");
+    }
     if (cashMinor < MINIMUM_PAYOUT_MINOR) {
       throw new ApiError(422, `Convert at least ${formatMoneyForDisplay({ amountMinor: MINIMUM_PAYOUT_MINOR, currency })}; ${amount} coins are worth ${formatMoneyForDisplay({ amountMinor: cashMinor, currency })}.`);
     }
