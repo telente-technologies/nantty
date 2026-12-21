@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - id: validate
-        name: Validate repository staging configuration
+        name: Validate staging configuration
         env:
           CONFIGURED_REGION: ${{ vars.AWS_REGION }}
           STAGING_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID_STAGING }}

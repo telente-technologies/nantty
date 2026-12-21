@@ -149,3 +149,25 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 - Desktop Studio has browser-camera and OBS/encoder hosting controls, now gated by current Creator Program status; the social Web `/create/live` page is an eligibility handoff, not the desktop streaming surface. Backend tests and Studio type/contracts are in progress. Desktop browser-camera/OBS end-to-end runtime verification is still outstanding; do not treat compilation as proof of a live broadcast.
 - Live route integration tests require the configured local PostgreSQL test database; it was unavailable/auth failed during the prior run. The current creator-only route tests must be rerun against the isolated DB before promoting the requirement to VERIFIED.
 - Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.
+
+
+## Staging configuration guard evidence — 2026-12-23
+
+- GitHub reports a `staging` environment restricted by branch policy and a
+  `staging-apply` environment with required reviewers and branch policy.
+- The staging environment lists `AWS_REGION`. Neither the repository variables
+  nor the staging environment variables list `AWS_ACCOUNT_ID_STAGING`.
+  Configure that variable before the deployment workflow can pass its guard.
+- Deployment also requires `AURORA_CLUSTER_ID_STAGING`,
+  `MIGRATION_RESTORE_JOB_ID_STAGING`, `MIGRATE_TASK_DEFINITION`,
+  `STAGING_PRIVATE_SUBNETS`, `STAGING_TASKS_SECURITY_GROUP` and
+  `STAGING_API_URL`. Terraform plan/apply uses
+  `AWS_TERRAFORM_ROLE_ARN_STAGING` and
+  `AWS_TERRAFORM_APPLY_ROLE_ARN_STAGING`. Verify role trust and permissions
+  before a protected deployment.
+- The deploy workflow builds backend containers. Webapp, admin, seller, Studio,
+  ads, developer, sandbox, email and desktop distribution still need individual
+  deployment and health evidence.
+- AWS Agent Toolkit search/retrieve tools were unavailable during this
+  session. No AWS API calls or live deployment verification were performed.
+  The historical AWS observations above have not been revalidated.
