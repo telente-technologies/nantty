@@ -11,6 +11,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	ledgerutils "nantty/modules/ledger/src/utils"
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
 	"nantty/modules/payments/src/generated/ent/verificationlevelrecord"
@@ -46,7 +47,7 @@ func (gateway *PaymentGateway) ReadVerificationLevelInTransaction(ctx context.Co
 }
 
 func (gateway *PaymentGateway) readVerificationLevel(ctx context.Context, executor verificationLevelExecutor, userId string) (models.VerificationLevelView, error) {
-	inputs := models.VerificationInputs{ValidationMode: gateway.customerValidationMode()}
+	inputs := models.VerificationInputs{ValidationMode: payoutValidationMode(gateway.Container.Settings.DefaultProvider, gateway.customerValidationMode())}
 	account, err := gateway.FindConnectedAccountRowForUser(ctx, executor, userId)
 	if err != nil && !errors.Is(err, ErrConnectedAccountMissing) {
 		return models.VerificationLevelView{}, err
@@ -147,4 +148,13 @@ func (gateway *PaymentGateway) refreshVerificationLevelInTransaction(ctx context
 		"userId": userId, "level": view.Level, "previousLevel": record.Level, "payoutVerified": view.PayoutVerified,
 		"identityVerified": view.IdentityVerified, "country": view.Country, "method": view.Method,
 	})
+}
+
+// Bachs cannot attest the BVN binding. Even optional or disabled validation
+// must not unlock Nigerian payouts while that attestation is unavailable.
+func payoutValidationMode(provider, configured string) string {
+	if provider == constants.ProviderBachs {
+		return models.CustomerValidationRequired
+	}
+	return configured
 }

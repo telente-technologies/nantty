@@ -184,14 +184,14 @@ func (observer gatewayMoneyLegObserver) AfterMoneyLeg(ctx context.Context, inten
 		if !providerMoneyLegMatches(leg, intent) {
 			return fmt.Errorf("provider money leg %q does not match its saved context", intent.Leg)
 		}
+		if leg.ProviderID != "" && providerID != "" && leg.ProviderID != providerID {
+			return fmt.Errorf("provider money leg %q has a conflicting provider ID", intent.Leg)
+		}
 		if leg.Status == providermoneyleg.StatusSucceeded || leg.Status == providermoneyleg.StatusFailed {
 			return nil
 		}
 		if leg.Status == providermoneyleg.StatusReconciliationRequired && (providerID == "" || state == providermoneyleg.StatusPending) {
 			return nil
-		}
-		if leg.ProviderID != "" && providerID != "" && leg.ProviderID != providerID {
-			return fmt.Errorf("provider money leg %q has a conflicting provider ID", intent.Leg)
 		}
 		update := leg.Update().SetStatus(state).SetOutcome(outcome).SetFailureReason(truncateReason(reason))
 		if providerID != "" {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"nantty/modules/ledger/src/databases"
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/connectedaccountjob"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
@@ -17,6 +18,7 @@ import (
 )
 
 var (
+	ErrBachsBvnBindingUnverifiable = httpserver.NewApiError(http.StatusUnprocessableEntity, "BACHS_BVN_BINDING_UNVERIFIABLE", "Bachs cannot confirm the submitted BVN belongs to the verified person. Payout verification is unavailable until this is supported.")
 	ErrBvnRequired                    = httpserver.NewApiError(http.StatusUnprocessableEntity, "BVN_REQUIRED", "Add your BVN in payout setup so we can verify your bank account.")
 	ErrBankAccountRequired            = httpserver.NewApiError(http.StatusConflict, "BANK_ACCOUNT_REQUIRED", "Add the bank account you want to be paid into first.")
 	ErrBankValidationUnavailable      = httpserver.NewApiError(http.StatusServiceUnavailable, "BANK_VALIDATION_UNAVAILABLE", "We couldn't start bank verification. Try again in a moment.")
@@ -47,6 +49,10 @@ type validationBinding struct {
 
 func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, executor verificationLevelExecutor, validation *ent.CustomerValidation) (bool, error) {
 	if validation.Provider != gateway.Container.Settings.DefaultProvider {
+		return false, nil
+	}
+	// Existing Bachs approvals cannot prove which BVN was verified.
+	if bachsBvnBindingUnverifiable(validation.Provider) {
 		return false, nil
 	}
 	onboarding, err := gateway.Container.Client(executor).PayoutOnboarding.Query().Where(payoutonboarding.UserID(validation.UserID)).Only(ctx)
@@ -157,4 +163,10 @@ func (gateway *PaymentGateway) latestPayeeBankAccountWhereExecutor(ctx context.C
 		return interfaces.PayeeBankAccount{}, ErrBankAccountRequired
 	}
 	return bank, nil
+}
+
+// Bachs exposes bvn_provided and a general verification status. Neither
+// attests that the verified person used the BVN in our sealed binding.
+func bachsBvnBindingUnverifiable(provider string) bool {
+	return provider == constants.ProviderBachs
 }

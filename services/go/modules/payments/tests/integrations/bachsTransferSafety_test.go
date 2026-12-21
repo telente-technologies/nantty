@@ -97,7 +97,9 @@ func TestBachsCollectionRequiresAuthoritativePaidMatchingTransfer(t *testing.T) 
 			fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+listed+`],"pagination":{"has_more":false}}`)
 			read := fmt.Sprintf(`{"id":"tr_collect","source":%q,"destination":%q,"amount":%q,"currency":"NGN","status":%q,"transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":%q,"final":%q}}`, test.source, test.destination, test.amount, test.status, test.leg, test.final)
 			fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, read)
-			fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated, `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`)
+			delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`
+			fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated, delivery)
+			fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
 			result, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{
 				FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1",
 				LegObserver: &recordingMoneyLegObserver{submitted: true},
@@ -164,6 +166,7 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collection+`],"pagination":{"has_more":false}}`)
 	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collection)
 	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"deliver","final":"true"}}`
+	fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
 	fake.onSequence(http.MethodPost, "/v1/transfers",
 		bachsReply{status: http.StatusGatewayTimeout, body: `{"detail":"reply lost"}`},
 		bachsReply{status: http.StatusCreated, body: delivery},
@@ -192,8 +195,9 @@ func TestBachsNewDeliveryIntentSkipsTransferHistory(t *testing.T) {
  fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
  
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
-	fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated,
-		`{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-new","metadata":{"reference":"movement-new","leg":"deliver","final":"true"}}`)
+	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-new","metadata":{"reference":"movement-new","leg":"deliver","final":"true"}}`
+	fake.on(http.MethodPost, "/v1/transfers", http.StatusCreated, delivery)
+	fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
 	move := interfaces.WalletMove{
 		FromPlatformBalance: true, ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-new",
 		LegObserver: &recordingMoneyLegObserver{},
