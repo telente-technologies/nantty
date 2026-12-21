@@ -34,25 +34,21 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 		}
 		if purchase.Purpose == constants.PurposeCoinPurchase {
 			reconciler, ok := verifier.(interfaces.StoreRefundReconciler)
-				if !ok {
-					return ErrPartialStoreRefundNeedsReconciliation
-				}
-				purchasedQuantity, refundedQuantity, err := reconciler.ReconcileRefundQuantity(ctx, purchase.ProductID, purchase.OriginalTransactionID, purchase.StoreTransactionID)
-				if err != nil {
-					return err
-				}
-				if purchasedQuantity < 1 || refundedQuantity < 0 || refundedQuantity > purchasedQuantity {
-					return interfaces.ErrStoreReceiptInvalid
-				}
-				if notification.RefundType == 1 && refundedQuantity != purchasedQuantity {
-					return ErrPartialStoreRefundNeedsReconciliation
-				}
-				if refundedQuantity == 0 {
-					return ErrPartialStoreRefundNeedsReconciliation
-				}
-				notification.PurchasedQuantity = purchasedQuantity
-				notification.RefundedQuantity = refundedQuantity
+			if !ok {
+				return ErrPartialStoreRefundNeedsReconciliation
 			}
+			purchasedQuantity, refundedQuantity, err := reconciler.ReconcileRefundQuantity(ctx, purchase.ProductID, purchase.OriginalTransactionID, purchase.StoreTransactionID)
+			if err != nil {
+				return err
+			}
+			if purchasedQuantity < 1 || refundedQuantity < 0 || refundedQuantity > purchasedQuantity {
+				return interfaces.ErrStoreReceiptInvalid
+			}
+			if refundedQuantity == 0 || (notification.RefundType == 1 && refundedQuantity != purchasedQuantity) {
+				return ErrPartialStoreRefundNeedsReconciliation
+			}
+			notification.PurchasedQuantity = purchasedQuantity
+			notification.RefundedQuantity = refundedQuantity
 		} else {
 			if notification.RefundType != 1 {
 				return ErrPartialStoreRefundNeedsReconciliation
