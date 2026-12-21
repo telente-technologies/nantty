@@ -39,7 +39,7 @@ function CoinPurchaseReturn() {
       void queryClient.invalidateQueries({ queryKey: ["coins", "balance"] });
     }
     if (viewer && reference && (confirmation.data?.status === "succeeded" || confirmation.data?.status === "failed")) {
-      try { clearConfirmedCoinPurchaseIntents(window.sessionStorage, viewer.id, reference); } catch {}
+      try { clearConfirmedCoinPurchaseIntents(window.sessionStorage, viewer.id, reference); } catch { return; }
     }
   }, [state, queryClient, viewer, reference, confirmation.data?.status]);
 
