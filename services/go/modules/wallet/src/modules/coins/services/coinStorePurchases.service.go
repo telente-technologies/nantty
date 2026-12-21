@@ -233,17 +233,17 @@ func (purchases CoinPurchases) HandleStorePurchaseQuantityRefunded(ctx context.C
 	if shortfall > 0 {
 		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformUnrecoveredCoinClawbackAccount(), Direction: ledgermodels.Debit, AmountMinor: shortfall})
 	}
-	if len(lines) == 0 {
-		return interfaces.ErrStoreReceiptInvalid
+	if len(lines) > 0 {
+		reference := fmt.Sprintf("coin-purchase-refund:%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity)
+		if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
+			Reference: reference, Kind: "coins.refundClawedBack", ExternalReference: refunded.StoreTransactionId,
+			Description: "Store quantity refund: coin clawback adjustment", Lines: lines,
+			Metadata: map[string]any{"coinPurchaseId": purchase.ID.String(), "clawbackSourceReference": "coin-purchase:" + purchase.ID.String(), "refundAmountMinor": refundAmount, "refundedQuantity": refunded.CumulativeRefundedQuantity, "recoveredCoins": recovered, "shortfallCoins": shortfall},
+		}); err != nil {
+			return err
+		}
 	}
-	reference := fmt.Sprintf("coin-purchase-refund:%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity)
-	if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
-		Reference: reference, Kind: "coins.refundClawedBack", ExternalReference: refunded.StoreTransactionId,
-		Description: "Store quantity refund: coin clawback adjustment", Lines: lines,
-		Metadata: map[string]any{"coinPurchaseId": purchase.ID.String(), "clawbackSourceReference": "coin-purchase:" + purchase.ID.String(), "refundAmountMinor": refundAmount, "refundedQuantity": refunded.CumulativeRefundedQuantity, "recoveredCoins": recovered, "shortfallCoins": shortfall},
-	}); err != nil {
-		return err
-	}
+
 	if shortfall > 0 {
 		if err := client.WalletRiskFlag.Create().SetUserID(purchase.UserID).SetReason("storeRefundAfterCoinsSpent").SetSubjectID(fmt.Sprintf("%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity)).
 			SetCoinsShortfall(shortfall).SetCreatedAt(now).Exec(ctx); err != nil {
