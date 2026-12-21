@@ -80,7 +80,8 @@ func (container *Container) CoinCashValuesMinor(ctx context.Context) map[string]
 
 func (container *Container) IsApprovedCreator(ctx context.Context, executor databases.ExecutorQuerier, userId string) (bool, error) {
 	schema := pgx.Identifier{container.Settings.CreatorProgramSchema, "creator_program_members"}.Sanitize()
-	rows, err := executor.QueryContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+schema+" WHERE user_id = $1 AND status = 'approved' AND suspended_at IS NULL)", userId)
+	profiles := pgx.Identifier{container.Settings.UsersSchema, "profiles"}.Sanitize()
+	rows, err := executor.QueryContext(ctx, "SELECT EXISTS (SELECT 1 FROM "+schema+" m JOIN "+profiles+" p ON p.account_id::text = m.user_id WHERE m.user_id = $1 AND m.status = 'approved' AND m.suspended_at IS NULL AND p.kind = 'personal' AND p.creator_status = 'approved' AND p.status = 'active')", userId)
 	if err != nil {
 		return false, err
 	}

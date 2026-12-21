@@ -4,6 +4,10 @@ import "github.com/jackc/pgx/v5"
 
 func (harness *walletHarness) approveCreator(userId string) {
 	harness.T.Helper()
+	profiles := pgx.Identifier{harness.wallet.Coins.Container.Settings.UsersSchema, "profiles"}.Sanitize()
+	if _, err := harness.Database.Exec("INSERT INTO "+profiles+" (account_id,kind,creator_status,status) VALUES ($1,'personal','approved','active') ON CONFLICT (account_id) DO UPDATE SET creator_status='approved'", userId); err != nil {
+		harness.T.Fatal(err)
+	}
 	query := "INSERT INTO " + pgx.Identifier{harness.creatorSchema, "creator_program_members"}.Sanitize() + " (user_id, status) VALUES ($1, 'approved') ON CONFLICT (user_id) DO UPDATE SET status = 'approved', suspended_at = NULL"
 	if _, err := harness.Database.Exec(query, userId); err != nil {
 		harness.T.Fatal(err)
