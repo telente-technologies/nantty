@@ -90,7 +90,7 @@ defmodule RealtimeWeb.ClientSocket do
         %{principal: principal} = state
       ) do
     cond do
-      payload["type"] != "message.created" and MapSet.member?(state.topics, "conversation:#{conversation_id}") ->
+      payload["type"] not in ["message.created", "message.updated"] and MapSet.member?(state.topics, "conversation:#{conversation_id}") ->
         {:ok, state}
 
       TopicAuthorizer.authorize_conversation_delivery(principal, conversation_id) == :ok ->

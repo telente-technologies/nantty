@@ -50,7 +50,7 @@ defmodule Realtime.Events.ConversationEventRouter do
 
   def broadcast(event) do
     with {:ok, "conversation:" <> conversation_id = topic, payload} <- route(event) do
-      if event["type"] != "message.created" do
+      if event["type"] not in ["message.created", "message.updated"] do
         PubSub.broadcast(Realtime.PubSub, topic, {:realtime_event, topic, payload})
       end
 
