@@ -136,3 +136,10 @@ type CoinConversionReceiptDto struct {
 	EarnedCoinsRemaining int64    `json:"earnedCoinsRemaining"`
 	MinimumPayout        MoneyDto `json:"minimumPayout"`
 }
+
+type CoinConversionQuoteDto struct {
+	Coins         int64    `json:"coins"`
+	ValuePerCoin  MoneyDto `json:"valuePerCoin"`
+	Cash          MoneyDto `json:"cash"`
+	MinimumPayout MoneyDto `json:"minimumPayout"`
+}
