@@ -17,6 +17,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	moneytesting "nantty/modules/ledger/src/databases/moneyTesting"
+	ledgerutils "nantty/modules/ledger/src/utils"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/payments/src/interfaces"
@@ -50,6 +51,7 @@ type walletHarness struct {
 	*paymentstesting.MoneyHarness
 	wallet        *src.Module
 	creatorSchema string
+	walletSchema string
 	storeTokens   *sync.Map
 }
 
@@ -98,7 +100,7 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 		t.Fatal(err)
 	}
 	money.MountModule(module)
-	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, storeTokens: storeTokens}
+	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, walletSchema: walletSchema, storeTokens: storeTokens}
 }
 
 func (harness *walletHarness) post(entry ledgermodels.JournalEntryRequest) {
@@ -198,6 +200,36 @@ func lastPurchaseReference(t *testing.T, harness *walletHarness, userId string) 
 		t.Fatal(err)
 	}
 	return reference
+}
+
+func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
+	harness := startWalletHarness(t, false)
+	sender, token := harness.RegisterUser("legacy-sender@example.com")
+	recipient, _ := harness.RegisterUser("legacy-recipient@example.com")
+	harness.post(ledgermodels.JournalEntryRequest{
+		Reference: "legacy-transfer-funding", Kind: "test.funding", Description: "Test funding",
+		Lines: []ledgermodels.JournalLineRequest{
+			{Account: ledgermodels.PlatformCoinIssuanceAccount(), Direction: ledgermodels.Debit, AmountMinor: 100},
+			{Account: ledgermodels.UserSpendableCoinsAccount(sender), Direction: ledgermodels.Credit, AmountMinor: 100},
+		},
+	})
+	body := map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200}
+	first := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "legacy-transfer-key", body)
+	if first.Status != http.StatusCreated {
+		t.Fatalf("initial transfer: %d %s", first.Status, first.Raw)
+	}
+	table := pgx.Identifier{harness.walletSchema, "idempotent_requests"}.Sanitize()
+	result, err := harness.Database.Exec("UPDATE "+table+" SET request_hash = $1 WHERE scope = $2 AND key = $3",
+		ledgerutils.HashRequestFingerprint(recipient, int64(40), ""), sender+":coins.transfer", "legacy-transfer-key")
+	if err != nil { t.Fatal(err) }
+	if count, err := result.RowsAffected(); err != nil || count != 1 { t.Fatalf("legacy record update: %d %v", count, err) }
+	replay := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "legacy-transfer-key", map[string]any{"recipientUserId": recipient, "coins": 40})
+	if replay.Status != http.StatusCreated || replay.Body["transferId"] != first.Body["transferId"] {
+		t.Fatalf("legacy replay: %d %s", replay.Status, replay.Raw)
+	}
+	missing := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "legacy-new-transfer", map[string]any{"recipientUserId": recipient, "coins": 40})
+	if missing.Status != http.StatusConflict { t.Fatalf("new unquoted transfer: %d", missing.Status) }
+	if harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)) != 60 { t.Fatal("replay changed balance") }
 }
 
 func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testing.T) {
