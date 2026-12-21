@@ -1,18 +1,32 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { PeoplePicker, togglePerson } from "@/components/messages/peoplePicker";
 import { Button } from "@/components/ui/button";
 import { createIdempotencyKey, isRetryableApiFailure, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
 import type { UserSummary } from "@/types";
+import { useAuthStore } from "@/store/auth.store";
 
 import styles from "./coinTransferForm.module.css";
 
 const balanceKey = ["coins", "balance"] as const;
 const activityKey = ["coins", "activity"] as const;
+
+type TransferIntent = { recipientId: string; coins: number; feeBps: number; key: string };
+
+function readTransferIntent(storageKey: string): TransferIntent | null {
+  const raw = sessionStorage.getItem(storageKey);
+  if (!raw) return null;
+  const value = JSON.parse(raw) as Partial<TransferIntent>;
+  if (typeof value.recipientId !== "string" || typeof value.key !== "string" ||
+      !Number.isSafeInteger(value.coins) || !Number.isSafeInteger(value.feeBps)) {
+    throw new Error("Invalid saved transfer");
+  }
+  return value as TransferIntent;
+}
 
 function isFeeChanged(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "COIN_TRANSFER_FEE_CHANGED";
@@ -20,12 +34,46 @@ function isFeeChanged(error: unknown): boolean {
 
 export function CoinTransferForm() {
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const storageKey = userId ? `pending-coin-transfer:${userId}` : null;
+  const [storageReady, setStorageReady] = useState(false);
+  const [storageError, setStorageError] = useState(false);
   const [selected, setSelected] = useState<UserSummary[]>([]);
   const [amountInput, setAmountInput] = useState("");
   const [feeChanged, setFeeChanged] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
   const intent = useRef<{ recipientId: string; coins: number; feeBps: number; key: string } | null>(null);
   const [uncertain, setUncertain] = useState(false);
+  useEffect(() => {
+    setStorageReady(false);
+    setStorageError(false);
+    setUncertain(false);
+    intent.current = null;
+    idempotencyKey.current = null;
+    setSelected([]);
+    setAmountInput("");
+    if (!storageKey) return;
+    try {
+      const saved = readTransferIntent(storageKey);
+      if (saved) {
+        intent.current = saved;
+        idempotencyKey.current = saved.key;
+        setUncertain(true);
+      }
+      setStorageReady(true);
+    } catch {
+      setStorageError(true);
+    }
+  }, [storageKey]);
+
+  const clearIntent = () => {
+    if (storageKey) {
+      try { sessionStorage.removeItem(storageKey); } catch { setStorageError(true); }
+    }
+    intent.current = null;
+    idempotencyKey.current = null;
+    setUncertain(false);
+  };
   const coins = Number(amountInput);
   const validAmount = Number.isSafeInteger(coins) && coins > 0 && coins <= 100_000_000;
   const quote = useQuery({
@@ -40,15 +88,16 @@ export function CoinTransferForm() {
         const recipient = selected[0];
         if (!recipient || !quote.data) throw new Error("Choose a recipient and refresh the transfer quote.");
         idempotencyKey.current ??= createIdempotencyKey("coin-transfer");
-        intent.current = { recipientId: recipient.id, coins, feeBps: quote.data.feeBasisPoints, key: idempotencyKey.current };
+        if (!storageKey || !storageReady) throw new Error("Transfer recovery is unavailable.");
+        const next = { recipientId: recipient.id, coins, feeBps: quote.data.feeBasisPoints, key: idempotencyKey.current };
+        sessionStorage.setItem(storageKey, JSON.stringify(next));
+        intent.current = next;
       }
       const request = intent.current;
       return coinsService.transferCoins(request.recipientId, request.coins, request.feeBps, request.key);
     },
     onSuccess: (receipt) => {
-      idempotencyKey.current = null;
-      intent.current = null;
-      setUncertain(false);
+      clearIntent();
       setFeeChanged(false);
       queryClient.setQueryData(balanceKey, { coins: receipt.balance });
       void queryClient.invalidateQueries({ queryKey: activityKey });
@@ -58,9 +107,7 @@ export function CoinTransferForm() {
         setUncertain(true);
         return;
       }
-      intent.current = null;
-      idempotencyKey.current = null;
-      setUncertain(false);
+      clearIntent();
       if (isFeeChanged(error)) {
         idempotencyKey.current = null;
         setFeeChanged(true);
@@ -106,8 +153,10 @@ export function CoinTransferForm() {
         <p className={styles.success} role="status">Sent {transfer.data.coins.toLocaleString()} coins to @{selected[0]?.username}. They receive {transfer.data.netCoins.toLocaleString()} coins; your new balance is {transfer.data.balance.toLocaleString()} coins.</p>
       ) : null}
       <p className={styles.note}>Review the amount and recipient carefully. Coin transfers are final once confirmed.</p>
+      {storageError ? <p role="alert">Transfer recovery storage is unavailable. Check your browser storage before sending.</p> : null}
+      {uncertain && intent.current ? <p role="status">Pending transfer of {intent.current.coins.toLocaleString()} coins to account {intent.current.recipientId}.</p> : null}
       {uncertain ? <p role="status">The transfer outcome is unknown. Retry the same transfer to recover its result.</p> : null}
-      <Button onClick={() => transfer.mutate()} busy={transfer.isPending} disabled={!uncertain && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching || transfer.isSuccess)}>
+      <Button onClick={() => transfer.mutate()} busy={transfer.isPending} disabled={!storageReady || storageError || (!uncertain && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching || transfer.isSuccess))}>
         {uncertain ? "Retry same transfer" : "Confirm transfer"}
       </Button>
     </section>
