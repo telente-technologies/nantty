@@ -58,6 +58,21 @@ func LoadProfileSignals(ctx context.Context, application *container.Container, p
 	return signals, err
 }
 
+func CreatorAgeYears(birthday *time.Time, now time.Time) (int, bool) {
+	if birthday == nil {
+		return 0, false
+	}
+	birth, today := birthday.UTC(), now.UTC()
+	if birth.After(today) {
+		return 0, false
+	}
+	years := today.Year() - birth.Year()
+	if today.Month() < birth.Month() || (today.Month() == birth.Month() && today.Day() < birth.Day()) {
+		years--
+	}
+	return years, years >= 0
+}
+
 func EvaluateCreatorEligibility(ctx context.Context, application *container.Container, profile *ent.Profile, account identityports.AccountSummary) (Eligibility, error) {
 	signals, err := LoadProfileSignals(ctx, application, profile.ID)
 	if err != nil {
@@ -66,6 +81,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 	thresholds := LoadCreatorThresholds(ctx)
 	auto, review := thresholds.AutoApprove, thresholds.ManualReview
 	ageDays := int(application.Now().Sub(account.CreatedAt).Hours() / 24)
+	personalAge, ageAvailable := CreatorAgeYears(account.Birthday, application.Now())
 	metricsAsOf := ""
 	metricsAvailable := signals.CreatorMetricsSnapshotID != nil && signals.CreatorMetricsAsOf != nil && signals.CreatorMetricsSource == "analytics_creator_eligibility_v1"
 	if metricsAvailable {
@@ -97,6 +113,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		{"qualifying_impressions_30d", "Qualifying impressions from verified users in the last 30 days", signals.QualifyingImpressionsLast30Days, auto.MinimumQualifyingImpressions30d, signals.CreatorMetricsSource, metricsAsOf},
 		{"real_followers", "Real followers", signals.CreatorRealFollowers, auto.MinimumRealFollowers, signals.CreatorMetricsSource, metricsAsOf},
 		{"verified_followers", "Verified followers", signals.VerifiedFollowers, auto.MinimumVerifiedFollowers, signals.CreatorMetricsSource, metricsAsOf},
+		{"personal_age", "Personal age of at least 18", personalAge, 18, "identity", application.Now().UTC().Format(time.RFC3339)},
 		{"account_age", fmt.Sprintf("Account at least %d days old", auto.MinimumAccountAgeDays), ageDays, auto.MinimumAccountAgeDays, "identity", application.Now().UTC().Format(time.RFC3339)},
 		{"verified_email", "Verified email", flag(account.EmailVerified), 1, "identity", application.Now().UTC().Format(time.RFC3339)},
 		{"original_posts", fmt.Sprintf("Original posts in the last 60 days (minimum %d)", auto.MinimumOriginalPostsInLast60Days), signals.CreatorOriginalPostsLast60Days, auto.MinimumOriginalPostsInLast60Days, signals.CreatorMetricsSource, metricsAsOf},
@@ -108,6 +125,9 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		available := true
 		if metric.key == "real_followers" || metric.key == "verified_followers" || metric.key == "qualifying_impressions_30d" || metric.key == "original_posts" {
 			available = metricsAvailable
+		}
+		if metric.key == "personal_age" {
+			available = ageAvailable
 		}
 		if metric.key == "policy_standing" {
 			available = standingAvailable
@@ -122,7 +142,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		allMet = allMet && requirement.Met
 	}
 	emailOk := account.EmailVerified || !auto.RequiresVerifiedEmail
-	mandatory := metricsAvailable
+	mandatory := metricsAvailable && ageAvailable && personalAge >= 18
 	for _, requirement := range requirements {
 		if requirement.Key != "policy_standing" && !requirement.Met {
 			mandatory = false
