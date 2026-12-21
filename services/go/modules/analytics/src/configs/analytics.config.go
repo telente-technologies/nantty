@@ -9,6 +9,8 @@ type AnalyticsSettings struct {
 	AccessTokenJwksUrl      string
 	TokenIssuer             string
 	TokenAudience           string
+	FollowerManifestToken   string
+	FollowerFraudToken      string
 	ViewerVerificationToken string
 	FraudClearanceToken     string
 	CreatorImpressionToken  string
@@ -29,6 +31,8 @@ func ReadAnalyticsSettingsFromEnvironment(reader *platformconfig.EnvironmentRead
 		AccessTokenJwksUrl:      reader.ReadStringOrDefault("AUTH_JWKS_URL", "http://localhost:8101/.well-known/jwks.json"),
 		TokenIssuer:             reader.ReadStringOrDefault("AUTH_TOKEN_ISSUER", "https://auth.nantty.com"),
 		TokenAudience:           reader.ReadStringOrDefault("AUTH_TOKEN_AUDIENCE", "nantty-api"),
+		FollowerManifestToken:   reader.ReadStringOrDefault("ANALYTICS_FOLLOWER_MANIFEST_TOKEN", ""),
+		FollowerFraudToken:      reader.ReadStringOrDefault("ANALYTICS_FOLLOWER_FRAUD_TOKEN", ""),
 		ViewerVerificationToken: reader.ReadStringOrDefault("ANALYTICS_VIEWER_VERIFICATION_TOKEN", ""),
 		FraudClearanceToken:     reader.ReadStringOrDefault("ANALYTICS_FRAUD_CLEARANCE_TOKEN", ""),
 		CreatorImpressionToken:  reader.ReadStringOrDefault("ANALYTICS_CREATOR_IMPRESSION_TOKEN", ""),
