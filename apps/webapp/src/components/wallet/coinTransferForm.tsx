@@ -99,11 +99,11 @@ export function CoinTransferForm() {
       const request = intent.current;
       return coinsService.transferCoins(request.recipientId, request.coins, request.feeBps, request.key);
     },
-    onSuccess: (receipt, requestKey) => {
+    onSuccess: (_receipt, requestKey) => {
       clearIntent(requestKey);
       if (currentStorageKey.current !== requestKey) return;
       setFeeChanged(false);
-      queryClient.setQueryData(balanceKey, { coins: receipt.balance });
+      void queryClient.invalidateQueries({ queryKey: balanceKey });
       void queryClient.invalidateQueries({ queryKey: activityKey });
     },
     onError: (error, requestKey) => {
@@ -155,7 +155,7 @@ export function CoinTransferForm() {
       {feeChanged ? <p className={styles.notice} role="status">The fee changed. Review the refreshed quote before confirming again.</p> : null}
       {transfer.isError ? <p className={styles.error} role="alert">{readErrorMessageForDisplay(transfer.error)}</p> : null}
       {transfer.data ? (
-        <p className={styles.success} role="status">Sent {transfer.data.coins.toLocaleString()} coins to @{selected[0]?.username}. They receive {transfer.data.netCoins.toLocaleString()} coins; your new balance is {transfer.data.balance.toLocaleString()} coins.</p>
+        <p className={styles.success} role="status">Transfer completed. You sent {transfer.data.coins.toLocaleString()} coins and the recipient received {transfer.data.netCoins.toLocaleString()} coins.</p>
       ) : null}
       <p className={styles.note}>Review the amount and recipient carefully. Coin transfers are final once confirmed.</p>
       {storageError ? <p role="alert">Transfer recovery storage is unavailable. Check your browser storage before sending.</p> : null}
