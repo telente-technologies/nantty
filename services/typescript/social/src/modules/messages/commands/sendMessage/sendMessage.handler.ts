@@ -59,7 +59,7 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
           throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
         }
         const deliveryAccess = conversation.kind === "group" ? await requireConversationMember(transaction, conversation.id, command.senderId) : { conversation, member };
-        const deliveryConversation = deliveryAccess.conversation;
+        let deliveryConversation = deliveryAccess.conversation;
         const deliveryMentions = deliveryConversation.kind !== "group" ? mentions : await prepareMentionsForWrite(context, {
           surface: "group", authorId: command.senderId, text: null, entities: command.mentions,
           group: { memberIds: new Set(deliveryConversation.members.map((candidate) => candidate.accountId)), authorRole: deliveryAccess.member.role === "subscriber" ? "member" : deliveryAccess.member.role, onlyAdminsCanMentionAll: deliveryConversation.onlyAdminsCanMentionAll },
@@ -77,7 +77,10 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
           }
         }
         if (validated.kind === "control" && priorMessageCount === 0) throw unprocessable("NOTHING_TO_UPDATE", "There's no message here to react to or update yet.");
-        if (validated.kind !== "control" && peerMember !== null && peerMember.leftAt !== null) await conversationRepository.upsertMember(transaction, conversation.id, peerId as string, "member", "requests");
+        if (validated.kind !== "control" && peerMember !== null && peerMember.leftAt !== null) {
+          await conversationRepository.upsertMember(transaction, conversation.id, peerId as string, "member", "requests");
+          deliveryConversation = (await requireConversationMember(transaction, conversation.id, command.senderId)).conversation;
+        }
         const message = await messageRepository.create(transaction, {
           conversationId: conversation.id, senderId: command.senderId, kind: validated.kind, createdAt: now, expiresAt,
           mentions: deliveryMentions.entities as unknown as Prisma.InputJsonValue, protocol: validated.protocol,
