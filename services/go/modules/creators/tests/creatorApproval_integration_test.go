@@ -1,6 +1,7 @@
 package creators_test
 
 import (
+	"context"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"nantty/modules/creators/src/repositories"
@@ -38,5 +39,30 @@ func TestStaffCannotGrantCreatorMembershipWithoutPersonalApproval(t *testing.T) 
 	}
 	if status, _ := h.call(http.MethodPut, path, staff.AccessToken, "", body, headers); status != http.StatusOK {
 		t.Fatalf("approved personal application: %d", status)
+	}
+}
+
+func TestAutomaticEnrollmentIgnoresRevokedApproval(t *testing.T) {
+	h := startHttpHarness(t, repositories.StaticCreatorsDirectory{})
+	user := uuid.NewString()
+	h.approvePersonalProfile(user)
+	table := pgx.Identifier{h.module.Program.Container.Settings.UsersSchema, "profiles"}.Sanitize()
+	if _, err := h.database.Exec("UPDATE "+table+" SET creator_status='rejected' WHERE account_id=$1", user); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.module.Program.EnrollApprovedCreatorInDefaultTier(context.Background(), user); err != nil {
+		t.Fatal(err)
+	}
+	if member, err := h.module.Program.FindMembership(context.Background(), user); err != nil || member != nil {
+		t.Fatalf("revoked approval enrolled: %+v %v", member, err)
+	}
+	if _, err := h.database.Exec("UPDATE "+table+" SET creator_status='approved' WHERE account_id=$1", user); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.module.Program.EnrollApprovedCreatorInDefaultTier(context.Background(), user); err != nil {
+		t.Fatal(err)
+	}
+	if member, err := h.module.Program.FindMembership(context.Background(), user); err != nil || member == nil {
+		t.Fatalf("approved creator not enrolled: %+v %v", member, err)
 	}
 }
