@@ -33,8 +33,8 @@ var errCreatorPayoutInFlight = errors.New("creator payout is already in flight")
 
 func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAccounts(ctx context.Context, runId string) CreatorEarningsTransferReport {
 	report := CreatorEarningsTransferReport{}
-	anchor := transfers.Container.Settings.CreatorPayoutAnchorUTC
-	minimumNGN := transfers.Container.Settings.CreatorTransferMinimum["NGN"]
+	var anchor string
+	var minimumNGN int64
 	if raw, found := transfers.Container.Resources.Platform.ReadValue(ctx, "creator.payoutSchedule"); found {
 		var schedule struct {
 			AnchorUTC       string `json:"anchorUtc"`
@@ -45,6 +45,8 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 		}
 		anchor = schedule.AnchorUTC
 		minimumNGN = schedule.MinimumNGNMinor
+	} else {
+		return report
 	}
 	period, ok := CreatorPayoutPeriod(anchor, transfers.Container.Now())
 	if !ok {

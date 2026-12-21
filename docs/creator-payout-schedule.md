@@ -15,6 +15,6 @@ minimum is 2,000,000 kobo (₦20,000).
 Administrators with config:revenue or settings:edit can change
 creator.payoutSchedule using the versioned platform settings API, with a
 reason recorded in the audit log. An empty anchor disables scheduling.
-The environment anchor is a bootstrap fallback when no setting is available.
+The setting must be present and valid for automatic transfers to run. The NGN minimum is stored with the schedule in kobo.
 Approval of the exact cutoff and creator notices remains required before
 production activation. Forfeiture is disabled pending legal and policy approval.

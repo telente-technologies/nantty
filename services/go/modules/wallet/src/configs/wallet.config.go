@@ -26,7 +26,6 @@ type WalletSettings struct {
 	PayoutRunInterval            time.Duration
 	SellerSettlementAdapter      string
 	CreatorTransferMinimum       map[string]int64
-	CreatorPayoutAnchorUTC       string
 	CoinNetValueMinorByCurrency  map[string]int64
 	CoinChannelFeeBps            map[string]int64
 	UsersSchema                  string
@@ -55,7 +54,6 @@ func ReadWalletSettingsFromEnvironment(reader *platformconfig.EnvironmentReader)
 		AccountDirectorySchema:       reader.ReadStringOrDefault("WALLET_ACCOUNT_DIRECTORY_SCHEMA", "auth"),
 		PayoutRunInterval:            reader.ReadDurationOrDefault("WALLET_PAYOUT_RUN_INTERVAL", 24*time.Hour),
 		SellerSettlementAdapter:      reader.ReadStringOrDefault("WALLET_SELLER_SETTLEMENT_ADAPTER", "providerTransfer"),
-		CreatorPayoutAnchorUTC:       reader.ReadStringOrDefault("CREATOR_PAYOUT_ANCHOR_UTC", ""),
 		CreatorTransferMinimum:       ParseCurrencyAmounts(reader.ReadStringOrDefault("CREATOR_TRANSFER_MINIMUMS", "NGN:2000000,USD:100")),
 		CoinNetValueMinorByCurrency:  ParseCurrencyAmounts(reader.ReadStringOrDefault("COIN_NET_VALUES", "NGN:1000,USD:1")),
 		InternalApiToken:             reader.ReadStringOrDefault("MONEY_INTERNAL_API_TOKEN", ""),
