@@ -93,6 +93,19 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 		t.Fatalf("the approved creator earns from their comment section: %q %q", creator, declined)
 	}
 
+	signal("post-held", "held-creator", true)
+	members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
+	if err := members.Apply(ctx, "held-creator", true, h.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	holds := services.CreatorMonetisationHolds{Client: h.module.Container.Client, Now: h.clock.Now}
+	if err := holds.Apply(ctx, "held-creator", false, h.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if creator, declined := creatorOfServedImpression("post-held", 3); creator != "" || declined != "creator_monetisation_paused" {
+		t.Fatalf("a monetisation hold must prevent serving: %q %q", creator, declined)
+	}
+
 	signal("post-suspended", "suspended-creator", true)
 	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"suspended-creator","status":"suspended"}`, h.clock.Now()))
 	h.deliver(creatorProgramEvent("creator.standingChanged", `{"userId":"suspended-creator","status":"approved"}`, h.clock.Now().Add(-time.Hour)))
