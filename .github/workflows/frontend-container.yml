@@ -50,12 +50,18 @@ jobs:
             docker rm -f "$id" >/dev/null
           }
           trap cleanup EXIT
+          route=/
+          if [ "$APP" = admin ] || [ "$APP" = webapp ]; then route=/login; fi
+          ready=false
           for attempt in {1..60}; do
-            if curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ > "$RUNNER_TEMP/status"; then
-              status=$(cat "$RUNNER_TEMP/status")
-              if [[ "$status" =~ ^(2[0-9][0-9]|3[0-9][0-9]|404)$ ]]; then exit 0; fi
+            status=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$route" || true)
+            if [[ "$status" =~ ^(2[0-9][0-9]|3[0-9][0-9])$ ]]; then
+              ready=true
+              break
             fi
             if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]; then exit 1; fi
             sleep 2
           done
-          exit 1
+          if [ "$ready" != true ]; then echo "Route $route did not become ready"; exit 1; fi
+          asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(encodeURI(file));')
+          curl --fail --silent --show-error --max-time 10 -o /dev/null "http://127.0.0.1:3000/_next/static/$asset"
