@@ -66,10 +66,13 @@ export function CoinTransferForm() {
     }
   }, [storageKey]);
 
-  const clearIntent = () => {
-    if (storageKey) {
-      try { sessionStorage.removeItem(storageKey); } catch { setStorageError(true); }
+  const currentStorageKey = useRef(storageKey);
+  currentStorageKey.current = storageKey;
+  const clearIntent = (completedKey: string | null) => {
+    if (completedKey) {
+      try { sessionStorage.removeItem(completedKey); } catch { if (currentStorageKey.current === completedKey) setStorageError(true); }
     }
+    if (currentStorageKey.current !== completedKey) return;
     intent.current = null;
     idempotencyKey.current = null;
     setUncertain(false);
@@ -83,31 +86,36 @@ export function CoinTransferForm() {
     retry: false,
   });
   const transfer = useMutation({
-    mutationFn: () => {
+    mutationFn: (requestKey: string | null) => {
       if (!intent.current) {
         const recipient = selected[0];
         if (!recipient || !quote.data) throw new Error("Choose a recipient and refresh the transfer quote.");
         idempotencyKey.current ??= createIdempotencyKey("coin-transfer");
-        if (!storageKey || !storageReady) throw new Error("Transfer recovery is unavailable.");
+        if (!requestKey || !storageReady) throw new Error("Transfer recovery is unavailable.");
         const next = { recipientId: recipient.id, coins, feeBps: quote.data.feeBasisPoints, key: idempotencyKey.current };
-        sessionStorage.setItem(storageKey, JSON.stringify(next));
+        sessionStorage.setItem(requestKey, JSON.stringify(next));
         intent.current = next;
       }
       const request = intent.current;
       return coinsService.transferCoins(request.recipientId, request.coins, request.feeBps, request.key);
     },
-    onSuccess: (receipt) => {
-      clearIntent();
+    onSuccess: (receipt, requestKey) => {
+      clearIntent(requestKey);
+      if (currentStorageKey.current !== requestKey) return;
       setFeeChanged(false);
       queryClient.setQueryData(balanceKey, { coins: receipt.balance });
       void queryClient.invalidateQueries({ queryKey: activityKey });
     },
-    onError: (error) => {
+    onError: (error, requestKey) => {
+      if (currentStorageKey.current !== requestKey) {
+        if (!isRetryableApiFailure(error)) clearIntent(requestKey);
+        return;
+      }
       if (isRetryableApiFailure(error) && intent.current) {
         setUncertain(true);
         return;
       }
-      clearIntent();
+      clearIntent(requestKey);
       if (isFeeChanged(error)) {
         idempotencyKey.current = null;
         setFeeChanged(true);
@@ -156,7 +164,7 @@ export function CoinTransferForm() {
       {storageError ? <p role="alert">Transfer recovery storage is unavailable. Check your browser storage before sending.</p> : null}
       {uncertain && intent.current ? <p role="status">Pending transfer of {intent.current.coins.toLocaleString()} coins to account {intent.current.recipientId}.</p> : null}
       {uncertain ? <p role="status">The transfer outcome is unknown. Retry the same transfer to recover its result.</p> : null}
-      <Button onClick={() => transfer.mutate()} busy={transfer.isPending} disabled={!storageReady || storageError || (!uncertain && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching || transfer.isSuccess))}>
+      <Button onClick={() => transfer.mutate(storageKey)} busy={transfer.isPending} disabled={!storageReady || storageError || (!uncertain && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching || transfer.isSuccess))}>
         {uncertain ? "Retry same transfer" : "Confirm transfer"}
       </Button>
     </section>
