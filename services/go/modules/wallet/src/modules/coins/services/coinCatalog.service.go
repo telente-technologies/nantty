@@ -68,22 +68,7 @@ func (catalog CoinCatalog) SeedDefaultCoinPackagesWhenMissing(ctx context.Contex
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-		existing, err := client.CoinPackage.Get(ctx, definition.Id)
-		if err != nil {
-			return err
-		}
-		merged, changed := DecodeCoinPackagePrices(existing), false
-		for currency, amount := range definition.Prices {
-			if _, priced := merged[currency]; !priced {
-				merged[currency], changed = amount, true
-			}
-		}
-		if changed {
-			encoded, _ := json.Marshal(merged)
-			if err := existing.Update().SetPrices(encoded).Exec(ctx); err != nil {
-				return err
-			}
-		}
+
 	}
 	return nil
 }
