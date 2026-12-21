@@ -5,6 +5,12 @@ All notable changes to Nantty are documented here. Format follows
 
 ## [Unreleased] — 2026-10-29
 
+### Feed feedback
+
+- Confirmed hide and not-interested feedback removes posts from mobile and web
+  feed and clip listings; successful spam reports also tune the feed. Failed
+  feedback leaves cached content intact and displays an error.
+
 ### Documentation and subscription policy reconciliation
 
 - Audited the maintained repository Markdown inventory (409 files) and

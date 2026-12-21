@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -30,14 +30,27 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
   const earned = balance.data?.earnedCoins ?? 0;
   const coins = Number.parseInt(typedCoins, 10);
   const hasValidAmount = Number.isInteger(coins) && coins > 0 && coins <= earned;
+  const quote = useQuery({
+    queryKey: ["earned-coin-conversion-quote", coins],
+    queryFn: () => coinsService.quoteEarnedConversion(coins),
+    enabled: visible && hasValidAmount && !countryNeeded,
+    staleTime: 0,
+    retry: false,
+  });
+  const canConfirm = hasValidAmount && quote.isSuccess && !quote.isFetching &&
+    quote.data.coins === coins && quote.data.cash.amountMinor >= quote.data.minimumPayout.amountMinor;
 
   const convert = useMutation({
     mutationFn: () => {
       pendingIdempotencyKey.current ??= generateIdempotencyKey();
-      return coinsService.convertEarnedCoins(coins, pendingIdempotencyKey.current);
+      if (!canConfirm || !quote.data) throw new Error("Refresh the conversion quote before confirming.");
+      return coinsService.convertEarnedCoins(coins, quote.data.cash.amountMinor, pendingIdempotencyKey.current);
     },
     onError: (error) => {
-      if (!isCountryRequiredError(error)) return;
+      if (!isCountryRequiredError(error)) {
+        void quote.refetch();
+        return;
+      }
       pendingIdempotencyKey.current = null;
       setCountryNeeded(true);
     },
@@ -62,11 +75,11 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
         <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: colors.chip }}>
           {convert.isSuccess ? <SealCheck20Icon size={22} color={colors.textMuted} /> : <Repeat24Icon size={22} color={colors.textMuted} />}
         </View>
-        {countryNeeded ? (
+        {countryNeeded || isCountryRequiredError(quote.error) ? (
           <CountryRequiredPicker
             onSaved={() => {
               setCountryNeeded(false);
-              convert.mutate();
+              void quote.refetch();
             }}
           />
         ) : convert.isSuccess ? (
@@ -95,12 +108,26 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
             {typedCoins && !hasValidAmount ? (
               <Text size={12} lineHeight={16.8} color={colors.error}>Enter an amount up to your earned coins.</Text>
             ) : null}
+            {hasValidAmount && quote.isFetching ? <Text size={13}>Loading conversion quote…</Text> : null}
+            {hasValidAmount && quote.isError ? (
+              <View style={styles.receipt}>
+                <Text size={12} color={colors.error}>{describeCoinError(quote.error)}</Text>
+                <Button title="Retry quote" onPress={() => void quote.refetch()} />
+              </View>
+            ) : null}
+            {hasValidAmount && quote.isSuccess && !quote.isFetching ? (
+              <View style={styles.receipt}>
+                <Text size={13}>Rate: {formatMoneyForDisplay(quote.data.valuePerCoin)} per coin</Text>
+                <Text size={14} weight={600}>Cash value: {formatMoneyForDisplay(quote.data.cash)}</Text>
+                <Text size={12} color={colors.textMuted}>Minimum: {formatMoneyForDisplay(quote.data.minimumPayout)}. Payout fees and holds may apply.</Text>
+              </View>
+            ) : null}
             {convert.isError && !isCountryRequiredError(convert.error) ? (
               <Text size={12} lineHeight={16.8} color={colors.error}>{describeCoinError(convert.error)}</Text>
             ) : null}
             <Button
               title={hasValidAmount ? `Convert ${formatCoinAmount(coins)}` : "Convert"}
-              disabled={!hasValidAmount}
+              disabled={!canConfirm}
               loading={convert.isPending}
               onPress={() => convert.mutate()}
             />

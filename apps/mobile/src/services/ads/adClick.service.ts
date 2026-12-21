@@ -5,6 +5,7 @@ import { Linking, Platform } from "react-native";
 import { adEventsService } from "@/services/ads/adEvents.service";
 import type { AdPlacement, AdPlatform, AdTapTarget, ID, SponsoredPlacement } from "@/types";
 import { resolveAdTapAction } from "@/utils/adDestination.util";
+import { showAlertWithButtons } from "@/utils/crossPlatformAlert.util";
 
 export type AdNavigation = Pick<NavigationProp<ParamListBase>, "navigate">;
 
@@ -13,6 +14,11 @@ export const currentAdPlatform = (): AdPlatform => (Platform.OS === "ios" ? "ios
 function isSignedRedirect(sponsored: SponsoredPlacement, url: string): boolean {
   const links = sponsored.clickLinks;
   return Boolean(links && (links.cta === url || links.media === url || links.cards?.includes(url)));
+}
+
+function reportLaunchFailure(reason: "destination" | "browser" | "store" | "navigation") {
+  console.warn(`Ad destination unavailable: ${reason}`);
+  showAlertWithButtons("Couldn't open this ad", "Please try again.", undefined, { intent: "link" });
 }
 
 export async function openSponsoredTarget(input: {
@@ -24,27 +30,66 @@ export async function openSponsoredTarget(input: {
 }): Promise<void> {
   const { sponsored, placement, itemId, target, navigation } = input;
   const cardIndex = target.kind === "card" ? target.index : undefined;
-  const action = resolveAdTapAction(sponsored, target, currentAdPlatform());
+  let action: ReturnType<typeof resolveAdTapAction>;
+  try {
+    action = resolveAdTapAction(sponsored, target, currentAdPlatform());
+  } catch {
+    reportLaunchFailure("destination");
+    return;
+  }
   const recordClick = () => adEventsService.recordSponsoredClick(sponsored, placement, itemId, cardIndex);
   if (action.kind === "internal") {
+    try {
+      navigation.navigate(action.route, action.params);
+    } catch {
+      reportLaunchFailure("navigation");
+      return;
+    }
     recordClick();
-    navigation.navigate(action.route, action.params);
     return;
   }
   if (action.kind === "external") {
+    if (Platform.OS === "ios") {
+      try {
+        await Linking.openURL(action.url);
+      } catch {
+        reportLaunchFailure("browser");
+        return;
+      }
+      if (!isSignedRedirect(sponsored, action.url)) recordClick();
+      return;
+    }
+    let result: Awaited<ReturnType<typeof WebBrowser.openBrowserAsync>>;
+    try {
+      result = await WebBrowser.openBrowserAsync(action.url);
+    } catch {
+      reportLaunchFailure("browser");
+      return;
+    }
+    if (result.type === "cancel") return;
+    if (result.type !== "opened" && result.type !== "dismiss") {
+      reportLaunchFailure("browser");
+      return;
+    }
     if (!isSignedRedirect(sponsored, action.url)) recordClick();
-    await WebBrowser.openBrowserAsync(action.url).catch(() => undefined);
     return;
   }
   if (action.kind === "install") {
     if (action.deepLink && (await Linking.canOpenURL(action.deepLink).catch(() => false))) {
-      recordClick();
-      await Linking.openURL(action.deepLink).catch(() => undefined);
+      const opened = await Linking.openURL(action.deepLink).then(() => true).catch(() => false);
+      if (opened) {
+        recordClick();
+        return;
+      }
+    }
+    try {
+      await Linking.openURL(action.url);
+    } catch {
+      reportLaunchFailure("store");
       return;
     }
     if (!isSignedRedirect(sponsored, action.url)) recordClick();
-    await Linking.openURL(action.url).catch(() => undefined);
     return;
   }
-  recordClick();
+  reportLaunchFailure("destination");
 }
