@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
-	paymentsTesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 )
