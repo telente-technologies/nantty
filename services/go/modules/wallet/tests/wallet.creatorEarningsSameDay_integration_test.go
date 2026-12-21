@@ -26,7 +26,7 @@ func TestASecondCreatorEarningsRunOnTheSameDayMovesNewEarningsButNeverMovesTheSa
 			{Account: ledgermodels.CoinsInCirculationAccount(), Direction: ledgermodels.Debit, AmountMinor: coins},
 			{Account: ledgermodels.CreatorEarnedCoinsAccount(creator), Direction: ledgermodels.Credit, AmountMinor: coins},
 		}})
-		converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, key, map[string]any{"coins": coins, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+		converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, key, map[string]any{"coins": coins, "currency": "NGN", "expectedCashMinor": coins * 1_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 		if converted.Status != http.StatusCreated {
 			t.Fatalf("convert: %d %s", converted.Status, converted.Raw)
 		}

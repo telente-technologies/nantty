@@ -14,7 +14,6 @@ import (
 
 const (
 	BillingChargeNotStarted       = "not_started"
-	billingChargeUnknownWindow    = time.Hour
 	billingChargeNeverSentAfter   = 2 * time.Minute
 	billingChargeNeverSentMessage = "the charge never reached the provider"
 )
@@ -54,9 +53,6 @@ func (gateway *PaymentGateway) ConfirmPreviousBillingCharge(ctx context.Context,
 	result, err := gateway.settleBillingCharge(ctx, reference, BillingAuthorizationChargeResult{Reference: reference})
 	if err != nil {
 		return "", err
-	}
-	if result.Status == BillingChargePending && age >= billingChargeUnknownWindow {
-		return BillingChargeFailed, nil
 	}
 	return result.Status, nil
 }

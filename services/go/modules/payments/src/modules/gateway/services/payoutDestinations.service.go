@@ -11,7 +11,6 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
-	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/integrations"
 	providerhttp "nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
@@ -215,19 +214,10 @@ func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, e
 		return nil, nil, ErrPayoutDestinationRequired
 	}
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	if !ConnectedAccountReadyForPayouts(account) || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
-		return nil, nil, ErrPayoutDestinationRequired
-	}
-	destination, err := gateway.Container.Client(executor).ProviderPayoutDestination.Query().Where(
-		providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency(strings.ToUpper(currency)),
-	).Order(ent.Desc(providerpayoutdestination.FieldCreatedAt)).First(ctx)
-	if ent.IsNotFound(err) {
-		return nil, nil, ErrPayoutDestinationRequired
-	}
-	if err != nil {
-		return nil, nil, err
+	if current.AccountFingerprint != record.AccountFingerprint || currentAccount.ProviderAccountID != account.ProviderAccountID {
+		return ErrPayoutDestinationRequired
 	}
 	profileExecutor, ok := executor.(verificationLevelExecutor)
 	if !ok {
@@ -281,39 +271,4 @@ func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Conte
 			SetCurrency("USD").SetBankCode("bachs").SetAccountLast4(lastFour(destination.AccountNumber)).
 			SetProviderDestinationID(destination.ID).SetCreatedAt(gateway.Container.Now()).Exec(ctx)
 	})
-}
-
-func (gateway *PaymentGateway) invalidatePayoutDestinationBinding(ctx context.Context, transaction *sql.Tx, userID string) error {
-	account, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, userID)
-	if errors.Is(err, ErrConnectedAccountMissing) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := gateway.Container.Client(transaction).ProviderPayoutDestination.Delete().Where(
-		providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency("USD"),
-	).Exec(ctx); err != nil {
-		return err
-	}
-	return account.Update().SetProviderAccountID("").AddVersion(1).Exec(ctx)
-}
-
-func (gateway *PaymentGateway) invalidateIdentityBindings(ctx context.Context, transaction *sql.Tx, userID string) error {
-	if err := gateway.invalidatePayoutDestinationBinding(ctx, transaction, userID); err != nil {
-		return err
-	}
-	return gateway.invalidateChangedValidation(ctx, transaction, userID)
-}
-
-func (gateway *PaymentGateway) bachsPayoutDestinationProvider() (*integrations.BachsProvider, error) {
-	provider, err := gateway.Container.Payouts(gateway.Container.Settings.DefaultProvider)
-	if err != nil {
-		return nil, err
-	}
-	bachs, ok := provider.(*integrations.BachsProvider)
-	if !ok {
-		return nil, interfaces.ErrCapabilityNotSupported
-	}
-	return bachs, nil
 }

@@ -8,7 +8,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
-	"net/url"
 	"strings"
 
 	"nantty/modules/payments/src/integrations/providerHttp"
@@ -78,7 +77,7 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 	}
 	body := map[string]any{
 		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
-		"capabilities": capabilities,
+		"capabilities":     capabilities,
 		"responsibilities": map[string]any{"fees": map[string]string{"collector": "platform"}, "losses": map[string]string{"collector": "platform"}},
 	}
 	if owner.FirstName != "" {
@@ -276,27 +275,4 @@ func (provider *BachsProvider) AttachCompanyDocument(ctx context.Context, accoun
 	}
 	body := map[string]any{"file": fileId, "document": document}
 	return provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "documents"), body: body, idempotencyKey: "company-document:" + fileId}, nil)
-}
-
-func (provider *BachsProvider) ListBusinessStructures(ctx context.Context, countryCode string) ([]interfaces.BusinessStructure, error) {
-	countryCode = strings.ToUpper(strings.TrimSpace(countryCode))
-	if !countryCodePattern.MatchString(countryCode) {
-		return nil, interfaces.ErrCurrencyNotSupported
-	}
-	var response struct {
-		Items      []map[string]any `json:"items"`
-		Structures []map[string]any `json:"business_structures"`
-	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/reference/business-structures", query: url.Values{"country": {countryCode}}}, &response); err != nil {
-		return nil, err
-	}
-	var structures []interfaces.BusinessStructure
-	for _, item := range append(response.Items, response.Structures...) {
-		code := bachsDetailText(item, "code", "value", "id")
-		name := bachsDetailText(item, "name", "label")
-		if code != "" && name != "" {
-			structures = append(structures, interfaces.BusinessStructure{Code: code, Name: name})
-		}
-	}
-	return structures, nil
 }

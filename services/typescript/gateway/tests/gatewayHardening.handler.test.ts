@@ -56,7 +56,7 @@ afterAll(async () => {
 
 describe("webhook passthrough", () => {
   it("forwards the Bachs signature headers to go-money", async () => {
-    const payload = '{"id":"evt_1","type":"collection.succeeded","data":{}}';
+    const payload = '{ "id" :"evt_1",\n "type":"collection.succeeded", "data":{} }';
     const headers = { "content-type": "application/json", "x-bachs-timestamp": "1700000000", "x-bachs-signature": "a".repeat(64), "x-bachs-signature-v2": `t=1700000000,v1=${"a".repeat(64)}` };
     const response = await fetch(`${base}/webhooks/bachs`, { method: "POST", headers, body: payload });
     expect(response.status).toBe(200);

@@ -26,6 +26,8 @@ import { createListStoryViewersHandler } from "./queries/listStoryViewers/listSt
 import { registerPostsRoutes } from "./routes/posts.routes.js";
 import { createUpdatePostSensitivityHandler } from "./commands/updatePostSensitivity/updatePostSensitivity.handler.js";
 import { createUpdateReplySettingsHandler } from "./commands/updateReplySettings/updateReplySettings.handler.js";
+import { createEditFeedPostHandler } from "./commands/editFeedPost/editFeedPost.handler.js";
+import { createListPostEditHistoryHandler } from "./queries/listPostEditHistory/listPostEditHistory.handler.js";
 import { createPostAudienceController } from "./controllers/postAudience.controller.js";
 import { createSetPostProductsHandler } from "./commands/setPostProducts/setPostProducts.handler.js";
 import { createListPostQuotesHandler } from "./queries/listPostQuotes/listPostQuotes.handler.js";
@@ -75,6 +77,8 @@ export function mountPostsModule(router: HttpRouter, route: RouteFactory, contex
     updatePostSensitivity: createUpdatePostSensitivityHandler(context),
     listPostQuotes: createListPostQuotesHandler(context),
     setPostProducts: createSetPostProductsHandler(context),
+    editFeedPost: createEditFeedPostHandler(context),
+    listPostEditHistory: createListPostEditHistoryHandler(context),
   }));
   registerPostNotificationMuteRoutes(router, createPostNotificationMuteController(route, {
     setPostNotificationMute: createSetPostNotificationMuteHandler(context),

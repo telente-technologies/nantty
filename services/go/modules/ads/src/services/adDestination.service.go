@@ -156,6 +156,16 @@ func resolveDestination(destination types.CreativeDestination, app *types.Creati
 		if !ok {
 			return "", ErrDestinationUnavailable
 		}
+		if platform == "ios" && app.IosStoreUrl != "" {
+			ok = ValidIosStoreUrl(link)
+		} else if platform == "android" && app.AndroidStoreUrl != "" {
+			ok = ValidAndroidStoreUrl(link)
+		} else {
+			_, ok = ValidateHttpsUrl(link)
+		}
+		if !ok {
+			return "", ErrDestinationUnavailable
+		}
 		return link, nil
 	}
 	if destination.Type == "url" && destination.Url != nil {

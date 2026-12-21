@@ -70,7 +70,7 @@ func (provider *BachsProvider) VerifyBachsMovement(ctx context.Context, move int
 			if strings.EqualFold(collection.Status, "failed") || strings.EqualFold(collection.Status, "rejected") {
 				return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "collection failed"}, nil
 			}
-			return pending, nil
+			return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomePending}, nil
 		}
 		if move.ToPlatformBalance {
 			return interfaces.TransferResult{ProviderTransferId: collection.ID, Outcome: interfaces.OutcomeSucceeded}, nil
@@ -106,7 +106,7 @@ func (provider *BachsProvider) VerifyBachsMovement(ctx context.Context, move int
 		if strings.EqualFold(delivery.Status, "failed") || strings.EqualFold(delivery.Status, "rejected") {
 			return interfaces.TransferResult{ProviderTransferId: delivery.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "transfer failed"}, nil
 		}
-		return pending, nil
+		return interfaces.TransferResult{ProviderTransferId: delivery.ID, Outcome: interfaces.OutcomePending}, nil
 	}
 	return interfaces.TransferResult{ProviderTransferId: delivery.ID, Outcome: interfaces.OutcomeSucceeded}, nil
 }

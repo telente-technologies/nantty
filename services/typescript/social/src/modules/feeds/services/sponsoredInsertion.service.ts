@@ -61,8 +61,11 @@ async function resolveAdvertiserAccountId(context: HandlerContext, ad: DecidedAd
   const accountId = advertiserAccountIdForAd(ad, sourcePostAuthorId);
   if (accountId !== null) return accountId;
   const storeId = advertiserStoreIdForAd(ad);
-  if (storeId === null || context.storeOwners === undefined) return null;
-  return context.storeOwners.ownerAccountId(storeId);
+  if (storeId === null) return null;
+  if (context.storeOwners === undefined) throw new Error("Store owner directory unavailable");
+  const ownerId = await context.storeOwners.ownerAccountId(storeId);
+  if (ownerId === null) throw new Error("Store owner could not be resolved");
+  return ownerId;
 }
 
 async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: string, ad: DecidedAd, sourcePostAuthorId: string | null): Promise<boolean> {

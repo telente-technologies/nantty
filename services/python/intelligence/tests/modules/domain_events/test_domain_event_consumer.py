@@ -2,7 +2,7 @@ import asyncio
 import json
 from datetime import datetime
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -168,6 +168,34 @@ async def test_contract_post_created_and_media_processed_reach_content_scoring(
         [application_container.feature_store.keyspace.media_post_link_key("media_9")], 1
     )
     assert links[0][0][0] == "post_9|author_9|post"
+
+
+async def test_post_updated_content_is_rescored_for_safety(
+    application_container: ApplicationContainer, reference_now: datetime
+) -> None:
+    consumer = application_container.domain_event_consumer_service
+    event = domain_event(
+        "evt_post_updated",
+        "post.updated",
+        "author_updated",
+        reference_now,
+        {
+            "postId": "post_updated",
+            "kind": "post",
+            "text": "edited text requiring moderation",
+            "mediaIds": ["media_updated"],
+        },
+    )
+    with patch.object(consumer.content_scoring_service, "score_created_post", new_callable=AsyncMock) as score:
+        assert (await consumer.process_message_body(event)).status == "processed"
+    score.assert_awaited_once_with(
+        "post_updated",
+        "author_updated",
+        "post",
+        "edited text requiring moderation",
+        ["media_updated"],
+        reference_now,
+    )
 
 
 async def test_cancelled_processing_releases_the_claim_for_redelivery(

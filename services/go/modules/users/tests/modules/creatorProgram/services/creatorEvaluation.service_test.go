@@ -23,17 +23,23 @@ func TestQualifiesForManualReviewFollowsTheAdminConfiguredRules(t *testing.T) {
 	}
 	for _, testCase := range cases {
 		signals := testCase.signals
-		if got := services.QualifiesForManualReview(&signals, rules, testCase.age, 30); got != testCase.want {
+		if got := services.QualifiesForManualReview(&signals, rules, testCase.age, 30, 90); got != testCase.want {
 			t.Errorf("%s: got %v want %v", testCase.name, got, testCase.want)
 		}
 	}
 	strict := rules
 	strict.AllowsPastViolation, strict.AllowsBorderlineOrAiHeavyContent = false, false
-	if services.QualifiesForManualReview(&ent.ProfileSignal{DaysSinceLastViolation: 10}, strict, 60, 30) {
+	if services.QualifiesForManualReview(&ent.ProfileSignal{DaysSinceLastViolation: 10}, strict, 60, 30, 90) {
 		t.Error("a recent violation must block review when the admin disallows it")
 	}
-	if services.QualifiesForManualReview(&ent.ProfileSignal{BorderlineContent: true, DaysSinceLastViolation: 400}, strict, 60, 30) {
+	if services.QualifiesForManualReview(&ent.ProfileSignal{BorderlineContent: true, DaysSinceLastViolation: 400}, strict, 60, 30, 90) {
 		t.Error("borderline content must block review when the admin disallows it")
+	}
+	if services.QualifiesForManualReview(&ent.ProfileSignal{DaysSinceLastViolation: 100}, strict, 60, 30, 120) {
+		t.Error("manual review must honor the configured standing window")
+	}
+	if !services.QualifiesForManualReview(&ent.ProfileSignal{DaysSinceLastViolation: 120}, strict, 60, 30, 120) {
+		t.Error("the configured standing boundary is inclusive")
 	}
 }
 

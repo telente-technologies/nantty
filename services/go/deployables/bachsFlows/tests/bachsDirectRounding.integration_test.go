@@ -10,6 +10,8 @@ import (
 	"nantty/modules/payments/src/interfaces"
 )
 
+const verifiedCollectionFeeMinor = 143
+
 func TestGhanaDirectPayoutBooksOneMinorRoundingExpense(t *testing.T) {
 	harness := startFlowHarness(t)
 	buyer, seller := harness.newUser("GH"), harness.newUser("GH")
@@ -19,7 +21,7 @@ func TestGhanaDirectPayoutBooksOneMinorRoundingExpense(t *testing.T) {
 	account, destination := harness.enrollApprovedUSDPayoutDestination(buyer, seller)
 	placed := harness.registerOrder(buyer, seller, 10_244, "USD", "escrow")
 	harness.initialize(buyer, &placed)
-	harness.payByCard(placed, 0)
+	harness.payByCard(placed, verifiedCollectionFeeMinor)
 	if payable := harness.escrowFor(placed).SellerAmountMinor; payable != 10_101 {
 		t.Fatalf("seller payable is %d, want 10101", payable)
 	}
@@ -80,7 +82,7 @@ func TestFailedConnectedUSDPayoutReturnsGrossBeforeReleasingLiability(t *testing
 	account, _ := harness.enrollApprovedUSDPayoutDestination(buyer, seller)
 	placed := harness.registerOrder(buyer, seller, 10_244, "USD", "escrow")
 	harness.initialize(buyer, &placed)
-	harness.payByCard(placed, 0)
+	harness.payByCard(placed, verifiedCollectionFeeMinor)
 	harness.fake.FundMainBalance("USD", 20_000)
 	harness.advance(73 * time.Hour)
 	harness.settleCard("USD")

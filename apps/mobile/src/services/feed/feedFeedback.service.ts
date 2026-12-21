@@ -1,4 +1,4 @@
-import type { InfiniteData, QueryClient } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient, QueryFilters } from "@tanstack/react-query";
 
 import type { ID, Page, Post, TopicFeedbackSentiment } from "@/types";
 
@@ -11,9 +11,24 @@ export const feedFeedbackService = {
   sendTopicFeedback: (postId: ID, topic: string, sentiment: TopicFeedbackSentiment) => api.post<{ readonly topic: string; readonly sentiment: TopicFeedbackSentiment }>("/api/v1/feeds/topic-feedback", { postId, topic, sentiment }),
 };
 
-const FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS = [["feed"], ["clips", "forYou"], ["clips", "following"]] as const;
+const postListQueries: readonly QueryFilters[] = [
+  ...[["feed", "for-you"], ["feed", "following"], ["feed", "quotes"], ["clips", "forYou"], ["clips", "following"], ["explore", "postsForYou"], ["suggestedClipsStream"], ["suggestedVideos", "stream"], ["sound-clips"]].map((queryKey) => ({ queryKey })),
+  { predicate: (query) => query.queryKey.length === 4 && query.queryKey[0] === "users" && query.queryKey[2] === "posts" },
+];
 
 type CachedFeedData = InfiniteData<Page<Post>> | Page<Post> | readonly Post[] | undefined;
+
+function refetchActiveEmptyPostLists(queryClient: QueryClient) {
+  const activeEmptyQueries = new Map<string, readonly unknown[]>();
+  for (const filters of postListQueries) {
+    for (const query of queryClient.getQueryCache().findAll(filters)) {
+      if (query.getObserversCount() > 0 && query.state.data === undefined) activeEmptyQueries.set(query.queryHash, query.queryKey);
+    }
+  }
+  for (const queryKey of activeEmptyQueries.values()) {
+    void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false }).catch(() => undefined);
+  }
+}
 
 const removePostFromCachedFeedData = (data: CachedFeedData, postId: ID): CachedFeedData => {
   if (!data) return data;
@@ -25,7 +40,11 @@ const removePostFromCachedFeedData = (data: CachedFeedData, postId: ID): CachedF
 
 export async function sendFeedFeedbackAndHidePost(queryClient: QueryClient, postId: ID, type: FeedFeedbackType) {
   await feedFeedbackService.sendFeedFeedbackForPost(postId, type);
-  FEED_QUERY_KEY_PREFIXES_THAT_LIST_POSTS.forEach((prefix) =>
-    queryClient.setQueriesData<CachedFeedData>({ queryKey: prefix }, (data) => removePostFromCachedFeedData(data, postId)),
+  const startQueryKey = ["suggestedVideos", "start", postId] as const;
+  await Promise.all([...postListQueries.map((filters) => queryClient.cancelQueries(filters)), queryClient.cancelQueries({ queryKey: startQueryKey, exact: true })]);
+  postListQueries.forEach((filters) =>
+    queryClient.setQueriesData<CachedFeedData>(filters, (data) => removePostFromCachedFeedData(data, postId)),
   );
+  queryClient.setQueryData<Post | null>(startQueryKey, null);
+  refetchActiveEmptyPostLists(queryClient);
 }

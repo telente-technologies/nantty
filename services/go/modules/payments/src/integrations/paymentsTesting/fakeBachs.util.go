@@ -71,40 +71,41 @@ type fakeBachsReply struct {
 }
 
 type FakeBachs struct {
-	Server                  *httptest.Server
-	mutex                   sync.Mutex
-	nextId                  int64
-	Charges                 map[string]*FakeBachsCharge
-	Accounts                map[string]*FakeBachsAccount
-	Transfers               []*FakeBachsTransfer
-	Destinations            map[string]*FakeBachsDestination
-	Refunds                 []*FakeBachsRefund
-	Disputes                []*FakeBachsDispute
-	Products                map[string]map[string]any
-	Subscriptions           map[string]string
-	MainBalance             map[string]int64
-	CallCounts              map[string]int
-	Requests                []string
-	RequestScopes           []string
-	Queries                 []string
-	BankAccountNames        map[string]string
-	DecliningCustomers      map[string]bool
-	idempotent              map[string]fakeBachsReply
-	FundingFeeMinor         int64
-	BankTransferFeeMinor    int64
-	RateLimitNext           int
-	FailNextRequests        int
-	LoseNextChargeReply     bool
-	LoseNextRefundReply     bool
-	LoseNextTransferReply   bool
-	LoseNextPayoutReply     bool
-	NextTransferStatus      string
-	HideTransferHistory     bool
-	DestinationsNeedReview  bool
-	RefundDelay             time.Duration
-	RefundStatus            string
-	NullBankCatalog         bool
-	RejectedVerificationBvn string
+	Server                   *httptest.Server
+	mutex                    sync.Mutex
+	nextId                   int64
+	Charges                  map[string]*FakeBachsCharge
+	Accounts                 map[string]*FakeBachsAccount
+	Transfers                []*FakeBachsTransfer
+	Destinations             map[string]*FakeBachsDestination
+	Refunds                  []*FakeBachsRefund
+	Disputes                 []*FakeBachsDispute
+	Products                 map[string]map[string]any
+	Subscriptions            map[string]string
+	MainBalance              map[string]int64
+	CallCounts               map[string]int
+	Requests                 []string
+	RequestScopes            []string
+	Queries                  []string
+	BankAccountNames         map[string]string
+	DecliningCustomers       map[string]bool
+	idempotent               map[string]fakeBachsReply
+	FundingFeeMinor          int64
+	BankTransferFeeMinor     int64
+	RateLimitNext            int
+	FailNextRequests         int
+	LoseNextChargeReply      bool
+	LoseNextRefundReply      bool
+	LoseNextTransferReply    bool
+	LoseNextPayoutReply      bool
+	NextTransferStatus       string
+	HideTransferHistory      bool
+	DestinationsNeedReview   bool
+	RefundDelay              time.Duration
+	RefundStatus             string
+	NullBankCatalog          bool
+	RejectedVerificationBvn  string
+	incompletePaymentHistory bool
 }
 
 func StartFakeBachs(t *testing.T) *FakeBachs {
@@ -113,6 +114,12 @@ func StartFakeBachs(t *testing.T) *FakeBachs {
 	fake.Server = httptest.NewServer(http.HandlerFunc(fake.serve))
 	t.Cleanup(fake.Server.Close)
 	return fake
+}
+
+func (fake *FakeBachs) SetIncompletePaymentHistory(enabled bool) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.incompletePaymentHistory = enabled
 }
 
 func NewFakeBachs() *FakeBachs {

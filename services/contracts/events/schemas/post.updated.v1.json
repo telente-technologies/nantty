@@ -23,6 +23,22 @@
         "story"
       ]
     },
+    "text": {
+      "type": "string",
+      "maxLength": 2200
+    },
+    "mediaIds": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "contentEditedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
     "moderationVisibility": {
       "enum": [
         "visible",

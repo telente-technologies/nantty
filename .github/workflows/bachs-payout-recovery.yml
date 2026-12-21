@@ -1,0 +1,93 @@
+name: Bachs payment safety
+
+on:
+  pull_request:
+    paths:
+      - "services/go/modules/payments/**"
+      - "services/go/modules/wallet/**"
+      - "services/go/modules/ledger/**"
+      - "services/go/deployables/bachsFlows/**"
+      - ".github/workflows/bachs-payout-recovery.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bachs-payout-recovery-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  payout-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgis/postgis:17-3.5
+        env:
+          POSTGRES_USER: nantty
+          POSTGRES_PASSWORD: nantty
+          POSTGRES_DB: nantty_test
+        ports: ["15432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nantty -d nantty_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MONEY_TEST_DATABASE_URL: postgres://nantty:nantty@localhost:15432/nantty_test?sslmode=disable
+      PGHOST: localhost
+      PGPORT: "15432"
+      PGUSER: nantty
+      PGPASSWORD: nantty
+      PGDATABASE: nantty_test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: services/go/platform/go.mod
+          cache-dependency-path: services/go/**/go.sum
+      - name: Require a reachable database and create the migration reader role
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "SELECT 1"
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE nantty_readers NOLOGIN"
+      - name: Formatting
+        run: |
+          test -z "$(gofmt -l \
+            services/go/modules/payments/src/modules/gateway/services/sellerPayoutRecovery.service.go \
+            services/go/modules/payments/src/modules/gateway/services/sellerPayouts.service.go \
+            services/go/deployables/bachsFlows/tests/bachsRejectedPayoutRecovery.integration_test.go \
+            services/go/modules/payments/src/modules/gateway/models/checkoutAllocation.model.go \
+            services/go/modules/payments/src/modules/gateway/services/paymentSettlement.service.go \
+            services/go/modules/payments/tests/modules/gateway/models/checkoutAllocation.model_test.go \
+            services/go/modules/payments/tests/modules/gateway/models/checkoutVerifiedFees.model_test.go \
+            services/go/deployables/bachsFlows/tests/bachsVerifiedCheckoutFees.integration_test.go \
+            services/go/deployables/bachsFlows/tests/bachsCardAndDirect_test.go)"
+      - name: Checkout allocation unit regressions with race detection
+        working-directory: services/go
+        run: go test -race -v -count=1 -timeout=5m ./modules/payments/tests/modules/gateway/models
+      - name: Bachs provider contract regressions with race detection
+        working-directory: services/go
+        run: go test -race -v -count=1 -timeout=10m ./modules/payments/tests/integrations -run '^TestBachs'
+      - name: Real-database verified checkout fee regressions
+        working-directory: services/go
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -race -v -count=1 -timeout=15m ./deployables/bachsFlows/tests \
+            -run 'Test(BachsCheckoutVerifiedFeesAllocateAcrossDirectAndEscrowGroups|GhanaBuyerAndVerifiedGhanaSellerUseDirectModeAndTheSellerIsPaidAfterSettlement)$' \
+            | tee "$RUNNER_TEMP/checkout-fees.log"
+          if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/checkout-fees.log"; then
+            echo "Checkout fee regressions were skipped"
+            exit 1
+          fi
+      - name: Real-database payout recovery regressions with race detection
+        working-directory: services/go
+        shell: bash
+        run: |
+          set -o pipefail
+          go test -race -v -count=1 -timeout=20m ./deployables/bachsFlows/tests \
+            -run 'Test(RejectedPayoutWithoutProviderID|FailedBachsWalletPayout|PendingBachsPayoutCompensation|FailedBachsPayoutCompensation|LostBachsCompensationReply|AmbiguousBachsCompensation|KnownBachsCompensationID)' \
+            | tee "$RUNNER_TEMP/payout-recovery.log"
+          if grep -qE '^[[:space:]]*--- SKIP:' "$RUNNER_TEMP/payout-recovery.log"; then
+            echo "Payout recovery tests were skipped"
+            exit 1
+          fi

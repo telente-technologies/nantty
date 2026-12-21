@@ -49,6 +49,7 @@ SAFETY_DOMAIN_EVENT_TYPES = frozenset(
         "block.created",
         "account.loggedIn",
         "post.created",
+        "post.updated",
         "account.registered",
     }
 )

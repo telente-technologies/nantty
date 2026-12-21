@@ -45,6 +45,13 @@ class PostCreatedPayload(ContractModel):
     media_ids: list[OpaqueIdentifier] = Field(default_factory=list, max_length=20)
 
 
+class PostUpdatedContentPayload(ContractModel):
+    post_id: OpaqueIdentifier
+    kind: Literal["post", "clip", "story"] = "post"
+    text: str | None = Field(default=None, max_length=5000)
+    media_ids: list[OpaqueIdentifier] = Field(default_factory=list, max_length=20)
+
+
 class MediaProcessedPayload(ContractModel):
     media_id: OpaqueIdentifier
     purpose: str | None = Field(default=None, max_length=40)
@@ -129,6 +136,11 @@ class StoreFollowedDomainEvent(DomainEnvelopeBase):
 class PostCreatedDomainEvent(DomainEnvelopeBase):
     event_type: Literal["post.created"]
     payload: PostCreatedPayload
+
+
+class PostUpdatedDomainEvent(DomainEnvelopeBase):
+    event_type: Literal["post.updated"]
+    payload: PostUpdatedContentPayload
 
 
 class MediaProcessedDomainEvent(DomainEnvelopeBase):
@@ -240,6 +252,7 @@ type DomainEvent = Annotated[
     | FollowCreatedDomainEvent
     | StoreFollowedDomainEvent
     | PostCreatedDomainEvent
+    | PostUpdatedDomainEvent
     | MediaProcessedDomainEvent
     | GiftSentDomainEvent
     | MessageSentDomainEvent

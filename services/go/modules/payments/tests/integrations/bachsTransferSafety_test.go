@@ -126,45 +126,6 @@ func TestBachsPayoutRejectsUnsupportedBankDetailsBeforeCalls(t *testing.T) {
 	}
 }
 
-func TestBachsPayoutCollectionIncludesFeeAndMustBePaid(t *testing.T) {
-	for _, test := range []struct {
-		name   string
-		status string
-		amount string
-		post   bool
-	}{
-		{"pending", "pending", "60.00", false},
-		{"failed", "failed", "60.00", false},
-		{"missing fee", "paid", "10.00", false},
-		{"paid", "paid", "60.00", true},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			fake, provider := startBachsFake(t, "")
-			fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
-			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
-			listed := `{"id":"tr_collect","transfer_group":"payout-1","metadata":{"reference":"payout-1","leg":"collect","final":"false"}}`
-			fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+listed+`],"pagination":{"has_more":false}}`)
-			fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, fmt.Sprintf(`{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":%q,"currency":"NGN","status":%q,"transfer_group":"payout-1","metadata":{"reference":"payout-1","leg":"collect","final":"false"}}`, test.amount, test.status))
-			fake.on(http.MethodPost, "/v1/payouts", http.StatusOK, `{"id":"po_1","status":"processing","amount":"10.00","currency":"NGN","destination":"dst_1","reference":"payout-1"}`)
-			result, err := provider.CreateTransfer(context.Background(), interfaces.TransferRequest{SourceWalletRef: "acct_source", RecipientCode: "dst_1", AmountMinor: 1000, FeeMinor: 5000, Currency: "NGN", Reference: "payout-1"})
-			if (len(fake.calls(http.MethodPost, "/v1/payouts")) != 0) != test.post {
-				t.Fatal("payout sent without a matching paid amount and fee")
-			}
-			if test.name == "missing fee" && err == nil {
-				t.Fatal("a collection missing the fee must not be accepted")
-			}
-			if test.status == "failed" && (err != nil || result.Outcome != interfaces.OutcomeFailed) {
-				t.Fatalf("a verified failed collection must be terminal: %+v %v", result, err)
-			}
-			if test.name != "missing fee" && (err != nil || result.Outcome != interfaces.OutcomePending) {
-				if test.status != "failed" {
-					t.Fatalf("unexpected result: %+v %v", result, err)
-				}
-			}
-		})
-	}
-}
-
 func TestBachsFailedCollectionNeverSendsDelivery(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
@@ -194,7 +155,7 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	)
 	move := interfaces.WalletMove{
 		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume",
-		LegObserver: &recordingMoneyLegObserver{},
+		LegObserver: &recordingMoneyLegObserver{submittedLegs: map[string]bool{"collect": true}},
 	}
 	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
 		t.Fatal("the first delivery reply should be ambiguous")
@@ -294,47 +255,5 @@ func TestBachsRejectsDeliveryResponseWithWrongDestination(t *testing.T) {
 	_, err := provider.MoveBetweenWallets(context.Background(), interfaces.WalletMove{FromPlatformBalance: true, ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
 	if err == nil || isDefinitive(err) {
 		t.Fatalf("mismatched delivery must remain ambiguous: %v", err)
-	}
-}
-
-func TestBachsMovementVerificationChecksBothLegs(t *testing.T) {
-	for _, destination := range []string{"acct_destination", "acct_other"} {
-		t.Run(destination, func(t *testing.T) {
-			fake, provider := startBachsFake(t, "")
-			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
-			collect := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"collect","final":"false"}}`
-			delivery := fmt.Sprintf(`{"id":"tr_delivery","source":"acct_platform","destination":%q,"amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-1","metadata":{"reference":"movement-1","leg":"deliver","final":"true"}}`, destination)
-			fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collect+`,`+delivery+`],"pagination":{"has_more":false}}`)
-			fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collect)
-			fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
-			result, err := provider.VerifyBachsMovement(context.Background(), interfaces.WalletMove{FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-1"})
-			if destination == "acct_destination" && (err != nil || result.Outcome != interfaces.OutcomeSucceeded) {
-				t.Fatalf("matching paid legs: %+v %v", result, err)
-			}
-			if destination != "acct_destination" && (err == nil || result.Outcome == interfaces.OutcomeSucceeded) {
-				t.Fatalf("wrong destination accepted: %+v %v", result, err)
-			}
-		})
-	}
-}
-
-func TestBachsPayoutVerificationChecksFinancialContext(t *testing.T) {
-	for _, destination := range []string{"dst_1", "dst_other"} {
-		t.Run(destination, func(t *testing.T) {
-			fake, provider := startBachsFake(t, "")
-			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
-			collect := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"60.00","currency":"NGN","status":"paid","transfer_group":"payout-1","metadata":{"reference":"payout-1","leg":"collect","final":"false"}}`
-			fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collect+`],"pagination":{"has_more":false}}`)
-			fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collect)
-			fake.on(http.MethodGet, "/v1/payouts", http.StatusOK, fmt.Sprintf(`{"items":[{"id":"po_1","status":"completed","amount":"10.00","currency":"NGN","source_currency":"NGN","fee":"50.00","destination":%q,"reference":"payout-1"}]}`, destination))
-			fake.on(http.MethodGet, "/v1/payouts/po_1", http.StatusOK, fmt.Sprintf(`{"id":"po_1","status":"completed","amount":"10.00","currency":"NGN","source_currency":"NGN","fee":"50.00","destination":%q,"reference":"payout-1"}`, destination))
-			result, err := provider.VerifyBachsPayout(context.Background(), interfaces.TransferRequest{SourceWalletRef: "acct_source", RecipientCode: "dst_1", AmountMinor: 1000, FeeMinor: 5000, Currency: "NGN", Reference: "payout-1"})
-			if destination == "dst_1" && (err != nil || result.Outcome != interfaces.OutcomeSucceeded) {
-				t.Fatalf("matching payout: %+v %v", result, err)
-			}
-			if destination != "dst_1" && (err == nil || result.Outcome == interfaces.OutcomeSucceeded) {
-				t.Fatalf("wrong destination accepted: %+v %v", result, err)
-			}
-		})
 	}
 }

@@ -54,7 +54,7 @@ func ReadWalletSettingsFromEnvironment(reader *platformconfig.EnvironmentReader)
 		AccountDirectorySchema:       reader.ReadStringOrDefault("WALLET_ACCOUNT_DIRECTORY_SCHEMA", "auth"),
 		PayoutRunInterval:            reader.ReadDurationOrDefault("WALLET_PAYOUT_RUN_INTERVAL", 24*time.Hour),
 		SellerSettlementAdapter:      reader.ReadStringOrDefault("WALLET_SELLER_SETTLEMENT_ADAPTER", "providerTransfer"),
-		CreatorTransferMinimum:       ParseCurrencyAmounts(reader.ReadStringOrDefault("CREATOR_TRANSFER_MINIMUMS", "NGN:10000,USD:100")),
+		CreatorTransferMinimum:       ParseCurrencyAmounts(reader.ReadStringOrDefault("CREATOR_TRANSFER_MINIMUMS", "NGN:2000000,USD:100")),
 		CoinNetValueMinorByCurrency:  ParseCurrencyAmounts(reader.ReadStringOrDefault("COIN_NET_VALUES", "NGN:1000,USD:1")),
 		InternalApiToken:             reader.ReadStringOrDefault("MONEY_INTERNAL_API_TOKEN", ""),
 		AdPrepaidRefundsEnabled:      reader.ReadStringOrDefault("ADS_PREPAID_REFUNDS_ENABLED", "false") == "true",

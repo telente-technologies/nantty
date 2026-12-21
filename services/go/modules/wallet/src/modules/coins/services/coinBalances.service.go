@@ -103,23 +103,38 @@ type EarnedCoinConversionInput struct {
 	IdempotencyKey    string
 }
 
+func (balances CoinBalances) QuoteEarnedConversion(ctx context.Context, coins int64, currency string) (dtos.CoinConversionQuoteDto, error) {
+	valuePerCoin, supported := balances.Container.CoinCashValuesMinor(ctx)[currency]
+	minimum := balances.Container.Settings.MinimumPayoutMinorByCurrency[currency]
+	if !supported {
+		return dtos.CoinConversionQuoteDto{}, httpserver.NewApiError(http.StatusUnprocessableEntity, "CURRENCY_NOT_SUPPORTED", "Earned coins cannot be converted to this currency yet.")
+	}
+	if minimum <= 0 {
+		return dtos.CoinConversionQuoteDto{}, httpserver.NewApiError(http.StatusServiceUnavailable, "PAYOUT_MINIMUM_UNCONFIGURED", "Earned-coin conversion is temporarily unavailable for this currency.")
+	}
+	cash, err := models.ConvertCoinsToCashMinor(coins, valuePerCoin)
+	if err != nil {
+		return dtos.CoinConversionQuoteDto{}, httpserver.NewValidationFailedError([]httpserver.ValidationIssue{{Path: "coins", Message: "is out of range"}})
+	}
+	return dtos.CoinConversionQuoteDto{
+		Coins: coins, ValuePerCoin: dtos.MoneyDto{AmountMinor: valuePerCoin, Currency: currency},
+		Cash:          dtos.MoneyDto{AmountMinor: cash, Currency: currency},
+		MinimumPayout: dtos.MoneyDto{AmountMinor: minimum, Currency: currency},
+	}, nil
+}
+
 func (balances CoinBalances) ConvertEarnedCoinsToCashInTransaction(ctx context.Context, transaction *sql.Tx, input EarnedCoinConversionInput) (dtos.CoinConversionReceiptDto, error) {
 	if err := balances.requireApprovedCreator(ctx, transaction, input.UserId); err != nil {
 		return dtos.CoinConversionReceiptDto{}, err
 	}
-	settings := balances.Container.Settings
-	valuePerCoin, supported := balances.Container.CoinCashValuesMinor(ctx)[input.Currency]
-	minimum := settings.MinimumPayoutMinorByCurrency[input.Currency]
-	if !supported {
-		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusUnprocessableEntity, "CURRENCY_NOT_SUPPORTED", "Earned coins cannot be converted to this currency yet.")
-	}
-	if minimum <= 0 {
-		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusServiceUnavailable, "PAYOUT_MINIMUM_UNCONFIGURED", "Earned-coin conversion is temporarily unavailable for this currency.")
-	}
-	cash, err := models.ConvertCoinsToCashMinor(input.Coins, valuePerCoin)
+	quote, err := balances.QuoteEarnedConversion(ctx, input.Coins, input.Currency)
 	if err != nil {
-		return dtos.CoinConversionReceiptDto{}, httpserver.NewValidationFailedError([]httpserver.ValidationIssue{{Path: "coins", Message: "is out of range"}})
+		return dtos.CoinConversionReceiptDto{}, err
 	}
+	if input.ExpectedCashMinor == nil {
+		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusConflict, "CONVERSION_QUOTE_REQUIRED", "Request a conversion quote and review the payout before confirming.")
+	}
+	valuePerCoin, minimum, cash := quote.ValuePerCoin.AmountMinor, quote.MinimumPayout.AmountMinor, quote.Cash.AmountMinor
 	if input.ExpectedCashMinor != nil && *input.ExpectedCashMinor != cash {
 		payout, formatErr := money.FormatMajorUnits(cash, input.Currency)
 		if formatErr != nil {

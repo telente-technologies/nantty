@@ -73,16 +73,8 @@ func (gateway *PaymentGateway) SendPreparedSellerPayout(ctx context.Context, ref
 	if err != nil {
 		return PayoutTransferStatus{}, err
 	}
-	if transfer.Provider == integrations.BachsProviderName && transfer.Status == payouttransfer.StatusProcessing && transfer.ProviderTransferCode == "" {
-		leg, legErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
-			providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("payout"),
-		).Only(ctx)
-		if legErr != nil && !ent.IsNotFound(legErr) {
-			return PayoutTransferStatus{}, legErr
-		}
-		if legErr == nil && leg.Status == providermoneyleg.StatusFailed {
-			return gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
-		}
+	if status, handled, err := gateway.resumeFailedBachsPayout(ctx, transfer); handled {
+		return status, err
 	}
 	if transfer.Status != payouttransfer.StatusProcessing || transfer.ProviderTransferCode != "" {
 		return PayoutTransferStatus{Reference: reference, Status: string(transfer.Status)}, nil

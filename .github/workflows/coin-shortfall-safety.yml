@@ -38,24 +38,32 @@ jobs:
       PGPASSWORD: nantty
       PGDATABASE: nantty_test
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-go@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: services/go/platform/go.mod
           cache-dependency-path: services/go/**/go.sum
       - name: Require a reachable database
         run: psql -v ON_ERROR_STOP=1 -c "SELECT 1"
-      - name: Backend conventions
-        run: bash services/scripts/check-backend-file-lengths.sh
+      - name: Create the migration reader role in the isolated test database
+        run: psql -v ON_ERROR_STOP=1 -c "CREATE ROLE nantty_readers NOLOGIN"
       - name: Formatting
         run: |
           test -z "$(gofmt -l \
             services/go/modules/wallet/src/modules/coins/services/coinProvenance.service.go \
             services/go/modules/wallet/src/modules/coins/services/coinTransfers.service.go \
             services/go/modules/wallet/tests/wallet.coinProvenance_integration_test.go \
+            services/go/modules/wallet/tests/wallet.coinReversalProvenance_integration_test.go \
+            services/go/modules/wallet/tests/wallet.coinOverlappingReversal_integration_test.go \
+            services/go/modules/wallet/src/modules/coins/services/coinReversals.service.go \
+            services/go/modules/ledger/tests/modules/journal/services/accountPostingSequence_integration_test.go \
+            services/go/modules/ledger/tests/modules/journal/services/accountPostingSequenceMigration_integration_test.go \
             services/go/modules/wallet/tests/wallet.coinShortfallSafety_integration_test.go \
             services/go/modules/wallet/tests/wallet.coinShortfallConcurrency_integration_test.go \
             services/go/modules/wallet/tests/wallet.storePurchase_integration_test.go)"
+      - name: Posting sequence and reversal regressions with race detection
+        working-directory: services/go
+        run: go test -race -v -count=1 -timeout=10m ./modules/wallet/tests ./modules/ledger/tests/modules/journal/services -run 'Test(StaffCoinReversalRejectsFinalizedChargebackWithoutFinancialChanges|ReversedTransfersRestoreOriginalPurchasedLots|AccountPostingSequenceSerializesConcurrentAndReplayedCredits|PostingSequenceUpgradeReconstructsBalancesOrRejectsAmbiguity)$'
       - name: Wallet integration regressions with race detection
         working-directory: services/go
         shell: bash
@@ -66,3 +74,6 @@ jobs:
             echo "Wallet tests were skipped"
             exit 1
           fi
+      - name: Backend conventions
+        if: always()
+        run: bash services/scripts/check-backend-file-lengths.sh

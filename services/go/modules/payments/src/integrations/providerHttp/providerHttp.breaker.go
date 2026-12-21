@@ -41,6 +41,7 @@ var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\b(sk|pk)_(live|test|sandbox)_[A-Za-z0-9_]+`),
 	regexp.MustCompile(`(?i)\bwhsec_[A-Za-z0-9_]+`),
 	regexp.MustCompile(`(?i)bearer\s+[A-Za-z0-9._~+/=-]+`),
+	regexp.MustCompile(`(?i)(x-bachs-signature(?:-v2)?["':=\s]+)(?:t=[0-9]+,\s*)?v1=[-A-Za-z0-9+/=_]+(?:,\s*v1=[-A-Za-z0-9+/=_]+)*`),
 	regexp.MustCompile(`(?i)(x-bachs-signature(-v2)?)["':=\s]+[^\s"',}]+`),
 	regexp.MustCompile(`(?i)("?(account_number|accountnumber|bvn|nuban|authorization_code|token)"?\s*[:=]\s*"?)[A-Za-z0-9_-]{4,}`),
 }
