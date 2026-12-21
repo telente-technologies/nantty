@@ -105,6 +105,12 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 			"id": fake.newId("per_"), "first_name": request.body["first_name"], "last_name": request.body["last_name"],
 			"dob": request.body["dob"], "address": request.body["address"],
 		}
+		person["relationship"] = request.body["relationship"]
+		verificationStatus := "verified"
+		if bvn != "" && strings.HasPrefix(bvn, fake.RejectedVerificationBvn) {
+			verificationStatus = "pending"
+		}
+		person["verification"] = map[string]string{"status": verificationStatus}
 		if bvn != "" {
 			person["bvn"] = bvn
 		}
