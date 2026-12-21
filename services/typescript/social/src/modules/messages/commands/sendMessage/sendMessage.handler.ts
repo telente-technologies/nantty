@@ -57,6 +57,9 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
     const expiresAt = conversation.disappearingMessagesSeconds === null || conversation.disappearingMessagesSeconds === 0 ? null : new Date(now.getTime() + conversation.disappearingMessagesSeconds * 1000);
     try {
       const created = await context.database.transaction(async (transaction) => {
+        if (peerId !== undefined && await blockRepository.eitherDirection(transaction, command.senderId, peerId)) {
+          throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
+        }
         const deliveryAccess = conversation.kind === "group" ? await requireConversationMember(transaction, conversation.id, command.senderId) : { conversation, member };
         const deliveryConversation = deliveryAccess.conversation;
         if (deliveryConversation.kind === "group") await requireUnblockedGroupSender(transaction, command.senderId, deliveryConversation.members.map((candidate) => candidate.accountId));
