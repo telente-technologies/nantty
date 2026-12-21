@@ -27,12 +27,12 @@ func TestAccountOrderBackfillUsesBalanceChainAndRejectsAmbiguity(t *testing.T) {
 			}
 			schema := pgx.Identifier{harness.schema}.Sanitize()
 			if !ambiguous {
-				_, err := harness.database.Exec("ALTER TABLE "+schema+".journal_entries DISABLE TRIGGER USER; UPDATE "+schema+".journal_entries SET posted_at = posted_at + interval '30 days' WHERE reference = 'legacy-credit-a'; UPDATE "+schema+".journal_entries SET posted_at = posted_at - interval '30 days' WHERE reference = 'legacy-spend'; ALTER TABLE "+schema+".journal_entries ENABLE TRIGGER USER")
+				_, err := harness.database.Exec("ALTER TABLE " + schema + ".journal_entries DISABLE TRIGGER USER; UPDATE " + schema + ".journal_entries SET posted_at = posted_at + interval '30 days' WHERE reference = 'legacy-credit-a'; UPDATE " + schema + ".journal_entries SET posted_at = posted_at - interval '30 days' WHERE reference = 'legacy-spend'; ALTER TABLE " + schema + ".journal_entries ENABLE TRIGGER USER")
 				if err != nil {
 					t.Fatal(err)
 				}
 			}
-			_, err := harness.database.Exec("DROP TRIGGER journal_line_account_order_no_truncate ON "+schema+".journal_line_account_order; DROP TRIGGER journal_line_account_order_append_only ON "+schema+".journal_line_account_order; DROP TRIGGER journal_lines_capture_account_order ON "+schema+".journal_lines; DROP FUNCTION "+schema+".capture_journal_line_account_order(); DROP TABLE "+schema+".journal_line_account_order")
+			_, err := harness.database.Exec("DROP TRIGGER journal_line_account_order_no_truncate ON " + schema + ".journal_line_account_order; DROP TRIGGER journal_line_account_order_append_only ON " + schema + ".journal_line_account_order; DROP TRIGGER journal_lines_capture_account_order ON " + schema + ".journal_lines; DROP FUNCTION " + schema + ".capture_journal_line_account_order(); DROP TABLE " + schema + ".journal_line_account_order")
 			if err != nil {
 				t.Fatal(err)
 			}
