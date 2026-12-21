@@ -12,7 +12,7 @@ function setup(blocks: Pair[], peerLeft: boolean) {
   const conversation = { id: "c1", kind: "direct", directKey: "peer:sender", members: peerLeft ? [sender] : [sender, peer] };
   const reachedDevice = new Error("reached device check");
   const upsert = vi.fn();
-  const device = vi.fn(async () => { throw reachedDevice; });
+  const device = vi.fn(async (): Promise<object> => { throw reachedDevice; });
   const db = {
     block: { count: async ({ where }: { where: { OR: Pair[] } }) => blocks.filter((block) => where.OR.some((pair) => pair.blockerId === block.blockerId && pair.blockedId === block.blockedId)).length },
     conversation: { findUnique: async () => conversation },
@@ -20,7 +20,7 @@ function setup(blocks: Pair[], peerLeft: boolean) {
     chatDeviceKey: { findUnique: device },
   };
   const context = {
-    database: { client: db },
+    database: { client: db, transaction: async (work: (transaction: typeof db) => Promise<unknown>) => work(db) },
     directory: { findUserSummaries: async () => new Map([["peer", { id: "peer" }]]) },
     clock: { now: () => new Date("2026-01-01T00:00:00Z") },
   } as unknown as HandlerContext;
@@ -44,6 +44,16 @@ describe("blocked direct conversations", () => {
       expect(state.upsert).not.toHaveBeenCalled();
       expect(state.device).not.toHaveBeenCalled();
     }
+  });
+
+  it("rejects a block added after the initial check and before persistence", async () => {
+    const blocks: Pair[] = [];
+    const state = setup(blocks, false);
+    state.device.mockImplementationOnce(async () => {
+      blocks.push({ blockerId: "peer", blockedId: "sender" });
+      return {};
+    });
+    await expect(state.send()).rejects.toMatchObject({ status: 403, code: "MESSAGE_NOT_ALLOWED" });
   });
 
   it("allows an unblocked sender to proceed when the peer has left", async () => {
