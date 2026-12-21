@@ -7,19 +7,9 @@ import { useAuthStore } from "@/store/auth.store";
 import { createIdempotencyKey, isRetryableApiFailure, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
+import { parseCoinConversionIntent, type CoinConversionIntent } from "@/utils/coinConversionIntent.util";
 
 import styles from "@/app/(app)/wallet/page.module.css";
-
-type Intent = { coins: number; cashMinor: number; key: string };
-
-function readIntent(key: string): Intent | null {
-  const raw = sessionStorage.getItem(key);
-  if (!raw) return null;
-  const value = JSON.parse(raw) as Partial<Intent>;
-  if (!Number.isSafeInteger(value.coins) || !Number.isSafeInteger(value.cashMinor) ||
-      typeof value.key !== "string" || (value.coins ?? 0) <= 0 || (value.cashMinor ?? 0) <= 0) throw new Error("Invalid saved conversion");
-  return value as Intent;
-}
 
 export function EarnedCoinConversionForm({ earnedCoins }: { readonly earnedCoins: number }) {
   const client = useQueryClient();
@@ -27,22 +17,22 @@ export function EarnedCoinConversionForm({ earnedCoins }: { readonly earnedCoins
   const storageKey = userId ? `pending-coin-conversion:${userId}` : null;
   const currentStorageKey = useRef(storageKey);
   currentStorageKey.current = storageKey;
-  const intent = useRef<Intent | null>(null);
-  const [ready, setReady] = useState(false);
+  const intent = useRef<CoinConversionIntent | null>(null);
+  const [readyKey, setReadyKey] = useState<string | null>(null);
   const [storageError, setStorageError] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [amount, setAmount] = useState("");
   useEffect(() => {
-    setReady(false);
+    setReadyKey(null);
     setStorageError(false);
     setUncertain(false);
     setAmount("");
     intent.current = null;
     if (!storageKey) return;
     try {
-      intent.current = readIntent(storageKey);
+      intent.current = parseCoinConversionIntent(sessionStorage.getItem(storageKey));
       setUncertain(Boolean(intent.current));
-      setReady(true);
+      setReadyKey(storageKey);
     } catch {
       setStorageError(true);
     }
@@ -59,7 +49,7 @@ export function EarnedCoinConversionForm({ earnedCoins }: { readonly earnedCoins
     quote.data.netPayable.amountMinor >= quote.data.minimumPayout.amountMinor;
   const convert = useMutation({
     mutationFn: async (requestKey: string | null) => {
-      if (!requestKey || requestKey !== currentStorageKey.current || !ready || storageError) throw new Error("Conversion recovery is unavailable.");
+      if (!requestKey || requestKey !== currentStorageKey.current || readyKey !== requestKey || storageError) throw new Error("Conversion recovery is unavailable.");
       if (!intent.current) {
         if (!canConfirm || !quote.data) throw new Error("Review a current conversion quote.");
         const next = { coins, cashMinor: quote.data.cash.amountMinor, key: createIdempotencyKey("coin-conversion") };
@@ -117,7 +107,7 @@ export function EarnedCoinConversionForm({ earnedCoins }: { readonly earnedCoins
       {uncertain ? <p role="status">A conversion is awaiting confirmation. Retry the same request to recover its result.</p> : null}
       {convert.isError ? <p role="alert" className={styles.error}>{readErrorMessageForDisplay(convert.error)}</p> : null}
       {convert.isSuccess ? <p role="status">Converted to creator earnings payable.</p> : null}
-      <button type="button" className={styles.primary} disabled={!ready || storageError || convert.isPending || (!uncertain && !canConfirm)} onClick={() => convert.mutate(storageKey)}>
+      <button type="button" className={styles.primary} disabled={!storageKey || readyKey !== storageKey || storageError || convert.isPending || (!uncertain && !canConfirm)} onClick={() => convert.mutate(storageKey)}>
         {uncertain ? "Retry same conversion" : "Confirm conversion"}
       </button>
     </section>
