@@ -11,13 +11,17 @@ import (
 )
 
 func TestSettlementRejectsInvalidRevenueAllocations(t *testing.T) {
-	for _, scenario := range []string{"missing_creator", "overflow"} {
+	for _, scenario := range []string{"missing_creator", "overflow", "carry_overflow"} {
 		t.Run(scenario, func(t *testing.T) {
 			h := startAdsAgainstFreshSchema(t)
 			ctx := context.Background()
 			client := h.module.Container.Client
-			account, err := client.AdAccount.Create().SetName("Allocation").SetKind(adaccount.KindPersonal).SetOwnerUserID(uuid.New()).
-				SetCountryCode("NG").SetCurrency("NGN").SetBalanceMinor(1).Save(ctx)
+			builder := client.AdAccount.Create().SetName("Allocation").SetKind(adaccount.KindPersonal).SetOwnerUserID(uuid.New()).
+				SetCountryCode("NG").SetCurrency("NGN").SetBalanceMinor(1)
+			if scenario == "carry_overflow" {
+				builder.SetSpendCarryMicros(1)
+			}
+			account, err := builder.Save(ctx)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -30,7 +34,7 @@ func TestSettlementRejectsInvalidRevenueAllocations(t *testing.T) {
 				switch scenario {
 				case "missing_creator":
 					creatorID = ""
-				case "overflow":
+				case "overflow", "carry_overflow":
 					charge, creator, platform = int64(1<<63-1), 0, int64(1<<63-1)
 				}
 				err := client.AdImpression.Create().SetID(uuid.Must(uuid.NewV7())).SetServedAt(h.clock.Now()).SetAdID(uuid.New()).SetAdGroupID(uuid.New()).SetCampaignID(uuid.New()).

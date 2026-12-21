@@ -116,6 +116,9 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 			totals.creatorImpressionsBy[row.CreatorUserID]++
 		}
 	}
+	if account.SpendCarryMicros < 0 || totals.spendMicros > int64(1<<63-1)-account.SpendCarryMicros {
+		return 0, fmt.Errorf("revenue allocation and carry exceed supported range for account %s", accountId)
+	}
 	if err := settlement.excludePausedCreators(ctx, map[uuid.UUID]*accountSettlementTotals{accountId: totals}); err != nil {
 		return 0, err
 	}
