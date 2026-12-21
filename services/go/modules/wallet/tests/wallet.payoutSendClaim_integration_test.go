@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 )
 
 func TestConcurrentSendersOfAnUnconfirmedPayoutPostTheTransferOnce(t *testing.T) {
@@ -14,7 +13,7 @@ func TestConcurrentSendersOfAnUnconfirmedPayoutPostTheTransferOnce(t *testing.T)
 	user := uuid.NewString()
 	token, accountId := harness.fundWithdrawableBalance(user, 100_000)
 	reference := harness.withdraw(token, "send-claim-withdraw", accountId, 50_000).Body["reference"].(string)
-	harness.Bachs.LoseNextWriteReply(paymentstesting.FakeWritePayout)
+	harness.Bachs.LoseNextTransferReply = true
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	if status := harness.withdrawalStatus(reference); status != "processing" || harness.Bachs.Calls("POST /payouts") != 1 {
 		t.Fatalf("a lost reply leaves the payout processing: %s after %d posts", status, harness.Bachs.Calls("POST /payouts"))
