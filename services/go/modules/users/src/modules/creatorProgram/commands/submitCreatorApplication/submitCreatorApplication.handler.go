@@ -138,6 +138,31 @@ func (handler Handler) store(ctx context.Context, command Command, personal *ent
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", personal.ID.String()); err != nil {
 			return err
 		}
+		if !command.Lenient && command.IdempotencyKey != "" {
+			previous, err := tx.CreatorApplication.Query().Where(creatorapplication.AccountID(personal.AccountID), creatorapplication.IdempotencyKey(command.IdempotencyKey)).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if err == nil {
+				if previous.RequestHash == nil || *previous.RequestHash != requestHash(command.Input) {
+					return usersErrors.Conflict("IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was used with a different request.")
+				}
+				created = previous
+				return nil
+			}
+		}
+		latest, err := tx.CreatorApplication.Query().Where(creatorapplication.AccountID(personal.AccountID)).Order(ent.Desc(creatorapplication.FieldID)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if err == nil {
+			if latest.Status == creatorapplication.StatusPending || latest.Status == creatorapplication.StatusApproved {
+				return usersErrors.ErrCreatorApplicationExists
+			}
+			if latest.ReapplyAvailableAt != nil && latest.ReapplyAvailableAt.After(handler.Container.Now()) {
+				return usersErrors.Conflict("REAPPLY_NOT_AVAILABLE", fmt.Sprintf("You can apply again after %s.", latest.ReapplyAvailableAt.UTC().Format(time.RFC3339)))
+			}
+		}
 		directory, err := identityports.Default.AccountDirectory()
 		if err != nil {
 			return err
