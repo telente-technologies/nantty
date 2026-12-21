@@ -21,7 +21,6 @@ import { LiveCommentsFeed } from "@/components/live/liveCommentsFeed";
 import { LiveHeader } from "@/components/live/liveHeader";
 import { LiveProductsSheet } from "@/components/live/liveProductsSheet";
 import { LivePinProductsSheet } from "@/components/live/livePinProductsSheet";
-import { useLiveEngagementPoints } from "@/components/live/points/liveNanttyPoints.hook";
 import { LiveReactionRail } from "@/components/live/liveReactionRail";
 import { useLiveSessionWithActions } from "@/components/live/liveSession.hook";
 import { useLiveViewerPresence } from "@/components/live/liveViewerPresence.hook";
@@ -84,7 +83,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const [appealLiveId, setAppealLiveId] = useState<string | null>(null);
   const [hasAppealedHold, setHasAppealedHold] = useState(false);
   const live = useLiveSessionWithActions(liveId, hasJoined);
-  const livePoints = useLiveEngagementPoints(liveId, hasJoined && !isHost);
   const liveStage = useLiveStageWithActions(liveId, hasJoined);
   const { canGoLive, isCreatorStatusLoading } = useCreatorStatus();
   const creatorEntry = useCreatorEntry();
@@ -137,7 +135,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
       lastStageTapAt.current = 0;
       setLikeBurstKey((key) => key + 1);
       live.sendReaction("❤️");
-      livePoints.awardLikePoints();
       return;
     }
     lastStageTapAt.current = now;
@@ -308,7 +305,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         isFollowingHost={live.isFollowingHost}
         onBack={isHost ? confirmEndLive : () => navigation.goBack()}
         onToggleFollow={() => {
-          if (!live.isFollowingHost) livePoints.awardFollowPoints();
           live.followHost();
         }}
         onMore={openLiveOptions}
@@ -365,7 +361,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
           onClose={() => setShowPinProducts(false)}
         />
       ) : null}
-      <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} onShared={livePoints.awardSharePoints} />
+      <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} />
       {isHost ? (
         <>
           <LiveBackgroundSheet visible={showBackgroundSheet} background={cameraBackground} onClose={() => setShowBackgroundSheet(false)} />
