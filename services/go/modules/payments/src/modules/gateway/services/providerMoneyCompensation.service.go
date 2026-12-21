@@ -26,7 +26,14 @@ func (gateway *PaymentGateway) compensateFailedBachsMovement(ctx context.Context
 	if err != nil {
 		return err
 	}
-	if collection.Status == providermoneyleg.StatusFailed || (collection.Status == providermoneyleg.StatusIntent && collection.SubmittedAt == nil) {
+	if collection.Status == providermoneyleg.StatusFailed {
+		return gateway.applyMovementOutcome(ctx, movement.Reference, interfaces.OutcomeFailed, reason, collection.ProviderID)
+	}
+	if collection.Status == providermoneyleg.StatusIntent && collection.SubmittedAt == nil {
+		cancelled, err := gateway.cancelUnsubmittedCollection(ctx, collection)
+		if err != nil || !cancelled {
+			return err
+		}
 		return gateway.applyMovementOutcome(ctx, movement.Reference, interfaces.OutcomeFailed, reason, "")
 	}
 	if collection.Status != providermoneyleg.StatusSucceeded {
@@ -105,11 +112,19 @@ func (gateway *PaymentGateway) failOrCompensateBachsPayout(ctx context.Context, 
 		return PayoutTransferStatus{}, err
 	}
 	switch collection.Status {
-	case providermoneyleg.StatusIntent, providermoneyleg.StatusFailed:
-		if collection.Status == providermoneyleg.StatusFailed || collection.SubmittedAt == nil {
-			return fail()
+	case providermoneyleg.StatusFailed:
+		return fail()
+	case providermoneyleg.StatusIntent:
+		if collection.SubmittedAt == nil {
+			cancelled, err := gateway.cancelUnsubmittedCollection(ctx, collection)
+			if err != nil {
+				return PayoutTransferStatus{}, err
+			}
+			if cancelled {
+				return fail()
+			}
 		}
-		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout collection submission is unresolved; retaining the payout hold",
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout collection intent is unresolved; retaining the payout hold",
 			"reference", transfer.Reference)
 		return PayoutTransferStatus{Reference: transfer.Reference, Status: string(payouttransfer.StatusProcessing)}, nil
 	case providermoneyleg.StatusSucceeded:
@@ -168,4 +183,14 @@ func (gateway *PaymentGateway) failOrCompensateBachsPayout(ctx context.Context, 
 	return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{
 		ProviderCode: providerCode, Outcome: interfaces.OutcomeFailed, FailureReason: reason,
 	})
+}
+
+// cancelUnsubmittedCollection arbitrates with BeforeMoneyLeg using the same
+// database row. Only the winner may release the hold or submit the collection.
+func (gateway *PaymentGateway) cancelUnsubmittedCollection(ctx context.Context, leg *ent.ProviderMoneyLeg) (bool, error) {
+	changed, err := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Update().
+		Where(providermoneyleg.ID(leg.ID), providermoneyleg.StatusEQ(providermoneyleg.StatusIntent), providermoneyleg.SubmittedAtIsNil()).
+		SetStatus(providermoneyleg.StatusFailed).SetOutcome("cancelled_before_submission").
+		SetFinishedAt(gateway.Container.Now().UTC()).Save(ctx)
+	return changed == 1, err
 }
