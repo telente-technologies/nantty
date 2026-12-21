@@ -27,7 +27,7 @@ export default function WalletCoinsPage() {
       </div>
       <p className={styles.note}>Use coins to support creators during live conversations. Coin packages show their price before checkout.</p>
       <CoinTransferForm />
-      {(balance.data?.earnedCoins ?? 0) > 0 ? <EarnedCoinConversionForm earnedCoins={balance.data!.earnedCoins} /> : null}
+      <EarnedCoinConversionForm earnedCoins={balance.data?.earnedCoins ?? 0} />
       <section className={styles.section} aria-label="Coin activity">
         <h2 className={styles.sectionTitle}>Activity</h2>
         {(activity.data ?? []).length === 0 ? (
