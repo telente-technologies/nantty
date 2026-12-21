@@ -26,11 +26,11 @@ type customerValidationIntent struct {
 }
 
 func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, userId string) (string, error) {
-	if gateway.customerValidationMode() == models.CustomerValidationOff {
-		return "not_required", nil
-	}
 	if bachsBvnBindingUnverifiable(gateway.Container.Settings.DefaultProvider) {
 		return "", ErrBachsBvnBindingUnverifiable
+	}
+	if gateway.customerValidationMode() == models.CustomerValidationOff {
+		return "not_required", nil
 	}
 	verifier, err := gateway.Container.DefaultIdentity()
 	if err != nil {
