@@ -1,0 +1,61 @@
+name: Frontend containers
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "containers/frontend/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/frontend-container.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "containers/frontend/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/frontend-container.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frontend-container-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [admin, ads, developer, sandbox, seller, studio, web, webapp]
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build production image
+        env:
+          APP: ${{ matrix.app }}
+        run: docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" -t "nantty-frontend:$APP" .
+      - name: Smoke standalone server
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          id=$(docker run -d -p 127.0.0.1:3000:3000 "nantty-frontend:$APP")
+          cleanup() {
+            docker logs "$id"
+            docker rm -f "$id" >/dev/null
+          }
+          trap cleanup EXIT
+          for attempt in {1..60}; do
+            if curl --silent --show-error --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/ > "$RUNNER_TEMP/status"; then
+              status=$(cat "$RUNNER_TEMP/status")
+              if [[ "$status" =~ ^(2[0-9][0-9]|3[0-9][0-9]|404)$ ]]; then exit 0; fi
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]; then exit 1; fi
+            sleep 2
+          done
+          exit 1
