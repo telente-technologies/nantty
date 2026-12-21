@@ -67,7 +67,7 @@ export function useBuyCoinsWithInAppBrowser() {
     staleTime: 10 * 60_000,
   });
   const pendingStorePurchaseRecovery = useQuery({
-    queryKey: ["coin-store-purchase-recovery", accountId, storeBilling.kind],
+    queryKey: ["coin-store-purchase-recovery", accountId, storeBilling.kind === "ready" ? storeBilling.platform : null],
     enabled: storeBilling.kind === "ready" && isSignedIn && Boolean(accountId),
     queryFn: () => storeBilling.kind === "ready"
       ? restorePendingCoinStorePurchases(storeBilling.billing, storeBilling.platform, coinsService)

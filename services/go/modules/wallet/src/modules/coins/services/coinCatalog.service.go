@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
+
 	"nantty/modules/wallet/src/container"
 	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
@@ -126,18 +128,21 @@ func (catalog CoinCatalog) ListStoreRecoveryProducts(ctx context.Context, platfo
 	if platform != coinpackage.ClientPlatformIos && platform != coinpackage.ClientPlatformAndroid {
 		return nil, fmt.Errorf("unsupported store platform")
 	}
-	packs, err := catalog.Container.Client(catalog.Container.Resources.Database).CoinPackage.Query().
-		Where(coinpackage.ClientPlatformEQ(platform), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.StoreProductIDNEQ("")).
-		Order(ent.Asc(coinpackage.FieldStoreProductID)).All(ctx)
+	table := pgx.Identifier{catalog.Container.Settings.Money.DatabaseSchema, "coin_store_sku_archive"}.Sanitize()
+	rows, err := catalog.Container.Resources.Database.QueryContext(ctx, "SELECT product_id FROM "+table+" WHERE platform = $1 ORDER BY product_id", string(platform))
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]bool{}
-	for _, pack := range packs {
-		if !seen[pack.StoreProductID] {
-			products = append(products, pack.StoreProductID)
-			seen[pack.StoreProductID] = true
+	defer rows.Close()
+	for rows.Next() {
+		var product string
+		if err := rows.Scan(&product); err != nil {
+			return nil, err
 		}
+		products = append(products, product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
 	}
 	return products, nil
 }

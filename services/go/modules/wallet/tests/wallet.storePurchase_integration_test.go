@@ -70,6 +70,9 @@ func TestStoreRecoveryProductsIncludeInactivePackagesOnlyForRequestedPlatform(t 
 	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".coin_packages SET active = false, store_product_id = $1 WHERE client_platform = 'ios' AND purchase_channel = 'store_iap' AND store_product_id = $2`, "retired.ios.coin", "com.nantty.app.coins.tier3"); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := harness.Database.Exec(`DELETE FROM "`+schema+`".coin_packages WHERE store_product_id = $1 AND client_platform = 'ios'`, "retired.ios.coin"); err != nil {
+		t.Fatal(err)
+	}
 	path := "/api/v1/coins/iap/recovery-products"
 	if response := harness.Call(http.MethodGet, path+"?platform=ios", "", "", nil); response.Status != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated recovery: %d", response.Status)

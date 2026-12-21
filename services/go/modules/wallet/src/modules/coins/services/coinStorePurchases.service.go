@@ -3,9 +3,11 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentconstants "nantty/modules/payments/src/constants"
@@ -21,9 +23,18 @@ var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIa
 func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx context.Context, transaction *sql.Tx, userId, store string, verified interfaces.VerifiedStorePurchase) (dtos.VerifiedCoinPurchaseDto, error) {
 	client := purchases.Container.Client(transaction)
 	platform := map[string]coinpackage.ClientPlatform{paymentconstants.StoreAppleIap: coinpackage.ClientPlatformIos, paymentconstants.StoreGooglePlay: coinpackage.ClientPlatformAndroid}[store]
-	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).First(ctx)
-	if err != nil {
+	if platform != coinpackage.ClientPlatformIos && platform != coinpackage.ClientPlatformAndroid {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
+	}
+	table := pgx.Identifier{purchases.Container.Settings.Money.DatabaseSchema, "coin_store_sku_archive"}.Sanitize()
+	var packageID string
+	var coins, bonusCoins int64
+	err := transaction.QueryRowContext(ctx, "SELECT package_id, coins, bonus_coins FROM "+table+" WHERE platform = $1 AND product_id = $2", string(platform), verified.ProductId).Scan(&packageID, &coins, &bonusCoins)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
+	}
+	if err != nil {
+		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
 	purchaseId := uuid.Must(uuid.NewV7())
 	recorded, err := purchases.Container.Payments.RecordVerifiedStorePurchaseInTransaction(ctx, transaction, store, userId, paymentconstants.PurposeCoinPurchase, purchaseId.String(), verified)
@@ -42,7 +53,7 @@ func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx cont
 	if err != nil {
 		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
-	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(pack.ID).SetCoins(pack.Coins + pack.BonusCoins).
+	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(packageID).SetCoins(coins + bonusCoins).
 		SetChannel(coinpurchase.ChannelStoreIap).SetSource(sourceByStore[store]).SetProvider(store).
 		SetReference(store + ":" + verified.StoreTransactionId).SetAmountMinor(recorded.PriceMinor).SetCurrency(recorded.Currency).
 		SetStoreFeeMinor(recorded.StoreFeeMinor).SetStatus(coinpurchase.StatusSucceeded).SetCreditedAt(now).SetCreatedAt(now).Save(ctx)
