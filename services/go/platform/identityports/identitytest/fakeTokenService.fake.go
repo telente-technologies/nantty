@@ -146,7 +146,8 @@ func (directory *FakeAccountDirectory) AddAccount(username, name string) identit
 	directory.mutex.Lock()
 	defer directory.mutex.Unlock()
 	email := username + "@example.com"
-	summary := identityports.AccountSummary{ID: uuid.New(), Username: username, Name: name, Email: &email, Roles: []string{"buyer"}, EmailVerified: true, Active: true, Status: "active", CreatedAt: time.Now().Add(-90 * 24 * time.Hour), Birthday: func() *time.Time { value := time.Now().UTC().AddDate(-30, 0, 0); return &value }()}
+	birthday := time.Now().UTC().AddDate(-30, 0, 0)
+	summary := identityports.AccountSummary{ID: uuid.New(), Username: username, Name: name, Email: &email, Roles: []string{"buyer"}, EmailVerified: true, Active: true, Status: "active", CreatedAt: time.Now().Add(-90 * 24 * time.Hour), Birthday: &birthday}
 	directory.accounts[summary.ID] = summary
 	return summary
 }
@@ -201,4 +202,12 @@ func (directory *FakeAccountDirectory) DeactivateAccountAndRevokeSessions(_ cont
 	summary.Active, summary.Status = false, "deactivated"
 	directory.accounts[accountId] = summary
 	return nil
+}
+
+func (directory *FakeAccountDirectory) SetAccountBirthday(accountId uuid.UUID, birthday *time.Time) {
+	directory.mutex.Lock()
+	defer directory.mutex.Unlock()
+	account := directory.accounts[accountId]
+	account.Birthday = birthday
+	directory.accounts[accountId] = account
 }
