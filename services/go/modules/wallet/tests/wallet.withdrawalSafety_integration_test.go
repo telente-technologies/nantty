@@ -91,14 +91,14 @@ func TestWithdrawalVelocityDailyCapAndNewAccountCooldown(t *testing.T) {
 	expect("third", 20_000, http.StatusCreated, "")
 	clock = clock.Add(11 * time.Minute)
 	harness.setClock(clock)
-	expect("fourth", 5_000, http.StatusTooManyRequests, "WITHDRAWAL_DAILY_LIMIT")
+	expect("fourth", 6_000, http.StatusTooManyRequests, "WITHDRAWAL_DAILY_LIMIT")
 	clock = clock.Add(25 * time.Hour)
 	harness.setClock(clock)
 	schema := harness.wallet.Payouts.Container.Settings.Money.DatabaseSchema
 	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".withdrawals SET status = 'processing' WHERE user_id = $1 AND amount_minor = 40000`, user); err != nil {
 		t.Fatal(err)
 	}
-	expect("while-processing", 5_000, http.StatusConflict, "WITHDRAWAL_IN_PROGRESS")
+	expect("while-processing", 6_000, http.StatusConflict, "WITHDRAWAL_IN_PROGRESS")
 	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".withdrawals SET status = 'pending_review' WHERE user_id = $1 AND amount_minor = 40000`, user); err != nil {
 		t.Fatal(err)
 	}
