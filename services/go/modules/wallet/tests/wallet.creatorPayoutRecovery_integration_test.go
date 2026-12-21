@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"testing"
+
 	"github.com/google/uuid"
-	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+
 	"nantty/modules/wallet/src/configs"
+	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 )
 
 func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.T) {
