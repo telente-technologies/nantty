@@ -204,15 +204,10 @@ func lastPurchaseReference(t *testing.T, harness *walletHarness, userId string) 
 
 func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
 	harness := startWalletHarness(t, false)
-	sender, token := harness.RegisterUser("legacy-sender@example.com")
-	recipient, _ := harness.RegisterUser("legacy-recipient@example.com")
-	harness.post(ledgermodels.JournalEntryRequest{
-		Reference: "legacy-transfer-funding", Kind: "test.funding", Description: "Test funding",
-		Lines: []ledgermodels.JournalLineRequest{
-			{Account: ledgermodels.PlatformCoinIssuanceAccount(), Direction: ledgermodels.Debit, AmountMinor: 100},
-			{Account: ledgermodels.UserSpendableCoinsAccount(sender), Direction: ledgermodels.Credit, AmountMinor: 100},
-		},
-	})
+	sender, recipient := uuid.NewString(), uuid.NewString()
+	harness.buyCoinsOnTheWeb(sender, "legacy-transfer-funding")
+	token := harness.Tokens.UserAccessToken(sender)
+	initialBalance := harness.balance(ledgermodels.UserSpendableCoinsAccount(sender))
 	body := map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200}
 	first := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "legacy-transfer-key", body)
 	if first.Status != http.StatusCreated {
@@ -229,7 +224,7 @@ func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
 	}
 	missing := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "legacy-new-transfer", map[string]any{"recipientUserId": recipient, "coins": 40})
 	if missing.Status != http.StatusConflict { t.Fatalf("new unquoted transfer: %d", missing.Status) }
-	if harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)) != 60 { t.Fatal("replay changed balance") }
+	if harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)) != initialBalance-40 { t.Fatal("replay changed balance") }
 }
 
 func TestCoinTransfersTakeTwoPercentAndConcurrentTransfersNeverOverdraw(t *testing.T) {
