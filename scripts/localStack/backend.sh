@@ -112,6 +112,9 @@ up() {
     infraUp
     migrateTypescript
     buildGo
+    log "applying local money migrations"
+    MONEY_MIGRATION_DATABASE_URL="postgres://svc_migrator:svc_migrator_local_only@localhost:15432/nantty?sslmode=disable" \
+      "$ZBIN/goMoney" --migrate-money
     ensureFfmpeg
     rm -f "$ZLOGS"/*.pid
     SANDBOX_RELAXED_LIMITS="${SANDBOX_RELAXED_LIMITS:-1}" bash "$ROOT/security/regression/startSandboxStack.sh"
