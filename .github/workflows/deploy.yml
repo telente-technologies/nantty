@@ -21,11 +21,33 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: ${{ vars.AWS_REGION }}
+  AWS_REGION: eu-north-1
   IMAGE_TAG: ${{ github.sha }}
 
 jobs:
+  validate-staging-configuration:
+    runs-on: ubuntu-latest
+    outputs:
+      account_id: ${{ steps.validate.outputs.account_id }}
+    steps:
+      - id: validate
+        name: Validate repository staging configuration
+        env:
+          CONFIGURED_REGION: ${{ vars.AWS_REGION }}
+          STAGING_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID_STAGING }}
+        run: |
+          if [[ "$CONFIGURED_REGION" != "eu-north-1" ]]; then
+            echo "::error::Repository AWS_REGION must be eu-north-1."
+            exit 1
+          fi
+          if [[ ! "$STAGING_ACCOUNT_ID" =~ ^[0-9]{12}$ ]]; then
+            echo "::error::Set repository AWS_ACCOUNT_ID_STAGING to the staging project ID."
+            exit 1
+          fi
+          echo "account_id=$STAGING_ACCOUNT_ID" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: validate-staging-configuration
     runs-on: ubuntu-24.04-arm
     strategy:
       fail-fast: false
@@ -73,7 +95,7 @@ jobs:
         if: vars.AWS_ACCOUNT_ID_STAGING != ''
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID_STAGING }}:role/nantty-staging-github-ecr-push
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-north-1
       - id: ecr
         uses: aws-actions/amazon-ecr-login@v2
         if: vars.AWS_ACCOUNT_ID_STAGING != ''
@@ -91,7 +113,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
 
   deploy-staging:
-    needs: build
+    needs: [validate-staging-configuration, build]
     runs-on: ubuntu-latest
     environment: staging
     outputs:
@@ -101,8 +123,13 @@ jobs:
       - name: Require staging deployment configuration
         env:
           AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID_STAGING }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
+          CONFIGURED_REGION: ${{ vars.AWS_REGION }}
+          EXPECTED_ACCOUNT_ID: ${{ needs.validate-staging-configuration.outputs.account_id }}
         run: |
+          if [[ "$CONFIGURED_REGION" != "eu-north-1" || "$AWS_ACCOUNT_ID" != "$EXPECTED_ACCOUNT_ID" ]]; then
+            echo "::error::Staging environment must match the repository staging project and eu-north-1."
+            exit 1
+          fi
           missing=()
           [ -n "$AWS_ACCOUNT_ID" ] || missing+=(AWS_ACCOUNT_ID_STAGING)
           [ -n "$AWS_REGION" ] || missing+=(AWS_REGION)
@@ -118,7 +145,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID_STAGING }}:role/nantty-staging-github-deploy
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-north-1
       - name: Create and verify pre-migration Aurora snapshot
         env:
           AURORA_CLUSTER_ID: ${{ vars.AURORA_CLUSTER_ID_STAGING }}
@@ -128,12 +155,12 @@ jobs:
       - name: Run pre-deploy migration task
         env:
           MIGRATE_TASK_DEFINITION: ${{ vars.MIGRATE_TASK_DEFINITION }}
-          MIGRATION_IMAGE: "${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/nantty/go-money:${{ github.sha }}"
+          MIGRATION_IMAGE: "${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/nantty/go-money:${{ github.sha }}"
           PRIVATE_SUBNETS: ${{ vars.STAGING_PRIVATE_SUBNETS }}
           TASKS_SECURITY_GROUP: ${{ vars.STAGING_TASKS_SECURITY_GROUP }}
         run: bash .github/scripts/runMigrationTask.sh staging
       - id: registry
-        run: echo "host=${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com" >> "$GITHUB_OUTPUT"
+        run: echo "host=${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com" >> "$GITHUB_OUTPUT"
       - id: capture_staging
         name: Capture pre-deploy staging task definition revisions
         run: |
@@ -179,7 +206,7 @@ jobs:
         if: needs.deploy-staging.outputs.revisions_json != ''
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID_STAGING }}:role/nantty-staging-github-deploy
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-north-1
       - name: Roll back staging ECS services to pre-deploy revisions
         if: needs.deploy-staging.outputs.revisions_json != ''
         env:
@@ -213,7 +240,7 @@ jobs:
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID_PROD }}:role/nantty-prod-github-deploy
-          aws-region: ${{ vars.AWS_REGION }}
+          aws-region: eu-north-1
       - name: Create and verify pre-migration Aurora snapshot
         env:
           AURORA_CLUSTER_ID: ${{ vars.AURORA_CLUSTER_ID_PROD }}
@@ -222,8 +249,8 @@ jobs:
         run: bash .github/scripts/migrationSnapshotGate.sh prod
       - id: registries
         run: |
-          staging="${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
-          prod="${{ vars.AWS_ACCOUNT_ID_PROD }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com"
+          staging="${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
+          prod="${{ vars.AWS_ACCOUNT_ID_PROD }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$prod"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$staging"
           echo "staging=$staging" >> "$GITHUB_OUTPUT"
@@ -236,7 +263,7 @@ jobs:
       - name: Run pre-deploy migration task
         env:
           MIGRATE_TASK_DEFINITION: ${{ vars.MIGRATE_TASK_DEFINITION_PROD }}
-          MIGRATION_IMAGE: "${{ vars.AWS_ACCOUNT_ID_PROD }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com/nantty/go-money:${{ github.sha }}"
+          MIGRATION_IMAGE: "${{ vars.AWS_ACCOUNT_ID_PROD }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/nantty/go-money:${{ github.sha }}"
           PRIVATE_SUBNETS: ${{ vars.PROD_PRIVATE_SUBNETS }}
           TASKS_SECURITY_GROUP: ${{ vars.PROD_TASKS_SECURITY_GROUP }}
         run: bash .github/scripts/runMigrationTask.sh prod
