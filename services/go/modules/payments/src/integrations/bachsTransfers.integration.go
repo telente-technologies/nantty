@@ -61,9 +61,23 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 		transfer.Metadata["reference"] != reference || transfer.Metadata["leg"] != leg || transfer.Metadata["final"] != strconv.FormatBool(final) {
 		return bachsTransferBody{}, fmt.Errorf("%w: bachs returned a transfer that does not match the request", interfaces.ErrProviderUnavailable)
 	}
-	if observer != nil && leg != "collect" {
-		if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
+	if leg != "collect" {
+		// Save the ID without declaring a terminal outcome from the POST.
+		// Only the authoritative transfer read may authorize compensation.
+		if observer != nil {
+			if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, "processing", ""); err != nil {
+				return bachsTransferBody{}, err
+			}
+		}
+		verified, _, err := provider.verifyMoneyLeg(ctx, "", expectedSource, expectedDestination, reference, leg, currency, final, amountMinor, transfer.ID)
+		if err != nil {
 			return bachsTransferBody{}, err
+		}
+		transfer = verified
+		if observer != nil {
+			if err := observer.AfterMoneyLeg(ctx, intent, transfer.ID, transfer.Status, ""); err != nil {
+				return bachsTransferBody{}, err
+			}
 		}
 	}
 	return transfer, nil
