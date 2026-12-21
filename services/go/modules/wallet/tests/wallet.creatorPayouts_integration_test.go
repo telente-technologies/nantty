@@ -273,4 +273,3 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
 	}
 }
-
