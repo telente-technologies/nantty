@@ -179,11 +179,11 @@ func (purchases CoinPurchases) HandleStorePurchaseQuantityRefunded(ctx context.C
 	if err != nil {
 		return err
 	}
-	feeTarget, err := coinmodels.ProportionalCoinChargeback(refunded.CumulativeRefundedQuantity, purchase.StoreFeeMinor, refunded.PurchasedQuantity)
+	feeTarget, err := coinmodels.ProportionalStoreRefundFee(amountTarget, purchase.StoreFeeMinor, purchase.AmountMinor)
 	if err != nil {
 		return err
 	}
-	feePrevious, err := coinmodels.ProportionalCoinChargeback(refunded.PreviousRefundedQuantity, purchase.StoreFeeMinor, refunded.PurchasedQuantity)
+	feePrevious, err := coinmodels.ProportionalStoreRefundFee(amountPrevious, purchase.StoreFeeMinor, purchase.AmountMinor)
 	if err != nil {
 		return err
 	}
