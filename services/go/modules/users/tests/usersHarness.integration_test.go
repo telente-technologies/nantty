@@ -204,6 +204,8 @@ func (harness *usersTestHarness) expect(method, path, accessToken string, body a
 
 func (harness *usersTestHarness) newAccount(username, name string) (string, string) {
 	account := harness.accounts.AddAccount(username, name)
+	birthday := time.Now().UTC().AddDate(-30, 0, 0)
+	harness.accounts.SetAccountBirthday(account.ID, &birthday)
 	return account.ID.String(), harness.tokens.SignAccountAccessToken(harness.t, account.ID.String())
 }
 
