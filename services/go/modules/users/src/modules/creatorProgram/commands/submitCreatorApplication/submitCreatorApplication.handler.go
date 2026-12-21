@@ -54,12 +54,24 @@ func (handler Handler) Execute(ctx context.Context, command Command) (services.A
 		return services.ApplicationView{}, err
 	}
 	if personal.CreatorStatus == profile.CreatorStatusApproved {
+		if replay, err := handler.replaySubmission(ctx, owner, command); err != nil || replay != nil {
+			if replay != nil {
+				return *replay, nil
+			}
+			return services.ApplicationView{}, err
+		}
 		return services.ApplicationView{}, usersErrors.ErrCreatorApplicationExists
 	}
 	if existing, err := handler.latestApplication(ctx, owner); err != nil {
 		return services.ApplicationView{}, err
 	} else if existing != nil {
 		if existing.Status == creatorapplication.StatusPending {
+			if replay, err := handler.replaySubmission(ctx, owner, command); err != nil || replay != nil {
+				if replay != nil {
+					return *replay, nil
+				}
+				return services.ApplicationView{}, err
+			}
 			return services.ApplicationView{}, usersErrors.ErrCreatorApplicationExists
 		}
 		if existing.ReapplyAvailableAt != nil && existing.ReapplyAvailableAt.After(handler.Container.Now()) {
@@ -90,6 +102,13 @@ func (handler Handler) Execute(ctx context.Context, command Command) (services.A
 		}
 	}
 	return result, err
+}
+
+func (handler Handler) replaySubmission(ctx context.Context, owner uuid.UUID, command Command) (*services.ApplicationView, error) {
+	if command.Lenient || command.IdempotencyKey == "" {
+		return nil, nil
+	}
+	return handler.findIdempotentApplication(ctx, owner, command.IdempotencyKey, requestHash(command.Input))
 }
 
 func requestHash(input dtos.SubmitApplicationRequest) string {
