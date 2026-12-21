@@ -64,6 +64,15 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			return err
 		}
 		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
+		if ent.IsNotFound(err) && store == "apple_iap" && notification.OriginalTransactionId != "" && notification.ProductId != "" {
+			// Resolve only an unambiguous purchase for the signed original ID and product.
+			// Never select the latest renewal when several purchases share the original ID.
+			purchase, err = client.StorePurchase.Query().Where(
+				storepurchase.StoreEQ(storepurchase.Store(store)),
+				storepurchase.OriginalTransactionID(notification.OriginalTransactionId),
+				storepurchase.ProductID(notification.ProductId),
+			).ForUpdate().Only(ctx)
+		}
 		if ent.IsNotFound(err) {
 			return interfaces.ErrStoreReceiptInvalid
 		}

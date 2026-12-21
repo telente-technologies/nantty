@@ -150,3 +150,29 @@ func TestGooglePlayPartialRefundsClawBackOnlyTheVerifiedCumulativeQuantity(t *te
 	}
 	harness.AssertLedgerHealthy()
 }
+
+func TestAppleRefundResolvesSignedOriginalTransaction(t *testing.T) {
+	harness := startWalletHarness(t, true)
+	buyer := uuid.NewString()
+	token := harness.Tokens.UserAccessToken(buyer)
+	account := harness.Call(http.MethodPost, "/api/v1/coins/iap/account-token", token, "", nil, http.Header{"X-Client-Platform": {"ios"}})
+	if account.Status != http.StatusOK {
+		t.Fatalf("account token: %d", account.Status)
+	}
+	harness.storeTokens.Store("original-receipt", account.Body["appAccountToken"].(string))
+	purchase := harness.Call(http.MethodPost, "/api/v1/coins/iap/receipts", token, "original-purchase", map[string]any{
+		"platform": "ios", "productId": "com.nantty.app.coins.tier3", "receipt": "original-receipt", "transactionId": "recorded-transaction",
+	})
+	if purchase.Status != http.StatusCreated {
+		t.Fatalf("purchase: %d %s", purchase.Status, purchase.Raw)
+	}
+	unknown := harness.Call(http.MethodPost, "/webhooks/store-notifications/apple_iap", "", "", []byte("original:unknown"))
+	if unknown.Status == http.StatusOK || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 1000 {
+		t.Fatal("unknown original transaction must not refund")
+	}
+	refund := harness.Call(http.MethodPost, "/webhooks/store-notifications/apple_iap", "", "", []byte("original:original-receipt"))
+	if refund.Status != http.StatusOK || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 0 {
+		t.Fatalf("original transaction refund: %d %s", refund.Status, refund.Raw)
+	}
+	harness.AssertLedgerHealthy()
+}

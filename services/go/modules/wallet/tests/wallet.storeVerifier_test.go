@@ -46,6 +46,9 @@ func (verifier fakeStoreVerifier) VerifyPurchaseReceipt(_ context.Context, recei
 }
 
 func (verifier fakeStoreVerifier) VerifySignedRefundNotification(_ context.Context, rawBody []byte, _ http.Header) (interfaces.StoreRefundNotification, error) {
+	if original, ok := strings.CutPrefix(string(rawBody), "original:"); ok {
+		return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: "unrecorded-transaction", OriginalTransactionId: original, ProductId: "com.nantty.app.coins.tier3"}, nil
+	}
 	parts := strings.SplitN(string(rawBody), "|", 3)
 	notificationID := "notification-" + string(rawBody)
 	if len(parts) == 3 {
