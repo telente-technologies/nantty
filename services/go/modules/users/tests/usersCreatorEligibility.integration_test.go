@@ -268,3 +268,15 @@ func TestCreatorReviewRechecksCurrentAge(t *testing.T) {
 		t.Fatalf("approval must not grant creator status: %v", me)
 	}
 }
+
+func TestCreatorRiskSignalsRequireStandingCredential(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	_, token := harness.newAccount("creator.risk.auth", "Creator Risk Auth")
+	path := "/api/v1/internal/profiles/" + harness.profileIdOf(token) + "/signals"
+	for _, input := range []map[string]any{
+		{"fraudScore": 0}, {"riskScore": 0}, {"idVerified": true}, {"borderlineContent": false},
+	} {
+		harness.expect("PUT", path, "", input, http.StatusUnauthorized, "X-Internal-Token", strings.Repeat("u", 32))
+		harness.expect("PUT", path, "", input, http.StatusNoContent, "X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Standing-Token", strings.Repeat("s", 32))
+	}
+}

@@ -23,7 +23,7 @@ func (harness *usersTestHarness) profileIdOf(token string) string {
 
 func (harness *usersTestHarness) putSignals(profileId string, signals map[string]any) {
 	harness.t.Helper()
-	headers := append([]string{}, internalToken...)
+	headers := append(append([]string{}, internalToken...), "X-Creator-Standing-Token", strings.Repeat("s", 32))
 	if signals["realFollowers"] != nil {
 		real := signals["realFollowers"]
 		delete(signals, "realFollowers")
