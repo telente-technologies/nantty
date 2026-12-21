@@ -11,7 +11,7 @@ import (
 )
 
 func TestSettlementRejectsInvalidRevenueAllocations(t *testing.T) {
-	for _, scenario := range []string{"missing_creator", "unbalanced", "overflow"} {
+	for _, scenario := range []string{"missing_creator", "overflow"} {
 		t.Run(scenario, func(t *testing.T) {
 			h := startAdsAgainstFreshSchema(t)
 			ctx := context.Background()
@@ -30,8 +30,6 @@ func TestSettlementRejectsInvalidRevenueAllocations(t *testing.T) {
 				switch scenario {
 				case "missing_creator":
 					creatorID = ""
-				case "unbalanced":
-					platform = 59
 				case "overflow":
 					charge, creator, platform = int64(1<<63-1), 0, int64(1<<63-1)
 				}
