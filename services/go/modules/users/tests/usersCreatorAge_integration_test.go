@@ -12,8 +12,8 @@ func TestCreatorAgeUsesCalendarBirthday(t *testing.T) {
 	now := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
 	for _, test := range []struct {
 		birthday *time.Time
-		years int
-		known bool
+		years    int
+		known    bool
 	}{
 		{nil, 0, false},
 		{timePointer(now.AddDate(0, 0, 1)), 0, false},

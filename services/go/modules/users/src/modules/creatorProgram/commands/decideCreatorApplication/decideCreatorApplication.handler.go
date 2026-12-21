@@ -6,7 +6,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"nantty/platform/identityports"
 	"nantty/modules/users/src/container"
 	usersErrors "nantty/modules/users/src/errors"
 	usersevents "nantty/modules/users/src/events"
@@ -16,8 +15,8 @@ import (
 	accountservices "nantty/modules/users/src/modules/accountEnforcement/services"
 	creatorevents "nantty/modules/users/src/modules/creatorProgram/events"
 	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
-	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
 	usersservices "nantty/modules/users/src/services"
+	"nantty/platform/identityports"
 )
 
 type Handler struct {
