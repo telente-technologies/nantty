@@ -27,6 +27,7 @@ env:
 jobs:
   validate-staging-configuration:
     runs-on: ubuntu-latest
+    environment: staging
     outputs:
       account_id: ${{ steps.validate.outputs.account_id }}
     steps:
@@ -86,16 +87,16 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
       - uses: aws-actions/configure-aws-credentials@v6
-        if: vars.AWS_ACCOUNT_ID_STAGING != ''
+        if: needs.validate-staging-configuration.outputs.account_id != ''
         with:
-          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID_STAGING }}:role/nantty-staging-github-ecr-push
+          role-to-assume: arn:aws:iam::${{ needs.validate-staging-configuration.outputs.account_id }}:role/nantty-staging-github-ecr-push
           aws-region: eu-north-1
       - id: ecr
         uses: aws-actions/amazon-ecr-login@v2
-        if: vars.AWS_ACCOUNT_ID_STAGING != ''
+        if: needs.validate-staging-configuration.outputs.account_id != ''
       - name: Push to ECR
         uses: docker/build-push-action@v7
-        if: vars.AWS_ACCOUNT_ID_STAGING != ''
+        if: needs.validate-staging-configuration.outputs.account_id != ''
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
@@ -221,7 +222,7 @@ jobs:
         run: echo "Staging failed before ECS rollout started; no service task definitions were changed." >> "$GITHUB_STEP_SUMMARY"
 
   deploy-production:
-    needs: smoke-staging
+    needs: [validate-staging-configuration, smoke-staging]
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_production }}
     runs-on: ubuntu-latest
     environment: production
@@ -240,7 +241,7 @@ jobs:
         run: bash .github/scripts/migrationSnapshotGate.sh prod
       - id: registries
         run: |
-          staging="${{ vars.AWS_ACCOUNT_ID_STAGING }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
+          staging="${{ needs.validate-staging-configuration.outputs.account_id }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
           prod="${{ vars.AWS_ACCOUNT_ID_PROD }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$prod"
           aws ecr get-login-password | docker login --username AWS --password-stdin "$staging"
