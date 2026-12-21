@@ -24,7 +24,7 @@ export function LiveCoinDonationPanel({ liveId, hostName }: { readonly liveId: s
   const donation = useMutation({
     mutationFn: (coins: number) => coinsService.sendTip({ targetType: "live", targetId: liveId, coins }),
     onSuccess: (receipt) => {
-      queryClient.setQueryData(balanceKey, { coins: receipt.balance });
+      void queryClient.invalidateQueries({ queryKey: balanceKey });
       showToast({ text: `You donated ${receipt.coins.toLocaleString()} coins to ${hostName}.` });
       setAmount("50");
     },

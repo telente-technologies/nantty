@@ -8,13 +8,15 @@ import { ListRowsSkeleton } from "@/components/ui/pageSkeletons";
 import { CoinPurchaseDialog } from "@/components/live/coinPurchaseDialog";
 import { EarnedCoinConversionForm } from "@/components/wallet/earnedCoinConversionForm";
 import { CoinTransferForm } from "@/components/wallet/coinTransferForm";
+import { useAuthStore } from "@/store/auth.store";
 import { coinsService } from "@/services/webActions.service";
 
 import styles from "../page.module.css";
 
 export default function WalletCoinsPage() {
-  const balance = useQuery({ queryKey: ["coins", "balance"], queryFn: () => coinsService.fetchCoinBalance() });
-  const activity = useQuery({ queryKey: ["coins", "activity"], queryFn: () => coinsService.fetchCoinActivity() });
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const balance = useQuery({ queryKey: ["coins", "balance", userId], queryFn: () => coinsService.fetchCoinBalance(), enabled: Boolean(userId), refetchInterval: 30_000, refetchOnWindowFocus: "always" });
+  const activity = useQuery({ queryKey: ["coins", "activity", userId], queryFn: () => coinsService.fetchCoinActivity(), enabled: Boolean(userId), refetchInterval: 30_000, refetchOnWindowFocus: "always" });
   const [buyOpen, setBuyOpen] = useState(false);
   if (balance.isLoading || activity.isLoading) return <ListRowsSkeleton label="Loading coins" rows={6} />;
   if (balance.isError || activity.isError) return <ErrorState description="We couldn't load your coins." error={balance.error ?? activity.error} onRetry={() => { void balance.refetch(); void activity.refetch(); }} />;
