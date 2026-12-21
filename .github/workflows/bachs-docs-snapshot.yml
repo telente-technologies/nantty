@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/bachs-docs-snapshot.yml"
       - "scripts/snapshotBachsDocs.py"
+      - "scripts/verifyBachsSnapshot.py"
+      - "scripts/testBachsSnapshot.py"
   workflow_dispatch:
 
 permissions:
@@ -17,8 +19,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Test snapshot verification
+        run: python3 -m unittest discover -s scripts -p "testBachsSnapshot*.py"
       - name: Download indexed documentation
         run: python3 scripts/snapshotBachsDocs.py
+      - name: Verify snapshot integrity
+        run: python3 scripts/verifyBachsSnapshot.py bachs-docs-snapshot
       - name: Preserve the snapshot and manifest
         if: always()
         uses: actions/upload-artifact@v7.0.2
