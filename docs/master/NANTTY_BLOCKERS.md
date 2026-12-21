@@ -153,3 +153,7 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 ### Creator eligibility evidence
 
 Snapshot ingestion and evaluation require fresh trusted metrics and standing. The snapshot producer and its verified event attribution still require end-to-end verification; keep eligibility unavailable when those sources are absent. Current-head CI and provider/data evidence remain outstanding.
+
+### Creator risk evidence
+
+The trusted moderation producer must publish complete `moderation_creator_standing_v2` snapshots including explicit fraud, risk and content assessments. Legacy standing snapshots cannot authorize eligibility. Producer integration and current-head GitHub CI remain unverified.
