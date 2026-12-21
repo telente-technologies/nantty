@@ -29,6 +29,9 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 		return types.MediaTokenView{}, liveerrors.LiveNotActive
 	}
 	if session.HostID != actor.UserId {
+		if err := service.requireLiveAccess(ctx, session, actor.UserId); err != nil {
+			return types.MediaTokenView{}, err
+		}
 		seated, err := service.Client.GuestSlot.Query().Where(
 			guestslot.LiveID(liveId), guestslot.UserID(actor.UserId),
 			guestslot.StateIn(guestslot.State(SlotJoining), guestslot.State(SlotOnStage), guestslot.State(SlotReconnecting)),
@@ -37,9 +40,6 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 			return types.MediaTokenView{}, err
 		}
 		if !seated {
-			if err := service.requireLiveAccess(ctx, session, actor.UserId); err != nil {
-				return types.MediaTokenView{}, err
-			}
 			token, err := service.Tokens.IssueParticipantToken(integrations.MediaGrant{
 				Room: session.LivekitRoom, Identity: actor.UserId.String(), Name: participants[actor.UserId].Name,
 				Role: "viewer", TimeToLive: service.Settings.MediaTokenTimeToLive,
@@ -70,6 +70,9 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 			}
 			role, canPublish = "host", true
 		} else {
+			if err := service.requireLiveAccess(ctx, session, actor.UserId); err != nil {
+				return err
+			}
 			seated, err := tx.GuestSlot.Query().Where(
 				guestslot.LiveID(liveId), guestslot.UserID(actor.UserId),
 				guestslot.StateIn(guestslot.State(SlotJoining), guestslot.State(SlotOnStage), guestslot.State(SlotReconnecting)),
@@ -79,8 +82,6 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 			}
 			if seated {
 				role, canPublish = "guest", true
-			} else if err := service.requireLiveAccess(ctx, session, actor.UserId); err != nil {
-				return err
 			}
 		}
 		if canPublish {

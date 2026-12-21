@@ -6,7 +6,7 @@ import { useAuthStore } from "@/store/auth.store";
 import type { LiveStage, LiveStageInviteRole } from "@/types/liveStage.type";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 
-const STAGE_POLL_INTERVAL_MS = 1_000;
+const STAGE_POLL_INTERVAL_MS = 5_000;
 
 export const liveStageQueryKey = (liveId: string) => ["live-stage", liveId] as const;
 

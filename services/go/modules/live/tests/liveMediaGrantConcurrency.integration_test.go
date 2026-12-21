@@ -2,12 +2,15 @@ package live_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	liveerrors "nantty/modules/live/src/errors"
 	"nantty/modules/live/src/generated/ent/guestslot"
+	"nantty/modules/live/src/generated/ent/liverestriction"
 	"nantty/modules/live/src/generated/ent/livesession"
 	"nantty/modules/live/src/services"
 	"nantty/modules/live/src/types"
@@ -60,5 +63,21 @@ func TestMediaGrantWaitsForConcurrentStageRemoval(t *testing.T) {
 		}
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
+	}
+}
+
+func TestBannedSeatedGuestCannotObtainMediaGrant(t *testing.T) {
+	harness := startLiveModuleAgainstFreshSchema(t)
+	host := harness.newUser("host", "creator")
+	guest := harness.newUser("guest", "buyer")
+	liveID := uuid.MustParse(harness.goLive(host, nil))
+	harness.putOnStage(liveID.String(), host, guest)
+	service := services.NewLiveService(harness.module.Container)
+	ctx := context.Background()
+	if _, err := service.ImposeRestriction(ctx, types.Actor{UserId: host.id}, liveID, guest.id, services.RestrictionInput{Kind: liverestriction.KindBanned}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.IssueMediaToken(ctx, types.Actor{UserId: guest.id}, liveID); !errors.Is(err, liveerrors.ViewerBanned) {
+		t.Fatalf("banned guest must not receive a media grant: %v", err)
 	}
 }

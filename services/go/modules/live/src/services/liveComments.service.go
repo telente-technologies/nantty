@@ -126,6 +126,26 @@ func (service *LiveService) validateReplyTarget(ctx context.Context, liveId uuid
 func (service *LiveService) insertComment(ctx context.Context, actor types.Actor, gate commentGate, text string, replyTo *uuid.UUID, mentions ResolvedMentions) (types.LiveCommentView, error) {
 	var created *ent.LiveComment
 	err := service.RunInTransaction(ctx, func(tx *ent.Tx) error {
+		session, err := service.lockLiveSession(ctx, tx, gate.session.ID)
+		if err != nil {
+			return err
+		}
+		if session.State != livesession.StateLive {
+			return liveerrors.LiveNotActive
+		}
+		current, err := service.openCommentGate(ctx, actor, session.ID)
+		if err != nil {
+			return err
+		}
+		if !current.settings.CommentsEnabled && current.role != RoleHost {
+			return liveerrors.CommentsDisabled
+		}
+		if current.role == RoleViewer {
+			if err := service.rejectUnlessViewerMayComment(ctx, session, actor.UserId, text, current.settings); err != nil {
+				return err
+			}
+		}
+		gate = current
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fmt.Sprintf("comment:%s:%s", gate.session.ID, actor.UserId)); err != nil {
 			return err
 		}
@@ -134,7 +154,6 @@ func (service *LiveService) insertComment(ctx context.Context, actor types.Actor
 		}
 		now := service.Now()
 		builder := tx.LiveComment.Create().SetCreatedAt(now).SetLiveID(gate.session.ID).SetAuthorID(actor.UserId).SetBody(text).SetMentions(mentions.Persisted).SetNillableReplyToID(replyTo)
-		var err error
 		if created, err = builder.Save(ctx); err != nil {
 			return err
 		}
