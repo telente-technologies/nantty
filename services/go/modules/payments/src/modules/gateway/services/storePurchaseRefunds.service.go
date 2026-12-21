@@ -33,8 +33,7 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			return err
 		}
 		if purchase.Purpose == constants.PurposeCoinPurchase {
-			if notification.RefundType == 2 {
-				reconciler, ok := verifier.(interfaces.StoreRefundReconciler)
+			reconciler, ok := verifier.(interfaces.StoreRefundReconciler)
 				if !ok {
 					return ErrPartialStoreRefundNeedsReconciliation
 				}
@@ -44,6 +43,9 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 				}
 				if purchasedQuantity < 1 || refundedQuantity < 0 || refundedQuantity > purchasedQuantity {
 					return interfaces.ErrStoreReceiptInvalid
+				}
+				if notification.RefundType == 1 && refundedQuantity != purchasedQuantity {
+					return ErrPartialStoreRefundNeedsReconciliation
 				}
 				if refundedQuantity == 0 {
 					return ErrPartialStoreRefundNeedsReconciliation
