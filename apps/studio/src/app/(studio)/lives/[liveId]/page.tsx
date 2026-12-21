@@ -87,7 +87,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   }, [isRealtime]);
 
   const invalidate = useCallback(() => {
-    for (const key of [["live", liveId], ["stream-health", liveId], ["live-stream-key", liveId], ["lives"]]) void queryClient.invalidateQueries({ queryKey: key });
+    for (const key of [["live", liveId], ["stream-health", liveId], ["live-stream-key", liveId], ["live-earnings", liveId], ["live-analytics", liveId], ["lives"]]) void queryClient.invalidateQueries({ queryKey: key });
   }, [liveId, queryClient]);
 
   const startLive = useMutation({ mutationFn: () => livesService.startLive(liveId), onSuccess: invalidate });
@@ -188,6 +188,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
       )}
 
       {ended && (analytics.isError || live.isRefetchError) ? <p className={styles.actionError} role="alert">This live ended, but its recap could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => { void live.refetch(); void analytics.refetch(); void earnings.refetch(); }}>Retry</button></p> : null}
+      {earnings.isError ? <p className={styles.actionError} role="alert">Donation totals could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => void earnings.refetch()}>Retry</button></p> : null}
       <LiveEarningsPanel earnings={earnings.data ?? null} viewers={session.viewers} peakViewers={session.peakViewers} analytics={ended && (analytics.isError || live.isRefetchError || live.isFetching || analytics.isFetching) ? undefined : analytics.data} ended={ended} loading={ended && (live.isFetching || analytics.isFetching || analytics.isPending)} />
 
       <StageGuestsPanel liveId={session.id} isActive={isLive} isRealtime={isRealtime} />
