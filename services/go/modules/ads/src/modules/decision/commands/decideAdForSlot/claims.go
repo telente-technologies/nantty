@@ -2,12 +2,13 @@ package decideadforslot
 
 import (
 	"context"
+	"fmt"
 
 	"nantty/modules/ads/src/services"
 	"nantty/modules/ads/src/types"
 )
 
-func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winner types.CandidateAd, outcome services.AuctionOutcome, pctrPpm int64, impressionId string, newReach bool) services.AdTokenClaims {
+func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winner types.CandidateAd, outcome services.AuctionOutcome, pctrPpm int64, impressionId string, newReach bool) (services.AdTokenClaims, error) {
 	rule := services.QualificationRuleForSlot(slot.command.Slot.Kind, winner.VideoDurationSeconds)
 	claims := services.AdTokenClaims{
 		ImpressionId: impressionId, AdId: winner.AdId, AdGroupId: winner.AdGroupId, CampaignId: winner.CampaignId, AccountId: winner.AccountId,
@@ -23,11 +24,11 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 		claims.CreatorUserId, claims.AiGenerated = slot.signal.CreatorUserId, slot.signal.AiGenerated
 		rows, err := handler.Container.Policies.MonetizationRows(ctx)
 		if err != nil {
-			rows = nil
+			return services.AdTokenClaims{}, fmt.Errorf("load creator monetization policy: %w", err)
 		}
 		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, handler.Container.Policies.CreatorShareBps(ctx))
 	}
-	return claims
+	return claims, nil
 }
 
 func (handler Handler) sharesRevenueWithCreator(_ context.Context, slot *slotContext) bool {
