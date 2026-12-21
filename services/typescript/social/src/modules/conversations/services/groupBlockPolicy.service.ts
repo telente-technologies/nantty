@@ -18,13 +18,3 @@ export async function requireUnblockedGroupAdditions(db: Db, currentMemberIds: r
   ] } });
   if (count > 0) throw forbidden("GROUP_MEMBERS_BLOCKED", "This group action is unavailable because an added account has blocked or is blocked by another member.");
 }
-
-export async function requireUnblockedGroupSender(db: Db, senderId: string, memberIds: readonly string[]): Promise<void> {
-  const peerIds = [...new Set(memberIds)].filter((id) => id !== senderId);
-  if (peerIds.length === 0) return;
-  const count = await db.block.count({ where: { OR: [
-    { blockerId: senderId, blockedId: { in: peerIds } },
-    { blockedId: senderId, blockerId: { in: peerIds } },
-  ] } });
-  if (count > 0) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this group while you and another member have blocked each other.");
-}
