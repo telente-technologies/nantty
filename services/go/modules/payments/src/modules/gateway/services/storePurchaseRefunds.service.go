@@ -96,7 +96,15 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 				return err
 			}
 			if notification.PurchasedQuantity != 0 && stateQuantity != notification.PurchasedQuantity {
-				return interfaces.ErrStoreReceiptInvalid
+				// Purchases recorded before quantity support were credited and
+				// backfilled as one unit. Reverse the recorded credit on a
+				// verified full refund regardless of the store quantity.
+				if stateQuantity == 1 && notification.RefundedQuantity == notification.PurchasedQuantity {
+					notification.PurchasedQuantity = stateQuantity
+					notification.RefundedQuantity = stateQuantity
+				} else {
+					return interfaces.ErrStoreReceiptInvalid
+				}
 			}
 			refundQuantity, previousRefundedQuantity = notification.RefundedQuantity, previousQuantity
 			if notification.RefundType == 1 {
