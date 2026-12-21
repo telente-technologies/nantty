@@ -86,9 +86,15 @@ func (program CreatorProgram) EnrollApprovedCreatorInDefaultTier(ctx context.Con
 	if strings.TrimSpace(userId) == "" {
 		return nil
 	}
-	client := program.Container.Client(program.Container.Resources.Database)
-	return client.CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).SetStatus(creatorprogrammember.StatusApproved).
-		SetCreatedAt(program.Container.Now().UTC()).OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
+	return databases.RunInMoneyTransaction(ctx, program.Container.Resources.Database, func(ctx context.Context, tx *sql.Tx) error {
+		approved, err := program.approvedPersonalProfile(ctx, tx, userId)
+		if err != nil || !approved {
+			return err
+		}
+		client := program.Container.Client(tx)
+		return client.CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).SetStatus(creatorprogrammember.StatusApproved).
+			SetCreatedAt(program.Container.Now().UTC()).OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
+	})
 }
 
 func (program CreatorProgram) ListCreatorTiers(ctx context.Context) ([]dtos.CreatorTierDto, error) {

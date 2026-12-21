@@ -2,6 +2,7 @@ package src
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -63,6 +64,9 @@ func NewCreatorsModule(ctx context.Context, dependencies servicemodule.Dependenc
 		}
 		if err := loaders.DecodeEventData(envelope, &data); err != nil {
 			return err
+		}
+		if envelope.Subject != data.AccountId {
+			return fmt.Errorf("%w: creator approval subject mismatch", platformevents.ErrPoisonMessage)
 		}
 		if err := ValidateCreatorApplicationApprovedEvent(data.AccountId); err != nil {
 			return err
