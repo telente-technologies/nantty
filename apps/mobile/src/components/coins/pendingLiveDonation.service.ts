@@ -37,6 +37,8 @@ export async function savePendingLiveDonation(attempt: PendingLiveDonation): Pro
   await secureStorage.set(await storageKey(attempt.accountId), JSON.stringify(attempt));
 }
 
-export async function clearPendingLiveDonation(accountId: string): Promise<void> {
+export async function clearPendingLiveDonation(accountId: string, expectedKey: string): Promise<void> {
+  const current = await readPendingLiveDonation(accountId);
+  if (current && current.idempotencyKey !== expectedKey) throw new Error("The pending donation changed.");
   await secureStorage.remove(await storageKey(accountId));
 }

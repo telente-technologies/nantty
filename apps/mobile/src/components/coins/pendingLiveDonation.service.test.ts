@@ -21,7 +21,8 @@ describe("pending live donations", () => {
     await savePendingLiveDonation(attempt);
     await expect(readPendingLiveDonation("alice")).resolves.toEqual(attempt);
     await expect(readPendingLiveDonation("bob")).resolves.toBeNull();
-    await clearPendingLiveDonation("alice");
+    await expect(clearPendingLiveDonation("alice", "different-key")).rejects.toThrow();
+    await clearPendingLiveDonation("alice", attempt.idempotencyKey);
     await expect(readPendingLiveDonation("alice")).resolves.toBeNull();
   });
 

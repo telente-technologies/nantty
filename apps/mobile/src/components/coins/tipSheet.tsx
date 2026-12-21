@@ -77,6 +77,7 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
         setPendingDonation(attempt);
         return coinsService.sendTip({ targetType: "live", targetId: attempt.liveId, coins: attempt.coins, ...(attempt.note ? { note: attempt.note } : {}) }, attempt.idempotencyKey);
       }
+      sentDonation.current = null;
       pendingTipIdempotencyKey.current ??= generateIdempotencyKey();
       const note = donationNote.trim();
       return coinsService.sendTip({
@@ -91,7 +92,7 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
       const attempt = sentDonation.current;
       if (attempt) {
         try {
-          await clearPendingLiveDonation(attempt.accountId);
+          await clearPendingLiveDonation(attempt.accountId, attempt.idempotencyKey);
           sentDonation.current = null;
           if (accountId === attempt.accountId) setPendingDonation(null);
         } catch {
@@ -113,6 +114,7 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
   };
 
   const closeAndReset = () => {
+    if (isLiveDonation && pendingDonation) { onClose(); return; }
     changeAmount(() => setCustomCoins(""));
     setDonationNote("");
     onClose();
