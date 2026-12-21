@@ -79,7 +79,7 @@ func TestBachsConnectInternationalPayoutRequestsExcludeNgnVirtualAccounts(t *tes
 			fake.on(http.MethodPost, path, http.StatusOK, `{"id":"acct_1"}`)
 			fake.onSequence(http.MethodGet, "/v1/accounts/acct_1/persons",
 				bachsReply{http.StatusOK, `{"items":[]}`},
-				bachsReply{http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true},"verification":{"status":"verified"}}]}`})
+				bachsReply{http.StatusOK, `{"items":[{"id":"per_1","first_name":"Ada","last_name":"Obi","dob":"1990-04-12","relationship":{"representative":true,"owner":true},"verification":{"status":"verified"}}]}`})
 			fake.on(http.MethodPost, "/v1/accounts/acct_1/persons", http.StatusCreated, `{"id":"per_1"}`)
 			fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","country":"GH","capabilities":{"payouts":{"international":true,"status":"active"}}}`)
 			fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, `{"items":[{"name":"payouts","status":"active"}]}`)
@@ -152,7 +152,7 @@ func TestBachsCapabilityResponsesKeepLegacyNamesAndCurrentStatusSemantics(t *tes
 			t.Run(names[0]+"/"+test.status+"/"+test.resolution, func(t *testing.T) {
 				fake, provider := startBachsFake(t, "")
 				fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, fmt.Sprintf(`{"id":"acct_1","is_active":true,"capabilities":{"payouts":{"status":%q}},"requirements":{"currently_due":[],"past_due":[]}}`, test.status))
-				fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true},"verification":{"status":"verified"}}]}`)
+				fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true},"verification":{"status":"verified"}}]}`)
 				fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, fmt.Sprintf(
 					`{"items":[{"name":%q,"status":"active"},{"name":%q,"status":"active"},{"name":"payouts","status":%q,"status_details":[{"resolution":%q}]}]}`,
 					names[0], names[1], test.status, test.resolution))
