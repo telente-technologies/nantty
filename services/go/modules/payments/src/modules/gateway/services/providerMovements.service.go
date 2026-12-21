@@ -182,24 +182,7 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 	if err != nil {
 		return err
 	}
-	var confirmed interfaces.TransferResult
-	if bachs, ok := provider.(*integrations.BachsProvider); ok {
-		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{
-			OperationType: "movement", Leg: movementProviderLeg(movement),
-			FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID,
-			ToPlatformBalance: movement.ToPlatform, AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: reference,
-			LegObserver: gateway.providerMoneyLegObserver(),
-		})
-	} else {
-		confirmed, err = provider.VerifyTransfer(ctx, reference)
-	}
-	if movement.Provider == integrations.BachsProviderName && err != nil {
-		gateway.requireStaleMoneyLegReconciliation(ctx, "movement", reference)
-	}
-	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomeFailed {
-		return gateway.compensateFailedBachsMovement(ctx, movement, confirmed.FailureReason)
-	}
-	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomePending {
+	if movement.Provider == integrations.BachsProviderName {
 		delivery, deliveryErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
 			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("deliver"),
 		).Only(ctx)
@@ -226,6 +209,25 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 			}
 			return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, reason, collection.ProviderID)
 		}
+	}
+	var confirmed interfaces.TransferResult
+	if bachs, ok := provider.(*integrations.BachsProvider); ok {
+		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{
+			OperationType: "movement", Leg: movementProviderLeg(movement),
+			FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID,
+			ToPlatformBalance: movement.ToPlatform, AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: reference,
+			LegObserver: gateway.providerMoneyLegObserver(),
+		})
+	} else {
+		confirmed, err = provider.VerifyTransfer(ctx, reference)
+	}
+	if movement.Provider == integrations.BachsProviderName && err != nil {
+		gateway.requireStaleMoneyLegReconciliation(ctx, "movement", reference)
+	}
+	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomeFailed {
+		return gateway.compensateFailedBachsMovement(ctx, movement, confirmed.FailureReason)
+	}
+	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomePending {
 		if confirmed.ProviderTransferId != "" {
 			return nil
 		}
