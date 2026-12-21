@@ -111,7 +111,7 @@ export function CoinTransferForm() {
         if (!isRetryableApiFailure(error)) clearIntent(requestKey);
         return;
       }
-      if (isRetryableApiFailure(error) && intent.current) {
+      if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error))) && intent.current) {
         setUncertain(true);
         return;
       }
