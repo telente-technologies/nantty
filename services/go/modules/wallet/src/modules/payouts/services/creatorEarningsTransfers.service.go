@@ -117,9 +117,7 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 	}); err != nil {
 		return err
 	}
-	return transfers.Container.Outbox.EnqueueInTransaction(ctx, transaction, "creatorEarnings.transferred", userId, transfers.Container.Now().UTC(), map[string]any{
-		"userId": userId, "reference": reference, "amount": map[string]any{"amountMinor": amountMinor, "currency": currency},
-	})
+	return nil
 }
 
 func CreatorEarningsMoveReference(userId, currency string, creditsTotalMinor int64) string {

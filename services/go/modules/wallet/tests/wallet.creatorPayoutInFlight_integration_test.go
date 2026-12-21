@@ -48,5 +48,11 @@ func TestCreatorPayoutAlreadyInFlightIsReportedAsSkipped(t *testing.T) {
 	if transferred != 1 || skipped != 1 || failed != 0 {
 		t.Fatalf("concurrent payout runs must enqueue exactly one payout and skip the other: transferred=%d skipped=%d failed=%d", transferred, skipped, failed)
 	}
+	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 2_000_000 {
+		t.Fatalf("queued earnings must remain payable until the movement succeeds: %d", payable)
+	}
+	if available := harness.balance(ledgermodels.WalletAvailableAccount(creator, "NGN")); available != 0 {
+		t.Fatalf("queued earnings must not appear as completed wallet credit: %d", available)
+	}
 	harness.AssertLedgerHealthy()
 }
