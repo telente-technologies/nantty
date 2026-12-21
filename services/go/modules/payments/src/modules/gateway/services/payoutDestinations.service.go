@@ -11,6 +11,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
+	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/integrations"
 	providerhttp "nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
