@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -32,7 +33,17 @@ var errCreatorPayoutInFlight = errors.New("creator payout is already in flight")
 
 func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAccounts(ctx context.Context, runId string) CreatorEarningsTransferReport {
 	report := CreatorEarningsTransferReport{}
-	period, ok := CreatorPayoutPeriod(transfers.Container.Settings.CreatorPayoutAnchorUTC, transfers.Container.Now())
+	anchor := transfers.Container.Settings.CreatorPayoutAnchorUTC
+	if raw, found := transfers.Container.Resources.Platform.ReadValue(ctx, "creator.payoutSchedule"); found {
+		var schedule struct {
+			AnchorUTC string `json:"anchorUtc"`
+		}
+		if json.Unmarshal(raw, &schedule) != nil {
+			return report
+		}
+		anchor = schedule.AnchorUTC
+	}
+	period, ok := CreatorPayoutPeriod(anchor, transfers.Container.Now())
 	if !ok {
 		transfers.Container.Resources.Logger.WarnContext(ctx, "creator payout schedule is not configured or has not started")
 		return report
