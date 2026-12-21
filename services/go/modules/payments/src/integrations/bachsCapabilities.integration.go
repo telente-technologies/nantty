@@ -18,22 +18,26 @@ func (provider *BachsProvider) hasVerifiedAccountPerson(ctx context.Context, acc
 			ID           string `json:"id"`
 			Relationship struct {
 				Representative bool `json:"representative"`
+				Owner bool `json:"owner"`
 			} `json:"relationship"`
 			Verification struct {
 				Status string `json:"status"`
 			} `json:"verification"`
 		} `json:"items"`
+		Total int `json:"total"`
 	}
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: bachsPath("accounts", accountID, "persons"), accountId: accountID}, &people); err != nil {
 		return false, err
 	}
 
-	for _, person := range people.Items {
-		if validBachsId(person.ID) && person.Relationship.Representative && person.Verification.Status == "verified" {
-			return true, nil
-		}
+	// Individual payout accounts must have one verified owner representative.
+	// Multiple people make the identity being verified ambiguous.
+	if len(people.Items) != 1 || people.Total > 1 {
+		return false, nil
 	}
-	return false, nil
+	person := people.Items[0]
+	return validBachsId(person.ID) && person.Relationship.Representative &&
+		person.Relationship.Owner && person.Verification.Status == "verified", nil
 }
 
 func (provider *BachsProvider) requireTransferCapability(ctx context.Context, source, destination string) error {
