@@ -56,11 +56,15 @@ func (provider *BachsProvider) EnsurePayoutDestinationAccount(ctx context.Contex
 			return "", errors.New("bachs: invalid connected payout account id")
 		}
 		body := map[string]any{"capabilities": map[string]any{"payouts": map[string]any{"requested": true, "international": true}, "platform_transfers": map[string]any{"requested": true}}}
+		var updated bachsAccountBody
 		if err := provider.reader.send(ctx, bachsCall{
 			method: http.MethodPost, path: bachsPath("accounts", accountID), body: body,
 			idempotencyKey: "payout-international:" + accountID,
-		}, nil); err != nil {
+		}, &updated); err != nil {
 			return "", err
+		}
+		if updated.ID != accountID {
+			return "", fmt.Errorf("%w: bachs returned a different connected payout account", interfaces.ErrProviderUnavailable)
 		}
 	}
 	if err := provider.ensurePayoutAccountOwner(ctx, accountID, owner, country); err != nil {
