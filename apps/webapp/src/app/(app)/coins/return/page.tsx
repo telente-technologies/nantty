@@ -4,6 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
+import { useSession } from "@/components/providers/sessionProvider";
+import { clearConfirmedCoinPurchaseIntents } from "@/utils/coinPurchaseIntent.util";
 import { usePaymentPoll } from "@/components/actions/paymentPoll.hook";
 import { PaymentReturnStatus } from "@/components/actions/paymentReturnStatus";
 import { coinPurchaseReturnPathStorageKey } from "@/components/live/coinPurchaseDialog";
@@ -22,6 +24,7 @@ function CoinPurchaseReturn() {
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") ?? searchParams.get("tx_ref") ?? "";
   const queryClient = useQueryClient();
+  const { viewer } = useSession();
   const [returnPath, setReturnPath] = useState("/live");
   useEffect(() => setReturnPath(readStoredReturnPath()), []);
   const confirmation = usePaymentPoll({
@@ -32,8 +35,13 @@ function CoinPurchaseReturn() {
   });
   const state = confirmation.state;
   useEffect(() => {
-    if (state === "succeeded") void queryClient.invalidateQueries({ queryKey: ["coins", "balance"] });
-  }, [state, queryClient]);
+    if (state === "succeeded") {
+      void queryClient.invalidateQueries({ queryKey: ["coins", "balance"] });
+      if (viewer && reference) {
+        try { clearConfirmedCoinPurchaseIntents(window.sessionStorage, viewer.id, reference); } catch { /* Storage may be unavailable. */ }
+      }
+    }
+  }, [state, queryClient, viewer, reference]);
 
   return (
     <PaymentReturnStatus

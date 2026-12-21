@@ -4,13 +4,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useSession } from "@/components/providers/sessionProvider";
+
 import { CountryRequiredPicker, isCountryRequiredError } from "@/components/commerce/countryRequiredPicker";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { CoinIcon } from "@/components/ui/icons";
 import { ModalDialog } from "@/components/ui/modalDialog";
-import { readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { createIdempotencyKey, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
+import { readCoinPurchaseIntent, coinPurchaseIntentKey } from "@/utils/coinPurchaseIntent.util";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 import { openHostedCheckout } from "@/utils/hostedCheckout.util";
 import { presentPaymentProblem, readPaymentProblemCode } from "@/utils/paymentProblem.util";
@@ -20,13 +23,23 @@ import styles from "@/components/actions/actionDialogs.module.css";
 export const coinPurchaseReturnPathStorageKey = "nantty.coins.returnPath";
 
 export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly isOpen: boolean; readonly onClose: () => void; readonly coinsNeeded?: number }) {
+  const { viewer } = useSession();
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
   const router = useRouter();
   const [countryNeeded, setCountryNeeded] = useState(false);
   const [blockedCheckout, setBlockedCheckout] = useState(false);
   const packagesQuery = useQuery({ queryKey: ["coins", "packages", "web"], queryFn: coinsService.fetchWebCoinPackages, enabled: isOpen, retry: false });
   const purchaseMutation = useMutation({
-    mutationFn: (packageId: string) => coinsService.startCoinPurchase(packageId),
+    mutationFn: async (packageId: string) => {
+      if (!viewer) throw new Error("Sign in to purchase coins.");
+      const key = coinPurchaseIntentKey(viewer.id, packageId);
+      const stored = readCoinPurchaseIntent(window.sessionStorage.getItem(key));
+      const intent = stored ?? { key: createIdempotencyKey("coins"), reference: null };
+      window.sessionStorage.setItem(key, JSON.stringify(intent));
+      const checkout = await coinsService.startCoinPurchase(packageId, intent.key);
+      window.sessionStorage.setItem(key, JSON.stringify({ ...intent, reference: checkout.reference }));
+      return checkout;
+    },
     onSuccess: (checkout) => {
       try {
         window.sessionStorage.setItem(coinPurchaseReturnPathStorageKey, `${window.location.pathname}${window.location.search}`);
@@ -54,7 +67,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
           <Button variant="secondary" onClick={onClose}>
             Not now
           </Button>
-          <Button onClick={() => selectedPackageId && purchaseMutation.mutate(selectedPackageId)} disabled={!selectedPackageId || (purchaseMutation.isSuccess && !blockedCheckout)} busy={purchaseMutation.isPending}>
+          <Button onClick={() => selectedPackageId && purchaseMutation.mutate(selectedPackageId)} disabled={!viewer || !selectedPackageId || (purchaseMutation.isSuccess && !blockedCheckout)} busy={purchaseMutation.isPending}>
             Continue to checkout
           </Button>
         </>

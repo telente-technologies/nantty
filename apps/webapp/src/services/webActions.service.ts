@@ -93,8 +93,8 @@ export const coinsService = {
   fetchCoinBalance: () => sendRequestToWebappServer<CoinBalance>("/api/v1/coins/balance"),
   fetchWebCoinPackages: () => sendListRequestToWebappServer<CoinPackage>("/api/v1/coins/packages"),
   fetchCoinActivity: () => sendListRequestToWebappServer<CoinActivityEntry>("/api/v1/coins/transactions"),
-  startCoinPurchase: (packageId: ID) =>
-    sendRequestToWebappServer<CoinPurchaseCheckout>("/api/v1/coins/purchases", { method: "POST", body: { packageId }, idempotencyKey: createIdempotencyKey("coins") }),
+  startCoinPurchase: (packageId: ID, idempotencyKey: string) =>
+    sendRequestToWebappServer<CoinPurchaseCheckout>("/api/v1/coins/purchases", { method: "POST", body: { packageId }, idempotencyKey }),
   confirmCoinPurchase: (reference: string) =>
     sendRequestToWebappServer<{ status: "pending" | "succeeded" | "failed"; coins: number }>(`/api/v1/coins/purchases/${encodeURIComponent(reference)}/verify`, { method: "POST" }),
   quoteEarnedConversion: (coins: number) => sendRequestToWebappServer<CoinConversionQuote>("/api/v1/creators/earnings/convert/quote", { query: { coins } }),
