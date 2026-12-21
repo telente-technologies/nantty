@@ -37,11 +37,11 @@ function CoinPurchaseReturn() {
   useEffect(() => {
     if (state === "succeeded") {
       void queryClient.invalidateQueries({ queryKey: ["coins", "balance"] });
-      if (viewer && reference) {
-        try { clearConfirmedCoinPurchaseIntents(window.sessionStorage, viewer.id, reference); } catch { /* Storage may be unavailable. */ }
-      }
     }
-  }, [state, queryClient, viewer, reference]);
+    if (viewer && reference && (confirmation.data?.status === "succeeded" || confirmation.data?.status === "failed")) {
+      try { clearConfirmedCoinPurchaseIntents(window.sessionStorage, viewer.id, reference); } catch {}
+    }
+  }, [state, queryClient, viewer, reference, confirmation.data?.status]);
 
   return (
     <PaymentReturnStatus
