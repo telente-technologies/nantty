@@ -78,3 +78,43 @@ func TestUnsubmittedPayoutCollectionIntentIsCancelledBeforeHoldRelease(t *testin
 		t.Fatal("an unsubmitted collection must not be compensated")
 	}
 }
+
+func TestMovementCollectionClaimRetainsHoldWithoutCompensation(t *testing.T) {
+	harness := startFlowHarness(t)
+	ctx := context.Background()
+	client := harness.paymentsClient()
+	reference := "movement-claim-race"
+	movement, err := client.ProviderMovement.Create().SetReference(reference).SetProvider("bachs").
+		SetKind("test").SetFromWalletRef("wallet-source").SetToBarterID("wallet-destination").
+		SetAmountMinor(1000).SetCurrency("NGN").SetMetadata([]byte("{}")).
+		SetStatus("processing").Save(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leg := range []string{"collect", "deliver"} {
+		status := providermoneyleg.StatusProcessing
+		if leg == "deliver" {
+			status = providermoneyleg.StatusFailed
+		}
+		if _, err := client.ProviderMoneyLeg.Create().SetOperationType("movement").SetOperationReference(reference).
+			SetProvider("bachs").SetLeg(leg).SetIdempotencyKey(reference + ":" + leg).
+			SetAmountMinor(1000).SetCurrency("NGN").SetStatus(status).Save(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := harness.gateway.ConfirmMovement(ctx, reference, "delivery failed"); err != nil {
+		t.Fatal(err)
+	}
+	movement, err = client.ProviderMovement.Get(ctx, movement.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if movement.Status != "processing" {
+		t.Fatalf("collection claim must retain movement, got %s", movement.Status)
+	}
+	count, err := client.ProviderMoneyLeg.Query().Where(providermoneyleg.OperationType("movement"),
+		providermoneyleg.OperationReference(reference), providermoneyleg.Leg("compensate")).Count(ctx)
+	if err != nil || count != 0 {
+		t.Fatalf("unresolved collection must not create compensation, count %d, error %v", count, err)
+	}
+}
