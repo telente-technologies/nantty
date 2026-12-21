@@ -42,7 +42,14 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 		}
 	}
 	standingProvided := command.Input.DaysSinceLastViolation != nil
-	if standingProvided && (command.Input.CreatorStandingSource != "moderation_creator_standing_v1" || command.Input.CreatorStandingSnapshotId == "" || command.Input.CreatorStandingAsOf == nil) {
+	riskProvided := command.Input.FraudScore != nil || command.Input.RiskScore != nil || command.Input.BorderlineContent != nil
+	if riskProvided && !standingProvided || standingProvided && (command.Input.FraudScore == nil || command.Input.RiskScore == nil || command.Input.BorderlineContent == nil) {
+		return usersErrors.Unprocessable("Creator standing requires an explicit fraud, risk and content assessment")
+	}
+	if standingProvided && (*command.Input.FraudScore < 0 || *command.Input.FraudScore > 100 || *command.Input.RiskScore < 0 || *command.Input.RiskScore > 100) {
+		return usersErrors.Unprocessable("Creator risk scores must be between 0 and 100")
+	}
+	if standingProvided && (command.Input.CreatorStandingSource != "moderation_creator_standing_v2" || command.Input.CreatorStandingSnapshotId == "" || command.Input.CreatorStandingAsOf == nil) {
 		return usersErrors.Unprocessable("Creator policy standing requires a complete moderation snapshot")
 	}
 	if standingProvided && (*command.Input.DaysSinceLastViolation < 0 || command.Input.CreatorStandingAsOf.After(handler.Container.Now().Add(5*time.Minute))) {
@@ -108,7 +115,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_STALE", "Creator policy standing snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorStandingAsOf.Equal(*existing.CreatorStandingAsOf) {
-					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId
+					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_CONFLICT", "Creator policy standing snapshots must be newer than the current snapshot")
 					}

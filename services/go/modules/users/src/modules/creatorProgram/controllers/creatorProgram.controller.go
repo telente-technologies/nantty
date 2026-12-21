@@ -115,7 +115,7 @@ func (controller CreatorProgramController) PutSignals(writer http.ResponseWriter
 	}
 	if err == nil && body.DaysSinceLastViolation != nil {
 		standingToken := controller.Container.Settings.Privacy.CreatorStandingInternalToken
-		if standingToken == "" || body.CreatorStandingSource != "moderation_creator_standing_v1" || body.CreatorStandingSnapshotId == "" || body.CreatorStandingAsOf == nil || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
+		if standingToken == "" || body.CreatorStandingSource != "moderation_creator_standing_v2" || body.CreatorStandingSnapshotId == "" || body.CreatorStandingAsOf == nil || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
 			httpserver.WriteJsonResponse(writer, http.StatusUnauthorized, httpserver.ErrUnauthorized)
 			return
 		}

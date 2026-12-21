@@ -129,7 +129,7 @@ func TestCreatorMetricsReplayDoesNotSkipNewPolicyStanding(t *testing.T) {
 	metricsAt := time.Now().UTC().Add(-time.Minute)
 	standingAt := time.Now().UTC()
 	metricId, standingId := uuid.NewString(), uuid.NewString()
-	input := map[string]any{"realFollowers": 12_000, "verifiedFollowers": 700, "qualifyingImpressionsLast30Days": 120_000, "originalPostsLast60Days": 12, "creatorMetricsSnapshotId": metricId, "creatorMetricsAsOf": metricsAt.Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1", "daysSinceLastViolation": 180, "creatorStandingSnapshotId": standingId, "creatorStandingSource": "moderation_creator_standing_v1", "creatorStandingAsOf": standingAt.Format(time.RFC3339Nano)}
+	input := map[string]any{"realFollowers": 12_000, "verifiedFollowers": 700, "qualifyingImpressionsLast30Days": 120_000, "originalPostsLast60Days": 12, "creatorMetricsSnapshotId": metricId, "creatorMetricsAsOf": metricsAt.Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1", "daysSinceLastViolation": 180, "creatorStandingSnapshotId": standingId, "creatorStandingSource": "moderation_creator_standing_v2", "fraudScore": 0, "riskScore": 0, "borderlineContent": false, "creatorStandingAsOf": standingAt.Format(time.RFC3339Nano)}
 	headers := []string{"X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Metrics-Token", strings.Repeat("c", 32), "X-Creator-Standing-Token", strings.Repeat("s", 32)}
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusNoContent, headers...)
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusNoContent, headers...)

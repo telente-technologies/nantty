@@ -31,8 +31,16 @@ func (harness *usersTestHarness) putSignals(profileId string, signals map[string
 	}
 	delete(signals, "originalPostsLast60Days")
 	if _, exists := signals["daysSinceLastViolation"]; exists {
+		for _, key := range []string{"fraudScore", "riskScore"} {
+			if _, exists := signals[key]; !exists {
+				signals[key] = 0
+			}
+		}
+		if _, exists := signals["borderlineContent"]; !exists {
+			signals["borderlineContent"] = false
+		}
 		signals["creatorStandingSnapshotId"] = uuid.NewString()
-		signals["creatorStandingSource"] = "moderation_creator_standing_v1"
+		signals["creatorStandingSource"] = "moderation_creator_standing_v2"
 		signals["creatorStandingAsOf"] = time.Now().UTC().Format(time.RFC3339Nano)
 		headers = append(headers, "X-Creator-Standing-Token", strings.Repeat("s", 32))
 	}

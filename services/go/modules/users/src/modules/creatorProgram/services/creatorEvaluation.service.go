@@ -92,7 +92,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		metricsAvailable = !signals.CreatorMetricsAsOf.Before(application.Now().Add(-24*time.Hour)) && !signals.CreatorMetricsAsOf.After(application.Now().Add(5*time.Minute))
 	}
 	standingAsOf := ""
-	standingAvailable := signals.CreatorStandingAvailable && signals.CreatorStandingAsOf != nil && signals.CreatorStandingSource == "moderation_creator_standing_v1" && signals.CreatorStandingSnapshotID != nil
+	standingAvailable := signals.CreatorStandingAvailable && signals.CreatorStandingAsOf != nil && signals.CreatorStandingSource == "moderation_creator_standing_v2" && signals.CreatorStandingSnapshotID != nil
 	standingDays := 0
 	if standingAvailable {
 		standingAsOf = signals.CreatorStandingAsOf.UTC().Format(time.RFC3339)
