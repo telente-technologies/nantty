@@ -3,6 +3,7 @@ package live_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"github.com/google/uuid"
 
 	"nantty/modules/live/src/jobs"
+	"nantty/modules/live/src/services"
+	platformevents "nantty/platform/events"
 )
 
 func accountHealthEnvelope(accountId string, canGoLive bool, occurredAt time.Time) []byte {
@@ -62,4 +65,22 @@ func TestCreatorProgramRevocationBlocksScheduledLiveStart(t *testing.T) {
 	}
 	harness.directory.Register(integrationsParticipant(host.id, "host", true))
 	harness.expect("POST", "/api/v1/lives/"+liveId+"/start", &host, "", nil, http.StatusOK)
+}
+
+func TestAccountHealthRejectsMismatchedSubject(t *testing.T) {
+	harness := startLiveModuleAgainstFreshSchema(t)
+	account := uuid.NewString()
+	var envelope map[string]any
+	if err := json.Unmarshal(accountHealthEnvelope(account, true, time.Now()), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	envelope["subject"] = uuid.NewString()
+	raw, err := json.Marshal(envelope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := services.NewLiveService(harness.module.Container)
+	if err := service.HandleAccountHealthChangedMessage(context.Background(), raw); !errors.Is(err, platformevents.ErrPoisonMessage) {
+		t.Fatalf("mismatched account health event: %v", err)
+	}
 }

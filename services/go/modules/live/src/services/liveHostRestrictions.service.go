@@ -72,8 +72,11 @@ func (service *LiveService) HandleAccountHealthChangedMessage(ctx context.Contex
 		AccountId string `json:"accountId"`
 		CanGoLive bool   `json:"canGoLive"`
 	}
-	if err := json.Unmarshal(envelope.Data, &data); err != nil || data.AccountId == "" {
+	if err := json.Unmarshal(envelope.Data, &data); err != nil || envelope.Type != "accountHealth.changed" || envelope.Subject != data.AccountId || data.AccountId == "" {
 		return fmt.Errorf("%w: accountHealth.changed data is malformed", platformevents.ErrPoisonMessage)
+	}
+	if _, err := uuid.Parse(data.AccountId); err != nil {
+		return fmt.Errorf("%w: accountHealth.changed account ID is invalid", platformevents.ErrPoisonMessage)
 	}
 	return service.ApplyHostAccountHealth(ctx, data.AccountId, data.CanGoLive, envelope.OccurredAt)
 }
