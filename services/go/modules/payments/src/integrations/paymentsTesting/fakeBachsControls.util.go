@@ -247,3 +247,15 @@ func (fake *FakeBachs) CollectionFor(reference string) *FakeBachsTransfer {
 	}
 	return nil
 }
+
+func (fake *FakeBachs) SetDispute(dispute FakeBachsDispute) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	for i, existing := range fake.Disputes {
+		if existing.Id == dispute.Id {
+			fake.Disputes[i] = &dispute
+			return
+		}
+	}
+	fake.Disputes = append(fake.Disputes, &dispute)
+}
