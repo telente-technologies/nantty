@@ -45,6 +45,15 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
   const stageRef = useRef(stage);
   const refreshStageRef = useRef(refreshStage);
   const mediaBusyRef = useRef(false);
+  const pendingCaptures = useRef(new Map<MediaStreamTrack, "audio" | "video">());
+  const stopPendingCaptures = (kind?: "audio" | "video") => {
+    for (const [track, source] of pendingCaptures.current) {
+      if (!kind || kind === source) {
+        track.stop();
+        pendingCaptures.current.delete(track);
+      }
+    }
+  };
   useLayoutEffect(() => {
     guestSlotRef.current = guestSlot;
     isLeavingStageRef.current = isLeavingStage;
@@ -83,6 +92,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       clearTimeout(retryTimer);
       const current = roomRef.current;
       roomRef.current = null;
+      stopPendingCaptures();
       disposeLiveRoom(current);
       setConnectedRoom(null);
       setCanPublish(false);
@@ -225,6 +235,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
       setCanPublish(false);
       setMicOn(false);
       setCameraOn(false);
+      stopPendingCaptures();
       disposeLiveRoom(room);
     };
   }, [liveId, hostId, isSignedIn, isOwnLive, guestSlot, userId]);
@@ -233,6 +244,8 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
     const streamer = stage?.streamers.find((entry) => entry.slotId === guestSlot);
     const room = roomRef.current;
     if (!room || !streamer) return;
+    if (streamer.audioMuted) stopPendingCaptures("audio");
+    if (streamer.videoMuted) stopPendingCaptures("video");
     if (streamer.audioMuted && micOn) {
       const track = room.localParticipant.getTrackPublication(Track.Source.Microphone)?.track;
       if (track) {
@@ -251,6 +264,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
 
   useEffect(() => {
     if (!isLeavingStage) return;
+    stopPendingCaptures();
     const room = roomRef.current;
     if (!room) return;
     for (const source of [Track.Source.Microphone, Track.Source.Camera]) {
@@ -266,7 +280,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
   const toggleMedia = async (kind: "audio" | "video") => {
     const room = roomRef.current;
     const slot = guestSlotRef.current;
-    if (!room || !slot || !canPublish) return;
+    if (!room || !slot || !canPublish || isLeavingStageRef.current) return;
     const enabled = kind === "audio" ? !micOn : !cameraOn;
     if (enabled && mediaBusyRef.current) return;
     const policyNotice = enabled ? capturePolicyReloadNotice(document, kind) : null;
@@ -293,7 +307,10 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
         apply: async () => {
           if (!enabled) return undefined;
           const track = kind === "audio" ? await createLocalAudioTrack() : await createLocalVideoTrack();
+          const capture = track.mediaStreamTrack;
+          pendingCaptures.current.set(capture, kind);
           if (isLeavingStageRef.current || guestSlotRef.current !== slot || roomRef.current !== room) {
+            pendingCaptures.current.delete(capture);
             track.stop();
             return undefined;
           }
@@ -301,7 +318,7 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
             const fresh = await liveStageService.fetch(liveId);
             const streamer = fresh.streamers.find((entry) => entry.slotId === slot && entry.user.id === userId);
             const latest = stageRef.current?.streamers.find((entry) => entry.slotId === slot && entry.user.id === userId);
-            if (guestSlotRef.current !== slot || roomRef.current !== room || approvedGuestSlot(fresh, userId) !== slot || !streamer || !latest || (kind === "audio" ? streamer.audioMuted || latest.audioMuted : streamer.videoMuted || latest.videoMuted)) {
+            if (capture.readyState === "ended" || isLeavingStageRef.current || guestSlotRef.current !== slot || roomRef.current !== room || approvedGuestSlot(fresh, userId) !== slot || !streamer || !latest || (kind === "audio" ? streamer.audioMuted || latest.audioMuted : streamer.videoMuted || latest.videoMuted)) {
               track.stop();
               refreshStageRef.current();
               return undefined;
@@ -310,6 +327,8 @@ export function LiveVideoPlayer({ liveId, hostId, coverUrl, isSignedIn, isOwnLiv
           } catch (error) {
             track.stop();
             throw error;
+          } finally {
+            pendingCaptures.current.delete(capture);
           }
         },
         setStage: (next) => {
