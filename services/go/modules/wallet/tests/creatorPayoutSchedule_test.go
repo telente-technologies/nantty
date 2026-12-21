@@ -1,4 +1,4 @@
-package tests
+package wallet_test
 
 import (
 	"nantty/modules/wallet/src/modules/payouts/services"

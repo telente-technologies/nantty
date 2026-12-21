@@ -78,7 +78,7 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 	}
 	settings := configs.WalletSettings{
 		Money:                        moneytesting.MoneyModuleSettingsForTests("wallet", walletSchema, money.LedgerSchema),
-		CreatorsSchema:               walletSchema,
+		CreatorsSchema:               walletSchema, CreatorPayoutAnchorUTC: "2020-01-01",
 		CoinTransferFeeBps:           200,
 		CoinCashValueMinorByCurrency: configs.ParseCurrencyAmounts("NGN:1000,USD:1"),
 		MinimumPayoutMinorByCurrency: configs.ParseCurrencyAmounts("NGN:1000,USD:1000"),
