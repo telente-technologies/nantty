@@ -1169,3 +1169,9 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 - Regression coverage includes seller/payout setup without creator approval, suspended-member denial, monetisation pause, unresolved risk review, successful approved conversion, payout transfer, and country-currency restriction.
 - Verification from `services/go`: focused wallet integration commands passed; `go test ./modules/wallet/... -count=1` passed; `go vet ./modules/wallet/...` passed. Repository `bash services/scripts/check-backend-file-lengths.sh` and `git diff --check` passed. These are local branch results; PR CI/review and provider sandbox payout have not been verified yet.
 - Remaining: connect this wallet gate to the production Creators schema/grants in deployment, verify actual schema permissions and migration compatibility, add current-head CI/review, and verify in staging with an authorized provider sandbox. No live payment or payout was initiated.
+
+### Wallet quote and cross-app balance follow-up (#209, #211, #212)
+
+- Verify wallet conversion authorization and quote against PostgreSQL in hosted CI.
+- Verify web wallet purchase and conversion recovery, account switching, and mobile balance refresh in hosted CI.
+- Complete provider-backed payment and payout testing when authorized test access is available.
