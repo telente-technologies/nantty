@@ -132,3 +132,27 @@ describe("group block policy", () => {
     await expect(state.send()).rejects.toBe(state.reachedMessage);
   });
 });
+
+describe("message authorization at write time", () => {
+  it.each(["direct", "group", "channel", "business"] as const)("rejects a removed %s sender", async (kind) => {
+    const state = setup([], kind);
+    state.db.chatDeviceKey.findUnique.mockResolvedValue({});
+    state.db.conversation.findUnique.mockImplementationOnce(async () => state.conversation);
+    state.db.conversation.findUnique.mockImplementationOnce(async () => ({
+      ...state.conversation, members: state.members.filter((member) => member.accountId !== "actor"),
+    }));
+    await expect(state.send()).rejects.toMatchObject({ status: 404, code: "CONVERSATION_NOT_FOUND" });
+    expect(state.db.message.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a channel sender demoted before the write", async () => {
+    const state = setup([], "channel");
+    state.db.chatDeviceKey.findUnique.mockResolvedValue({});
+    state.db.conversation.findUnique.mockImplementationOnce(async () => state.conversation);
+    state.db.conversation.findUnique.mockImplementationOnce(async () => ({
+      ...state.conversation, members: state.members.map((member) => ({ ...member, role: "member" })),
+    }));
+    await expect(state.send()).rejects.toMatchObject({ status: 403, code: "CHANNEL_READ_ONLY" });
+    expect(state.db.message.create).not.toHaveBeenCalled();
+  });
+});
