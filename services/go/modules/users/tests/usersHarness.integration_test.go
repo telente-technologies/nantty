@@ -67,6 +67,9 @@ type fixedPlatformSettings struct {
 }
 
 func (settings *fixedPlatformSettings) ReadSettingValue(_ context.Context, key string) (json.RawMessage, int, error) {
+	if key == "creator-thresholds" {
+		return json.RawMessage(`{}`), 1, nil
+	}
 	if key == "creator.requirements" {
 		return json.RawMessage(settings.creatorRequirements), 1, nil
 	}
