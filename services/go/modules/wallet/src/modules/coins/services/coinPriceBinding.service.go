@@ -12,7 +12,7 @@ import (
 	"nantty/platform/httpserver"
 )
 
-var ErrStoreCoinPackageBinding = httpserver.NewApiError(http.StatusConflict, "STORE_COIN_PACKAGE_BINDING", "A store product must retain its original platform and coin amount. Create a new product for a different amount.")
+var ErrStoreCoinPackageBinding = httpserver.NewApiError(http.StatusConflict, "STORE_COIN_PACKAGE_BINDING", "This package ID or store product is already bound. Use a new product for a different coin amount.")
 
 func (catalog CoinCatalog) saveCoinPriceRow(ctx context.Context, row dtos.CoinPackagePriceRowDto, platform coinpackage.ClientPlatform, prices []byte) error {
 	return databases.RunInMoneyTransaction(ctx, catalog.Container.Resources.Database, func(ctx context.Context, tx *sql.Tx) error {
@@ -25,6 +25,9 @@ func (catalog CoinCatalog) saveCoinPriceRow(ctx context.Context, row dtos.CoinPa
 			return err
 		}
 		if err == nil {
+			if row.CreateOnly {
+				return ErrStoreCoinPackageBinding
+			}
 			if existing.ClientPlatform != platform {
 				return ErrStoreCoinPackageBinding
 			}

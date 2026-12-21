@@ -6,7 +6,7 @@ import { useAdminPermissions } from "@/components/session/adminSessionProvider";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/dataTable";
 import { ErrorBlock, InlineError } from "@/components/ui/feedback";
-import { SelectField, TextAreaField } from "@/components/ui/formFields";
+import { CheckboxField, SelectField, TextAreaField } from "@/components/ui/formFields";
 import { ModalDialog } from "@/components/ui/modalDialog";
 import { Card } from "@/components/ui/surfaces";
 import { useToast } from "@/components/ui/toastProvider";
@@ -19,6 +19,7 @@ import { formatMoneyForDisplay } from "@/utils/formatting.util";
 
 import { MoneyAmountField } from "../shared/configurationFields";
 import styles from "./regionalPricing.module.css";
+import { CreateCoinPackDialog } from "./createCoinPackDialog";
 
 const currencies = ["NGN", "GHS", "KES", "ZAR", "GBP", "EUR", "USD"] as const;
 const platformOptions = [
@@ -31,6 +32,7 @@ function CoinPackDialog({ pack, onClose, onSaved }: { readonly pack: CoinPackPri
   const [prices, setPrices] = useState<Record<string, number>>({ ...pack.prices });
   const [countryPrices, setCountryPrices] = useState<Record<string, { currency: string; amountMinor: number }>>({ ...pack.countryPrices });
   const [reason, setReason] = useState("");
+  const [active, setActive] = useState(pack.active);
   const { showToast } = useToast();
   const save = useAdminMutation((input: { readonly row: CoinPackPriceRow; readonly reason: string }) => saveCoinPackPriceRow(input.row, input.reason));
   const submit = async () => {
@@ -38,7 +40,7 @@ function CoinPackDialog({ pack, onClose, onSaved }: { readonly pack: CoinPackPri
       showToast("Enter a positive amount for every country override before saving.");
       return;
     }
-    const saved = await save.run({ row: { ...pack, prices, countryPrices }, reason });
+    const saved = await save.run({ row: { ...pack, prices, countryPrices, active }, reason });
     if (!saved) return;
     showToast(`${pack.name} (${pack.clientPlatform}) saved.`);
     onSaved(saved);
@@ -113,6 +115,7 @@ function CoinPackDialog({ pack, onClose, onSaved }: { readonly pack: CoinPackPri
           if (nextCountry) setCountryPrices((current) => ({ ...current, [nextCountry]: { currency: coinCountryCurrencies[nextCountry] ?? "USD", amountMinor: 0 } }));
         }}>Add country override</Button>
       </div>
+      <CheckboxField label="Available for purchase" checked={active} onChange={(event) => setActive(event.target.checked)} />
       <TextAreaField label="Reason for the change" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} />
       {save.errorMessage ? <InlineError message={save.errorMessage} /> : null}
     </ModalDialog>
@@ -123,6 +126,7 @@ export function CoinPackPricePanel() {
   const { can } = useAdminPermissions();
   const table = useAdminQuery((signal) => fetchCoinPackPriceTable(signal), "coin-pack-price-table");
   const [platform, setPlatform] = useState("web");
+  const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<CoinPackPriceRow | null>(null);
   if (table.errorMessage) return <ErrorBlock variant="section" error={table.error} message={table.errorMessage} onRetry={table.reload} />;
   const rows = (table.data?.data ?? []).filter((pack) => pack.clientPlatform === platform);
@@ -132,6 +136,7 @@ export function CoinPackPricePanel() {
       <div className={styles.toolbar}>
         <SelectField label="Channel" value={platform} onChange={(event) => setPlatform(event.target.value)} options={platformOptions} />
       </div>
+      {can("config:revenue") ? <Button variant="secondary" onClick={() => setCreating(true)}>Create coin pack</Button> : null}
       <div className={styles.tableScroller}>
         <DataTable
           caption="Coin pack prices"
@@ -146,6 +151,7 @@ export function CoinPackPricePanel() {
           ]}
         />
       </div>
+      {creating ? <CreateCoinPackDialog platform={platform} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); table.reload(); }} /> : null}
       {editing ? (
         <CoinPackDialog
           pack={editing}

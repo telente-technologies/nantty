@@ -35,6 +35,11 @@ func TestStoreCoinProductBindingCannotChangeOrBeDuplicated(t *testing.T) {
 	if status := put("ios-coins-duplicate"); status != http.StatusConflict {
 		t.Fatalf("duplicating a store product: %d", status)
 	}
+	row["createOnly"] = true
+	if status := put("ios-coins-1"); status != http.StatusConflict {
+		t.Fatalf("creating an existing package: %d", status)
+	}
+	delete(row, "createOnly")
 	if status := put("ios-coins-1"); status != http.StatusOK {
 		t.Fatalf("updating non-binding fields: %d", status)
 	}
