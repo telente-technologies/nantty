@@ -55,7 +55,7 @@ func (service *LiveService) ApplyHostAccountHealth(ctx context.Context, hostId s
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
-		if existing != nil && !occurredAt.After(existing.HealthChangedAt) {
+		if existing != nil && (occurredAt.Before(existing.HealthChangedAt) || (occurredAt.Equal(existing.HealthChangedAt) && (!existing.CanGoLive || canGoLive))) {
 			return nil
 		}
 		return tx.LiveHostRestriction.Create().SetID(hostId).SetCanGoLive(canGoLive).SetHealthChangedAt(occurredAt).SetUpdatedAt(service.Now().UTC()).

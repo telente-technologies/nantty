@@ -36,4 +36,15 @@ func TestConcurrentHostHealthEventsKeepLatestRestriction(t *testing.T) {
 	if err := service.EnsureHostCanGoLive(context.Background(), host.id.String()); !errors.Is(err, liveerrors.LiveRestricted) {
 		t.Fatalf("duplicate timestamp must not override restriction: %v", err)
 	}
+
+	other := harness.newUser("other", "creator")
+	if err := service.ApplyHostAccountHealth(context.Background(), other.id.String(), true, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ApplyHostAccountHealth(context.Background(), other.id.String(), false, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.EnsureHostCanGoLive(context.Background(), other.id.String()); !errors.Is(err, liveerrors.LiveRestricted) {
+		t.Fatalf("restriction must win conflicting simultaneous events: %v", err)
+	}
 }
