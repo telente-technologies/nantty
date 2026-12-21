@@ -42,7 +42,7 @@
   "devDependencies": {
     "@nantty/eslint-config": "workspace:*",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "eslint": "^10.17.0",
     "prisma": "^7.10.1",
     "typescript": "^7.0.2",
