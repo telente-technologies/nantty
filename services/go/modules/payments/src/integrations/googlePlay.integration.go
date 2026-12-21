@@ -76,10 +76,11 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	var purchase struct {
-		PurchaseState               int    `json:"purchaseState"`
+		PurchaseState               *int   `json:"purchaseState"`
 		OrderId                     string `json:"orderId"`
 		PurchaseTimeMillis          string `json:"purchaseTimeMillis"`
 		Quantity                    int64  `json:"quantity"`
+		RefundableQuantity          *int64 `json:"refundableQuantity"`
 		PurchaseType                *int   `json:"purchaseType"`
 		ObfuscatedExternalAccountId string `json:"obfuscatedExternalAccountId"`
 	}
@@ -87,12 +88,15 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 	if err := verifier.getPublisherResource(ctx, path, &purchase); err != nil {
 		return interfaces.VerifiedStorePurchase{}, err
 	}
-	if purchase.PurchaseState != 0 || purchase.OrderId == "" {
+	if purchase.PurchaseState == nil || *purchase.PurchaseState != 0 || purchase.OrderId == "" {
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	quantity := purchase.Quantity
 	if quantity == 0 {
 		quantity = 1
+	}
+	if purchase.RefundableQuantity != nil && *purchase.RefundableQuantity != quantity {
+		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	priceMinor, ok := multiplyNonNegative(price.AmountMinor, quantity)
 	if !ok || quantity < 1 {
@@ -111,7 +115,7 @@ func (verifier *GooglePlayVerifier) ReconcileRefundQuantity(ctx context.Context,
 		return 0, 0, interfaces.ErrStoreReceiptInvalid
 	}
 	var purchase struct {
-		PurchaseState      int    `json:"purchaseState"`
+		PurchaseState      *int   `json:"purchaseState"`
 		OrderId            string `json:"orderId"`
 		Quantity           int64  `json:"quantity"`
 		RefundableQuantity *int64 `json:"refundableQuantity"`
@@ -124,7 +128,7 @@ func (verifier *GooglePlayVerifier) ReconcileRefundQuantity(ctx context.Context,
 	if quantity == 0 {
 		quantity = 1
 	}
-	if (purchase.PurchaseState != 0 && purchase.PurchaseState != 1) || purchase.OrderId != orderId || quantity < 1 || purchase.RefundableQuantity == nil || *purchase.RefundableQuantity < 0 || *purchase.RefundableQuantity > quantity {
+	if purchase.PurchaseState == nil || (*purchase.PurchaseState != 0 && *purchase.PurchaseState != 1) || purchase.OrderId != orderId || quantity < 1 || purchase.RefundableQuantity == nil || *purchase.RefundableQuantity < 0 || *purchase.RefundableQuantity > quantity {
 		return 0, 0, interfaces.ErrStoreReceiptInvalid
 	}
 	return quantity, quantity - *purchase.RefundableQuantity, nil

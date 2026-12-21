@@ -133,7 +133,9 @@ func TestGooglePlayVerifierChecksPurchasesWithThePublisherApi(t *testing.T) {
 		wantError                       bool
 	}{
 		{"purchased product", "productPurchase.response.json", "coins.pack.1500", "token-coins-1", "GPA.3301-1111-2222-33333", 1, false},
-		{"quantity purchase", "productPurchase.partialRefund.response.json", "coins.pack.1500", "token-coins-quantity", "GPA.3301-1111-2222-33333", 3, false},
+		{"quantity purchase", "productPurchase.quantity.response.json", "coins.pack.1500", "token-coins-quantity", "GPA.3301-1111-2222-33333", 3, false},
+		{"missing purchase state", "productPurchase.missingState.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
+		{"already partially refunded", "productPurchase.partialRefund.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
 		{"cancelled product", "productPurchase.cancelled.response.json", "coins.pack.1500", "token-coins-2", "", 0, true},
 		{"unknown token", "productPurchase.response.json", "coins.pack.1500", "unknown", "", 0, true},
 		{"unpriced product", "productPurchase.response.json", "coins.unpriced", "token-coins-1", "", 0, true},
@@ -177,6 +179,10 @@ func TestGooglePlayRefundQuantityComesFromPublisherPurchaseState(t *testing.T) {
 	withoutRefundableQuantity, _ := startGooglePlayFixtureServer(t, "productPurchase.response.json")
 	if _, _, err := withoutRefundableQuantity.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-1", "GPA.3301-1111-2222-33333"); !errors.Is(err, interfaces.ErrStoreReceiptInvalid) {
 		t.Fatalf("missing authoritative refundable quantity must fail closed, got %v", err)
+	}
+	missingState, _ := startGooglePlayFixtureServer(t, "productPurchase.missingState.response.json")
+	if _, _, err := missingState.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-quantity", "GPA.3301-1111-2222-33333"); !errors.Is(err, interfaces.ErrStoreReceiptInvalid) {
+		t.Fatalf("missing provider state must fail closed, got %v", err)
 	}
 	fullyVoided, _ := startGooglePlayFixtureServer(t, "productPurchase.refunded.response.json")
 	if purchased, refunded, err := fullyVoided.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-refunded", "GPA.3301-1111-2222-33333"); err != nil || purchased != 3 || refunded != 3 {
