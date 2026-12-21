@@ -2,6 +2,8 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -66,8 +68,19 @@ func (service Service) ingest(ctx context.Context, actorId, ageBracket string, i
 			occurredAt = item.OccurredAt.UTC()
 		}
 		eventKey := strings.TrimSpace(item.EventKey)
+		if trustedInternal && strings.HasPrefix(eventKey, "client:") {
+			return types.IngestBatchResult{}, httpserver.NewApiError(http.StatusBadRequest, "INVALID_EVENT_KEY", "Internal event keys cannot use the client namespace.")
+		}
 		if eventKey == "" {
 			eventKey = uuid.NewString()
+		}
+		if !trustedInternal {
+			if anonymize {
+				eventKey = "client:" + uuid.NewString()
+			} else {
+				digest := sha256.Sum256([]byte(actorId + "\x00" + eventKey))
+				eventKey = fmt.Sprintf("client:%x", digest)
+			}
 		}
 		props := sanitizeProperties(item.Properties, anonymize)
 		effectiveActor := actorId

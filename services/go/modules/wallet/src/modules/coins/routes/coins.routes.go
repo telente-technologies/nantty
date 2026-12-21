@@ -36,4 +36,5 @@ func MountCoinsRoutes(mux *http.ServeMux, application *coins.Application) {
 	mux.Handle("GET /api/v1/coins/transfers/quote", requireUser(http.HandlerFunc(controller.QuoteCoinTransfer)))
 	mux.Handle("POST /api/v1/coins/transfers", requireAdultUser(http.HandlerFunc(controller.TransferCoins)))
 	mux.Handle("POST /api/v1/creators/earnings/convert", requireAdultUser(http.HandlerFunc(controller.ConvertEarnedCoins)))
+	mux.Handle("GET /api/v1/creators/earnings/convert/quote", requireAdultUser(http.HandlerFunc(controller.QuoteEarnedConversion)))
 }
