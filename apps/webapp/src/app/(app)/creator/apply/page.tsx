@@ -4,6 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ErrorState } from "@/components/ui/feedback";
+import { ListRowsSkeleton } from "@/components/ui/pageSkeletons";
+import { applicationDecision, canReapply } from "@/utils/creatorEligibility.util";
 import { showToast } from "@/components/ui/toast";
 import { readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { creatorProgramService } from "@/services/creatorProgram.service";
@@ -24,6 +27,8 @@ const MAXIMUM_SAMPLE_LINKS = 3;
 export default function CreatorApplyPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const eligibility = useQuery({ queryKey: ["creator", "eligibility"], queryFn: () => creatorProgramService.fetchMyCreatorEligibility() });
+  const application = useQuery({ queryKey: ["creator", "application"], queryFn: () => creatorProgramService.fetchMyCreatorApplication() });
   const accounts = useQuery({ queryKey: ["wallet", "payout-accounts"], queryFn: () => walletsService.listMyPayoutAccounts() });
   const [categories, setCategories] = useState<readonly CreatorContentCategory[]>([]);
   const [socialLinkByPlatform, setSocialLinkByPlatform] = useState<Record<string, string>>({});
@@ -53,6 +58,14 @@ export default function CreatorApplyPage() {
   });
   function toggleCategory(category: CreatorContentCategory) {
     setCategories((current) => (current.includes(category) ? current.filter((entry) => entry !== category) : current.length < MAXIMUM_CATEGORIES ? [...current, category] : current));
+  }
+  if (eligibility.isLoading || application.isLoading) return <ListRowsSkeleton label="Checking creator eligibility" rows={3} />;
+  if (eligibility.isError || application.isError || !eligibility.data) return <ErrorState description="Could not check creator eligibility." onRetry={() => { void eligibility.refetch(); void application.refetch(); }} />;
+  const decision = applicationDecision(eligibility.data, Date.now());
+  const existing = application.data;
+  if ((existing && (existing.status === "approved" || existing.status === "pending")) ||
+      !canReapply(existing?.reapplyAvailableAt, Date.now()) || (decision !== "auto_approve" && decision !== "manual_review")) {
+    return <div className={styles.page}><h1 className={styles.title}>Creator application unavailable</h1><p>Check your current eligibility and application status before applying.</p><button className={styles.primary} onClick={() => router.push("/creator/program")}>View creator program</button></div>;
   }
   return (
     <div className={styles.page}>
