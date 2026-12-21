@@ -59,6 +59,20 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 			if !found || !account.Active || !known || age < 18 {
 				return usersErrors.Forbidden("CREATOR_AGE_REQUIRED", "Creator approval requires an active account with a known age of at least 18.")
 			}
+			owner, err := tx.Profile.Get(ctx, application.ProfileID)
+			if err != nil {
+				return err
+			}
+			eligibility, err := creatorservices.EvaluateCreatorEligibility(ctx, handler.Container, owner, account)
+			if err != nil {
+				return err
+			}
+			if !eligibility.MetricsAvailable || !eligibility.StandingAvailable {
+				return usersErrors.ErrCreatorEligibilityUnavailable
+			}
+			if !eligibility.Eligible {
+				return usersErrors.Conflict("CREATOR_NO_LONGER_ELIGIBLE", "The applicant no longer meets Creator Program requirements.")
+			}
 			status, creatorStatus, action = creatorapplication.StatusApproved, profile.CreatorStatusApproved, "creator_application.approved"
 			if err := creatorservices.GrantCreatorRoleToAccount(ctx, application.AccountID); err != nil {
 				return err

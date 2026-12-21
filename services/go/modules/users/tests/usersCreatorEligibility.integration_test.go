@@ -248,3 +248,23 @@ func TestEligibleCreatorCanApplyWithoutPayoutAccountAndIsHeldForManualReview(t *
 		t.Fatalf("application should explain the payout requirement is deferred: %v", detail)
 	}
 }
+
+func TestCreatorReviewRechecksCurrentAge(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	accountID, token := harness.newAccount("review.age", "Review Age")
+	profileID := harness.profileIdOf(token)
+	harness.putCreatorMetrics(profileID, 12000, 700, 120000)
+	harness.putSignals(profileID, map[string]any{"daysSinceLastViolation": 400, "fraudScore": 55})
+	application := harness.expect("POST", "/api/v1/creators/applications", token, map[string]any{"contentCategories": []string{"tech"}, "payoutAccountId": "pa_1", "acceptedCreatorTermsVersion": "1"}, http.StatusCreated, "Idempotency-Key", "creator-review-age-0001")
+	if application["status"] != "pending" {
+		t.Fatalf("expected pending review: %v", application)
+	}
+	birthday := time.Now().UTC().AddDate(-17, 0, 0)
+	harness.accounts.SetAccountBirthday(mustParseUuid(accountID), &birthday)
+	reviewer, stepUp := harness.staff("admin", "applications:creators")
+	harness.expect("POST", "/api/v1/admin/applications/creators/"+application["id"].(string)+"/approve", reviewer, map[string]string{"reason": "reviewed applicant"}, http.StatusForbidden, stepUp...)
+	me := harness.expect("GET", "/api/v1/users/me", token, nil, http.StatusOK)
+	if me["isCreator"] == true {
+		t.Fatalf("approval must not grant creator status: %v", me)
+	}
+}
