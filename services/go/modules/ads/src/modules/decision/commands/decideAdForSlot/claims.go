@@ -22,11 +22,11 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 	}
 	if handler.sharesRevenueWithCreator(ctx, slot) {
 		claims.CreatorUserId, claims.AiGenerated = slot.signal.CreatorUserId, slot.signal.AiGenerated
-		rows, err := handler.Container.Policies.MonetizationRows(ctx)
+		rows, share, err := handler.Container.Policies.VerifiedCreatorMonetizationPolicy(ctx)
 		if err != nil {
 			return services.AdTokenClaims{}, fmt.Errorf("load creator monetization policy: %w", err)
 		}
-		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, handler.Container.Policies.CreatorShareBps(ctx))
+		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, share)
 	}
 	return claims, nil
 }
