@@ -144,7 +144,7 @@ func recordCreatorStandingSnapshot(ctx context.Context, tx *ent.Tx, profileId, a
 	if err != nil {
 		return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a UUID")
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO creator_policy_standing_snapshots (snapshot_id, profile_id, account_id, source, standing_as_of, days_since_last_violation) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (snapshot_id) DO NOTHING`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation)
+	result, err := tx.ExecContext(ctx, `INSERT INTO creator_policy_standing_snapshots (snapshot_id, profile_id, account_id, source, standing_as_of, days_since_last_violation, fraud_score, risk_score, borderline_content) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (snapshot_id) DO NOTHING`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation, *input.FraudScore, *input.RiskScore, *input.BorderlineContent)
 	if err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func recordCreatorStandingSnapshot(ctx context.Context, tx *ent.Tx, profileId, a
 	if changed == 1 {
 		return nil
 	}
-	matches, err := snapshotMatches(ctx, tx, `SELECT profile_id = $2 AND account_id = $3 AND source = $4 AND standing_as_of = $5 AND days_since_last_violation = $6 FROM creator_policy_standing_snapshots WHERE snapshot_id = $1`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation)
+	matches, err := snapshotMatches(ctx, tx, `SELECT profile_id = $2 AND account_id = $3 AND source = $4 AND standing_as_of = $5 AND days_since_last_violation = $6 AND fraud_score = $7 AND risk_score = $8 AND borderline_content = $9 FROM creator_policy_standing_snapshots WHERE snapshot_id = $1`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation, *input.FraudScore, *input.RiskScore, *input.BorderlineContent)
 	if err != nil {
 		return err
 	}
