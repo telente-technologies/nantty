@@ -64,15 +64,14 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			return err
 		}
 		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
-		if ent.IsNotFound(err) && notification.OriginalTransactionId != "" {
-			purchase, err = client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.OriginalTransactionID(notification.OriginalTransactionId)).
-				Order(ent.Desc(storepurchase.FieldCreatedAt)).ForUpdate().First(ctx)
-		}
 		if ent.IsNotFound(err) {
 			return interfaces.ErrStoreReceiptInvalid
 		}
 		if err != nil {
 			return err
+		}
+		if notification.ProductId != "" && notification.ProductId != purchase.ProductID {
+			return interfaces.ErrStoreReceiptInvalid
 		}
 		if purchase.Status == storepurchase.StatusRefunded {
 			return markStoreRefundWebhookProcessed(ctx, gateway, client, store, notification)
