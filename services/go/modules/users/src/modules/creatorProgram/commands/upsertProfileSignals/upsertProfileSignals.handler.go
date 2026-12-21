@@ -42,7 +42,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 		}
 	}
 	standingProvided := command.Input.DaysSinceLastViolation != nil
-	riskProvided := command.Input.FraudScore != nil || command.Input.RiskScore != nil || command.Input.BorderlineContent != nil
+	riskProvided := command.Input.FraudScore != nil || command.Input.RiskScore != nil || command.Input.BorderlineContent != nil || command.Input.IdVerified != nil
 	if riskProvided && !standingProvided || standingProvided && (command.Input.FraudScore == nil || command.Input.RiskScore == nil || command.Input.BorderlineContent == nil) {
 		return usersErrors.Unprocessable("Creator standing requires an explicit fraud, risk and content assessment")
 	}
@@ -115,7 +115,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_STALE", "Creator policy standing snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorStandingAsOf.Equal(*existing.CreatorStandingAsOf) {
-					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId
+					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId && (command.Input.IdVerified == nil || existing.IDVerified == *command.Input.IdVerified)
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_CONFLICT", "Creator policy standing snapshots must be newer than the current snapshot")
 					}

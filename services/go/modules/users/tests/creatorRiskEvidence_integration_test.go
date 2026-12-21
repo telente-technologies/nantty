@@ -27,6 +27,10 @@ func TestCreatorStandingRequiresCompleteRiskEvidence(t *testing.T) {
 	if err := harness.module.Container().Database.QueryRowContext(context.Background(), "SELECT fraud_score, risk_score, borderline_content FROM creator_policy_standing_snapshots WHERE snapshot_id = $1", input["creatorStandingSnapshotId"]).Scan(&fraud, &risk, &borderline); err != nil || fraud != 10 || risk != 10 || borderline {
 		t.Fatalf("risk snapshot not recorded: %d %d %t %v", fraud, risk, borderline, err)
 	}
+	identityOnly := map[string]any{"idVerified": true}
+	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", identityOnly, http.StatusUnprocessableEntity, headers...)
+	input["idVerified"] = true
+	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusConflict, headers...)
 	input["fraudScore"] = 11
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusConflict, headers...)
 }
