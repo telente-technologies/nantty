@@ -109,6 +109,9 @@ func (gateway *PaymentGateway) failOrCompensateBachsPayout(ctx context.Context, 
 		if collection.Status == providermoneyleg.StatusFailed || collection.SubmittedAt == nil {
 			return fail()
 		}
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout collection submission is unresolved; retaining the payout hold",
+			"reference", transfer.Reference)
+		return PayoutTransferStatus{Reference: transfer.Reference, Status: string(payouttransfer.StatusProcessing)}, nil
 	case providermoneyleg.StatusSucceeded:
 	default:
 		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout collection is unresolved; retaining the payout hold",
