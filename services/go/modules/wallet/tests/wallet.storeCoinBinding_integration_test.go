@@ -39,6 +39,14 @@ func TestStoreCoinProductBindingCannotChangeOrBeDuplicated(t *testing.T) {
 	if status := put("ios-coins-1"); status != http.StatusConflict {
 		t.Fatalf("creating an existing package: %d", status)
 	}
+	row["storeProductId"] = "com.nantty.app.coins.tier2.new"
+	if status := put("ios-coins-new"); status != http.StatusOK {
+		t.Fatalf("creating a new store product: %d", status)
+	}
+	if status := put("ios-coins-new"); status != http.StatusConflict {
+		t.Fatalf("duplicate creation: %d", status)
+	}
+	row["storeProductId"] = "com.nantty.app.coins.tier1"
 	delete(row, "createOnly")
 	if status := put("ios-coins-1"); status != http.StatusOK {
 		t.Fatalf("updating non-binding fields: %d", status)
