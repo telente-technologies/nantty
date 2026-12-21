@@ -16,6 +16,9 @@ func (provider *BachsProvider) hasVerifiedAccountPerson(ctx context.Context, acc
 	var people struct {
 		Items []struct {
 			ID           string `json:"id"`
+			Relationship struct {
+				Representative bool `json:"representative"`
+			} `json:"relationship"`
 			Verification struct {
 				Status string `json:"status"`
 			} `json:"verification"`
@@ -26,7 +29,7 @@ func (provider *BachsProvider) hasVerifiedAccountPerson(ctx context.Context, acc
 	}
 
 	for _, person := range people.Items {
-		if validBachsId(person.ID) && person.Verification.Status == "verified" {
+		if validBachsId(person.ID) && person.Relationship.Representative && person.Verification.Status == "verified" {
 			return true, nil
 		}
 	}

@@ -25,17 +25,19 @@ func TestBachsFreshAccountOverridesStaleActivePayoutList(t *testing.T) {
 }
 
 func TestBachsPayoutCapabilityDoesNotProvePersonVerification(t *testing.T) {
-	for _, status := range []string{"", "unverified", "pending", "not_required", "failed", "verified"} {
-		t.Run(status, func(t *testing.T) {
-			fake, provider := startBachsFake(t, "")
-			fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","capabilities":{"payouts":{"status":"active"}}}`)
-			fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, `{"items":[{"name":"payouts","status":"active"}]}`)
-			fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, fmt.Sprintf(`{"items":[{"id":"per_1","verification":{"status":%q}}]}`, status))
-			got, err := provider.ReadAccountVerification(context.Background(), "acct_1")
-			if err != nil || (got.Status == interfaces.AccountVerificationVerified) != (status == "verified") {
-				t.Fatalf("person verification must be independently confirmed: %+v %v", got, err)
-			}
-		})
+	for _, representative := range []bool{false, true} {
+		for _, status := range []string{"", "unverified", "pending", "not_required", "failed", "verified"} {
+			t.Run(fmt.Sprintf("%t/%s", representative, status), func(t *testing.T) {
+				fake, provider := startBachsFake(t, "")
+				fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, `{"id":"acct_1","capabilities":{"payouts":{"status":"active"}}}`)
+				fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, `{"items":[{"name":"payouts","status":"active"}]}`)
+				fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, fmt.Sprintf(`{"items":[{"id":"per_other","relationship":{"representative":false},"verification":{"status":"verified"}},{"id":"per_1","relationship":{"representative":%t},"verification":{"status":%q}}]}`, representative, status))
+				got, err := provider.ReadAccountVerification(context.Background(), "acct_1")
+				if err != nil || (got.Status == interfaces.AccountVerificationVerified) != (representative && status == "verified") {
+					t.Fatalf("verified representative required: %+v %v", got, err)
+				}
+			})
+		}
 	}
 }
 
