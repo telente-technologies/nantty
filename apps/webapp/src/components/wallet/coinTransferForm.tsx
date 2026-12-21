@@ -88,7 +88,7 @@ export function CoinTransferForm() {
       {transfer.data ? (
         <p className={styles.success} role="status">Sent {transfer.data.coins.toLocaleString()} coins to @{selected[0]?.username}. They receive {transfer.data.netCoins.toLocaleString()} coins; your new balance is {transfer.data.balance.toLocaleString()} coins.</p>
       ) : null}
-      <p className={styles.note}>Review the amount and recipient carefully. Coin transfers are recorded immediately.</p>
+      <p className={styles.note}>Review the amount and recipient carefully. Coin transfers are final once confirmed.</p>
       <Button onClick={() => transfer.mutate()} busy={transfer.isPending} disabled={selected.length !== 1 || !validAmount || !quote.data || quote.isFetching || transfer.isSuccess}>
         Confirm transfer
       </Button>
