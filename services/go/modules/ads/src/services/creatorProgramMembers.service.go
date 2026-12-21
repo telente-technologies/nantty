@@ -9,6 +9,7 @@ import (
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
+	"github.com/google/uuid"
 
 	"nantty/modules/ads/src/generated/ent"
 	"nantty/modules/ads/src/generated/ent/adcreatorprogrammember"
@@ -67,7 +68,7 @@ func (members CreatorProgramMembers) HandleCreatorProgramMessage(ctx context.Con
 			AccountId string `json:"accountId"`
 			Status    string `json:"status"`
 		}
-		if err := json.Unmarshal(envelope.Data, &data); err != nil || data.AccountId == "" {
+		if err := json.Unmarshal(envelope.Data, &data); err != nil || !validCreatorEventSubject(envelope.Subject, data.AccountId) {
 			return fmt.Errorf("%w: %s data is malformed", platformevents.ErrPoisonMessage, envelope.Type)
 		}
 		if data.Status != "approved" {
@@ -79,10 +80,15 @@ func (members CreatorProgramMembers) HandleCreatorProgramMessage(ctx context.Con
 			UserId string `json:"userId"`
 			Status string `json:"status"`
 		}
-		if err := json.Unmarshal(envelope.Data, &data); err != nil || data.UserId == "" || (data.Status != "approved" && data.Status != "suspended") {
+		if err := json.Unmarshal(envelope.Data, &data); err != nil || !validCreatorEventSubject(envelope.Subject, data.UserId) || (data.Status != "approved" && data.Status != "suspended") {
 			return fmt.Errorf("%w: %s data is malformed", platformevents.ErrPoisonMessage, envelope.Type)
 		}
 		return members.Apply(ctx, data.UserId, data.Status == "approved", envelope.OccurredAt)
 	}
 	return nil
+}
+
+func validCreatorEventSubject(subject, accountID string) bool {
+	id, err := uuid.Parse(accountID)
+	return err == nil && id.String() == accountID && subject == accountID
 }
