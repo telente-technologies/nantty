@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"nantty/platform/identityports"
 	"nantty/modules/users/src/container"
 	usersErrors "nantty/modules/users/src/errors"
 	usersevents "nantty/modules/users/src/events"
@@ -14,6 +15,7 @@ import (
 	"nantty/modules/users/src/generated/ent/profile"
 	accountservices "nantty/modules/users/src/modules/accountEnforcement/services"
 	creatorevents "nantty/modules/users/src/modules/creatorProgram/events"
+	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
 	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
 	usersservices "nantty/modules/users/src/services"
 )
@@ -46,6 +48,18 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 		status, creatorStatus, action := creatorapplication.StatusRejected, profile.CreatorStatusRejected, "creator_application.rejected"
 		update := application.Update().SetReviewedBy(command.Actor.Id).SetReviewedByName(command.Actor.Name).SetReviewedAt(now).SetDecisionReason(reason)
 		if command.Approve {
+			directory, err := identityports.Default.AccountDirectory()
+			if err != nil {
+				return err
+			}
+			account, found, err := directory.FindAccountSummary(ctx, application.AccountID)
+			if err != nil {
+				return err
+			}
+			age, known := creatorservices.CreatorAgeYears(account.Birthday, now)
+			if !found || !account.Active || !known || age < 18 {
+				return usersErrors.Forbidden("CREATOR_AGE_REQUIRED", "Creator approval requires an active account with a known age of at least 18.")
+			}
 			status, creatorStatus, action = creatorapplication.StatusApproved, profile.CreatorStatusApproved, "creator_application.approved"
 			if err := creatorservices.GrantCreatorRoleToAccount(ctx, application.AccountID); err != nil {
 				return err
