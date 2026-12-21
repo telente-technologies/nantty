@@ -48,13 +48,6 @@ func (settlement AdSettlement) SettlePendingCharges(ctx context.Context) (int, e
 			byAccount[row.AccountID] = totals
 		}
 		totals.ids = append(totals.ids, row.ID)
-		totals.spendMicros += row.ChargeMicros
-		totals.creatorMicros += row.CreatorShareMicros
-		totals.platformMicros += row.PlatformShareMicros
-		if row.CreatorUserID != "" && row.CreatorShareMicros > 0 {
-			totals.creatorMicrosByUser[row.CreatorUserID] += row.CreatorShareMicros
-			totals.creatorImpressionsBy[row.CreatorUserID]++
-		}
 	}
 	settled := 0
 	var failures []error
@@ -106,6 +99,15 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 			return 0, fmt.Errorf("pending impression currency mismatch for account %s", accountId)
 		}
 		totals.ids = append(totals.ids, row.ID)
+		if row.CreatorShareMicros < 0 || row.PlatformShareMicros < 0 ||
+			row.CreatorShareMicros > row.ChargeMicros ||
+			row.PlatformShareMicros != row.ChargeMicros-row.CreatorShareMicros ||
+			(row.CreatorShareMicros > 0 && row.CreatorUserID == "") {
+			return 0, fmt.Errorf("invalid revenue allocation for impression %s", row.ID)
+		}
+		if totals.spendMicros > int64(1<<63-1)-row.ChargeMicros {
+			return 0, fmt.Errorf("revenue allocation exceeds supported range for account %s", accountId)
+		}
 		totals.spendMicros += row.ChargeMicros
 		totals.creatorMicros += row.CreatorShareMicros
 		totals.platformMicros += row.PlatformShareMicros
