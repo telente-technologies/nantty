@@ -152,6 +152,9 @@ func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provide
 		if legErr != nil && !ent.IsNotFound(legErr) {
 			return PayoutTransferStatus{}, legErr
 		}
+		if legErr == nil && leg.Status == providermoneyleg.StatusFailed {
+			return gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
+		}
 		if (legErr == nil && leg.SubmittedAt != nil) || transfer.ProviderTransferCode != "" {
 			recovered, verifyErr := bachs.VerifyBachsPayout(ctx, request)
 			if verifyErr != nil || recovered.ProviderTransferId == "" {
