@@ -9,9 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"nantty/modules/wallet/src/configs"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
+	"nantty/modules/wallet/src/configs"
 	payoutservices "nantty/modules/wallet/src/modules/payouts/services"
 )
 
@@ -242,4 +242,3 @@ func TestCreatorConversionFailsClosedWhenCurrencyMinimumIsUnconfigured(t *testin
 		t.Fatalf("unconfigured minimum must not move earned coins, balance=%d", balance)
 	}
 }
-
