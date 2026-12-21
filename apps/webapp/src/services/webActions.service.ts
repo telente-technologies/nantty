@@ -98,7 +98,7 @@ export const coinsService = {
   fetchCoinTransferQuote: (coins: number) => sendRequestToWebappServer<CoinTransferQuote>("/api/v1/coins/transfers/quote", { query: { coins } }),
   transferCoins: (recipientUserId: ID, coins: number, expectedFeeBasisPoints: number, idempotencyKey: string) =>
     sendRequestToWebappServer<CoinTransferReceipt>("/api/v1/coins/transfers", { method: "POST", body: { recipientUserId, coins, expectedFeeBasisPoints }, idempotencyKey }),
-  sendTip: (input: SendTipInput) => sendRequestToWebappServer<TipReceipt>("/api/v1/tips", { method: "POST", body: input, idempotencyKey: createIdempotencyKey("coin-donation") }),
+  sendTip: (input: SendTipInput, idempotencyKey = createIdempotencyKey("coin-donation")) => sendRequestToWebappServer<TipReceipt>("/api/v1/tips", { method: "POST", body: input, idempotencyKey }),
 };
 
 export const creatorSubscriptionsService = {
