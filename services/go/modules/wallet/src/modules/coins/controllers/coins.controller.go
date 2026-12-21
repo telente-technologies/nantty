@@ -209,6 +209,25 @@ func (controller CoinsController) TransferCoins(writer http.ResponseWriter, requ
 	ledgerutils.WriteIdempotentJsonResponse(writer, http.StatusCreated, receipt, replayed)
 }
 
+func (controller CoinsController) QuoteEarnedConversion(writer http.ResponseWriter, request *http.Request) {
+	coins, err := strconv.ParseInt(request.URL.Query().Get("coins"), 10, 64)
+	if err != nil || coins < 1 || coins > 100_000_000 {
+		controller.fail(writer, request, httpserver.NewValidationFailedError([]httpserver.ValidationIssue{{Path: "coins", Message: "must be a whole number from 1 to 100000000"}}))
+		return
+	}
+	charging, err := regionpricing.RequireChargingCountry(controller.Application.Container.Currency.ResolveChargingRegion(request))
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	quote, err := controller.Application.Balances.QuoteEarnedConversion(request.Context(), coins, charging.Currency)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	httpserver.WriteJsonResponse(writer, http.StatusOK, quote)
+}
+
 func (controller CoinsController) ConvertEarnedCoins(writer http.ResponseWriter, request *http.Request) {
 	principal, key, ok := controller.requireUserAndKey(writer, request)
 	if !ok {

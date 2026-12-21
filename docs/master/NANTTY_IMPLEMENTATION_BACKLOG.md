@@ -1,5 +1,13 @@
 # Nantty implementation backlog
 
+## Current coin/refund evidence correction — 2026-12-19
+
+- Rechecked `main` at `1df1c4ec298f426a7d94172676715cad4e317c92`. PR #79 (coin provenance/reversal) merged as `319c229aa166e6e98971679a0165b87399631746`; PR #83 (native StoreKit/Play Billing with account binding) merged as `68eea11cd4267adb5232d852a6422f737e3d625f`; PR #84 (creator standing/payout gates) merged as `211222c907847c62e9570391f8604ed9dacd743c`; PR #86 (NGN 20,000 conversion minimum) merged as `283694faa05421d3eaf7af0e954508fe36231790`.
+- PR #79's current-head GitHub checks passed, including Go, integration, Mobile, CodeQL, security and Terraform. Its source-lot provenance/reversal coverage and Google Play partial-refund fail-closed guard are merged. Older backlog notes saying PR #79 is conflicting/unpushed are historical.
+- Apple App Store Server Notification V2 signed-payload verification and fixture tests are implemented; verified full refunds enter the idempotent purchase and wallet clawback transaction. Older notes saying Apple refund signature verification is unconfigured are stale. Google Play quantity-based partial refunds remain unsupported and fail closed before ledger mutation; cumulative quantity reconciliation remains TODO.
+- Next dependency-ready coin tasks: implement authoritative cumulative Google Play partial-refund quantity reconciliation with out-of-order/idempotent tests; verify delayed/unknown store-event recovery and provider refund reconciliation; exercise Apple/Google sandbox refund and purchase flows with authorized credentials; then verify cross-device balance refresh. Do not claim these live paths are verified.
+- Payout minimum PR #86 establishes the ₦20,000 conversion floor only; it does not implement two-week periods or forfeiture. Cadence and forfeiture remain product/legal blockers; keep forfeiture disabled and funds auditable.
+
 ## PR #87 current-head CI repair — 2026-11-30
 
 - [PUSHED, CI PENDING] GitHub Mobile CI failed existing positive go-live mock flows: `creators.mock.ts` checked the auth-store flag rather than the signed-in fixture's explicit Creator Program state. Commit `463c7c8bdd07172963ed1599693418bdfbffe19e` aligns the resolver with the Creator fixture and tests that the demo seller is eligible only by that separate fixture while demo fan and suspended accounts are denied.

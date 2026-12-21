@@ -10,5 +10,5 @@ export const linkPreviewCacheRepository = {
   save: (db: Db, row: Omit<Prisma.LinkPreviewCacheCreateInput, "normalizedUrl"> & { readonly normalizedUrl: string }) =>
     db.linkPreviewCache.upsert({ where: { normalizedUrl: row.normalizedUrl }, create: row, update: row }),
 
-  attachToPost: (db: Db, postId: string, preview: Prisma.InputJsonValue) => db.post.updateMany({ where: { id: postId, deletedAt: null }, data: { linkPreview: preview } }),
+  attachToPost: (db: Db, postId: string, expectedText: string, preview: Prisma.InputJsonValue) => db.post.updateMany({ where: { id: postId, text: expectedText, deletedAt: null }, data: { linkPreview: preview } }),
 };

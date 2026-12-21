@@ -138,7 +138,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 	switch {
 	case mandatory && emailOk && allMet && signals.FraudScore <= auto.MaximumFraudScore && signals.RiskScore <= review.MaximumRiskScore && MeetsAdditionalAutoApproveRules(signals, auto):
 		decision = DecisionAutoApprove
-	case mandatory && emailOk && QualifiesForManualReview(&reviewSignals, review, ageDays, auto.MinimumAccountAgeDays):
+	case mandatory && emailOk && QualifiesForManualReview(&reviewSignals, review, ageDays, auto.MinimumAccountAgeDays, auto.NoViolationsInDays):
 		decision = DecisionManualReview
 	}
 	if !metricsAvailable || !standingAvailable {
@@ -154,11 +154,11 @@ func MeetsAdditionalAutoApproveRules(signals *ent.ProfileSignal, rules AutoAppro
 	return !rules.RequiresIdentityVerification || signals.IDVerified
 }
 
-func QualifiesForManualReview(signals *ent.ProfileSignal, review ManualReviewRules, ageDays, minimumAgeDays int) bool {
+func QualifiesForManualReview(signals *ent.ProfileSignal, review ManualReviewRules, ageDays, minimumAgeDays, cleanStandingDays int) bool {
 	if signals.RiskScore > review.MaximumRiskScore || ageDays < minimumAgeDays {
 		return false
 	}
-	if signals.DaysSinceLastViolation < 90 && !review.AllowsPastViolation {
+	if signals.DaysSinceLastViolation < cleanStandingDays && !review.AllowsPastViolation {
 		return false
 	}
 	return !signals.BorderlineContent || review.AllowsBorderlineOrAiHeavyContent
