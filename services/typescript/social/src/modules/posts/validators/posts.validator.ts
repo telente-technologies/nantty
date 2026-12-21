@@ -89,6 +89,7 @@ export const taggedUsersQuerySchema = schema.object({ cursor: schema.string().uu
 
 export const replySettingsBodySchema = schema.object({ replyPolicy: replyPolicySchema });
 export const sensitiveLabelsBodySchema = schema.object({ sensitiveLabels: schema.array(sensitiveLabelSchema).max(4) });
+export const updateFeedPostBodySchema = schema.object({ text: schema.string().max(2200) });
 export const quotesQuerySchema = schema.object({ cursor: schema.string().uuid().optional(), limit: schema.coerce.number().int().min(1).max(50).optional() });
 
 export const publishStoryBodySchema = schema.object({ mediaId: schema.string().uuid(), soundId: schema.string().uuid().optional(), look: schema.string().min(1).max(24).optional() });

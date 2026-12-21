@@ -106,6 +106,7 @@ export async function buildPostViews(context: HandlerContext, viewerId: string |
       author: authors.get(row.authorId) ?? placeholderAuthor(row.authorId),
       postedAs: postedAsProfile === undefined ? null : { id: postedAsProfile.id, kind: postedAsProfile.kind, name: postedAsProfile.displayName, handle: postedAsProfile.handle, avatarUrl: postedAsProfile.avatarUrl },
       createdAt: row.createdAt.toISOString(),
+      contentEditedAt: row.contentEditedAt?.toISOString() ?? null,
       publicationState: row.publicationState,
       scheduledAt: row.scheduledAt?.toISOString() ?? null,
       text: hasAccess ? row.text : "",

@@ -1,4 +1,4 @@
-import type { Prisma } from "../../../generated/prisma/client.js";
+import { Prisma } from "../../../generated/prisma/client.js";
 import type { Db } from "../../../types/database.type.js";
 import { publishedPostToViewers } from "../../../constants/moderation.constant.js";
 
@@ -13,6 +13,16 @@ export const postRepository = {
   findManyByIds: (db: Db, ids: readonly string[]): Promise<PostRow[]> => db.post.findMany({ where: { id: { in: [...ids] }, ...publishedPostToViewers }, include: postWithMedia }),
 
   findByIdIncludingHidden: (db: Db, id: string): Promise<PostRow | null> => db.post.findFirst({ where: { id }, include: postWithMedia }),
+
+  updateFeedText: async (db: Db, postId: string, authorId: string, previousText: string, text: string, mentions: Prisma.InputJsonValue, editedAt: Date, expiresAt: Date): Promise<PostRow | null> => {
+    const changed = await db.post.updateMany({ where: { id: postId, authorId, kind: "post", text: previousText, deletedAt: null, publicationState: "published" }, data: { text, mentions, linkPreview: Prisma.DbNull, contentEditedAt: editedAt } });
+    if (changed.count !== 1) return null;
+    await db.postEditHistory.create({ data: { postId, authorId, text: previousText, editedAt, expiresAt } });
+    const updated = await db.post.findUnique({ where: { id: postId }, include: postWithMedia });
+    return updated ?? null;
+  },
+
+  listVisibleEditHistory: (db: Db, postId: string, now: Date) => db.postEditHistory.findMany({ where: { postId, expiresAt: { gt: now } }, orderBy: { editedAt: "desc" }, select: { text: true, editedAt: true, expiresAt: true } }),
 
   decrementCounterIfPositive: async (db: Db, id: string, counter: "repostCount" | "quoteCount"): Promise<void> => {
     await db.post.updateMany({ where: { id, [counter]: { gt: 0 } }, data: { [counter]: { decrement: 1 } } });

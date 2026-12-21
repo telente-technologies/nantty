@@ -95,7 +95,10 @@ export function createLinkUnfurler(dependencies: LinkUnfurlerDependencies): Link
       const url = findFirstExternalUrlInText(text, internalHosts);
       if (url === null) return null;
       const preview = await resolveLinkPreview(url, { persist: true });
-      if (preview !== null) await linkPreviewCacheRepository.attachToPost(dependencies.db, postId, preview as unknown as Prisma.InputJsonValue);
+      if (preview !== null) {
+        const attached = await linkPreviewCacheRepository.attachToPost(dependencies.db, postId, text, preview as unknown as Prisma.InputJsonValue);
+        if (attached.count !== 1) return null;
+      }
       return preview;
     },
   };

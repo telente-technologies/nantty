@@ -11,6 +11,13 @@ Prior full Backend run `50280646110` failed `TestRejectedPayoutWithoutProviderID
 - Local checkout fetch is blocked by an empty Git object `538a9865896a3f536f50c9300b5aa4437a2bc302`. Source and existing work are preserved; focused work uses an isolated shallow clone, not a destructive repair.
 - Account-order migration deliberately rejects ambiguous legacy balance chains. Such data requires reviewed, independently evidenced ordering before rollout; timestamps/UUID order are not accepted as proof. Automatic down-migration is disabled to avoid discarding authoritative posting order.
 - Runtime migration and accounting regression verification must run on GitHub, not this PC. Existing unrelated PR #142 CI failures remain merge blockers.
+## Current coin/store blocker state — verified against `main` at `1df1c4ec` on 2026-12-19
+
+- PR #79 (provenance-aware reversal) and PR #83 (native store purchase/account binding) are merged; their prior open/conflict and pending-CI entries below are historical snapshots, not current blockers.
+- Apple App Store Server Notification V2 signed-payload verification, Google Play RTDN authorization, and idempotent full-refund handling are present with fixture/contract coverage. Do not state that Apple notification verification is absent.
+- Google Play quantity-based partial refunds remain deliberately rejected before any ledger mutation until cumulative refunded-quantity reconciliation is implemented. This is an incomplete requirement, not a provider approval.
+- Live Apple/Google store sandbox refund events, production credentials, app-install/device behavior, delayed store-event recovery, and cross-device balance synchronization remain unverified. No real store transaction was performed.
+- Creator conversion/payout remains gated on Creator Program standing and verified wallet controls (PR #84 merged); payout policy cadence/forfeiture remains unresolved and production forfeiture stays disabled pending explicit legal/product approval.
 
 ## Account-wide comment privacy — 2026-11-30
 

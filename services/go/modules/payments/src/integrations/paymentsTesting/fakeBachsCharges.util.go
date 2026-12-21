@@ -141,6 +141,12 @@ func (fake *FakeBachs) listAccountPayments(accountId, statusFilter string) (int,
 			"currency": charge.Currency, "fee": fakeMajor(charge.AppFeeMinor, charge.Currency), "transaction_date": charge.CreatedAt.Format(time.RFC3339),
 		})
 	}
+	if fake.incompletePaymentHistory {
+		for len(items) < 100 {
+			items = append(items, map[string]any{"id": "history-payment", "reference": "unrelated-payment"})
+		}
+		return http.StatusOK, map[string]any{"items": items, "pagination": map[string]any{"has_more": true, "total": 501, "returned": len(items)}}
+	}
 	return http.StatusOK, map[string]any{"items": items, "pagination": map[string]any{"has_more": false, "total": len(items), "returned": len(items)}}
 }
 

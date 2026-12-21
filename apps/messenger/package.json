@@ -13,18 +13,18 @@
     "test": "node --import tsx --test src/api/conversations.test.ts src/api/messagePage.util.test.ts src/api/chatBubblePreferences.util.test.ts src/api/bubbleDrafts.store.test.ts src/api/messengerStories.service.test.ts src/api/messengerMediaUpload.service.test.ts src/api/notificationActions.util.test.ts src/auth/sessionFailure.util.test.ts src/navigation/notificationNavigation.service.test.ts src/ui/floatingConversationVisibility.util.test.ts src/screens/chatBubblesTroubleshooting.util.test.ts"
   },
   "dependencies": {
-    "@expo-google-fonts/inter": "^0.4.2",
+    "@expo-google-fonts/inter": "^0.4.3",
     "@nantty/chat-crypto": "workspace:*",
     "@nantty/design-tokens": "workspace:*",
     "expo": "~58.0.26",
     "expo-constants": "~58.0.16",
     "expo-crypto": "~58.0.9",
-    "expo-file-system": "~58.0.17",
+    "expo-file-system": "~58.0.18",
     "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-notifications": "~58.1.11",
     "expo-secure-store": "~58.0.4",
-    "expo-sqlite": "~58.0.18",
+    "expo-sqlite": "~58.0.19",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "expo-video": "~58.0.14",
@@ -37,8 +37,8 @@
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
-    "babel-preset-expo": "~58.0.29",
-    "tsx": "^4.23.15",
+    "babel-preset-expo": "~58.0.30",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   }
 }

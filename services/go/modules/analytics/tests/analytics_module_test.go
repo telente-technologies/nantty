@@ -40,6 +40,29 @@ func (stub stubCatalogReader) FindStoreAccessForAccount(_ context.Context, accou
 	return commerceports.StoreAccess{StoreId: stub.ownedStoreId, OwnerAccountId: stub.ownerId, Role: "owner"}, true, nil
 }
 
+func TestAnalyticsClientKeysCannotSuppressInternalEvents(t *testing.T) {
+	svc := services.Service{Store: store.NewMemoryStore(), Now: time.Now, MaxBatchSize: 50}
+	ctx := context.Background()
+	client := []types.IngestEventInput{{EventKey: "settlement-1", Domain: "creator", EventName: "content.viewed"}}
+	for _, actor := range []string{"viewer-a", "viewer-b"} {
+		result, err := svc.IngestBatch(ctx, actor, "adult", client)
+		if err != nil || result.Accepted != 1 {
+			t.Fatalf("client %s: %+v %v", actor, result, err)
+		}
+	}
+	replay, err := svc.IngestBatch(ctx, "viewer-a", "adult", client)
+	if err != nil || replay.Ignored != 1 {
+		t.Fatalf("client replay: %+v %v", replay, err)
+	}
+	internal, err := svc.IngestInternalBatch(ctx, []types.IngestEventInput{{EventKey: "settlement-1", Domain: "creator", EventName: "creator.revenue", AmountMinor: 100}})
+	if err != nil || internal.Accepted != 1 {
+		t.Fatalf("internal event suppressed: %+v %v", internal, err)
+	}
+	if _, err := svc.IngestInternalBatch(ctx, []types.IngestEventInput{{EventKey: "client:reserved", Domain: "creator", EventName: "creator.revenue"}}); err == nil {
+		t.Fatal("internal events must not use the client namespace")
+	}
+}
+
 func TestAnalyticsIngestAnonymizesMinorEventsAndRejectsForgedRevenue(t *testing.T) {
 	mem := store.NewMemoryStore()
 	now := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)

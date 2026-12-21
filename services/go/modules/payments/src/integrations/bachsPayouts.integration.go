@@ -124,6 +124,10 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 	if destination.ID != destinationId || destination.Currency != currency {
 		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not accept this currency")
 	}
+	if request.BankCode != "" && (destination.BankCode == nil || *destination.BankCode != request.BankCode) ||
+		request.AccountNumber != "" && (destination.AccountNumber == nil || *destination.AccountNumber != request.AccountNumber) {
+		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not match the verified bank details")
+	}
 	if !destination.IsUsable {
 		if destination.Status == "rejected" {
 			return interfaces.TransferResult{}, bachsRefusal("DESTINATION_REJECTED", "the payout destination was rejected by bachs")

@@ -263,3 +263,22 @@ func TestBachsSubscriptionsStartOnlyFromCheckout(t *testing.T) {
 		t.Fatalf("a subscription checkout sells the recurring product: %v", checkout.body)
 	}
 }
+
+func TestBachsRejectsPayoutDestinationWithDifferentBankDetails(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
+	for _, change := range []func(*interfaces.TransferRequest){
+		func(r *interfaces.TransferRequest) { r.BankCode = "999" },
+		func(r *interfaces.TransferRequest) { r.AccountNumber = "9999999999" },
+	} {
+		request := bachsTransfer()
+		request.BankCode, request.AccountNumber = "058", "0123456789"
+		change(&request)
+		if _, err := provider.CreateTransfer(context.Background(), request); !isDefinitive(err) {
+			t.Fatalf("mismatched destination must be refused: %v", err)
+		}
+	}
+	if len(fake.calls(http.MethodPost, "/v1/payouts")) != 0 {
+		t.Fatal("mismatched destinations must never receive a payout")
+	}
+}
