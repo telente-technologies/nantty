@@ -40,19 +40,18 @@ export function LiveCoinDonationPanel({ liveId, hostName }: { readonly liveId: s
   }, [accountId, liveId]);
   const balance = useQuery({ queryKey: balanceKey, queryFn: coinsService.fetchCoinBalance, enabled: viewer !== null, retry: false });
   const donation = useMutation({
-    mutationFn: (coins: number) => {
-      if (!accountId || !ready) throw new Error("Donation is not ready.");
-      const saved = readPendingLiveDonation(window.sessionStorage, accountId, liveId);
+    mutationFn: ({ coins, senderId, targetId }: { coins: number; senderId: string; targetId: string }) => {
+      if (!ready) throw new Error("Donation is not ready.");
+      const saved = readPendingLiveDonation(window.sessionStorage, senderId, targetId);
       if (saved && saved.coins !== coins) throw new Error("Retry the pending donation first.");
       const attempt = saved ?? { coins, idempotencyKey: createIdempotencyKey("live-donation") };
-      savePendingLiveDonation(window.sessionStorage, accountId, liveId, attempt);
+      savePendingLiveDonation(window.sessionStorage, senderId, targetId, attempt);
       setPending(attempt);
-      return coinsService.sendTip({ targetType: "live", targetId: liveId, coins }, attempt.idempotencyKey);
+      return coinsService.sendTip({ targetType: "live", targetId, coins }, attempt.idempotencyKey);
     },
-    onSuccess: (receipt) => {
-      if (accountId) {
-        try { clearPendingLiveDonation(window.sessionStorage, accountId, liveId); } catch {}
-      }
+    onSuccess: (receipt, attempt) => {
+      try { clearPendingLiveDonation(window.sessionStorage, attempt.senderId, attempt.targetId); } catch {}
+      if (accountId !== attempt.senderId || liveId !== attempt.targetId) return;
       setPending(null);
       queryClient.setQueryData(balanceKey, { coins: receipt.balance });
       showToast({ text: `You donated ${receipt.coins.toLocaleString()} coins to ${hostName}.` });
@@ -80,7 +79,7 @@ export function LiveCoinDonationPanel({ liveId, hostName }: { readonly liveId: s
       {viewer === null ? <SignInRequiredState title="Sign in to donate coins" description={`Sign in to support ${hostName} during this live.`} /> : (
         <form className={panelStyles.donationForm} onSubmit={(event) => {
           event.preventDefault();
-          if (isValid && !donation.isPending) requireAuthThen(() => donation.mutate(parsedAmount), "Sign in to donate coins.");
+          if (isValid && !donation.isPending) requireAuthThen(() => { if (accountId) donation.mutate({ coins: parsedAmount, senderId: accountId, targetId: liveId }); }, "Sign in to donate coins.");
         }}>
           <label htmlFor="live-coin-donation-amount">Coin amount</label>
           <div className={panelStyles.donationControls}>
