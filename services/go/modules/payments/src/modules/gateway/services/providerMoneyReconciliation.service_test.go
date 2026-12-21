@@ -83,4 +83,7 @@ func TestStaleReconciliationDoesNotOverwriteAuthoritativeSuccess(t *testing.T) {
 	if err != nil || got.Status != providermoneyleg.StatusSucceeded || got.ProviderID != "tr_paid" {
 		t.Fatalf("authoritative success was overwritten: leg %+v, error %v", got, err)
 	}
+	if err := (gatewayMoneyLegObserver{gateway: gateway}).AfterMoneyLeg(ctx, intent, "tr_other", "paid", ""); err == nil {
+		t.Fatal("conflicting provider ID must be rejected even for a terminal leg")
+	}
 }

@@ -50,3 +50,11 @@ func TestPlatformCollectedCheckoutGroupsAllocateVerifiedFeesToEveryGroup(t *test
 		})
 	}
 }
+
+func TestEstimateLocalCheckoutFeeDoesNotOverflow(t *testing.T) {
+	for _, amount := range []int64{14_285_715, 1 << 61, 1<<63 - 1} {
+		if got := models.EstimateLocalCheckoutFee(amount); got != 200_000 {
+			t.Fatalf("fee for %d = %d, want 200000", amount, got)
+		}
+	}
+}
