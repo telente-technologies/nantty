@@ -48,7 +48,7 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 			}
 			harness.putSignals(profileId, signals)
 			eligibility := harness.expect("GET", "/api/v1/creators/eligibility", token, nil, http.StatusOK)
-			if eligibility["decision"] != testCase.wantDecision || len(eligibility["requirements"].([]any)) != 7 {
+			if eligibility["decision"] != testCase.wantDecision || len(eligibility["requirements"].([]any)) != 8 {
 				t.Fatalf("unexpected eligibility %v", eligibility)
 			}
 			if testCase.wantStatus == "unavailable" {
