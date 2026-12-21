@@ -107,10 +107,7 @@ export function CoinTransferForm() {
       void queryClient.invalidateQueries({ queryKey: activityKey });
     },
     onError: (error, requestKey) => {
-      if (currentStorageKey.current !== requestKey) {
-        if (!isRetryableApiFailure(error)) clearIntent(requestKey);
-        return;
-      }
+      if (currentStorageKey.current !== requestKey) return;
       if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error))) && intent.current) {
         setUncertain(true);
         return;
