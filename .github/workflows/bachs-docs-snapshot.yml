@@ -9,6 +9,10 @@ on:
       - "scripts/testBachsSnapshot.py"
   workflow_dispatch:
 
+concurrency:
+  group: bachs-docs-snapshot-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
