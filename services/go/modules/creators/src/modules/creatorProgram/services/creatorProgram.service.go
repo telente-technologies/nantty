@@ -91,9 +91,13 @@ func (program CreatorProgram) EnrollApprovedCreatorInDefaultTier(ctx context.Con
 		err := program.Container.Client(tx).CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).
 			SetStatus(creatorprogrammember.StatusApproved).SetCreatedAt(now).
 			OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
-		if errors.Is(err, sql.ErrNoRows) { return nil }
-		if err != nil { return err }
-		return program.Container.Outbox.EnqueueInTransaction(ctx, tx, "creator.standingChanged", userId, now, map[string]any{"userId":userId,"status":"approved","reason":"","actorId":""})
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return program.Container.Outbox.EnqueueInTransaction(ctx, tx, "creator.standingChanged", userId, now, map[string]any{"userId": userId, "status": "approved", "reason": "", "actorId": ""})
 	})
 }
 
