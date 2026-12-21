@@ -110,6 +110,9 @@ up() {
     fi
     log "starting infra (${FULL_INFRA:+everything in infra/local}${FULL_INFRA:-${CORE_INFRA[*]}})"
     infraUp
+    for database in nantty nantty_test; do
+      "${COMPOSE[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U nantty -d "$database" < "$ROOT/infra/local/postgres/ensure-analytics.sql"
+    done
     migrateTypescript
     buildGo
     log "applying local money migrations"
