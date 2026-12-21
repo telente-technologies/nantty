@@ -78,7 +78,10 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 	if err != nil {
 		return Eligibility{}, err
 	}
-	thresholds := LoadCreatorThresholds(ctx)
+	thresholds, err := ReadCreatorThresholds(ctx)
+	if err != nil {
+		return Eligibility{}, err
+	}
 	auto, review := thresholds.AutoApprove, thresholds.ManualReview
 	ageDays := int(application.Now().Sub(account.CreatedAt).Hours() / 24)
 	personalAge, ageAvailable := CreatorAgeYears(account.Birthday, application.Now())

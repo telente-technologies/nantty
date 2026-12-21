@@ -43,6 +43,22 @@ func DefaultCreatorThresholds() CreatorThresholds {
 	return thresholds
 }
 
+func ReadCreatorThresholds(ctx context.Context) (CreatorThresholds, error) {
+	settings, err := identityports.Default.PlatformSettings()
+	if err != nil {
+		return CreatorThresholds{}, err
+	}
+	raw, _, err := settings.ReadSettingValue(ctx, "creator-thresholds")
+	if err != nil {
+		return CreatorThresholds{}, err
+	}
+	var check CreatorThresholds
+	if err := json.Unmarshal(raw, &check); err != nil {
+		return CreatorThresholds{}, err
+	}
+	return DecodeCreatorThresholds(raw), nil
+}
+
 func LoadCreatorThresholds(ctx context.Context) CreatorThresholds {
 	thresholds := DefaultCreatorThresholds()
 	settings, err := identityports.Default.PlatformSettings()
