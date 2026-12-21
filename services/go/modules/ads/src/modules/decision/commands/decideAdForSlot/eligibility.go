@@ -102,6 +102,14 @@ func (handler Handler) checkContentEligibility(ctx context.Context, slot *slotCo
 		if !approved {
 			return "creator_membership_unconfirmed", nil
 		}
+		holds := services.CreatorMonetisationHolds{Client: handler.Container.Client, Now: handler.Container.Now}
+		paused, err := holds.PausedCreators(ctx, []string{signal.CreatorUserId})
+		if err != nil {
+			return "", err
+		}
+		if paused[signal.CreatorUserId] {
+			return "creator_monetisation_paused", nil
+		}
 	}
 	return handler.checkNeighbours(ctx, slot)
 }
