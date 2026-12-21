@@ -52,7 +52,6 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 			return "", errors.New("bachs: invalid connected account id")
 		}
 		if country != "NG" {
-			var account bachsAccountBody
 			body := map[string]any{
 				"capabilities": map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}},
 			}
