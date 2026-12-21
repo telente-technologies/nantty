@@ -33,6 +33,11 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	report := CreatorEarningsTransferReport{}
 	database := transfers.Container.Resources.Database
 	for currency, minimum := range transfers.Container.Settings.CreatorTransferMinimum {
+		if minimum <= 0 {
+			transfers.Container.Resources.Logger.WarnContext(ctx, "creator payout minimum is invalid", slog.String("currency", currency))
+			report.Failed++
+			continue
+		}
 		balances, err := transfers.Container.Ledger.ListBalancesOfAccountsWithCodePrefix(ctx, database, "creator:", currency)
 		if err != nil {
 			transfers.Container.Resources.Logger.WarnContext(ctx, "could not list creator earnings", slog.Any("error", err))
