@@ -11,7 +11,7 @@ import (
 func TestBachsDeliveryUsesAuthoritativeStatusAfterPost(t *testing.T) {
 	for _, tc := range []struct {
 		post, read string
-		outcome interfaces.Outcome
+		outcome interfaces.ProviderOutcome
 	}{
 		{"paid", "failed", interfaces.OutcomeFailed},
 		{"failed", "paid", interfaces.OutcomeSucceeded},
