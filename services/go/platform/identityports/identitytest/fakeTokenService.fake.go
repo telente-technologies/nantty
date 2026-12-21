@@ -146,7 +146,7 @@ func (directory *FakeAccountDirectory) AddAccount(username, name string) identit
 	directory.mutex.Lock()
 	defer directory.mutex.Unlock()
 	email := username + "@example.com"
-	summary := identityports.AccountSummary{ID: uuid.New(), Username: username, Name: name, Email: &email, Roles: []string{"buyer"}, EmailVerified: true, Active: true, Status: "active", CreatedAt: time.Now().Add(-90 * 24 * time.Hour), Birthday: &birthday}
+	summary := identityports.AccountSummary{ID: uuid.New(), Username: username, Name: name, Email: &email, Roles: []string{"buyer"}, EmailVerified: true, Active: true, Status: "active", CreatedAt: time.Now().Add(-90 * 24 * time.Hour)}
 	directory.accounts[summary.ID] = summary
 	return summary
 }
