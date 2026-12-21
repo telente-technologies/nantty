@@ -295,3 +295,18 @@ Bachs sandbox payout remain verification gates.
    and reviewed by Nigerian counsel.
 8. Live keys, the webhook endpoint registration and, if used, API-key IP
    allowlisting of `terraform output nat_public_ips`.
+
+## BVN binding approval blocker
+
+Bachs' [person read API](https://docs.bachs.io/api-reference/persons/read-a-person)
+returns `bvn_provided` and a general verification status. The BVN is never
+returned and the verification object does not report how verification was
+established. These fields cannot attest that the verified representative used
+the BVN in Nantty's sealed onboarding binding.
+
+Bachs bank validation therefore cannot start, and existing Bachs validation
+records cannot satisfy the current binding check. Payout eligibility must
+remain blocked until Bachs documents and supplies an authoritative attestation
+of the submitted BVN for the specific person and account, or an independently
+approved verification method provides that binding. Do not treat a successful
+person creation, `bvn_provided`, or an active payout capability as that proof.

@@ -29,6 +29,9 @@ func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, u
 	if gateway.customerValidationMode() == models.CustomerValidationOff {
 		return "not_required", nil
 	}
+	if bachsBvnBindingUnverifiable(gateway.Container.Settings.DefaultProvider) {
+		return "", ErrBachsBvnBindingUnverifiable
+	}
 	verifier, err := gateway.Container.DefaultIdentity()
 	if err != nil {
 		return "", ErrBankValidationNotSupported
