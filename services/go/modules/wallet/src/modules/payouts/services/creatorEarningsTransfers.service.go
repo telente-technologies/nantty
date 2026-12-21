@@ -135,10 +135,14 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 	if inFlight {
 		return errCreatorPayoutInFlight
 	}
-	if _, err := transfers.Container.Payments.EnqueueMovementInTransaction(ctx, transaction, paymentmodels.MovementRequest{
+	movement, err := transfers.Container.Payments.EnqueueMovementInTransaction(ctx, transaction, paymentmodels.MovementRequest{
 		Reference: reference, Kind: paymentmodels.MovementCreatorPayout, SubjectId: reference, UserId: userId, ToUserId: userId, AmountMinor: amountMinor, Currency: currency,
-	}); err != nil {
+	})
+	if err != nil {
 		return err
+	}
+	if movement.Status != "pending" {
+		return errCreatorPayoutInFlight
 	}
 	return nil
 }
