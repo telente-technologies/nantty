@@ -27,6 +27,10 @@ This is a maintained inventory for the coin pricing and creator ad revenue polic
 
 | `PUT /api/v1/internal/profiles/{profileId}/signals` | Go Users | Internal service authentication is required. Any eligibility metric submission additionally requires the dedicated creator-metrics token and source `analytics_creator_eligibility_v1`. | A complete metrics snapshot: `{realFollowers, verifiedFollowers, qualifyingImpressionsLast30Days, originalPostsLast60Days, creatorMetricsAsOf, creatorMetricsSnapshotId, source}`. `verifiedFollowers` cannot exceed `realFollowers`. | Partial, inconsistent, future-dated, or untrusted metric snapshots are rejected before persistence. Snapshot replay/monotonicity and trusted-source behavior have integration coverage; current-head CI is pending and no authoritative analytics producer is claimed. |
 
+## Creator age eligibility
+
+Creator eligibility includes the account birthday and a minimum age of 18, calculated by UTC calendar date. Missing or future birthdays cannot qualify for automatic or manual approval. Staff approval rechecks the active account and birthday. A recorded birthday alone does not establish identity-verified age. Current-head integration tests are pending.
+
 ## Country override representation
 
 Admin's `countryPrices` maps an ISO country code to `{currency, amountMinor}`. The current supported region map covers NGN, GHS, KES, ZAR, GBP, EUR for supported eurozone countries, and USD for the US. Backend storage encodes an override as an internal `@CC:CUR` key alongside legacy currency keys in the existing `coin_packages.prices` JSON. Existing rows therefore require no schema migration. Unknown countries retain the prior currency/USD fallback; they are not advertised as separately priced until added to the supported region policy.
