@@ -28,7 +28,7 @@ type SettingDefinition struct {
 }
 
 var PlatformSettingDefinitions = map[string]SettingDefinition{
-	CreatorPayoutScheduleKey: {Validate: validateCreatorPayoutSchedule, Public: true, WritePermission: "config:revenue", DefaultValue: CreatorPayoutSchedule{}},
+	CreatorPayoutScheduleKey: {Validate: validateCreatorPayoutSchedule, Public: true, WritePermission: "config:revenue", DefaultValue: CreatorPayoutSchedule{MinimumNGNMinor: 2_000_000}},
 	CreatorRequirementsKey:   {Validate: validateProjectedCreatorRequirements, DefaultValue: defaultCreatorRequirements(), Public: true, WritePermission: "config:rules", Projection: &SettingProjection{SourceKey: CreatorThresholdsKey, Project: projectCreatorRequirements, Merge: mergeCreatorRequirements}},
 	MonetizationPolicyKey: {Validate: validateMonetizationPolicy, WritePermission: "config:revenue", DefaultValue: MonetizationPolicy{Rows: []MonetizationRow{
 		{Id: "original", Label: "Original content", MultiplierBps: 10000, Active: true},

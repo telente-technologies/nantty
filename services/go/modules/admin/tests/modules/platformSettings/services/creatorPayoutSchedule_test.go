@@ -15,10 +15,10 @@ func TestCreatorPayoutScheduleValidation(t *testing.T) {
 		input string
 		valid bool
 	}{
-		{`{"anchorUtc":""}`, true},
-		{`{"anchorUtc":"2027-01-04"}`, true},
-		{`{"anchorUtc":"2027-02-30"}`, false},
-		{`{"anchorUtc":"2027-01-04T00:00:00Z"}`, false},
+		{`{"anchorUtc":"","minimumNgnMinor":2000000}`, true},
+		{`{"anchorUtc":"2027-01-04","minimumNgnMinor":2000000}`, true},
+		{`{"anchorUtc":"2027-02-30","minimumNgnMinor":2000000}`, false},
+		{`{"anchorUtc":"2027-01-04T00:00:00Z","minimumNgnMinor":2000000}`, false},
 		{`{"anchorUtc":"2027-01-04","forfeit":true}`, false},
 	} {
 		_, err := definition.Validate(json.RawMessage(tc.input))

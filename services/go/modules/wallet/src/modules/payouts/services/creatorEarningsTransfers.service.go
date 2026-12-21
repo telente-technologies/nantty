@@ -34,14 +34,17 @@ var errCreatorPayoutInFlight = errors.New("creator payout is already in flight")
 func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAccounts(ctx context.Context, runId string) CreatorEarningsTransferReport {
 	report := CreatorEarningsTransferReport{}
 	anchor := transfers.Container.Settings.CreatorPayoutAnchorUTC
+	minimumNGN := transfers.Container.Settings.CreatorTransferMinimum["NGN"]
 	if raw, found := transfers.Container.Resources.Platform.ReadValue(ctx, "creator.payoutSchedule"); found {
 		var schedule struct {
-			AnchorUTC string `json:"anchorUtc"`
+			AnchorUTC       string `json:"anchorUtc"`
+			MinimumNGNMinor int64  `json:"minimumNgnMinor"`
 		}
 		if json.Unmarshal(raw, &schedule) != nil {
 			return report
 		}
 		anchor = schedule.AnchorUTC
+		minimumNGN = schedule.MinimumNGNMinor
 	}
 	period, ok := CreatorPayoutPeriod(anchor, transfers.Container.Now())
 	if !ok {
@@ -50,6 +53,9 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	}
 	database := transfers.Container.Resources.Database
 	for currency, minimum := range transfers.Container.Settings.CreatorTransferMinimum {
+		if currency == "NGN" {
+			minimum = minimumNGN
+		}
 		if minimum <= 0 {
 			transfers.Container.Resources.Logger.WarnContext(ctx, "creator payout minimum is invalid", slog.String("currency", currency))
 			report.Failed++
@@ -79,7 +85,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 				report.Skipped++
 				continue
 			}
-			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, creatorPayoutPeriodReference(userId, currency, period)); err != nil {
+			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, minimum, creatorPayoutPeriodReference(userId, currency, period)); err != nil {
 				if errors.Is(err, errCreatorProgramMembershipRequired) || errors.Is(err, errCreatorPayoutInFlight) {
 					report.Skipped++
 					continue
@@ -94,7 +100,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	return report
 }
 
-func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context.Context, userId, currency string, amountMinor int64, reference string) error {
+func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context.Context, userId, currency string, amountMinor, minimum int64, reference string) error {
 	return databases.RunInMoneyTransaction(ctx, transfers.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		if err := (coinservices.CoinBalances{Container: transfers.Container}).RequireCreatorCashoutEligibility(ctx, transaction, userId); err != nil {
 			return err
@@ -102,7 +108,6 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 		if _, err := transaction.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "creator-payout:"+userId); err != nil {
 			return err
 		}
-		minimum := transfers.Container.Settings.CreatorTransferMinimum[currency]
 		if minimum <= 0 {
 			return errCreatorPayoutInFlight
 		}
