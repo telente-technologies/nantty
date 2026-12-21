@@ -120,6 +120,9 @@ func (balances CoinBalances) QuoteEarnedConversion(ctx context.Context, coins in
 		Coins: coins, ValuePerCoin: dtos.MoneyDto{AmountMinor: valuePerCoin, Currency: currency},
 		Cash:          dtos.MoneyDto{AmountMinor: cash, Currency: currency},
 		MinimumPayout: dtos.MoneyDto{AmountMinor: minimum, Currency: currency},
+		ConversionFee: dtos.MoneyDto{AmountMinor: 0, Currency: currency},
+		Held: dtos.MoneyDto{AmountMinor: 0, Currency: currency},
+		NetPayable: dtos.MoneyDto{AmountMinor: cash, Currency: currency},
 	}, nil
 }
 

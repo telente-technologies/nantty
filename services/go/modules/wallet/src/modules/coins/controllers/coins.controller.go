@@ -210,6 +210,11 @@ func (controller CoinsController) TransferCoins(writer http.ResponseWriter, requ
 }
 
 func (controller CoinsController) QuoteEarnedConversion(writer http.ResponseWriter, request *http.Request) {
+	principal, err := ledgerutils.RequirePrincipal(request)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
 	coins, err := strconv.ParseInt(request.URL.Query().Get("coins"), 10, 64)
 	if err != nil || coins < 1 || coins > 100_000_000 {
 		controller.fail(writer, request, httpserver.NewValidationFailedError([]httpserver.ValidationIssue{{Path: "coins", Message: "must be a whole number from 1 to 100000000"}}))
@@ -220,7 +225,7 @@ func (controller CoinsController) QuoteEarnedConversion(writer http.ResponseWrit
 		controller.fail(writer, request, err)
 		return
 	}
-	quote, err := controller.Application.Balances.QuoteEarnedConversion(request.Context(), coins, charging.Currency)
+	quote, err := controller.Application.Balances.QuoteEligibleEarnedConversion(request.Context(), principal.UserId, coins, charging.Currency)
 	if err != nil {
 		controller.fail(writer, request, err)
 		return
