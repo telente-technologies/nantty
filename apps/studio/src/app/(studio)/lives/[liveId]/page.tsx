@@ -33,6 +33,8 @@ import { formatScheduleTime } from "@/utils/schedule.util";
 import { readLiveErrorMessage } from "@/utils/liveStoreErrors.util";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { isLiveHost } from "@/utils/liveHostAccess.util";
+
 import styles from "./page.module.css";
 
 const STATE_LABEL: Record<LiveState, string> = { idle: "Ready", connecting: "Connecting", live: "Live", ended: "Ended" };
@@ -65,7 +67,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
     enabled: viewerId !== null,
     refetchInterval: (query) => query.state.data?.state === "ended" ? false : isRealtimeRef.current ? 30_000 : 5000,
   });
-  const isOwner = Boolean(live.data && viewer && (live.data.hostId === viewer.id));
+  const isOwner = isLiveHost(viewerId, live.data?.hostId);
   const ended = live.data?.state === "ended";
   const creatorStatus = useQuery({ queryKey: ["creator", "status", viewerId], queryFn: creatorService.fetchStatus, enabled: viewerId !== null, refetchInterval: 30_000 });
   const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;

@@ -25,6 +25,7 @@ import type {
 import type { IngestProtocol } from "@/types/studioLive.type";
 
 import { isNotFoundError, sendRequestToStudioServer } from "./clientApi.service";
+import { isLiveHost } from "@/utils/liveHostAccess.util";
 
 export interface CreateLiveInput {
   readonly title: string;
@@ -84,7 +85,7 @@ export const livesService = {
   listLives: async () => (await sendRequestToStudioServer<Page<StudioLiveWire>>("/api/v1/lives")).data.map(toLiveSession),
   fetchLiveById: async (liveId: ID, viewerId: ID | null = null): Promise<LiveDetail> => {
     const live = await sendRequestToStudioServer<LiveSessionWire>(`/api/v1/lives/${liveId}`);
-    const donations = viewerId && live.host?.id === viewerId
+    const donations = isLiveHost(viewerId, live.host?.id)
       ? await sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`)
       : null;
     return {
