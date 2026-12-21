@@ -50,6 +50,8 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const { liveId } = use(params);
   const searchParams = useSearchParams();
   const { viewer } = useSession();
+  const viewerId = viewer?.id ?? null;
+  const liveKey = ["live", liveId, viewerId] as const;
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<BroadcastMode>(searchParams.get("mode") === "encoder" ? "encoder" : "browser");
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -58,22 +60,23 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const isRealtimeRef = useRef(false);
   const endingRef = useRef(false);
   const live = useQuery({
-    queryKey: ["live", liveId],
-    queryFn: () => livesService.fetchLiveById(liveId),
+    queryKey: liveKey,
+    queryFn: () => livesService.fetchLiveById(liveId, viewerId),
+    enabled: viewerId !== null,
     refetchInterval: (query) => query.state.data?.state === "ended" ? false : isRealtimeRef.current ? 30_000 : 5000,
   });
-  const isOwner = Boolean(live.data && viewer && (live.data.hostId === null || live.data.hostId === viewer.id));
+  const isOwner = Boolean(live.data && viewer && (live.data.hostId === viewer.id));
   const ended = live.data?.state === "ended";
-  const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus, refetchInterval: 30_000 });
+  const creatorStatus = useQuery({ queryKey: ["creator", "status", viewerId], queryFn: creatorService.fetchStatus, enabled: viewerId !== null, refetchInterval: 30_000 });
   const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;
   const health = useQuery({
-    queryKey: ["stream-health", liveId],
+    queryKey: ["stream-health", liveId, viewerId],
     queryFn: () => studioLiveService.fetchStreamHealth(liveId),
     enabled: isOwner && !ended,
     refetchInterval: 4000,
     retry: (count, error) => !isForbidden(error) && count < 2,
   });
-  const analytics = useQuery({ queryKey: ["live-analytics", liveId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
+  const analytics = useQuery({ queryKey: ["live-analytics", liveId, viewerId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
 
   const isRealtime = useControlRoomRealtime(liveId, isOwner && !ended);
   useEffect(() => {
@@ -86,7 +89,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
 
   const startLive = useMutation({ mutationFn: () => livesService.startLive(liveId), onSuccess: invalidate });
   const endLive = useMutation({ mutationFn: () => livesService.endLive(liveId), onSuccess: () => {
-    queryClient.setQueryData(["live", liveId], (current: typeof live.data) => current ? { ...current, state: "ended" } : current);
+    queryClient.setQueryData(liveKey, (current: typeof live.data) => current ? { ...current, state: "ended" } : current);
     setEndDialogOpen(false);
     invalidate();
   } });
