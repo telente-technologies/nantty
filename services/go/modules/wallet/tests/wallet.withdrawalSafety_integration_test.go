@@ -174,7 +174,7 @@ func TestWithdrawalTimeoutThenProviderSuccessIsPaidExactlyOnce(t *testing.T) {
 	token, accountId := harness.fundWithdrawableBalance(user, 100_000)
 	created := harness.withdraw(token, "timeout-withdraw", accountId, 50_000)
 	reference := created.Body["reference"].(string)
-	harness.Bachs.LoseNextTransferReply = true
+	harness.Bachs.LoseNextPayoutReply = true
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	if status := harness.withdrawalStatus(reference); status != "processing" {
 		t.Fatalf("a lost transfer reply must stay processing, got %s", status)
