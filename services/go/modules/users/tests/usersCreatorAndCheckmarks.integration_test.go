@@ -24,6 +24,20 @@ func (harness *usersTestHarness) profileIdOf(token string) string {
 func (harness *usersTestHarness) putSignals(profileId string, signals map[string]any) {
 	harness.t.Helper()
 	headers := append([]string{}, internalToken...)
+	if signals["realFollowers"] != nil || signals["originalPostsLast60Days"] != nil {
+		if signals["realFollowers"] == nil {
+			signals["realFollowers"] = 0
+		}
+		if signals["originalPostsLast60Days"] == nil {
+			signals["originalPostsLast60Days"] = 0
+		}
+		signals["verifiedFollowers"] = 0
+		signals["qualifyingImpressionsLast30Days"] = 0
+		signals["creatorMetricsSnapshotId"] = uuid.NewString()
+		signals["creatorMetricsAsOf"] = time.Now().UTC().Format(time.RFC3339Nano)
+		signals["source"] = "analytics_creator_eligibility_v1"
+		headers = append(headers, "X-Creator-Metrics-Token", strings.Repeat("c", 32))
+	}
 	if _, exists := signals["daysSinceLastViolation"]; exists {
 		signals["creatorStandingSnapshotId"] = uuid.NewString()
 		signals["creatorStandingSource"] = "moderation_creator_standing_v1"
