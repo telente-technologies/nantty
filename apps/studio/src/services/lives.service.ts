@@ -25,7 +25,6 @@ import type {
 import type { IngestProtocol } from "@/types/studioLive.type";
 
 import { isNotFoundError, sendRequestToStudioServer } from "./clientApi.service";
-import { isLiveHost } from "@/utils/liveHostAccess.util";
 
 export interface CreateLiveInput {
   readonly title: string;
@@ -81,13 +80,11 @@ const fetchSellerProduct = async (productId: ID): Promise<LiveProduct | null> =>
   toLiveProduct(await sendRequestToStudioServer<SellerProductWire>(`/api/v1/seller/products/${productId}`));
 
 export const livesService = {
+  fetchLiveEarnings: async (liveId: ID) => toEarnings(await sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`)),
   fetchAnalytics: (liveId: ID) => sendRequestToStudioServer<LiveAnalyticsSummaryWire>(`/api/v1/lives/${liveId}/analytics`),
   listLives: async () => (await sendRequestToStudioServer<Page<StudioLiveWire>>("/api/v1/lives")).data.map(toLiveSession),
-  fetchLiveById: async (liveId: ID, viewerId: ID | null = null): Promise<LiveDetail> => {
+  fetchLiveById: async (liveId: ID): Promise<LiveDetail> => {
     const live = await sendRequestToStudioServer<LiveSessionWire>(`/api/v1/lives/${liveId}`);
-    const donations = isLiveHost(viewerId, live.host?.id)
-      ? await sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`)
-      : null;
     return {
       id: live.id,
       title: live.title,
@@ -102,7 +99,7 @@ export const livesService = {
       hostRanking: live.hostRanking ?? null,
       scheduledAt: live.scheduledAt ?? null,
       hostId: live.host?.id ?? null,
-      earnings: donations ? toEarnings(donations) : buildEarnings(),
+      earnings: buildEarnings(),
     };
   },
   startLive: async (liveId: ID) => {

@@ -63,7 +63,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const endingRef = useRef(false);
   const live = useQuery({
     queryKey: liveKey,
-    queryFn: () => livesService.fetchLiveById(liveId, viewerId),
+    queryFn: () => livesService.fetchLiveById(liveId),
     enabled: viewerId !== null,
     refetchInterval: (query) => query.state.data?.state === "ended" ? false : isRealtimeRef.current ? 30_000 : 5000,
   });
@@ -78,6 +78,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
     refetchInterval: 4000,
     retry: (count, error) => !isForbidden(error) && count < 2,
   });
+  const earnings = useQuery({ queryKey: ["live-earnings", liveId, viewerId], queryFn: () => livesService.fetchLiveEarnings(liveId), enabled: isOwner, refetchInterval: ended ? false : 15000, retry: 1 });
   const analytics = useQuery({ queryKey: ["live-analytics", liveId, viewerId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
 
   const isRealtime = useControlRoomRealtime(liveId, isOwner && !ended);
@@ -186,8 +187,8 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </section>
       )}
 
-      {ended && (analytics.isError || live.isRefetchError) ? <p className={styles.actionError} role="alert">This live ended, but its recap could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => { void live.refetch(); void analytics.refetch(); }}>Retry</button></p> : null}
-      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} analytics={ended && (analytics.isError || live.isRefetchError || live.isFetching || analytics.isFetching) ? undefined : analytics.data} ended={ended} loading={ended && (live.isFetching || analytics.isFetching || analytics.isPending)} />
+      {ended && (analytics.isError || live.isRefetchError) ? <p className={styles.actionError} role="alert">This live ended, but its recap could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => { void live.refetch(); void analytics.refetch(); void earnings.refetch(); }}>Retry</button></p> : null}
+      <LiveEarningsPanel earnings={earnings.data ?? null} viewers={session.viewers} peakViewers={session.peakViewers} analytics={ended && (analytics.isError || live.isRefetchError || live.isFetching || analytics.isFetching) ? undefined : analytics.data} ended={ended} loading={ended && (live.isFetching || analytics.isFetching || analytics.isPending)} />
 
       <StageGuestsPanel liveId={session.id} isActive={isLive} isRealtime={isRealtime} />
 
