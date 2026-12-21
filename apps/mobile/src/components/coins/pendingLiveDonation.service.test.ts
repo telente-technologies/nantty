@@ -1,0 +1,32 @@
+const values = new Map<string, string>();
+jest.mock("expo-crypto", () => ({
+  CryptoDigestAlgorithm: { SHA256: "sha256" },
+  digestStringAsync: async (_algorithm: string, value: string) => value,
+}));
+jest.mock("@/utils/secureStorage.util", () => ({
+  secureStorage: {
+    get: async (key: string) => values.get(key) ?? null,
+    set: async (key: string, value: string) => { values.set(key, value); },
+    remove: async (key: string) => { values.delete(key); },
+  },
+}));
+
+import { clearPendingLiveDonation, readPendingLiveDonation, savePendingLiveDonation } from "./pendingLiveDonation.service";
+
+describe("pending live donations", () => {
+  beforeEach(() => values.clear());
+
+  it("restores the same request per account until cleared", async () => {
+    const attempt = { accountId: "alice", liveId: "live-1", coins: 50, note: "", idempotencyKey: "donation-key-1" };
+    await savePendingLiveDonation(attempt);
+    await expect(readPendingLiveDonation("alice")).resolves.toEqual(attempt);
+    await expect(readPendingLiveDonation("bob")).resolves.toBeNull();
+    await clearPendingLiveDonation("alice");
+    await expect(readPendingLiveDonation("alice")).resolves.toBeNull();
+  });
+
+  it("rejects invalid saved requests", async () => {
+    values.set("nantty.pendingLiveDonation.v1.alice", JSON.stringify({ accountId: "alice", coins: -1 }));
+    await expect(readPendingLiveDonation("alice")).rejects.toThrow();
+  });
+});
