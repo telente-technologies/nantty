@@ -234,6 +234,13 @@ export interface CoinConversionReceipt {
   readonly minimumPayout: Money;
 }
 
+export interface CoinConversionQuote {
+  readonly coins: number;
+  readonly valuePerCoin: Money;
+  readonly cash: Money;
+  readonly minimumPayout: Money;
+}
+
 export interface CoinActivityEntry {
   readonly id: ID;
   readonly transactionId: ID;
