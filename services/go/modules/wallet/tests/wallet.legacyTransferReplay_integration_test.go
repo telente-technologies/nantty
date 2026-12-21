@@ -14,7 +14,7 @@ import (
 func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
 	harness := startWalletHarness(t, false)
 	sender, recipient := uuid.NewString(), uuid.NewString()
-	harness.buyCoinsOnTheWeb(sender, "legacy-transfer-funding")
+	harness.buyCoinsOnTheWeb(sender, "web-coins-1")
 	token := harness.Tokens.UserAccessToken(sender)
 	initialBalance := harness.balance(ledgermodels.UserSpendableCoinsAccount(sender))
 	body := map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200}
