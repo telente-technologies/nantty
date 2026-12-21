@@ -13,6 +13,7 @@ import (
 	"nantty/modules/analytics/src/routes"
 	"nantty/modules/analytics/src/services"
 	"nantty/modules/analytics/src/store"
+	"nantty/platform/httpserver"
 	"nantty/platform/identityports"
 	"nantty/platform/jwtauth"
 	"nantty/platform/postgres"
@@ -21,15 +22,16 @@ import (
 )
 
 type Module struct {
-	Service       services.Service
-	Controller    controllers.AnalyticsController
-	Verifier      *jwtauth.AccessTokenVerifier
-	StaffVerifier *jwtauth.AccessTokenVerifier
-	StaffGuard    staffauth.Guard
-	Database      *sql.DB
-	InternalToken string
-	RetentionDays int
-	Logger        *slog.Logger
+	Service                services.Service
+	Controller             controllers.AnalyticsController
+	Verifier               *jwtauth.AccessTokenVerifier
+	StaffVerifier          *jwtauth.AccessTokenVerifier
+	StaffGuard             staffauth.Guard
+	Database               *sql.DB
+	CreatorImpressionToken string
+	InternalToken          string
+	RetentionDays          int
+	Logger                 *slog.Logger
 }
 
 func NewAnalyticsModule(ctx context.Context, dependencies servicemodule.Dependencies) (servicemodule.Module, error) {
@@ -70,13 +72,14 @@ func NewAnalyticsModule(ctx context.Context, dependencies servicemodule.Dependen
 	controller := controllers.AnalyticsController{Service: service, Logger: logger}
 	return &Module{
 		Service: service, Controller: controller, Verifier: verifier, StaffVerifier: staffVerifier,
-		StaffGuard: staffauth.Guard{Registry: identityports.Default}, Database: database, InternalToken: settings.InternalApiToken, RetentionDays: settings.RetentionDays, Logger: logger,
+		StaffGuard: staffauth.Guard{Registry: identityports.Default}, Database: database, CreatorImpressionToken: settings.CreatorImpressionToken, InternalToken: settings.InternalApiToken, RetentionDays: settings.RetentionDays, Logger: logger,
 	}, nil
 }
 
 func (module *Module) Name() string { return "analytics" }
 
 func (module *Module) MountRoutes(mux *http.ServeMux) {
+	mux.Handle("POST /api/v1/internal/analytics/creator-impressions", httpserver.RequireInternalToken(module.CreatorImpressionToken)(http.HandlerFunc(module.Controller.IngestCreatorImpression)))
 	routes.MountRoutes(mux, module.Controller, module.Verifier, module.StaffVerifier, module.StaffGuard, module.InternalToken)
 }
 

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"nantty/modules/analytics/src/migrations"
@@ -70,6 +72,26 @@ func TestAnalyticsPostgresMigrationIngestSummaryAndRetention(t *testing.T) {
 	summary, err := service.SellerSummary(ctx, storeA, "30d")
 	if err != nil || summary.ProductViews != 1 || summary.Orders != 1 || summary.GrossSalesMinor != 12500 || summary.ConversionRate != 1 {
 		t.Fatalf("store A summary = %+v, %v", summary, err)
+	}
+	observation := types.CreatorImpressionObservation{
+		SourceEventID: uuid.New(), CreatorAccountID: uuid.New(), ViewerAccountID: uuid.New(),
+		PostID: uuid.New(), OccurredAt: now.Add(-time.Second).Add(123 * time.Nanosecond),
+	}
+	inserted, err := service.RecordCreatorImpression(ctx, observation)
+	if err != nil || !inserted {
+		t.Fatalf("observation insert = %v, %v", inserted, err)
+	}
+	inserted, err = service.RecordCreatorImpression(ctx, observation)
+	if err != nil || inserted {
+		t.Fatalf("observation replay = %v, %v", inserted, err)
+	}
+	observation.PostID = uuid.New()
+	if _, err := service.RecordCreatorImpression(ctx, observation); !errors.Is(err, store.ErrImpressionConflict) {
+		t.Fatalf("observation conflict = %v", err)
+	}
+	var observationCount int
+	if err := database.QueryRowContext(ctx, "SELECT count(*) FROM creator_impression_observations WHERE source_event_id=$1", observation.SourceEventID).Scan(&observationCount); err != nil || observationCount != 1 {
+		t.Fatalf("observation count = %d, %v", observationCount, err)
 	}
 	purged, err := service.Store.PurgeBefore(ctx, now.AddDate(0, 0, -30))
 	if err != nil || purged != 1 {
