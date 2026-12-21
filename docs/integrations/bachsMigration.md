@@ -86,6 +86,18 @@ No live-money calls, deployment, credential requests, approval bypass or hook
 changes were performed. All execution, toolchain/cache activity and disposable
 PostgreSQL validation remain on GitHub.
 
+### Snapshot verification follow-up
+
+[Run 50831363441](https://github.com/telente-technologies/nantty/actions/runs/50831363441)
+produced a successful [artifact](https://github.com/telente-technologies/nantty/actions/runs/50831363441/artifacts/17453851242).
+Its manifest reports 301 resources, zero failures, zero remaining URLs and four
+literal template placeholders. This is evidence for that run's captured URLs,
+not proof that external links or provider capabilities are available today.
+The snapshot workflow now checks the saved body hashes, lengths, totals and
+required seed documents before publishing a successful artifact. Its new
+verification tests and capture still require a successful run on the current
+head.
+
 ### Current capability and documentation follow-up
 
 The fresh connected account is read before each new connected transfer or
