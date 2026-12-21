@@ -19,7 +19,7 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	harness.approveCreatorProgramMember(creator)
 	harness.approveCreator(creator)
 	harness.creditEarnedCoins(creator, 180)
-	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if converted.Status != http.StatusCreated {
 		t.Fatalf("approved member conversion: %d %s", converted.Status, converted.Raw)
 	}
