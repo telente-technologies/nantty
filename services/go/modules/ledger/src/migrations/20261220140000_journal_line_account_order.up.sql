@@ -81,4 +81,15 @@ CREATE TRIGGER journal_line_account_order_no_truncate BEFORE TRUNCATE ON "journa
 FOR EACH STATEMENT EXECUTE FUNCTION refuse_change_to_append_only_history();
 
 GRANT SELECT ON "journal_line_account_order" TO nantty_readers;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON "journal_line_account_order" FROM CURRENT_USER;
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON "journal_line_account_order" FROM PUBLIC;
+
+DO $$
+DECLARE service_role text;
+BEGIN
+  FOREACH service_role IN ARRAY ARRAY['svc_ledger', 'svc_money'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = service_role) THEN
+      EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON journal_line_account_order FROM %I', service_role);
+      EXECUTE format('GRANT SELECT ON journal_line_account_order TO %I', service_role);
+    END IF;
+  END LOOP;
+END $$;
