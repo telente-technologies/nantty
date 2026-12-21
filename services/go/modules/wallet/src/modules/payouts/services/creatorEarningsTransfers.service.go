@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -31,6 +32,11 @@ var errCreatorPayoutInFlight = errors.New("creator payout is already in flight")
 
 func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAccounts(ctx context.Context, runId string) CreatorEarningsTransferReport {
 	report := CreatorEarningsTransferReport{}
+	period, ok := CreatorPayoutPeriod(transfers.Container.Settings.CreatorPayoutAnchorUTC, transfers.Container.Now())
+	if !ok {
+		transfers.Container.Resources.Logger.WarnContext(ctx, "creator payout schedule is not configured or has not started")
+		return report
+	}
 	database := transfers.Container.Resources.Database
 	for currency, minimum := range transfers.Container.Settings.CreatorTransferMinimum {
 		if minimum <= 0 {
@@ -62,7 +68,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 				report.Skipped++
 				continue
 			}
-			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, CreatorEarningsMoveReference(userId, currency, balance.CreditsTotalMinor)); err != nil {
+			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, creatorPayoutPeriodReference(userId, currency, period)); err != nil {
 				if errors.Is(err, errCreatorProgramMembershipRequired) || errors.Is(err, errCreatorPayoutInFlight) {
 					report.Skipped++
 					continue
@@ -83,7 +89,7 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 			return err
 		}
 		if _, err := transaction.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "creator-payout:"+userId); err != nil {
-				return err
+			return err
 		}
 		minimum := transfers.Container.Settings.CreatorTransferMinimum[currency]
 		if minimum <= 0 {
@@ -100,7 +106,7 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 			if balance.BalanceMinor < minimum {
 				return errCreatorPayoutInFlight
 			}
-			return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, balance.BalanceMinor, CreatorEarningsMoveReference(userId, currency, balance.CreditsTotalMinor))
+			return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, balance.BalanceMinor, reference)
 		}
 		return errCreatorPayoutInFlight
 	})
@@ -130,7 +136,7 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 		return errCreatorPayoutInFlight
 	}
 	if _, err := transfers.Container.Payments.EnqueueMovementInTransaction(ctx, transaction, paymentmodels.MovementRequest{
-		Kind: paymentmodels.MovementCreatorPayout, SubjectId: reference, UserId: userId, ToUserId: userId, AmountMinor: amountMinor, Currency: currency,
+		Reference: reference, Kind: paymentmodels.MovementCreatorPayout, SubjectId: reference, UserId: userId, ToUserId: userId, AmountMinor: amountMinor, Currency: currency,
 	}); err != nil {
 		return err
 	}
@@ -139,4 +145,9 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 
 func CreatorEarningsMoveReference(userId, currency string, creditsTotalMinor int64) string {
 	return fmt.Sprintf("creator-earnings-%s-%s-%d", userId, currency, creditsTotalMinor)
+}
+
+func creatorPayoutPeriodReference(userId, currency, period string) string {
+	digest := sha256.Sum256([]byte(userId + ":" + currency + ":" + period))
+	return fmt.Sprintf("cp_%x", digest[:24])
 }

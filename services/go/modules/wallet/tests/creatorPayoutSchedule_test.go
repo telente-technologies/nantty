@@ -1,0 +1,29 @@
+package tests
+
+import (
+	"nantty/modules/wallet/src/modules/payouts/services"
+	"testing"
+	"time"
+)
+
+func TestCreatorPayoutPeriod(t *testing.T) {
+	for _, tc := range []struct {
+		anchor, now, period string
+		ok                  bool
+	}{
+		{"", "2026-12-01T00:00:00Z", "", false},
+		{"bad", "2026-12-01T00:00:00Z", "", false},
+		{"2026-12-01", "2026-11-30T23:59:59Z", "", false},
+		{"2026-12-01", "2026-12-14T23:59:59Z", "2026-12-01", true},
+		{"2026-12-01", "2026-12-15T00:00:00Z", "2026-12-15", true},
+	} {
+		now, err := time.Parse(time.RFC3339, tc.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, ok := services.CreatorPayoutPeriod(tc.anchor, now)
+		if got != tc.period || ok != tc.ok {
+			t.Errorf("%+v: got %q, %v", tc, got, ok)
+		}
+	}
+}
