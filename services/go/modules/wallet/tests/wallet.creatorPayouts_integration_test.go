@@ -243,7 +243,7 @@ func TestCreatorConversionFailsClosedWhenCurrencyMinimumIsUnconfigured(t *testin
 	}
 }
 
-func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.T) {
+func TestScheduledCreatorPayoutSkipsSuspendedMemberUntilReapproved(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test: needs Postgres")
 	}
