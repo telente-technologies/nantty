@@ -25,6 +25,17 @@ export function createIdentityDirectory(client: IdentityReadClient, logger: Logg
     client.identityProfile.findMany({ where: { accountId: { in: [...accountIds] }, kind: "personal" }, select: profileSelect });
 
   return {
+    async findCreatorFollowerIdentities(accountIds) {
+      const unique = [...new Set(accountIds)];
+      if (unique.length === 0) return new Map();
+      const [profiles, suspensions] = await Promise.all([
+        client.identityProfile.findMany({ where: { accountId: { in: unique }, kind: "personal", status: "active" }, select: { accountId: true, verified: true } }),
+        client.identityAccountSuspension.findMany({ where: { accountId: { in: unique }, status: "active" }, select: { accountId: true } }),
+      ]);
+      const suspended = new Set(suspensions.map((row) => row.accountId));
+      return new Map(profiles.filter((row) => !suspended.has(row.accountId)).map((row) => [row.accountId, { verified: row.verified }]));
+    },
+
     async findUserSummaries(accountIds) {
       if (accountIds.length === 0) return new Map();
       const rows = await personalProfiles([...new Set(accountIds)]);
