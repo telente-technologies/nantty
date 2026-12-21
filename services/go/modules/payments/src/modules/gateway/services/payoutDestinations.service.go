@@ -215,10 +215,19 @@ func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, e
 		return nil, nil, ErrPayoutDestinationRequired
 	}
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
-	if current.AccountFingerprint != record.AccountFingerprint || currentAccount.ProviderAccountID != account.ProviderAccountID {
-		return ErrPayoutDestinationRequired
+	if !ConnectedAccountReadyForPayouts(account) || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	destination, err := gateway.Container.Client(executor).ProviderPayoutDestination.Query().Where(
+		providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency(strings.ToUpper(currency)),
+	).Order(ent.Desc(providerpayoutdestination.FieldCreatedAt)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	if err != nil {
+		return nil, nil, err
 	}
 	profileExecutor, ok := executor.(verificationLevelExecutor)
 	if !ok {
