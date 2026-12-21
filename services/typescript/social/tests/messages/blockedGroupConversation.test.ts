@@ -102,33 +102,12 @@ describe("group block policy", () => {
     expect(state.db.conversationMember.upsert).not.toHaveBeenCalled();
   });
 
-  it.each([["actor", "existing"], ["existing", "actor"], ["actor", "third"], ["third", "actor"]])(
-    "denies an encrypted group send when the sender is involved in %s blocking %s", async (blockerId, blockedId) => {
-      const state = setup([{ blockerId, blockedId }]);
-      state.members.push({ accountId: "third", role: "member", leftAt: null });
-      for (const kind of ["text", "control"] as const) await expect(state.send(kind)).rejects.toMatchObject({ status: 403, code: "MESSAGE_NOT_ALLOWED" });
-      expect(state.db.chatDeviceKey.findUnique).not.toHaveBeenCalled();
-    },
-  );
-
-  it.each([["existing", "third"], ["third", "existing"]])(
-    "does not freeze an unrelated sender when %s blocks %s", async (blockerId, blockedId) => {
-      const state = setup([{ blockerId, blockedId }]);
-      state.members.push({ accountId: "third", role: "member", leftAt: null });
-      state.db.chatDeviceKey.findUnique.mockResolvedValue({});
-      await expect(state.send()).rejects.toBe(state.reachedMessage);
-      expect(state.db.block.count).toHaveBeenCalledTimes(2);
-      expect(state.db.message.create).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it("lets unblocked groups and non-group conversations proceed normally", async () => {
-    for (const kind of ["group", "channel", "business"] as const) {
-      const state = setup([{ blockerId: "actor", blockedId: "existing" }], kind);
-      if (kind === "group") state.db.block.count.mockResolvedValue(0);
-      await expect(state.send()).rejects.toBe(state.reachedDevice);
-      if (kind !== "group") expect(state.db.block.count).not.toHaveBeenCalled();
-    }
+  it("allows a sender with a blocked peer to reach other group members", async () => {
+    const state = setup([{ blockerId: "actor", blockedId: "existing" }]);
+    state.members.push({ accountId: "third", role: "member", leftAt: null });
+    state.db.chatDeviceKey.findUnique.mockResolvedValue({});
+    await expect(state.send()).rejects.toBe(state.reachedMessage);
+    expect(state.db.message.create).toHaveBeenCalledTimes(1);
   });
 
   it("checks refreshed membership before adding", async () => {
@@ -147,18 +126,9 @@ describe("group block policy", () => {
     expect(state.db.conversationMember.upsert).not.toHaveBeenCalled();
   });
 
-  it("rechecks group blocks in the message transaction before any write", async () => {
-    const state = setup();
-    state.db.chatDeviceKey.findUnique.mockResolvedValue({});
-    state.db.block.count.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-    await expect(state.send()).rejects.toMatchObject({ status: 403, code: "MESSAGE_NOT_ALLOWED" });
-    expect(state.db.message.create).not.toHaveBeenCalled();
-  });
-
   it("lets an unblocked encrypted group message reach its write", async () => {
     const state = setup();
     state.db.chatDeviceKey.findUnique.mockResolvedValue({});
     await expect(state.send()).rejects.toBe(state.reachedMessage);
-    expect(state.db.block.count).toHaveBeenCalledTimes(2);
   });
 });

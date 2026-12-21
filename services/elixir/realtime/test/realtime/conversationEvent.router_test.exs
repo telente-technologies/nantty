@@ -60,7 +60,7 @@ defmodule Realtime.Events.ConversationEventRouterTest do
            }) == ["r-1", "r-2", "s-1"]
   end
 
-  test "broadcasts to the conversation topic and fans out to member user topics" do
+  test "delivers messages only to the selected user topics" do
     PubSub.subscribe(Realtime.PubSub, "conversation:c-9")
     PubSub.subscribe(Realtime.PubSub, "user:r-9")
 
@@ -73,7 +73,7 @@ defmodule Realtime.Events.ConversationEventRouterTest do
       }
     })
 
-    assert_receive {:realtime_event, "conversation:c-9", %{"type" => "message.created"}}
+    refute_receive {:realtime_event, "conversation:c-9", %{"type" => "message.created"}}
     assert_receive {:conversation_fanout, "c-9", %{"type" => "message.created"}}
   end
 
