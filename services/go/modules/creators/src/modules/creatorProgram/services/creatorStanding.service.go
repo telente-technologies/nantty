@@ -35,6 +35,11 @@ func (program CreatorProgram) FindMembership(ctx context.Context, userId string)
 func (program CreatorProgram) SetCreatorProgramMembership(ctx context.Context, change MembershipChange) (dtos.CreatorMembershipDto, error) {
 	var saved *ent.CreatorProgramMember
 	err := databases.RunInMoneyTransaction(ctx, program.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		if change.Status == "approved" {
+			if err := program.requireApprovedPersonalProfile(ctx, transaction, change.UserId); err != nil {
+				return err
+			}
+		}
 		client := program.Container.Client(transaction)
 		if _, err := client.CreatorTier.Get(ctx, change.TierId); ent.IsNotFound(err) {
 			return ErrCreatorTierNotFound
