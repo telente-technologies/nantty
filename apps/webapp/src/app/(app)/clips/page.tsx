@@ -15,6 +15,7 @@ import { useProductInteraction } from "@/components/commerce/useProductInteracti
 import { ProductCard } from "@/components/commerce/productCard";
 import { useSession } from "@/components/providers/sessionProvider";
 import { feedModuleCadence } from "@/config/feedModules.config";
+import { resolveClipStartId } from "@/utils/clipStartSelection.util";
 import { clipProductRecommendationIndexes, clipProductRecommendations } from "@/utils/clipProductRecommendations.util";
 import { requireAuthThen } from "@/components/auth/authPrompt.store";
 import { SearchIcon } from "@/components/ui/icons";
@@ -32,7 +33,7 @@ export default function ClipsPage() {
   const searchParams = useSearchParams();
   const startClipId = searchParams.get("start");
   const [tab, setTab] = useState<ClipsTab>("forYou");
-  const [activeClipId, setActiveClipId] = useState<string | null>(startClipId);
+  const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [isRecommendationPageActive, setIsRecommendationPageActive] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const queryClient = useQueryClient();
@@ -91,11 +92,13 @@ export default function ClipsPage() {
     return () => observer.disconnect();
   }, [feedItems.length]);
 
-  const hasClips = clips.length > 0;
+  const availableStartClipId = resolveClipStartId(clips, startClipId);
   useEffect(() => {
-    if (!startClipId || !hasClips) return;
-    feedRef.current?.querySelector(`[data-clip-id="${CSS.escape(startClipId)}"]`)?.scrollIntoView({ block: "start" });
-  }, [startClipId, hasClips]);
+    if (!startClipId) return;
+    setActiveClipId(availableStartClipId);
+    if (!availableStartClipId) return;
+    feedRef.current?.querySelector(`[data-clip-id="${CSS.escape(availableStartClipId)}"]`)?.scrollIntoView({ block: "start" });
+  }, [startClipId, availableStartClipId]);
 
   const scrollByOneClip = useCallback((direction: 1 | -1) => {
     const feed = feedRef.current;
