@@ -11,10 +11,14 @@ import (
 )
 
 func configureCreatorPayoutTestSchedule(module *src.Module) {
+	configureCreatorPayoutTestScheduleAt(module, "2020-01-01")
+}
+
+func configureCreatorPayoutTestScheduleAt(module *src.Module, anchor string) {
 	module.Coins.Container.Resources.Platform = loaders.NewPlatformSettingsSourceFromFetcher(func(_ context.Context, key string) (json.RawMessage, error) {
 		if key != "creator.payoutSchedule" {
 			return nil, sql.ErrNoRows
 		}
-		return json.RawMessage(fmt.Sprintf(`{"anchorUtc":"2020-01-01","minimumNgnMinor":%d}`, module.Coins.Container.Settings.CreatorTransferMinimum["NGN"])), nil
+		return json.RawMessage(fmt.Sprintf(`{"anchorUtc":"%s","minimumNgnMinor":%d}`, anchor, module.Coins.Container.Settings.CreatorTransferMinimum["NGN"])), nil
 	}, time.Minute, nil)
 }

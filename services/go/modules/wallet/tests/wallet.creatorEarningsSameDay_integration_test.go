@@ -50,6 +50,11 @@ func TestCreatorEarningsCarryForwardAfterPeriodTransfer(t *testing.T) {
 	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 120_000 {
 		t.Fatalf("late earnings must remain payable: %d", payable)
 	}
+	configureCreatorPayoutTestScheduleAt(harness.wallet, "2020-01-02")
+	if report := creators.TransferCreatorEarningsToConnectedAccounts(ctx, "changed-anchor"); report.Transferred != 0 || report.Failed != 0 {
+		t.Fatalf("changing the anchor must not repeat a payout: %+v", report)
+	}
+	configureCreatorPayoutTestSchedule(harness.wallet)
 	originalNow := creators.Container.Now
 	creators.Container.Now = func() time.Time { return originalNow().AddDate(0, 0, 14) }
 	defer func() { creators.Container.Now = originalNow }()
