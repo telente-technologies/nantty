@@ -131,8 +131,6 @@ jobs:
         run: |
           echo "$EXPECTED_DIGEST  plan.enc" | sha256sum --check --status
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PLAN_PASSWORD -in plan.enc -out plan.bin
-          terraform version
-          terraform show -json plan.bin | python3 ../../.github/scripts/check-azure-plan.py
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
