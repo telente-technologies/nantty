@@ -24,3 +24,8 @@ export function parsePurchaseIntent(raw: string | null): PurchaseIntent | null {
 export function matchesPurchaseReference(raw: string | null, reference: string): boolean {
   return Boolean(reference && parsePurchaseIntent(raw)?.reference === reference);
 }
+
+
+export function canDiscardPurchase(raw: string | null, reference: string, status: string | undefined): boolean {
+  return (status === "succeeded" || status === "failed") && matchesPurchaseReference(raw, reference);
+}
