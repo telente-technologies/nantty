@@ -177,6 +177,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 }
 
 // Unavailable values must never be presented as measured progress.
+// NewCreatorRequirement describes a measured eligibility requirement.
 func NewCreatorRequirement(key, label string, current, required int, available bool, source, asOf string) Requirement {
 	if !available {
 		return Requirement{Key: key, Label: label, RequiredValue: required, Source: source, DataAsOf: asOf}
