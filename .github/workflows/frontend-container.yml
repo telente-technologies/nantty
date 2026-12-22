@@ -26,13 +26,37 @@ concurrency:
   group: frontend-container-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.select.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require("node:child_process");
+          const apps = ["admin", "ads", "developer", "sandbox", "seller", "studio", "web", "webapp"];
+          const files = process.env.BASE
+            ? execFileSync("git", ["diff", "--name-only", process.env.BASE, "HEAD"], { encoding: "utf8" }).split("\n")
+            : [];
+          const shared = !process.env.BASE || files.some(file => !file.startsWith("apps/"));
+          const selected = shared ? apps : apps.filter(app => files.some(file => file.startsWith("apps/" + app + "/")));
+          require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, "apps=" + JSON.stringify(selected) + "\n");
+          NODE
   smoke:
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        app: [admin, ads, developer, sandbox, seller, studio, web, webapp]
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Build production image
