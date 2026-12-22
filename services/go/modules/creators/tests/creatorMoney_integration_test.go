@@ -86,11 +86,12 @@ func (harness *httpHarness) call(method, path, token, key string, body any, head
 func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	fan, creator, stranger, blocked := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	liveId, disabledLiveId, endedLiveId := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	harness := startHttpHarness(t, repositories.StaticCreatorsDirectory{
+	directory := repositories.StaticCreatorsDirectory{
 		Owners: map[string]string{"post:p1": creator, "clip:c1": stranger},
 		Lives:  map[string]repositories.LiveSummary{liveId: {Id: liveId, HostId: creator, Title: "Friday live", State: "live"}, disabledLiveId: {Id: disabledLiveId, HostId: creator, State: "live"}, endedLiveId: {Id: endedLiveId, HostId: creator, State: "ended"}},
 		Blocks: map[[2]string]bool{{blocked, creator}: true}, Followers: map[string]int64{creator: 42}, Applications: map[string]string{stranger: "pending"},
-	})
+	}
+	harness := startHttpHarness(t, directory)
 	harness.makeCreator(creator, "top")
 	harness.module.Container.Settings.Revenue.CoinTransferFeeBps = 200
 	liveSchema := "tip_live_test_" + uuid.NewString()[:8]
@@ -238,6 +239,19 @@ func TestTipsPayTheCreatorOnceAndShowInEarningsAndTheDashboard(t *testing.T) {
 	topDonors, _ := summary["topDonors"].([]any)
 	if status != http.StatusOK || summary["donorCount"] != float64(2) || summary["donationCount"] != float64(3) || len(topDonors) != 2 || topDonors[0].(map[string]any)["userId"] != fan || topDonors[0].(map[string]any)["coins"] != float64(110) || topDonors[1].(map[string]any)["userId"] != stranger {
 		t.Fatalf("distinct donors must be counted separately and ranked by total coins: %d %v", status, summary)
+	}
+	// A lost response must remain recoverable after the live ends.
+	live := directory.Lives[liveId]
+	live.State = "ended"
+	directory.Lives[liveId] = live
+	if status, replay := tip(fanToken, "tip-live-again", "live", liveId, 10); status != http.StatusCreated || replay["coins"] != float64(10) {
+		t.Fatalf("ended live replay: %d %v", status, replay)
+	}
+	if status, body := tip(fanToken, "tip-live-new-ended", "live", liveId, 10); status != http.StatusUnprocessableEntity || body["code"] != "LIVE_NOT_ACTIVE" {
+		t.Fatalf("new donation to ended live: %d %v", status, body)
+	}
+	if status, body := tip(fanToken, "tip-live-again", "live", liveId, 11); status != http.StatusConflict || body["code"] != "IDEMPOTENCY_KEY_REUSED" {
+		t.Fatalf("changed replay after live ends: %d %v", status, body)
 	}
 	assertHealthy(t, harness.creatorsHarness)
 }
