@@ -113,6 +113,10 @@ async function attachTopicCheckIn(context: HandlerContext, request: ClipsForYouR
   const now = context.clock.now();
   const checkIn = selectTopicCheckIn(rows, preferences, { now, offset });
   if (checkIn === null) return views;
-  await topicPreferenceRepository.recordPrompt(context.database.client, request.viewerId, checkIn.topic, now);
+  try {
+    await topicPreferenceRepository.recordPrompt(context.database.client, request.viewerId, checkIn.topic, now);
+  } catch {
+    return views;
+  }
   return views.map((view) => (view.id === checkIn.postId ? { ...view, topicCheckIn: { topic: checkIn.topic } } : view));
 }

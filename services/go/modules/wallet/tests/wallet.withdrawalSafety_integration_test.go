@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/wallet/src/configs"
 )
 
@@ -91,14 +92,14 @@ func TestWithdrawalVelocityDailyCapAndNewAccountCooldown(t *testing.T) {
 	expect("third", 20_000, http.StatusCreated, "")
 	clock = clock.Add(11 * time.Minute)
 	harness.setClock(clock)
-	expect("fourth", 6_000, http.StatusTooManyRequests, "WITHDRAWAL_DAILY_LIMIT")
+	expect("fourth", 10_000, http.StatusTooManyRequests, "WITHDRAWAL_DAILY_LIMIT")
 	clock = clock.Add(25 * time.Hour)
 	harness.setClock(clock)
 	schema := harness.wallet.Payouts.Container.Settings.Money.DatabaseSchema
 	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".withdrawals SET status = 'processing' WHERE user_id = $1 AND amount_minor = 40000`, user); err != nil {
 		t.Fatal(err)
 	}
-	expect("while-processing", 6_000, http.StatusConflict, "WITHDRAWAL_IN_PROGRESS")
+	expect("while-processing", 10_000, http.StatusConflict, "WITHDRAWAL_IN_PROGRESS")
 	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".withdrawals SET status = 'pending_review' WHERE user_id = $1 AND amount_minor = 40000`, user); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +175,7 @@ func TestWithdrawalTimeoutThenProviderSuccessIsPaidExactlyOnce(t *testing.T) {
 	token, accountId := harness.fundWithdrawableBalance(user, 100_000)
 	created := harness.withdraw(token, "timeout-withdraw", accountId, 50_000)
 	reference := created.Body["reference"].(string)
-	harness.Bachs.LoseNextTransferReply = true
+	harness.Bachs.LoseNextWriteReply(paymentstesting.FakeWritePayout)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
 	if status := harness.withdrawalStatus(reference); status != "processing" {
 		t.Fatalf("a lost transfer reply must stay processing, got %s", status)

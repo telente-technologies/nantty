@@ -9,8 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/generated/ent/providermovement"
+	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/payments/src/modules/gateway/models"
@@ -77,6 +80,15 @@ func (gateway *PaymentGateway) SendMovement(ctx context.Context, reference strin
 	if err != nil {
 		return err
 	}
+	if err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		current, err := gateway.Container.Client(transaction).ProviderMovement.Query().Where(providermovement.Reference(reference)).ForUpdate().Only(ctx)
+		if err != nil {
+			return err
+		}
+		return gateway.prepareMovementMoneyLegs(ctx, transaction, current)
+	}); err != nil {
+		return err
+	}
 	if movement.FromWalletRef != "" {
 		if refusal := gateway.precheckWalletDebit(ctx, provider, movement); refusal != "" {
 			return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, refusal, "")
@@ -98,8 +110,9 @@ func (gateway *PaymentGateway) SendMovement(ctx context.Context, reference strin
 
 func (gateway *PaymentGateway) sendClaimedMovement(ctx context.Context, provider interfaces.WalletProvider, movement *ent.ProviderMovement) error {
 	result, err := provider.MoveBetweenWallets(ctx, interfaces.WalletMove{
-		FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID, ToPlatformBalance: movement.ToPlatform,
+		OperationType: "movement", FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID, ToPlatformBalance: movement.ToPlatform,
 		AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: movement.Reference, Narration: "Nantty " + movement.Kind,
+		Leg: movementProviderLeg(movement), LegObserver: gateway.providerMoneyLegObserver(),
 	})
 	switch {
 	case errors.Is(err, providerhttp.ErrOutcomeUnknown):
@@ -109,10 +122,23 @@ func (gateway *PaymentGateway) sendClaimedMovement(ctx context.Context, provider
 	case err != nil:
 		return nil
 	}
+	if result.Outcome == interfaces.OutcomeFailed {
+		return gateway.ConfirmMovement(ctx, movement.Reference, result.FailureReason)
+	}
 	if result.ProviderTransferId != "" {
 		_ = gateway.Container.Client(gateway.Container.Resources.Database).ProviderMovement.UpdateOneID(movement.ID).SetProviderTransferID(result.ProviderTransferId).Exec(ctx)
 	}
+	if result.Outcome == interfaces.OutcomePending && result.ProviderTransferId == "" {
+		return nil
+	}
 	return gateway.ConfirmMovement(ctx, movement.Reference, "")
+}
+
+func movementProviderLeg(movement *ent.ProviderMovement) string {
+	if movement.ToPlatform {
+		return "collect"
+	}
+	return "deliver"
 }
 
 func (gateway *PaymentGateway) precheckWalletDebit(ctx context.Context, provider interfaces.WalletProvider, movement *ent.ProviderMovement) string {
@@ -156,7 +182,65 @@ func (gateway *PaymentGateway) ConfirmMovement(ctx context.Context, reference, r
 	if err != nil {
 		return err
 	}
-	confirmed, err := provider.VerifyTransfer(ctx, reference)
+	if movement.Provider == integrations.BachsProviderName {
+		delivery, deliveryErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("deliver"),
+		).Only(ctx)
+		if deliveryErr != nil && !ent.IsNotFound(deliveryErr) {
+			return deliveryErr
+		}
+		if deliveryErr == nil && delivery.Status == providermoneyleg.StatusFailed {
+			reason := delivery.FailureReason
+			if reason == "" {
+				reason = rejection
+			}
+			return gateway.compensateFailedBachsMovement(ctx, movement, reason)
+		}
+		collection, collectionErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("movement"), providermoneyleg.OperationReference(reference), providermoneyleg.Leg("collect"),
+		).Only(ctx)
+		if collectionErr != nil && !ent.IsNotFound(collectionErr) {
+			return collectionErr
+		}
+		if collectionErr == nil && collection.Status == providermoneyleg.StatusFailed {
+			reason := collection.FailureReason
+			if reason == "" {
+				reason = rejection
+			}
+			return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, reason, collection.ProviderID)
+		}
+	}
+	var confirmed interfaces.TransferResult
+	if bachs, ok := provider.(*integrations.BachsProvider); ok {
+		confirmed, err = bachs.VerifyBachsMovement(ctx, interfaces.WalletMove{
+			OperationType: "movement", Leg: movementProviderLeg(movement),
+			FromAccountRef: movement.FromWalletRef, FromPlatformBalance: movement.FromWalletRef == "", ToBarterId: movement.ToBarterID,
+			ToPlatformBalance: movement.ToPlatform, AmountMinor: movement.AmountMinor, Currency: movement.Currency, Reference: reference,
+			LegObserver: gateway.providerMoneyLegObserver(),
+		})
+	} else {
+		confirmed, err = provider.VerifyTransfer(ctx, reference)
+	}
+	if movement.Provider == integrations.BachsProviderName && err != nil {
+		gateway.requireStaleMoneyLegReconciliation(ctx, "movement", reference)
+	}
+	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomeFailed {
+		return gateway.compensateFailedBachsMovement(ctx, movement, confirmed.FailureReason)
+	}
+	if movement.Provider == integrations.BachsProviderName && err == nil && confirmed.Outcome == interfaces.OutcomePending {
+		if confirmed.ProviderTransferId != "" {
+			return nil
+		}
+		wallets, walletErr := gateway.Container.Wallets(movement.Provider)
+		if walletErr != nil {
+			return walletErr
+		}
+		return gateway.sendClaimedMovement(ctx, wallets, movement)
+	}
+	if movement.Provider == integrations.BachsProviderName && err != nil && isDefinitiveProviderRejection(err) {
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs movement needs reconciliation before retry or hold release", "reference", reference)
+		return nil
+	}
 	switch {
 	case err != nil && isDefinitiveProviderRejection(err) && rejection != "":
 		return gateway.applyMovementOutcome(ctx, reference, interfaces.OutcomeFailed, rejection, "")

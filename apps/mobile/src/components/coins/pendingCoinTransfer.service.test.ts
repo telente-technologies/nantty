@@ -47,6 +47,19 @@ describe("pending coin transfer storage", () => {
     await expect(readPendingCoinTransfer("account-b")).rejects.toThrow("saved coin transfer is invalid");
   });
 
+  it("rejects a fee basis-point value outside the server range", async () => {
+    mockGet.mockResolvedValueOnce(JSON.stringify({
+      accountId: "account-a",
+      idempotencyKey: "transfer-key-123456",
+      recipientUserId: "recipient-b",
+      coins: 250,
+      feeBasisPoints: 10_000,
+      feeCoins: 5,
+      netCoins: 245,
+    }));
+    await expect(readPendingCoinTransfer("account-a")).rejects.toThrow("saved coin transfer is invalid");
+  });
+
   it("clears a settled pending intent from secure storage", async () => {
     await clearPendingCoinTransfer("account-a");
     expect(mockRemove).toHaveBeenCalledTimes(1);

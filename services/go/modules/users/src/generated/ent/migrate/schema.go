@@ -852,6 +852,7 @@ var (
 		{Name: "banner_url", Type: field.TypeString, Nullable: true, Size: 500},
 		{Name: "is_private", Type: field.TypeBool, Default: false},
 		{Name: "country_code", Type: field.TypeString, Nullable: true, Size: 2},
+		{Name: "country_revision", Type: field.TypeInt64, Default: 1},
 		{Name: "theme", Type: field.TypeEnum, Enums: []string{"system", "light", "dark"}, Default: "system"},
 		{Name: "language", Type: field.TypeEnum, Enums: []string{"en"}, Default: "en"},
 		{Name: "push_notifications_enabled", Type: field.TypeBool, Default: true},

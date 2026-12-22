@@ -1,7 +1,10 @@
 package paymentstesting_test
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"os"
 	"strconv"
@@ -137,5 +140,89 @@ func TestFakeBachsSmokeControlsSignWebhooks(t *testing.T) {
 	body, headers := fake.SignWebhook("collection.succeeded", map[string]any{"charge_id": "pay_1"})
 	if len(body) == 0 || headers.Get("X-Bachs-Signature") == "" || headers.Get("X-Bachs-Timestamp") == "" {
 		t.Fatalf("signed webhook: %s %v", body, headers)
+	}
+}
+
+func TestFakeBachsPayoutLostReplyAndExactCounts(t *testing.T) {
+	fake := paymentstesting.StartFakeBachs(t)
+	fake.Accounts["acct_1"] = &paymentstesting.FakeBachsAccount{Id: "acct_1", Balances: map[string]int64{}}
+	call := func(method, path, body string) (int, map[string]any) {
+		t.Helper()
+		request, err := http.NewRequest(method, fake.BaseUrl()+path, bytes.NewBufferString(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		request.Header.Set("Authorization", "Bearer "+paymentstesting.FakeBachsSecretKey)
+		request.Header.Set("Content-Type", "application/json")
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var result map[string]any
+		if err := json.Unmarshal(raw, &result); err != nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode, result
+	}
+	status, destination := call("POST", "/v1/payouts/destinations", `{"account_number":"0123456789","bank_code":"058","currency":"NGN"}`)
+	if status != http.StatusCreated || fake.Calls("POST /payouts") != 0 || fake.Calls("POST /payouts/destinations") != 1 {
+		t.Fatalf("destination creation must not count as a payout: %d %v", status, destination)
+	}
+	fake.LoseNextWriteReply(paymentstesting.FakeWritePayout)
+	body := `{"destination":"` + destination["id"].(string) + `","amount":"100.00","reference":"wd-1"}`
+	if status, _ := call("POST", "/v1/payouts", body); status != http.StatusBadRequest {
+		t.Fatalf("insufficient funds: %d", status)
+	}
+	fake.FundMainBalance("NGN", 50_000)
+	status, transfer := call("POST", "/v1/transfers", `{"destination":"acct_1","amount":"10.00","currency":"NGN"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("collection transfer must not lose the payout reply: %d %v", status, transfer)
+	}
+	status, found := call("GET", "/v1/transfers/"+transfer["id"].(string), "")
+	if status != http.StatusOK || found["id"] != transfer["id"] {
+		t.Fatalf("transfer lookup: %d %v", status, found)
+	}
+	if status, _ := call("GET", "/v1/transfers/tr_missing", ""); status != http.StatusNotFound {
+		t.Fatalf("missing transfer: %d", status)
+	}
+	if status, _ := call("POST", "/v1/payouts", body); status != http.StatusServiceUnavailable {
+		t.Fatalf("payout reply must be lost after a successful write: %d", status)
+	}
+	if fake.Calls("POST /payouts") != 2 || len(fake.Transfers) != 2 || fake.Transfers[1].Kind != "payout" {
+		t.Fatalf("unexpected payout calls or movements: %d %+v", fake.Calls("POST /payouts"), fake.Transfers)
+	}
+	status, payout := call("GET", "/v1/payouts/"+fake.Transfers[1].Id, "")
+	if status != http.StatusOK || payout["reference"] != "wd-1" || payout["destination"] != destination["id"] {
+		t.Fatalf("payout lookup: %d %v", status, payout)
+	}
+	if status, _ := call("GET", "/v1/payouts/po_missing", ""); status != http.StatusNotFound {
+		t.Fatalf("missing payout: %d", status)
+	}
+}
+
+func TestFakeBachsDisputeFixtureKeepsChargeAndAmountBound(t *testing.T) {
+	fake := paymentstesting.StartFakeBachs(t)
+	charge := fake.SeedSuccessfulCharge("purchase-1", 100_000, "NGN")
+	fake.SeedSuccessfulCharge("purchase-2", 100_000, "NGN")
+	if !fake.SetDisputeForCharge("purchase-1", "dsp_1", "open", 25_000) {
+		t.Fatal("seed dispute")
+	}
+	if fake.SetDisputeForCharge("purchase-2", "dsp_1", "lost", 25_000) || fake.SetDisputeForCharge("purchase-1", "dsp_1", "lost", 50_000) {
+		t.Fatal("an existing dispute cannot change its charge or amount")
+	}
+	if !fake.SetDisputeForCharge("purchase-1", "dsp_1", "lost", 25_000) {
+		t.Fatal("resolve dispute")
+	}
+	dispute, err := fake.NewAdapter().(interface {
+		ReadDispute(context.Context, string) (interfaces.ProviderDispute, error)
+	}).ReadDispute(context.Background(), "dsp_1")
+	if err != nil || dispute.ProviderChargeId != charge.Id || dispute.AmountMinor != 25_000 || dispute.Status != "lost" {
+		t.Fatalf("authoritative dispute: %+v %v", dispute, err)
 	}
 }

@@ -116,6 +116,9 @@ func (live LiveMoney) chargeGiftInTransaction(ctx context.Context, transaction *
 	if !ent.IsNotFound(err) {
 		return ChargedGift{}, err
 	}
+	if err := live.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, live.Container.Settings.WalletSchema, request.SenderUserId); err != nil {
+		return ChargedGift{}, err
+	}
 	if err := live.validateLiveCoinSupportForGift(ctx, transaction, request); err != nil {
 		return ChargedGift{}, err
 	}

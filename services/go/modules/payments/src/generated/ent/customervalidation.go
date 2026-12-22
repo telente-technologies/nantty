@@ -32,6 +32,8 @@ type CustomerValidation struct {
 	BankCode string `json:"bank_code,omitempty"`
 	// AccountLast4 holds the value of the "account_last4" field.
 	AccountLast4 string `json:"account_last4,omitempty"`
+	// SealedBinding holds the value of the "sealed_binding" field.
+	SealedBinding *[]byte `json:"-"`
 	// FailureReason holds the value of the "failure_reason" field.
 	FailureReason string `json:"failure_reason,omitempty"`
 	// RequestedAt holds the value of the "requested_at" field.
@@ -48,6 +50,8 @@ func (*CustomerValidation) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
+		case customervalidation.FieldSealedBinding:
+			values[i] = new([]byte)
 		case customervalidation.FieldVersion:
 			values[i] = new(sql.NullInt64)
 		case customervalidation.FieldUserID, customervalidation.FieldProvider, customervalidation.FieldProviderCustomerID, customervalidation.FieldStatus, customervalidation.FieldBankCode, customervalidation.FieldAccountLast4, customervalidation.FieldFailureReason:
@@ -118,6 +122,12 @@ func (_m *CustomerValidation) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field account_last4", values[i])
 			} else if value.Valid {
 				_m.AccountLast4 = value.String
+			}
+		case customervalidation.FieldSealedBinding:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field sealed_binding", values[i])
+			} else if value != nil {
+				_m.SealedBinding = value
 			}
 		case customervalidation.FieldFailureReason:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -200,6 +210,8 @@ func (_m *CustomerValidation) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("account_last4=")
 	builder.WriteString(_m.AccountLast4)
+	builder.WriteString(", ")
+	builder.WriteString("sealed_binding=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("failure_reason=")
 	builder.WriteString(_m.FailureReason)
