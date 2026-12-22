@@ -5,6 +5,6 @@ export function shouldRequireLiveExitConfirmation(isHost: boolean, sessionStatus
 }
 
 export function shouldRequireGuestLiveExitConfirmation(isHost: boolean, hasJoined: boolean, stageRole: string | undefined, guestState: GuestSlotState | undefined, sessionStatus: string | undefined): boolean {
-  const occupiesStage = guestState === "onStage" || guestState === "reconnecting";
+  const occupiesStage = guestState === "joining" || guestState === "onStage" || guestState === "reconnecting";
   return !isHost && hasJoined && stageRole === "guest" && occupiesStage && sessionStatus === "live";
 }
