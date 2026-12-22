@@ -269,9 +269,13 @@ func (provider *BachsProvider) QuotePayoutFee(currency string, amountMinor int64
 	if !provider.SupportsCurrency(currency) {
 		return 0, interfaces.ErrCurrencyNotSupported
 	}
+	return bachsPayoutFeeMinor(currency, amountMinor), nil
+}
+
+func bachsPayoutFeeMinor(currency string, amountMinor int64) int64 {
 	switch currency {
 	case "NGN":
-		return 5_000, nil
+		return 5_000
 	case "USD":
 		fee := amountMinor / 100
 		if amountMinor%100 != 0 {
@@ -279,5 +283,5 @@ func (provider *BachsProvider) QuotePayoutFee(currency string, amountMinor int64
 		}
 		return min(max(fee, 100), 1_500), nil
 	}
-	return (amountMinor*3 + 999) / 1_000, nil
+	return (amountMinor/1_000)*3 + ((amountMinor%1_000)*3+999)/1_000
 }
