@@ -63,7 +63,10 @@ func (handler Handler) runAuctionAndIssueToken(ctx context.Context, slot *slotCo
 		return Result{}, err
 	}
 	impressionId, _ := uuid.NewV7()
-	claims := handler.buildClaims(ctx, slot, winner, outcome, pctr, impressionId.String(), newReach)
+	claims, err := handler.buildClaims(ctx, slot, winner, outcome, pctr, impressionId.String(), newReach)
+	if err != nil {
+		return decline("creator_standing_unavailable"), err
+	}
 	token, err := deployed.Signer.Sign(claims)
 	if err != nil {
 		return Result{}, err

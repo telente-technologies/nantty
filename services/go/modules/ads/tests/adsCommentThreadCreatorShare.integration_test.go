@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"nantty/modules/ads/src/generated/ent/adimpression"
 	"nantty/modules/ads/src/jobs"
@@ -34,6 +35,11 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	if err := h.module.Container.Candidates.ReloadFromDatabase(ctx); err != nil {
 		t.Fatal(err)
 	}
+	table := pgx.Identifier{h.module.Container.Settings.CreatorsSchema, "creator_program_members"}.Sanitize()
+	if _, err := h.module.Container.Database.ExecContext(ctx, "INSERT INTO "+table+" (user_id, status) VALUES ($1, 'approved'), ($2, 'suspended'), ('legacy-creator', 'approved')", "approved-creator", "suspended-creator"); err != nil {
+		t.Fatal(err)
+	}
+
 	signal := func(postId, creatorId string, eligible bool) {
 		if err := h.module.Container.Client.AdContentSignal.Create().SetContentID(postId).SetCreatorUserID(creatorId).SetContentKind("post").
 			SetMonetizationEligible(eligible).SetOptedInPlacements([]string{}).SetTopics([]string{}).Exec(ctx); err != nil {
@@ -76,8 +82,8 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	}
 
 	signal("post-legacy", "legacy-creator", true)
-	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "" {
-		t.Fatalf("an unverified content signal must not authorize a creator share: %q", creator)
+	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "legacy-creator" {
+		t.Fatalf("existing approved creators must retain their share: %q", creator)
 	}
 
 	signal("post-gone", "approved-creator", true)
@@ -128,5 +134,49 @@ func TestCreatorStandingProjectionRejectsStaleConcurrentApprovals(t *testing.T) 
 	approved, err = members.IsCreatorApproved(ctx, "concurrent-creator")
 	if err != nil || approved {
 		t.Fatalf("equal-time approval overrode suspension: %v %v", approved, err)
+	}
+}
+
+func TestCreatorStandingReconcilesExistingMembersWithoutTrustingProjection(t *testing.T) {
+	h := startAdsAgainstFreshSchema(t)
+	ctx := context.Background()
+	settings := h.module.Container.Settings
+	table := pgx.Identifier{settings.CreatorsSchema, "creator_program_members"}.Sanitize()
+	db := h.module.Container.Database
+	if _, err := db.ExecContext(ctx, "INSERT INTO "+table+" (user_id, status, suspended_at) VALUES ($1, 'approved', NULL), ($2, 'approved', now()), ($3, 'suspended', NULL)", "legacy-approved", "timestamp-suspended", "status-suspended"); err != nil {
+		t.Fatal(err)
+	}
+	source := services.CreatorStandingSource{Database: db, Schema: settings.CreatorsSchema}
+	members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
+	if err := members.Apply(ctx, "status-suspended", true, h.clock.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id       string
+		approved bool
+	}{
+		{"legacy-approved", true}, {"timestamp-suspended", false}, {"status-suspended", false}, {"missing", false},
+	} {
+		got, err := source.IsApproved(ctx, tc.id)
+		if err != nil || got != tc.approved {
+			t.Fatalf("%s: approved=%v err=%v", tc.id, got, err)
+		}
+	}
+	if err := source.Reconcile(ctx, members, h.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id       string
+		approved bool
+	}{
+		{"legacy-approved", true}, {"timestamp-suspended", false}, {"status-suspended", false},
+	} {
+		got, err := members.IsCreatorApproved(ctx, tc.id)
+		if err != nil || got != tc.approved {
+			t.Fatalf("projection %s: approved=%v err=%v", tc.id, got, err)
+		}
+	}
+	if _, err := (services.CreatorStandingSource{Database: db, Schema: "missing_creator_schema"}).IsApproved(ctx, "legacy-approved"); err == nil {
+		t.Fatal("source failure must not be interpreted as non-membership")
 	}
 }

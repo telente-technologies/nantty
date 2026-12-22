@@ -15,6 +15,11 @@ import (
 
 func RunBackgroundJobsUntilContextDone(ctx context.Context, deployed *container.Container) {
 	settlement := services.AdSettlement{Client: deployed.Client, Now: deployed.Now}
+	source := services.CreatorStandingSource{Database: deployed.Database, Schema: deployed.Settings.CreatorsSchema}
+	members := services.CreatorProgramMembers{Client: deployed.Client, Now: deployed.Now}
+	go runEvery(ctx, 5*time.Minute, deployed, "creator standing reconciliation", func(ctx context.Context) error {
+		return source.Reconcile(ctx, members, deployed.Now().UTC())
+	})
 	go runEvery(ctx, deployed.Settings.CandidateRefresh, deployed, "candidate refresh", func(ctx context.Context) error { return deployed.Candidates.ReloadFromDatabase(ctx) })
 	go runEvery(ctx, deployed.Settings.SettlementInterval, deployed, "spend settlement", func(ctx context.Context) error {
 		_, err := settlement.SettlePendingCharges(ctx)

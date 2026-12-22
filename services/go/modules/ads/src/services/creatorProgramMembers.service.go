@@ -46,17 +46,17 @@ func (members CreatorProgramMembers) Apply(ctx context.Context, userId string, a
 }
 
 func (members CreatorProgramMembers) IsCreatorApproved(ctx context.Context, userId string) (bool, error) {
-    if userId == "" {
-        return false, nil
-    }
-    row, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
-    if ent.IsNotFound(err) {
-        return false, nil
-    }
-    if err != nil {
-        return false, err
-    }
-    return row.Approved, nil
+	if userId == "" {
+		return false, nil
+	}
+	row, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return row.Approved, nil
 }
 
 func (members CreatorProgramMembers) HandleCreatorProgramMessage(ctx context.Context, envelope platformevents.EventEnvelope) error {

@@ -7,7 +7,7 @@ import (
 	"nantty/modules/ads/src/types"
 )
 
-func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winner types.CandidateAd, outcome services.AuctionOutcome, pctrPpm int64, impressionId string, newReach bool) services.AdTokenClaims {
+func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winner types.CandidateAd, outcome services.AuctionOutcome, pctrPpm int64, impressionId string, newReach bool) (services.AdTokenClaims, error) {
 	rule := services.QualificationRuleForSlot(slot.command.Slot.Kind, winner.VideoDurationSeconds)
 	claims := services.AdTokenClaims{
 		ImpressionId: impressionId, AdId: winner.AdId, AdGroupId: winner.AdGroupId, CampaignId: winner.CampaignId, AccountId: winner.AccountId,
@@ -19,7 +19,11 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 	if slot.command.Viewer.PersonalizedAds {
 		claims.AgeBand, claims.Gender = slot.command.Viewer.AgeBand, slot.command.Viewer.Gender
 	}
-	if handler.sharesRevenueWithCreator(ctx, slot) {
+	share, err := handler.sharesRevenueWithCreator(ctx, slot)
+	if err != nil {
+		return services.AdTokenClaims{}, err
+	}
+	if share {
 		claims.CreatorUserId, claims.AiGenerated = slot.signal.CreatorUserId, slot.signal.AiGenerated
 		rows, err := handler.Container.Policies.MonetizationRows(ctx)
 		if err != nil {
@@ -27,21 +31,21 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 		}
 		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, handler.Container.Policies.CreatorShareBps(ctx))
 	}
-	return claims
+	return claims, nil
 }
 
-func (handler Handler) sharesRevenueWithCreator(ctx context.Context, slot *slotContext) bool {
+func (handler Handler) sharesRevenueWithCreator(ctx context.Context, slot *slotContext) (bool, error) {
 	if slot.signal == nil || slot.signal.CreatorUserId == "" || slot.signal.CreatorUserId == slot.command.UserId {
-		return false
+		return false, nil
 	}
 	if !services.IsContentAdjacentSlot(slot.command.Slot.Kind) && slot.command.Slot.Kind != services.SlotFeedCommentThread {
-		return false
+		return false, nil
 	}
-	members := services.CreatorProgramMembers{Client: handler.Container.Client, Now: handler.Container.Now}
-	paid, err := members.IsCreatorApproved(ctx, slot.signal.CreatorUserId)
+	source := services.CreatorStandingSource{Database: handler.Container.Database, Schema: handler.Container.Settings.CreatorsSchema}
+	paid, err := source.IsApproved(ctx, slot.signal.CreatorUserId)
 	if err != nil {
-		handler.Container.Logger.WarnContext(ctx, "creator program lookup failed; comment ad revenue stays with the platform", "error", err)
-		return false
+		handler.Container.Logger.WarnContext(ctx, "creator standing lookup failed; declining ad", "error", err)
+		return false, err
 	}
-	return paid
+	return paid, nil
 }

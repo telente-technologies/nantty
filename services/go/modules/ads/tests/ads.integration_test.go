@@ -139,11 +139,14 @@ func startAdsAgainstFreshSchema(t *testing.T, options ...harnessOption) *harness
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { dropSchemaAndClose(administrator, schema) })
+	if _, err := administrator.Exec("CREATE TABLE " + pgx.Identifier{schema, "creator_program_members"}.Sanitize() + " (user_id text PRIMARY KEY, status text NOT NULL, suspended_at timestamptz)"); err != nil {
+		t.Fatal(err)
+	}
 	signer, publicSet := createSigningKeyAndPublicSet(t)
 	provider := func(context.Context) (jwk.Set, error) { return publicSet, nil }
 	h := &harness{t: t, users: &fakeUsers{known: map[string]interfaces.UserSummary{}}, publisher: &events.RecordingPublisher{}, clock: &fakeClock{current: time.Now()}, signer: signer}
 	settings := configs.AdsSettings{
-		Environment: "test", DatabaseUrl: databaseUrl, DatabaseSchema: schema, AdTokenActiveKeyId: "k1", AdTokenKeys: map[string]string{"k1": "integration-test-ad-token-secret-0001"}, AdTokenTimeToLive: time.Hour,
+		Environment: "test", DatabaseUrl: databaseUrl, DatabaseSchema: schema, CreatorsSchema: schema, AdTokenActiveKeyId: "k1", AdTokenKeys: map[string]string{"k1": "integration-test-ad-token-secret-0001"}, AdTokenTimeToLive: time.Hour,
 		InternalSharedSecret: "integration-test-internal-secret-0000001", MediaBaseUrl: "https://cdn.test/media", EnabledPlacements: []string{"feed", "clips", "mart", "search"},
 		CandidateRefresh: time.Hour, SettlementInterval: time.Hour, RetentionInterval: time.Hour, RawImpressionRetention: time.Hour, PacingBurstBps: 12_000, PacingUpfrontBps: 10_000,
 		MinimumPrerollSeconds: 120, SkipAfterSeconds: 5, AutoBidMultiple: 2, BaselineCtrPpm: 15_000, AllowInMemoryFunding: true, IntelligenceTimeout: 20 * time.Millisecond,

@@ -12,6 +12,7 @@ type AdsSettings struct {
 	Environment            string
 	DatabaseUrl            string
 	DatabaseSchema         string
+	CreatorsSchema         string
 	UsersSchema            string
 	AdminSchema            string
 	CurrencySchema         string
@@ -85,6 +86,7 @@ func ReadAdsSettingsFromEnvironment(reader *platformconfig.EnvironmentReader) Ad
 		Environment:            reader.ReadStringOrDefault("APP_ENV", "development"),
 		DatabaseUrl:            reader.ReadRequiredString("ADS_DATABASE_URL"),
 		DatabaseSchema:         reader.ReadStringOrDefault("ADS_DATABASE_SCHEMA", "ads"),
+		CreatorsSchema:         reader.ReadStringOrDefault("CREATORS_DATABASE_SCHEMA", "creators"),
 		UsersSchema:            reader.ReadStringOrDefault("USERS_DATABASE_SCHEMA", "users"),
 		AdminSchema:            reader.ReadStringOrDefault("ADMIN_DATABASE_SCHEMA", "admin"),
 		CurrencySchema:         reader.ReadStringOrDefault("CURRENCY_DATABASE_SCHEMA", "currency"),
