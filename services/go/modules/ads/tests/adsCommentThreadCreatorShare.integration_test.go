@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
-    "sync"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,7 +13,7 @@ import (
 	"nantty/modules/ads/src/generated/ent/adimpression"
 	"nantty/modules/ads/src/jobs"
 	"nantty/modules/ads/src/services"
-    platformevents "nantty/platform/events"
+	platformevents "nantty/platform/events"
 )
 
 func creatorProgramEvent(eventType, data string, occurredAt time.Time) []byte {
@@ -93,28 +93,40 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 }
 
 func TestCreatorStandingProjectionRejectsStaleConcurrentApprovals(t *testing.T) {
-    h := startAdsAgainstFreshSchema(t)
-    ctx := context.Background()
-    members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
-    at := h.clock.Now()
-    var group sync.WaitGroup
-    errs := make(chan error, 20)
-    for i := 0; i < 20; i++ {
-        group.Add(1)
-        go func(i int) {
-            defer group.Done()
-            approved := i%2 == 0
-            when := at
-            if approved { when = at.Add(-time.Hour) }
-            errs <- members.Apply(ctx, "concurrent-creator", approved, when)
-        }(i)
-    }
-    group.Wait()
-    close(errs)
-    for err := range errs { if err != nil { t.Fatal(err) } }
-    approved, err := members.IsCreatorApproved(ctx, "concurrent-creator")
-    if err != nil || approved { t.Fatalf("stale approval restored standing: %v %v", approved, err) }
-    if err := members.Apply(ctx, "concurrent-creator", true, at); err != nil { t.Fatal(err) }
-    approved, err = members.IsCreatorApproved(ctx, "concurrent-creator")
-    if err != nil || approved { t.Fatalf("equal-time approval overrode suspension: %v %v", approved, err) }
+	h := startAdsAgainstFreshSchema(t)
+	ctx := context.Background()
+	members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
+	at := h.clock.Now()
+	var group sync.WaitGroup
+	errs := make(chan error, 20)
+	for i := 0; i < 20; i++ {
+		group.Add(1)
+		go func(i int) {
+			defer group.Done()
+			approved := i%2 == 0
+			when := at
+			if approved {
+				when = at.Add(-time.Hour)
+			}
+			errs <- members.Apply(ctx, "concurrent-creator", approved, when)
+		}(i)
+	}
+	group.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	approved, err := members.IsCreatorApproved(ctx, "concurrent-creator")
+	if err != nil || approved {
+		t.Fatalf("stale approval restored standing: %v %v", approved, err)
+	}
+	if err := members.Apply(ctx, "concurrent-creator", true, at); err != nil {
+		t.Fatal(err)
+	}
+	approved, err = members.IsCreatorApproved(ctx, "concurrent-creator")
+	if err != nil || approved {
+		t.Fatalf("equal-time approval overrode suspension: %v %v", approved, err)
+	}
 }
