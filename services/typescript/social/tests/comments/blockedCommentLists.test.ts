@@ -60,6 +60,19 @@ describe("blocked comments in lists and threads", () => {
     expect(JSON.stringify(thread.data)).not.toContain(blocked);
   });
 
+  it("hides muted comments and their descendants on direct reads", async () => {
+    const store = setup(false);
+    store.blocks.length = 0;
+    store.mutedAccounts.push({ muterId: viewerId, mutedId: blocked });
+    const get = createGetCommentHandler(store.context);
+    await expect(get({ viewerId, commentId: id(6) })).rejects.toMatchObject({ status: 404 });
+    await expect(get({ viewerId, commentId: id(3) })).rejects.toMatchObject({ status: 404 });
+    await expect(createListCommentRepliesHandler(store.context)({
+      viewerId, commentId: id(2), cursor: undefined, limit: 10,
+    })).rejects.toMatchObject({ status: 404 });
+    await expect(get({ viewerId, commentId: id(4) })).resolves.toMatchObject({ id: id(4) });
+  });
+
   it("fills pages after blocked rows without gaps or duplicates", async () => {
     const store = setup(false);
     const list = createListCommentRepliesHandler(store.context);
