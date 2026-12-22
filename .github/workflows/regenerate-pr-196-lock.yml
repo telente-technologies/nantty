@@ -25,3 +25,4 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Regenerate dependency lock against current main'
           git push
+
