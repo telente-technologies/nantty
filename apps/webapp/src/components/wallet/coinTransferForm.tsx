@@ -10,6 +10,8 @@ import { coinsService } from "@/services/webActions.service";
 import type { UserSummary } from "@/types";
 import { useAuthStore } from "@/store/auth.store";
 
+import { isTransferAccessFailure } from "./coinTransferRecovery";
+
 import styles from "./coinTransferForm.module.css";
 
 const balanceKey = ["coins", "balance"] as const;
@@ -108,7 +110,7 @@ export function CoinTransferForm() {
     },
     onError: (error, requestKey) => {
       if (currentStorageKey.current !== requestKey) return;
-      if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error)) || (typeof error === "object" && error !== null && "status" in error && [401, 403, 404].includes(Number(error.status)))) && intent.current) {
+      if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error)) || isTransferAccessFailure(error)) && intent.current) {
         setUncertain(true);
         return;
       }
