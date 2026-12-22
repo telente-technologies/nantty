@@ -32,13 +32,11 @@ func (totals *accountSettlementTotals) scaleSharesToCollected(collectedMinor, de
 		product := new(big.Int).Mul(big.NewInt(micros), big.NewInt(collectedMinor))
 		return product.Quo(product, big.NewInt(debitMinor)).Int64()
 	}
-	targetCreator := scale(totals.creatorMicros)
-	scaledPlatform := scale(totals.platformMicros)
 	totals.creatorMicros = 0
 	for creatorId, micros := range totals.creatorMicrosByUser {
 		scaled := scale(micros)
 		totals.creatorMicrosByUser[creatorId] = scaled
 		totals.creatorMicros += scaled
 	}
-	totals.platformMicros = scaledPlatform + (targetCreator - totals.creatorMicros)
+	totals.platformMicros = scale(totals.platformMicros)
 }

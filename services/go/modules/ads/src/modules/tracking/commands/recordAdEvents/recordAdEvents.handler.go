@@ -62,9 +62,6 @@ func (handler Handler) recordOne(ctx context.Context, command Command, event dto
 		return outcomeAccepted, "", err
 	}
 	effects, duplicate, err := handler.applyInTransaction(ctx, claims, event, verdict)
-	if errors.Is(err, errCreatorStandingChanged) {
-		return outcomeAccepted, "creator_standing_changed", nil
-	}
 	if err != nil {
 		return outcomeAccepted, "", err
 	}

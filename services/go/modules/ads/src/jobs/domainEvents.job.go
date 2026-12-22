@@ -27,7 +27,7 @@ func HandleDomainEventMessage(deployed *container.Container) func(context.Contex
 			return holds.HandleAccountHealthMessage(ctx, body)
 		case billingservices.AdBalanceToppedUp:
 			return billingservices.HandleToppedUpEvent(ctx, deployed, envelope)
-		case services.CreatorStandingChanged:
+		case services.CreatorApplicationDecided, services.CreatorStandingChanged:
 			return members.HandleCreatorProgramMessage(ctx, envelope)
 		case "post.deleted":
 			return handlePostDeleted(ctx, deployed, envelope)
