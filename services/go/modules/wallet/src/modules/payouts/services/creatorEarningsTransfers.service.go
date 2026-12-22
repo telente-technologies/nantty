@@ -129,11 +129,12 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 			}
 			// Resolve the period under the same lock as the balance and enqueue.
 			// The unique movement reference persists the period claim across restarts.
-			period, valid := CreatorPayoutPeriod(anchor, transfers.Container.Now())
+			now := transfers.Container.Now()
+			period, valid := CreatorPayoutPeriod(anchor, now)
 			if !valid {
 				return errCreatorPayoutInFlight
 			}
-			recent, err := transfers.Container.Payments.HasCreatorPayoutSince(ctx, transaction, userId, currency, transfers.Container.Now().Add(-14*24*time.Hour))
+			recent, err := transfers.Container.Payments.HasCreatorPayoutSince(ctx, transaction, userId, currency, now.Add(-14*24*time.Hour))
 			if err != nil {
 				return err
 			}
@@ -141,6 +142,15 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 				return errCreatorPayoutInFlight
 			}
 			reference := CreatorPayoutPeriodReference(userId, currency, period)
+			// Enqueue is idempotent and may return an existing movement. A reused
+			// reference must never be counted as a newly queued payout.
+			existing, err := transfers.Container.Payments.FindMovementBySubject(ctx, transaction, paymentmodels.MovementCreatorPayout, reference)
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				return errCreatorPayoutInFlight
+			}
 			return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, balance.BalanceMinor, reference)
 		}
 		return errCreatorPayoutInFlight
