@@ -11,6 +11,7 @@ import (
 	paymentconstants "nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
@@ -81,8 +82,14 @@ func (purchases CoinPurchases) receiptForPurchase(ctx context.Context, transacti
 func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, transaction *sql.Tx, refunded paymentmodels.RefundedStorePurchase) error {
 	client := purchases.Container.Client(transaction)
 	purchase, err := lockCoinPurchase(ctx, client, refunded.SubjectId)
-	if err != nil || purchase.Status != coinpurchase.StatusSucceeded {
+	if err != nil {
 		return err
+	}
+	if !matchesStoreRefundPurchase(purchase, refunded) {
+		return fmt.Errorf("store refund does not match the recorded coin purchase")
+	}
+	if purchase.Status != coinpurchase.StatusSucceeded {
+		return nil
 	}
 	clawback, err := purchases.unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)
 	if err != nil {
@@ -128,4 +135,12 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	data := coinPurchaseEventData(purchase)
 	data["recoveredCoins"], data["shortfallCoins"] = clawback.RecoveredCoins, clawback.ShortfallCoins
 	return purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.refunded", purchase.ID.String(), now, data)
+}
+
+func matchesStoreRefundPurchase(purchase *ent.CoinPurchase, refunded paymentmodels.RefundedStorePurchase) bool {
+	return refunded.Purpose == paymentconstants.PurposeCoinPurchase &&
+		refunded.StoreTransactionId != "" && refunded.UserId != "" &&
+		purchase.UserID == refunded.UserId && purchase.Provider == refunded.Store &&
+		purchase.Reference == refunded.Store+":"+refunded.StoreTransactionId &&
+		purchase.AmountMinor == refunded.PriceMinor && purchase.Currency == refunded.Currency
 }
