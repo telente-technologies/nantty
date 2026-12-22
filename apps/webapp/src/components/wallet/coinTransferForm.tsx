@@ -43,6 +43,16 @@ function readPendingIntent(accountId: string): PendingTransferIntent | null {
   return intent as PendingTransferIntent;
 }
 
+function removeMatchingPendingIntent(intent: PendingTransferIntent): boolean {
+  try {
+    const saved = readPendingIntent(intent.accountId);
+    if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isFeeChanged(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === "COIN_TRANSFER_FEE_CHANGED";
 }
@@ -83,9 +93,9 @@ export function CoinTransferForm() {
     mutationFn: (intent: PendingTransferIntent) =>
       coinsService.transferCoins(intent.recipientId, intent.coins, intent.feeBasisPoints, intent.idempotencyKey),
     onSuccess: (receipt, intent) => {
-      const saved = readPendingIntent(intent.accountId);
-      if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
+      const removed = removeMatchingPendingIntent(intent);
       if (intent.accountId !== accountId) return;
+      if (!removed) setIntentReadFailed(true);
       setCompletedRecipientName(intent.recipientUsername);
       setPendingIntent(null);
       setFeeChanged(false);
@@ -94,9 +104,9 @@ export function CoinTransferForm() {
     },
     onError: (error, intent) => {
       if (isFeeChanged(error)) {
-        const saved = readPendingIntent(intent.accountId);
-        if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
+        const removed = removeMatchingPendingIntent(intent);
         if (intent.accountId !== accountId) return;
+        if (!removed) setIntentReadFailed(true);
         setPendingIntent(null);
         setFeeChanged(true);
         void queryClient.invalidateQueries({ queryKey: ["coin-transfer-quote", intent.coins] });
