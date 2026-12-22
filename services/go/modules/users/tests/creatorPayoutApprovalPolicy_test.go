@@ -1,4 +1,4 @@
-package submitcreatorapplication
+package users_test
 
 import (
 	"testing"
@@ -19,7 +19,7 @@ func TestUnverifiedPayoutCannotAuthorizeAutomaticApproval(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := services.Eligibility{Eligible: true, Decision: tc.decision, DecisionNote: "original"}
-			got := requireVerifiedPayoutForAutoApproval(input)
+			got := services.ApplyPayoutApprovalPolicy(input)
 			if got.Decision != tc.want {
 				t.Fatalf("decision = %q, want %q", got.Decision, tc.want)
 			}

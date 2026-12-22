@@ -74,7 +74,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) (services.A
 	}
 	// The submitted payout ID is a client assertion. This service has no
 	// trusted ownership binding for it, so it cannot authorize auto-approval.
-	eligibility = requireVerifiedPayoutForAutoApproval(eligibility)
+	eligibility = services.ApplyPayoutApprovalPolicy(eligibility)
 
 	result, err := handler.store(ctx, command, personal, eligibility)
 	if err != nil && !command.Lenient && command.IdempotencyKey != "" && ent.IsConstraintError(err) {
