@@ -102,20 +102,20 @@ func (controller CreatorProgramController) PutSignals(writer http.ResponseWriter
 	body, err := utils.DecodeAndValidate(writer, request, acceptAny[dtos.ProfileSignalsRequest])
 	metricsProvided := body.RealFollowers != nil || body.VerifiedFollowers != nil || body.QualifyingImpressions30d != nil || body.OriginalPostsLast60Days != nil || body.CreatorMetricsAsOf != nil || body.CreatorMetricsSnapshotId != ""
 	creatorMetricsToken := controller.Container.Settings.Privacy.CreatorMetricsInternalToken
-	if err == nil && metricsProvided && (creatorMetricsToken == "" || subtle.ConstantTimeCompare([]byte(creatorMetricsToken), []byte(request.Header.Get("X-Creator-Metrics-Token"))) != 1) {
+	if err == nil && metricsProvided && (!distinctCreatorCredential(creatorMetricsToken, expected, controller.Container.Settings.Privacy.CreatorStandingInternalToken) || subtle.ConstantTimeCompare([]byte(creatorMetricsToken), []byte(request.Header.Get("X-Creator-Metrics-Token"))) != 1) {
 		httpserver.WriteJsonResponse(writer, http.StatusUnauthorized, httpserver.ErrUnauthorized)
 		return
 	}
 	if err == nil && (body.FraudScore != nil || body.RiskScore != nil || body.IdVerified != nil || body.BorderlineContent != nil) {
 		standingToken := controller.Container.Settings.Privacy.CreatorStandingInternalToken
-		if standingToken == "" || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
+		if !distinctCreatorCredential(standingToken, expected, creatorMetricsToken) || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
 			httpserver.WriteJsonResponse(writer, http.StatusUnauthorized, httpserver.ErrUnauthorized)
 			return
 		}
 	}
 	if err == nil && body.DaysSinceLastViolation != nil {
 		standingToken := controller.Container.Settings.Privacy.CreatorStandingInternalToken
-		if standingToken == "" || body.CreatorStandingSource != "moderation_creator_standing_v2" || body.CreatorStandingSnapshotId == "" || body.CreatorStandingAsOf == nil || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
+		if !distinctCreatorCredential(standingToken, expected, creatorMetricsToken) || body.CreatorStandingSource != "moderation_creator_standing_v2" || body.CreatorStandingSnapshotId == "" || body.CreatorStandingAsOf == nil || subtle.ConstantTimeCompare([]byte(standingToken), []byte(request.Header.Get("X-Creator-Standing-Token"))) != 1 {
 			httpserver.WriteJsonResponse(writer, http.StatusUnauthorized, httpserver.ErrUnauthorized)
 			return
 		}
@@ -128,4 +128,14 @@ func (controller CreatorProgramController) PutSignals(writer http.ResponseWriter
 		return
 	}
 	httpserver.WriteNoContentResponse(writer)
+}
+
+// Privileged evidence writers must use credentials independent of the general
+// internal API and of each other.
+func distinctCreatorCredential(token string, others ...string) bool {
+    if token == "" { return false }
+    for _, other := range others {
+        if subtle.ConstantTimeCompare([]byte(token), []byte(other)) == 1 { return false }
+    }
+    return true
 }
