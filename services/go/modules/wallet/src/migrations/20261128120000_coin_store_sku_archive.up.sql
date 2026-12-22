@@ -14,16 +14,21 @@ FROM coin_packages
 WHERE purchase_channel = 'store_iap' AND client_platform IN ('ios', 'android') AND store_product_id <> '';
 
 CREATE FUNCTION archive_coin_store_sku() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  affected bigint;
 BEGIN
   IF NEW.purchase_channel = 'store_iap' AND NEW.client_platform IN ('ios', 'android') AND NEW.store_product_id <> '' THEN
-    INSERT INTO coin_store_sku_archive (platform, product_id, package_id, coins, bonus_coins)
-    VALUES (NEW.client_platform, NEW.store_product_id, NEW.id, NEW.coins, NEW.bonus_coins)
-    ON CONFLICT (platform, product_id) DO UPDATE
-      SET product_id = EXCLUDED.product_id
-      WHERE coin_store_sku_archive.package_id = EXCLUDED.package_id
-        AND coin_store_sku_archive.coins = EXCLUDED.coins
-        AND coin_store_sku_archive.bonus_coins = EXCLUDED.bonus_coins;
-    IF NOT FOUND THEN
+    EXECUTE format(
+      'INSERT INTO %1$I.coin_store_sku_archive (platform, product_id, package_id, coins, bonus_coins)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (platform, product_id) DO UPDATE
+         SET product_id = EXCLUDED.product_id
+         WHERE coin_store_sku_archive.package_id = EXCLUDED.package_id
+           AND coin_store_sku_archive.coins = EXCLUDED.coins
+           AND coin_store_sku_archive.bonus_coins = EXCLUDED.bonus_coins', TG_TABLE_SCHEMA
+    ) USING NEW.client_platform, NEW.store_product_id, NEW.id, NEW.coins, NEW.bonus_coins;
+    GET DIAGNOSTICS affected = ROW_COUNT;
+    IF affected = 0 THEN
       RAISE EXCEPTION 'Store SKU identity and coin amount cannot be changed';
     END IF;
   END IF;
