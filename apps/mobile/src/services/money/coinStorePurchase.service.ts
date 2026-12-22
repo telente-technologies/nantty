@@ -116,15 +116,25 @@ export async function restorePendingCoinStorePurchases(
   const expectedAccount = platform === "ios" ? account.appAccountToken : account.obfuscatedAccountId;
   const purchases = await billing.getAvailablePurchases();
   let creditedCoins = 0;
+  let failure: unknown;
+  const processed = new Set<string>();
   for (const purchase of purchases) {
-    if (!productIds.has(purchase.productId) || purchaseAccountToken(purchase) !== expectedAccount) continue;
+    if (!expectedAccount || !productIds.has(purchase.productId) || purchaseAccountToken(purchase) !== expectedAccount) continue;
     const receipt = purchase.purchaseToken ?? "";
     const transactionId = platform === "ios" ? ("transactionId" in purchase ? purchase.transactionId : null) ?? purchase.id : purchase.id;
     if (!receipt || !transactionId || purchase.purchaseState !== "purchased") continue;
-    const result = await api.redeemStoreReceipt({ platform, productId: purchase.productId, receipt, transactionId });
-    if (result.status !== "succeeded") continue;
-    await billing.finishTransaction({ purchase, isConsumable: true });
-    creditedCoins += result.coins;
+    if (processed.has(transactionId)) continue;
+    processed.add(transactionId);
+    try {
+      const result = await api.redeemStoreReceipt({ platform, productId: purchase.productId, receipt, transactionId });
+      if (result.status !== "succeeded") continue;
+      await billing.finishTransaction({ purchase, isConsumable: true });
+      creditedCoins += result.coins;
+    } catch (error) {
+      // A failed receipt must not prevent other purchases from being recovered.
+      failure = error;
+    }
   }
+  if (failure !== undefined) throw failure;
   return creditedCoins;
 }
