@@ -70,3 +70,39 @@ func (provider *BachsProvider) findTransferLeg(ctx context.Context, accountRef, 
 		lastPageEnd = page.Items[len(page.Items)-1].ID
 	}
 }
+
+// listTransfers serves the bounded recent transfer-group reconciliation path.
+func (provider *BachsProvider) listTransfers(ctx context.Context, accountRef string, since time.Time) ([]bachsTransferBody, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	var transfers []bachsTransferBody
+	lastPageEnd := ""
+	for offset := 0; ; offset += 100 {
+		query := url.Values{"limit": {"100"}, "offset": {strconv.Itoa(offset)}}
+		if accountRef != "" {
+			query.Set("connected_account_id", accountRef)
+		}
+		var page struct {
+			Items []bachsTransferBody `json:"items"`
+			Pagination struct {
+				HasMore bool `json:"has_more"`
+			} `json:"pagination"`
+		}
+		if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/transfers", query: query}, &page); err != nil {
+			return nil, err
+		}
+		for _, transfer := range page.Items {
+			created := bachsTime(transfer.CreatedAt)
+			if created == nil || !created.Before(since) {
+				transfers = append(transfers, transfer)
+			}
+		}
+		if !page.Pagination.HasMore {
+			return transfers, nil
+		}
+		if len(page.Items) == 0 || page.Items[len(page.Items)-1].ID == "" || page.Items[len(page.Items)-1].ID == lastPageEnd {
+			return nil, fmt.Errorf("%w: bachs transfer pagination did not advance", interfaces.ErrProviderUnavailable)
+		}
+		lastPageEnd = page.Items[len(page.Items)-1].ID
+	}
+}
