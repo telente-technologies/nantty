@@ -28,3 +28,5 @@ backlog, delivery errors and observation age. Database restores require
 reconciling revisions with Analytics before resuming publication. Social
 supplies relationship membership only. Fraud clearance and viewer verification
 must come from their separately authenticated evidence producers.
+
+Blocked relationships in either direction are excluded. Block changes invalidate the affected creator inventories and trigger a new revision.
