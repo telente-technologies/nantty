@@ -21,4 +21,5 @@ jobs:
         with:
           name: generated-lock
           path: pnpm-lock.yaml
+# regenerate after main synchronization
 # PR 190
