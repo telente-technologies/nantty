@@ -18,3 +18,22 @@ The setting must be present and valid for automatic transfers to run. The NGN
 minimum is stored with the schedule in kobo.
 Approval of the exact cutoff and creator notices remains required before
 production activation. Forfeiture is disabled pending legal and policy approval.
+
+## Boundaries and retries
+
+Periods are half-open intervals starting at 00:00 UTC on the anchor date and
+every 14 days thereafter. The end instant belongs to the next period. The
+worker evaluates the period again inside the creator lock. A unique persisted
+provider movement reference permits one enqueue per creator, currency and
+period. Earnings settled after that enqueue remain payable for the next
+eligible period. A failed movement does not free the period reference.
+Pending or processing movements block a new enqueue even in a later period.
+The existing provider reconciler handles uncertain outcomes using the original
+reference. A definitive failure requires reconciliation and a later eligible
+period before a new movement can be queued.
+
+Keep the anchor stable while scheduling is active. Changing it changes period
+identifiers and can allow another enqueue within the previous interval.
+Anchor changes and rollout from the earlier credit-total reference scheme
+require an operational review of outstanding and already completed movements.
+The schedule governs automatic earnings transfers only.

@@ -28,3 +28,19 @@ func TestCreatorPayoutPeriod(t *testing.T) {
 		}
 	}
 }
+
+func TestCreatorPayoutPeriodReference(t *testing.T) {
+	reference := services.CreatorPayoutPeriodReference("creator", "NGN", "2026-12-01")
+	if len(reference) > 60 || reference != services.CreatorPayoutPeriodReference("creator", "NGN", "2026-12-01") {
+		t.Fatal("period references must fit the movement schema and remain stable")
+	}
+	for _, other := range []string{
+		services.CreatorPayoutPeriodReference("other", "NGN", "2026-12-01"),
+		services.CreatorPayoutPeriodReference("creator", "USD", "2026-12-01"),
+		services.CreatorPayoutPeriodReference("creator", "NGN", "2026-12-15"),
+	} {
+		if reference == other {
+			t.Fatal("distinct payout scopes must have distinct references")
+		}
+	}
+}
