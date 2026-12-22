@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/google/uuid"
@@ -48,13 +49,6 @@ func (settlement AdSettlement) SettlePendingCharges(ctx context.Context) (int, e
 			byAccount[row.AccountID] = totals
 		}
 		totals.ids = append(totals.ids, row.ID)
-		totals.spendMicros += row.ChargeMicros
-		totals.creatorMicros += row.CreatorShareMicros
-		totals.platformMicros += row.PlatformShareMicros
-		if row.CreatorUserID != "" && row.CreatorShareMicros > 0 {
-			totals.creatorMicrosByUser[row.CreatorUserID] += row.CreatorShareMicros
-			totals.creatorImpressionsBy[row.CreatorUserID]++
-		}
 	}
 	settled := 0
 	var failures []error
@@ -106,6 +100,15 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 			return 0, fmt.Errorf("pending impression currency mismatch for account %s", accountId)
 		}
 		totals.ids = append(totals.ids, row.ID)
+		if row.CreatorShareMicros < 0 || row.PlatformShareMicros < 0 ||
+			row.CreatorShareMicros > row.ChargeMicros ||
+			row.PlatformShareMicros != row.ChargeMicros-row.CreatorShareMicros ||
+			(row.CreatorShareMicros > 0 && row.CreatorUserID == "") {
+			return 0, fmt.Errorf("invalid revenue allocation for impression %s", row.ID)
+		}
+		if totals.spendMicros > int64(1<<63-1)-row.ChargeMicros {
+			return 0, fmt.Errorf("revenue allocation exceeds supported range for account %s", accountId)
+		}
 		totals.spendMicros += row.ChargeMicros
 		totals.creatorMicros += row.CreatorShareMicros
 		totals.platformMicros += row.PlatformShareMicros
@@ -114,8 +117,9 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 			totals.creatorImpressionsBy[row.CreatorUserID]++
 		}
 	}
-	// Preserve the share attributed when the ad was served. A later account
-	// hold blocks payout in Wallet; it does not transfer earnings to the platform.
+	if account.SpendCarryMicros < 0 || totals.spendMicros > int64(1<<63-1)-account.SpendCarryMicros {
+		return 0, fmt.Errorf("revenue allocation and carry exceed supported range for account %s", accountId)
+	}
 	debitMinor, carry := WholeMinorUnitsAndCarry(account.SpendCarryMicros + totals.spendMicros)
 	creditUsed, err := ConsumeCreditInSpendOrder(ctx, tx, accountId, min(debitMinor, max(account.CreditMinor, 0)), now)
 	if err != nil {
@@ -187,13 +191,25 @@ func (settlement AdSettlement) accruePools(ctx context.Context, tx *ent.Tx, tota
 }
 
 func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.Tx, totals *accountSettlementTotals, batchId uuid.UUID, now time.Time) error {
-	for creatorId, micros := range totals.creatorMicrosByUser {
+	creatorIds := make([]string, 0, len(totals.creatorMicrosByUser))
+	for creatorId := range totals.creatorMicrosByUser {
+		creatorIds = append(creatorIds, creatorId)
+	}
+	sort.Strings(creatorIds)
+	for _, creatorId := range creatorIds {
+		micros := totals.creatorMicrosByUser[creatorId]
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-earnings:"+creatorId+":"+totals.currency); err != nil {
+			return err
+		}
 		earning, err := tx.AdCreatorEarning.Query().Where(adcreatorearning.CreatorUserID(creatorId), adcreatorearning.Currency(totals.currency)).ForUpdate().Only(ctx)
 		if ent.IsNotFound(err) {
 			earning, err = tx.AdCreatorEarning.Create().SetCreatorUserID(creatorId).SetCurrency(totals.currency).Save(ctx)
 		}
 		if err != nil {
 			return err
+		}
+		if micros < 0 || earning.AccruedMicros < 0 || micros > int64(1<<63-1)-earning.AccruedMicros {
+			return fmt.Errorf("creator earnings exceed supported range for %s", creatorId)
 		}
 		accrued := earning.AccruedMicros + micros
 		deltaMinor := accrued/types.MicrosPerMinorUnit - earning.PostedMinor
