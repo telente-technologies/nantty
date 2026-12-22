@@ -94,6 +94,9 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 	if len(rows) == 0 {
 		return 0, nil
 	}
+	if rows[0].Currency != account.Currency {
+		return 0, fmt.Errorf("pending impression currency does not match account %s", accountId)
+	}
 	totals := &accountSettlementTotals{currency: rows[0].Currency, creatorMicrosByUser: map[string]int64{}, creatorImpressionsBy: map[string]int64{}}
 	for _, row := range rows {
 		if row.Currency != totals.currency {
