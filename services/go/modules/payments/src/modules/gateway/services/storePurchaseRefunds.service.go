@@ -32,6 +32,9 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 		if err != nil {
 			return err
 		}
+		if notification.OriginalTransactionId == "" || notification.OriginalTransactionId != purchase.OriginalTransactionID {
+			return interfaces.ErrStoreReceiptInvalid
+		}
 		if purchase.Purpose == constants.PurposeCoinPurchase {
 			reconciler, ok := verifier.(interfaces.StoreRefundReconciler)
 			if !ok {
