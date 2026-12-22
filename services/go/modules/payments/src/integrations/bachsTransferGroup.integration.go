@@ -2,9 +2,10 @@ package integrations
 
 import (
 	"context"
-	"nantty/modules/payments/src/interfaces"
 	"strings"
 	"time"
+
+	"nantty/modules/payments/src/interfaces"
 )
 
 func (provider *BachsProvider) verifyTransferGroup(ctx context.Context, reference string) (interfaces.TransferResult, bool, error) {

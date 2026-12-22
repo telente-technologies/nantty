@@ -23,6 +23,9 @@ func TestBachsPayoutCollectionIncludesFeeAndMustBePaid(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			fake, provider := startBachsFake(t, "")
+ fake.on(http.MethodGet, "/v1/accounts/acct_source", http.StatusOK, `{"id":"acct_source","capabilities":{"platform_transfers":{"status":"active"}}}`)
+ fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
+ 
 			fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
 			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
 			listed := `{"id":"tr_collect","transfer_group":"payout-1","metadata":{"reference":"payout-1","leg":"collect","final":"false"}}`
@@ -53,6 +56,9 @@ func TestBachsPayoutCollectionIncludesFeeAndMustBePaid(t *testing.T) {
 
 func TestBachsFreshPayoutCollectsAmountAndFeeBeforeSending(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
+ fake.on(http.MethodGet, "/v1/accounts/acct_source", http.StatusOK, `{"id":"acct_source","capabilities":{"platform_transfers":{"status":"active"}}}`)
+ fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
+ 
 	fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
 	collection := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"60.00","currency":"NGN","status":"paid","transfer_group":"payout-1","metadata":{"reference":"payout-1","leg":"collect","final":"false"}}`

@@ -115,7 +115,7 @@ func (provider *BachsProvider) InitializeCharge(ctx context.Context, request int
 	}
 	body := map[string]any{
 		"reference": request.Reference, "success_url": request.SuccessUrl, "cancel_url": request.SuccessUrl,
-		"expires_in_minutes": minutes, "metadata": bachsMetadata(request.Metadata), "customer": customer,
+		"expires_in_minutes": minutes, "metadata": bachsMetadata(request.Metadata), "customer": customer, "billing_currency": currency,
 	}
 	if request.PlanCode != "" {
 		if !validBachsId(request.PlanCode) {

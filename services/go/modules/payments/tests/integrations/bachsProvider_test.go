@@ -16,7 +16,7 @@ func TestBachsRefusesExistingPersonForIdentityCheck(t *testing.T) {
 	for _, body := range []string{`{"items":[{"id":"per_1"}],"total":1}`, `{"items":[],"total":1}`} {
 		fake, provider := startBachsFake(t, "")
 		fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, body)
-		_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Bvn: "22212345678"})
+		_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Country: "NG", Bvn: "22212345678"})
 		if !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
 			t.Fatalf("existing person must not imply BVN verification: %v", err)
 		}
@@ -26,25 +26,20 @@ func TestBachsRefusesExistingPersonForIdentityCheck(t *testing.T) {
 	}
 	fake, provider := startBachsFake(t, "")
 	fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":null}`)
-	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Bvn: "22212345678"}); !errors.Is(err, interfaces.ErrProviderUnavailable) {
+	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Country: "NG", Bvn: "22212345678"}); !errors.Is(err, interfaces.ErrProviderUnavailable) {
 		t.Fatalf("missing person list must fail closed: %v", err)
 	}
 }
 
-func TestBachsIdentityRetryUsesPersistedIdempotencyKey(t *testing.T) {
-	fake, provider := startBachsFake(t, "")
-	fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_existing"}],"total":1}`)
-	fake.on(http.MethodPost, "/v1/accounts/acct_1/persons", http.StatusOK, `{}`)
-	const key = "payout-identity:validation-1:3"
-	_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{
-		SubjectId: "acct_1", Bvn: "22212345678", IdempotencyKey: key, RetryExisting: true,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if sent := fake.last(http.MethodPost, "/v1/accounts/acct_1/persons"); sent.header.Get("Idempotency-Key") != key {
-		t.Fatalf("retry must preserve the persisted identity request key: %+v", sent)
-	}
+func TestBachsIdentityRetryRefusesUnverifiedExistingPerson(t *testing.T) {
+ fake, provider := startBachsFake(t, "")
+ fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_existing"}],"total":1}`)
+ _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{
+ SubjectId:"acct_1", Country:"NG", Bvn:"22212345678", IdempotencyKey:"payout-identity:validation-1:3", RetryExisting:true,
+ })
+ if !errors.Is(err, interfaces.ErrCapabilityNotSupported) || len(fake.calls(http.MethodPost, "/v1/accounts/acct_1/persons")) != 0 {
+ t.Fatalf("existing person cannot establish BVN binding: %v", err)
+ }
 }
 
 func TestBachsConnectAccountRequestsOnlyCurrentCapabilityNames(t *testing.T) {

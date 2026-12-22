@@ -11,6 +11,12 @@ func (fake *FakeBachs) routeConnect(request fakeBachsRequest) (int, any) {
 	segments := request.segments
 	switch {
 	case segments[0] == "accounts" && len(segments) == 1 && request.method == http.MethodPost:
+		if problem := validateFakeBachsCapabilities(request.body, text(request.body["country"])); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		if problem := validateFakeBachsEmail(request.body["contact_email"]); problem != "" {
+			return http.StatusBadRequest, problem
+		}
 		capabilities, _ := request.body["capabilities"].(map[string]any)
 		payouts, _ := capabilities["payouts"].(map[string]any)
 		account := &FakeBachsAccount{
@@ -60,6 +66,14 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 	segments := request.segments
 	switch {
 	case len(segments) == 2 && request.method == http.MethodPost:
+		if problem := validateFakeBachsCapabilities(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		if email, exists := request.body["contact_email"]; exists {
+			if problem := validateFakeBachsEmail(email); problem != "" {
+				return http.StatusBadRequest, problem
+			}
+		}
 		capabilities, _ := request.body["capabilities"].(map[string]any)
 		payouts, _ := capabilities["payouts"].(map[string]any)
 		if payouts["international"] == true {
@@ -91,12 +105,22 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 		}
 		return http.StatusOK, map[string]any{"items": []map[string]any{{"name": "payouts", "status": status, "requested": true, "status_details": details}, {"name": "virtual_accounts", "status": "active", "requested": true}}}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodGet:
-		persons := account.Persons
-		if persons == nil {
-			persons = []map[string]any{}
+		persons := []map[string]any{}
+		for _, stored := range account.Persons {
+			person := map[string]any{"bvn_provided": text(stored["bvn"]) != ""}
+			for key, value := range stored {
+				if key != "bvn" {
+					person[key] = value
+				}
+			}
+			person["verification"] = map[string]any{"status": "verified"}
+			persons = append(persons, person)
 		}
 		return http.StatusOK, map[string]any{"items": persons, "total": len(persons)}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodPost:
+		if problem := validateFakeBachsPerson(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
+		}
 		bvn := text(request.body["bvn"])
 		if bvn != "" && len(bvn) != 11 {
 			return http.StatusBadRequest, "VALIDATION_ERROR: Invalid BVN"
@@ -115,8 +139,11 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 			person["bvn"] = bvn
 		}
 		account.Persons = append(account.Persons, person)
-		return http.StatusCreated, map[string]any{"id": person["id"], "bvn_provided": true}
+		return http.StatusCreated, map[string]any{"id": person["id"], "bvn_provided": bvn != ""}
 	case len(segments) == 4 && segments[2] == "persons" && request.method == http.MethodPost:
+		if problem := validateFakeBachsPerson(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
+		}
 		for _, person := range account.Persons {
 			if text(person["id"]) == segments[3] {
 				person["first_name"], person["last_name"], person["dob"], person["address"] =
@@ -129,6 +156,12 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 		linkType := text(request.body["type"])
 		if linkType != "payout_destination" && linkType != "onboarding" {
 			return http.StatusBadRequest, "INVALID_ACCOUNT_LINK: unsupported account link type"
+		}
+		if linkType == "onboarding" {
+			return http.StatusBadRequest, "ONBOARDING_LINK_IS_FOR_SELLERS: use payout_destination for payout-only accounts"
+		}
+		if text(request.body["return_url"]) == "" || text(request.body["refresh_url"]) == "" {
+			return http.StatusBadRequest, "VALIDATION_ERROR: return_url and refresh_url are required"
 		}
 		if linkType == "payout_destination" && request.accountId != account.Id {
 			return http.StatusBadRequest, "INVALID_ACCOUNT_LINK: account and payout destination scope are required"
@@ -163,6 +196,9 @@ func (fake *FakeBachs) routeVirtualAccounts(request fakeBachsRequest) (int, any)
 	account := fake.Accounts[request.accountId]
 	if account == nil || account.Deleted {
 		return http.StatusNotFound, "NOT_FOUND: Account not found"
+	}
+	if account.Country != "NG" {
+		return http.StatusBadRequest, "unsupported_country: NGN virtual accounts are Nigeria only"
 	}
 	if account.VirtualAccount == "" {
 		if request.method != http.MethodPost {

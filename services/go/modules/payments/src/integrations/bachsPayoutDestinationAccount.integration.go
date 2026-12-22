@@ -39,7 +39,7 @@ func (provider *BachsProvider) EnsurePayoutDestinationAccount(ctx context.Contex
 			"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
 			"first_name": truncate(owner.FirstName, 100), "last_name": truncate(owner.LastName, 100),
 			"capabilities":     map[string]any{"payouts": map[string]any{"requested": true, "international": true}, "platform_transfers": map[string]any{"requested": true}},
-			"responsibilities": map[string]any{"losses": map[string]string{"collector": "platform"}, "requirements": map[string]string{"collector": "platform"}},
+			"responsibilities": map[string]any{"fees": map[string]string{"collector": "platform"}, "losses": map[string]string{"collector": "platform"}},
 		}
 		var account bachsAccountBody
 		if err := provider.reader.send(ctx, bachsCall{
@@ -56,11 +56,15 @@ func (provider *BachsProvider) EnsurePayoutDestinationAccount(ctx context.Contex
 			return "", errors.New("bachs: invalid connected payout account id")
 		}
 		body := map[string]any{"capabilities": map[string]any{"payouts": map[string]any{"requested": true, "international": true}, "platform_transfers": map[string]any{"requested": true}}}
+		var updated bachsAccountBody
 		if err := provider.reader.send(ctx, bachsCall{
 			method: http.MethodPost, path: bachsPath("accounts", accountID), body: body,
 			idempotencyKey: "payout-international:" + accountID,
-		}, nil); err != nil {
+		}, &updated); err != nil {
 			return "", err
+		}
+		if updated.ID != accountID {
+			return "", fmt.Errorf("%w: bachs returned a different connected payout account", interfaces.ErrProviderUnavailable)
 		}
 	}
 	if err := provider.ensurePayoutAccountOwner(ctx, accountID, owner, country); err != nil {
@@ -108,7 +112,7 @@ func (provider *BachsProvider) ensurePayoutAccountOwner(ctx context.Context, acc
 	body := map[string]any{
 		"first_name": truncate(owner.FirstName, 100), "last_name": truncate(owner.LastName, 100), "email": owner.Email, "nationality": country,
 		"dob":          owner.DateOfBirth,
-		"address":      map[string]string{"line1": truncate(owner.AddressLine1, 200), "city": truncate(owner.City, 80), "state": truncate(owner.State, 80)},
+		"address":      map[string]string{"line1": truncate(owner.AddressLine1, 200), "city": truncate(owner.City, 80), "state": truncate(owner.State, 80), "country": country},
 		"relationship": map[string]bool{"representative": true, "owner": true},
 	}
 	if len(people.Items) == 0 {

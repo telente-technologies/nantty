@@ -161,6 +161,11 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		IdempotencyKey: request.Reference, SourceRef: source, DestinationRef: request.RecipientCode,
 		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
 	}
+	if request.ConnectedAccountID != "" {
+		if err := provider.requireAccountCapability(ctx, request.ConnectedAccountID, "payouts"); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	}
 	if request.LegObserver != nil {
 		attempt, err := request.LegObserver.BeforeMoneyLeg(ctx, intent)
 		if err != nil {

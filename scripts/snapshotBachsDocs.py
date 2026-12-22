@@ -21,10 +21,18 @@ MAX_TOTAL_BYTES = 512 * 1024 * 1024
 SEEDS = (
     f"{ORIGIN}/llms.txt",
     f"{ORIGIN}/",
-    f"{ORIGIN}/guides/virtual-accounts/overview",
-    f"{ORIGIN}/guides/billing/overview",
+    f"{ORIGIN}/guides/virtual-accounts/overview.md",
+    f"{ORIGIN}/guides/billing/overview.md",
     f"{ORIGIN}/docs/openapi/openapi.json",
 )
+RENAMED_DOCUMENTATION_PATHS = {
+    "/api-reference/webhooks/get-webhook-endpoint-event": "/api-reference/webhooks/retrieve-an-endpoint-event.md",
+    "/api-reference/webhooks/get-webhook-event": "/api-reference/webhooks/retrieve-a-webhook-event.md",
+    "/api-reference/connected-accounts/get-connected-account": "/api-reference/accounts/get-an-account.md",
+    "/api-reference/products/unarchive-product": "/api-reference/products/unarchive-a-product.md",
+    "/api-reference/transfers/get-transfer": "/api-reference/transfers/get-a-transfer.md",
+    "/api-reference/platform-fees/get-platform-fee": "/api-reference/platform-fees/get-a-platform-fee.md",
+}
 
 
 def documentation_url(base, value):
@@ -32,6 +40,13 @@ def documentation_url(base, value):
     if parts.scheme != "https" or parts.netloc.lower() != "docs.bachs.io":
         return None
     return urlunsplit(("https", "docs.bachs.io", parts.path or "/", "", ""))
+
+
+def is_template_placeholder(url):
+    return urlsplit(url).path in (
+        "/GITHUB_PROFILE_URL", "/REPO_URL",
+        "/community/GITHUB_PROFILE_URL", "/community/REPO_URL",
+    )
 
 
 class SameOriginRedirects(HTTPRedirectHandler):
@@ -65,6 +80,8 @@ def main():
     seen = set()
     resources = []
     failures = []
+    placeholders = []
+    canonical_pages = {}
     total_bytes = 0
     index_links = 0
 
@@ -84,7 +101,7 @@ def main():
             total_bytes += len(body)
             filename = hashlib.sha256(url.encode("utf-8")).hexdigest()
             (bodies / filename).write_bytes(body)
-            resources.append({"url": url, "finalUrl": final_url, "contentType": content_type, "bytes": len(body), "file": f"bodies/{filename}"})
+            resources.append({"url": url, "finalUrl": final_url, "contentType": content_type, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(), "file": f"bodies/{filename}"})
             if content_type in ("text/html", "text/plain", "text/markdown"):
                 text = body.decode("utf-8", errors="replace")
                 links = re.findall(r"\]\(([^)\s]+)", text)
@@ -92,8 +109,26 @@ def main():
                     parser = DocumentationLinks()
                     parser.feed(text)
                     links.extend(parser.links)
+                if url == SEEDS[0]:
+                    for link in links:
+                        target = documentation_url(final_url, link)
+                        if target and not is_template_placeholder(target):
+                            path = urlsplit(target).path
+                            if not Path(path).suffix:
+                                canonical_pages[target] = target + ".md"
+                            if target.endswith(".md"):
+                                canonical_pages[target[:-3]] = target
                 for link in links:
                     target = documentation_url(final_url, link)
+                    if target and is_template_placeholder(target):
+                        if target not in placeholders:
+                            placeholders.append(target)
+                        continue
+                    target = canonical_pages.get(target, target)
+                    if target:
+                        replacement = RENAMED_DOCUMENTATION_PATHS.get(urlsplit(target).path)
+                        if replacement:
+                            target = urlunsplit(("https", "docs.bachs.io", replacement, "", ""))
                     if url == SEEDS[0] and target:
                         index_links += 1
                     if target and target not in scheduled:
@@ -106,7 +141,7 @@ def main():
 
     if index_links == 0:
         failures.append({"url": SEEDS[0], "error": "documentation index contained no documentation links"})
-    manifest = {"resources": resources, "failures": failures, "remaining": len(queue), "totalBytes": total_bytes}
+    manifest = {"resources": resources, "failures": failures, "placeholders": placeholders, "remaining": len(queue), "totalBytes": total_bytes}
     (OUTPUT / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Archived {len(resources)} resources; {len(failures)} failures; {len(queue)} queued.")
     if failures or queue:

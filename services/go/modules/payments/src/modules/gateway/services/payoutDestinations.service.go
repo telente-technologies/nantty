@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"crypto/hmac"
 	"database/sql"
 	"errors"
 	"net/http"
@@ -204,6 +205,46 @@ func (gateway *PaymentGateway) RequireApprovedPayoutDestination(ctx context.Cont
 	return nil
 }
 
+func (gateway *PaymentGateway) SavedPayoutDestination(ctx context.Context, executor databases.ExecutorQuerier, userID, currency string) (*ent.ProviderPayoutDestination, *ent.ConnectedAccount, error) {
+	return gateway.findSavedPayoutDestination(ctx, executor, userID, currency)
+}
+
+func (gateway *PaymentGateway) findSavedPayoutDestination(ctx context.Context, executor databases.ExecutorQuerier, userID, currency string) (*ent.ProviderPayoutDestination, *ent.ConnectedAccount, error) {
+	account, err := gateway.FindConnectedAccountRowForUser(ctx, executor, userID)
+	if errors.Is(err, ErrConnectedAccountMissing) {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if !ConnectedAccountReadyForPayouts(account) || account.ProviderAccountID == "" || account.ProviderAccountID == account.RecipientCode {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	destination, err := gateway.Container.Client(executor).ProviderPayoutDestination.Query().Where(
+		providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency(strings.ToUpper(currency)),
+	).Order(ent.Desc(providerpayoutdestination.FieldCreatedAt)).First(ctx)
+	if ent.IsNotFound(err) {
+		return nil, nil, ErrPayoutDestinationRequired
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	profileExecutor, ok := executor.(verificationLevelExecutor)
+	if !ok {
+		return nil, nil, ErrPayoutDestinationUnavailable
+	}
+	_, transactional := executor.(*sql.Tx)
+	profile, err := gateway.readProfileCountry(ctx, profileExecutor, userID, transactional)
+	if err != nil {
+		return nil, nil, err
+	}
+	expected := gateway.payoutDestinationFingerprint(account.ProviderAccountID, destination.ProviderDestinationID, profile)
+	if !hmac.Equal([]byte(destination.AccountFingerprint), []byte(expected)) {
+		return nil, nil, ErrVerificationRequired
+	}
+	return destination, account, nil
+}
+
 func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Context, owner payoutDestinationOwner, destination *integrations.BachsPayoutDestination) error {
 	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		country, err := gateway.readProfileCountry(ctx, transaction, owner.Account.UserID, true)
@@ -240,39 +281,4 @@ func (gateway *PaymentGateway) storeRefreshedPayoutDestination(ctx context.Conte
 			SetCurrency("USD").SetBankCode("bachs").SetAccountLast4(lastFour(destination.AccountNumber)).
 			SetProviderDestinationID(destination.ID).SetCreatedAt(gateway.Container.Now()).Exec(ctx)
 	})
-}
-
-func (gateway *PaymentGateway) invalidatePayoutDestinationBinding(ctx context.Context, transaction *sql.Tx, userID string) error {
-	account, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, userID)
-	if errors.Is(err, ErrConnectedAccountMissing) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	if _, err := gateway.Container.Client(transaction).ProviderPayoutDestination.Delete().Where(
-		providerpayoutdestination.ConnectedAccountID(account.ID), providerpayoutdestination.Currency("USD"),
-	).Exec(ctx); err != nil {
-		return err
-	}
-	return account.Update().SetProviderAccountID("").AddVersion(1).Exec(ctx)
-}
-
-func (gateway *PaymentGateway) invalidateIdentityBindings(ctx context.Context, transaction *sql.Tx, userID string) error {
-	if err := gateway.invalidatePayoutDestinationBinding(ctx, transaction, userID); err != nil {
-		return err
-	}
-	return gateway.invalidateChangedValidation(ctx, transaction, userID)
-}
-
-func (gateway *PaymentGateway) bachsPayoutDestinationProvider() (*integrations.BachsProvider, error) {
-	provider, err := gateway.Container.Payouts(gateway.Container.Settings.DefaultProvider)
-	if err != nil {
-		return nil, err
-	}
-	bachs, ok := provider.(*integrations.BachsProvider)
-	if !ok {
-		return nil, interfaces.ErrCapabilityNotSupported
-	}
-	return bachs, nil
 }
