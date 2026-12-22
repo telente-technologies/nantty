@@ -128,6 +128,9 @@ func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRe
 			if err != nil {
 				return bachsTransferBody{}, err
 			}
+			if !found {
+				return bachsTransferBody{}, fmt.Errorf("%w: submitted bachs collection is not yet confirmed", interfaces.ErrProviderUnavailable)
+			}
 		}
 	}
 	if !found {
@@ -225,6 +228,9 @@ func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move inte
 			transfer, found, err = provider.findTransferLeg(ctx, "", move.Reference, leg)
 			if err != nil {
 				return interfaces.TransferResult{}, err
+			}
+			if !found {
+				return interfaces.TransferResult{}, fmt.Errorf("%w: submitted bachs transfer is not yet confirmed", interfaces.ErrProviderUnavailable)
 			}
 		}
 	}
