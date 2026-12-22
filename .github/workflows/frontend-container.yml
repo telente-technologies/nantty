@@ -83,7 +83,14 @@ jobs:
           APP: ${{ matrix.app }}
         run: |
           set -euo pipefail
-          id=$(docker run -d --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "nantty-frontend:$APP")
+          env_args=()
+          if [[ "$APP" == admin ]]; then
+            # Isolated smoke container only. Production requires a restricted allowlist.
+            env_args+=(-e ADMIN_IP_ALLOWLIST=0.0.0.0/0)
+            env_args+=(-e ADMIN_SESSION_SECRET=ci-only-standalone-smoke-secret-32-characters)
+            env_args+=(-e ADMIN_API_URL=http://127.0.0.1:8080 -e ADMIN_ORIGIN=http://127.0.0.1:3000)
+          fi
+          id=$(docker run -d --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "${env_args[@]}" "nantty-frontend:$APP")
           cleanup() {
             docker logs "$id"
             docker rm -f "$id" >/dev/null
