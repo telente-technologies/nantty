@@ -112,13 +112,17 @@ export function ClipPlayerCard({
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
+    let current = true;
     if (isActive && !isPausedByViewer && !isTaggedOpen) {
       video.muted = isMuted;
-      void video.play().catch(() => setIsPausedByViewer(true));
+      void video.play().catch((error: unknown) => {
+        if (current && !(error instanceof DOMException && error.name === "AbortError")) setIsPausedByViewer(true);
+      });
     } else {
       video.pause();
     }
-  }, [isActive, isPausedByViewer, isTaggedOpen, isMuted]);
+    return () => { current = false; };
+  }, [isActive, isPausedByViewer, isTaggedOpen, isMuted, playableUrl]);
 
   useEffect(() => {
     if (!isActive) {
