@@ -17,6 +17,7 @@ jobs:
         with:
           node-version-file: .node-version
       - run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - run: pnpm audit --audit-level=high
       - run: |
           git rm .github/workflows/regenerate-staging-dependency-lock.yml
           git add pnpm-lock.yaml
