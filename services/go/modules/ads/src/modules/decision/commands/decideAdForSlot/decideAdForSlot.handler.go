@@ -58,19 +58,12 @@ func (handler Handler) runAuctionAndIssueToken(ctx context.Context, slot *slotCo
 	if err != nil || !ok {
 		return decline("auction_no_winner"), err
 	}
-	impressionId, err := uuid.NewV7()
-	if err != nil {
-		return Result{}, err
-	}
-	claims, err := handler.buildClaims(ctx, slot, winner, outcome, pctr, impressionId.String(), false)
-	if err != nil {
-		return Result{}, err
-	}
 	newReach, err := deployed.Frequency.Record(ctx, scopeFor(slot, winner))
 	if err != nil {
 		return Result{}, err
 	}
-	claims.NewReachToday = newReach
+	impressionId, _ := uuid.NewV7()
+	claims := handler.buildClaims(ctx, slot, winner, outcome, pctr, impressionId.String(), newReach)
 	token, err := deployed.Signer.Sign(claims)
 	if err != nil {
 		return Result{}, err
