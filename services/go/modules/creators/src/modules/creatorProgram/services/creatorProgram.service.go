@@ -86,9 +86,19 @@ func (program CreatorProgram) EnrollApprovedCreatorInDefaultTier(ctx context.Con
 	if strings.TrimSpace(userId) == "" {
 		return nil
 	}
-	client := program.Container.Client(program.Container.Resources.Database)
-	return client.CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).SetStatus(creatorprogrammember.StatusApproved).
-		SetCreatedAt(program.Container.Now().UTC()).OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
+	return databases.RunInMoneyTransaction(ctx, program.Container.Resources.Database, func(ctx context.Context, tx *sql.Tx) error {
+		now := program.Container.Now().UTC()
+		err := program.Container.Client(tx).CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).
+			SetStatus(creatorprogrammember.StatusApproved).SetCreatedAt(now).
+			OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return program.Container.Outbox.EnqueueInTransaction(ctx, tx, "creator.standingChanged", userId, now, map[string]any{"userId": userId, "status": "approved", "reason": "", "actorId": ""})
+	})
 }
 
 func (program CreatorProgram) ListCreatorTiers(ctx context.Context) ([]dtos.CreatorTierDto, error) {
