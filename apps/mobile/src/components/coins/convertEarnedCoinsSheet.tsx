@@ -106,7 +106,7 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
   return (
     <BottomSheet visible={visible} onClose={closeAndReset} title="Convert earned coins" floating scrollable>
       <View style={styles.body}>
-        {countryNeeded || isCountryRequiredError(quote.error) ? (
+        {countryNeeded || (!active && isCountryRequiredError(quote.error)) ? (
           <CountryRequiredPicker onSaved={() => { setCountryNeeded(false); void quote.refetch(); }} />
         ) : convert.isSuccess ? (
           <View style={styles.receipt} accessibilityLiveRegion="polite">
