@@ -143,6 +143,23 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if converted.Status != http.StatusCreated || converted.Body["cash"].(map[string]any)["amountMinor"].(float64) != 180_000 {
 		t.Fatalf("convert: %d %s", converted.Status, converted.Raw)
 	}
+	replayBody := map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}
+	conversionHeaders := http.Header{"CloudFront-Viewer-Country": {"NG"}}
+	replay := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", replayBody, conversionHeaders)
+	if replay.Status != http.StatusCreated || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 0 ||
+		harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 180_000 {
+		t.Fatalf("replay must return the original conversion without moving funds again: %d %s", replay.Status, replay.Raw)
+	}
+	changed := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", map[string]any{"coins": 181, "currency": "NGN", "expectedCashMinor": 181_000}, conversionHeaders)
+	if changed.Status != http.StatusConflict || changed.Body["code"] != "IDEMPOTENCY_KEY_REUSED" {
+		t.Fatalf("changed replay must be rejected: %d %s", changed.Status, changed.Raw)
+	}
+	harness.suspendCreator(creator)
+	revoked := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", replayBody, conversionHeaders)
+	if revoked.Status != http.StatusForbidden || harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 180_000 {
+		t.Fatalf("revoked creator replay must be denied without moving funds: %d %s", revoked.Status, revoked.Raw)
+	}
+	harness.setCreatorStatus(creator, "approved")
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
 	stepUp := staff.StepUp
 	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
