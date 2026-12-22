@@ -112,6 +112,4 @@ defmodule Realtime.Events.ConversationEventRouterTest do
     refute_receive {:realtime_event, "conversation:c-update", %{"type" => "message.updated"}}
     assert_receive {:conversation_fanout, "c-update", %{"type" => "message.updated"}}
   end
-
 end
-

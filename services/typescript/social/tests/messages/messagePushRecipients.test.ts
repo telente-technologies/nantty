@@ -8,18 +8,19 @@ import type { Db } from "../../src/types/database.type.js";
 const now = new Date("2026-10-10T12:00:00Z");
 const member = (accountId: string, extra: Record<string, unknown> = {}) => ({ accountId, inboxFolder: "chats", mutedAlways: false, mutedUntil: null, leftAt: null, role: "member", ...extra });
 
-function fakeDb(settings: readonly Record<string, unknown>[]): Db {
+function fakeDb(settings: readonly Record<string, unknown>[], blocks: readonly Record<string, unknown>[]): Db {
   return {
+    block: { findMany: async () => blocks },
     conversation: { update: async () => ({}) },
     conversationMember: { updateMany: async () => ({ count: 1 }) },
     chatSettings: { findMany: async ({ where }: { where: { accountId: { in: string[] } } }) => settings.filter((row) => where.accountId.in.includes(String(row["accountId"]))) },
   } as unknown as Db;
 }
 
-async function deliver(members: readonly Record<string, unknown>[], settings: readonly Record<string, unknown>[] = []) {
+async function deliver(members: readonly Record<string, unknown>[], settings: readonly Record<string, unknown>[] = [], blocks: readonly Record<string, unknown>[] = []) {
   const conversation = { id: "c1", kind: "group", title: "Fabric lovers", members } as unknown as ConversationRow;
   const message = { id: "m1", conversationId: "c1", senderId: "s", kind: "text", createdAt: now } as unknown as Message;
-  const events = await applyMessageDelivery(fakeDb(settings), {
+  const events = await applyMessageDelivery(fakeDb(settings, blocks), {
     conversation, message, now, isNewConversation: false, messageEnvelope: {}, actor: { id: "s", name: "Ada" },
     mentions: { userIdsToNotify: [], mentionsAll: false } as never,
   });
@@ -40,6 +41,18 @@ describe("message push recipients", () => {
     expect(data).toMatchObject({ senderName: "Ada", conversationKind: "group", conversationTitle: null });
     expect(JSON.stringify(data)).not.toContain("Fabric lovers");
     expect(JSON.stringify(data)).not.toContain("ciphertext");
+  });
+
+  it("excludes both blocked members and members who blocked the sender", async () => {
+    const data = await deliver(
+      [member("s"), member("blocked"), member("blocker"), member("allowed")],
+      [],
+      [{ blockerId: "s", blockedId: "blocked" }, { blockerId: "blocker", blockedId: "s" }],
+    );
+    expect(data["recipientIds"]).toEqual(["allowed"]);
+    expect(data["pushRecipients"]).toEqual([
+      { userId: "allowed", showPreview: true, sound: true, vibration: true, bubbleAllowed: false },
+    ]);
   });
 
   it("sends no push list when everyone muted the chat", async () => {
