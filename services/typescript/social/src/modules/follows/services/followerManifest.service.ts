@@ -41,9 +41,14 @@ export async function prepareFollowerManifest(database: SocialDatabase): Promise
     const revision = Number(row.revision);
     if (!Number.isSafeInteger(revision)) throw new Error("Follower manifest revision exceeds safe JSON integer range");
     const relationships = await tx.$queryRaw<FollowerManifest["relationships"]>`
-      SELECT id AS "relationshipId", "followerId" FROM follows
-      WHERE "followeeId" = ${row.creatorId}::uuid AND state = 'accepted'
-      ORDER BY id LIMIT 100001`;
+      SELECT f.id AS "relationshipId", f."followerId" FROM follows f
+      WHERE f."followeeId" = ${row.creatorId}::uuid AND f.state = 'accepted'
+        AND NOT EXISTS (
+          SELECT 1 FROM blocks b
+          WHERE (b."blockerId" = f."followerId" AND b."blockedId" = f."followeeId")
+             OR (b."blockerId" = f."followeeId" AND b."blockedId" = f."followerId")
+        )
+      ORDER BY f.id LIMIT 100001`;
     const times = await tx.$queryRaw<{ observedAt: Date }[]>`SELECT clock_timestamp() AS "observedAt"`;
     const observedAt = times[0]?.observedAt;
     if (observedAt === undefined) throw new Error("Missing database observation time");

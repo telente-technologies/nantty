@@ -36,6 +36,29 @@ END;
 $$;
 CREATE TRIGGER follow_manifest_changed AFTER INSERT OR UPDATE OR DELETE ON follows
 FOR EACH ROW EXECUTE FUNCTION follow_manifest_changed();
+CREATE FUNCTION block_manifest_changed() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  affected uuid[] := ARRAY[]::uuid[];
+  creator uuid;
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    affected := affected || ARRAY[OLD."blockerId", OLD."blockedId"];
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    affected := affected || ARRAY[NEW."blockerId", NEW."blockedId"];
+  END IF;
+  FOR creator IN
+    SELECT DISTINCT "followeeId" FROM follows
+    WHERE state = 'accepted' AND "followeeId" = ANY(affected) AND "followerId" = ANY(affected)
+    ORDER BY "followeeId"
+  LOOP
+    PERFORM mark_follower_manifest_dirty(creator);
+  END LOOP;
+  RETURN NULL;
+END;
+$$;
+CREATE TRIGGER block_manifest_changed AFTER INSERT OR UPDATE OR DELETE ON blocks
+FOR EACH ROW EXECUTE FUNCTION block_manifest_changed();
 INSERT INTO follower_manifest_publications ("creatorId", revision)
 SELECT DISTINCT "followeeId", 1 FROM follows WHERE state = 'accepted';
 COMMIT;

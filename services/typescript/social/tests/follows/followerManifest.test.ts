@@ -10,7 +10,7 @@ const saved = {
 };
 
 function databaseWith(queries: unknown[]) {
-  const query = vi.fn(async () => queries.shift());
+  const query = vi.fn(async (_sql: TemplateStringsArray, ..._values: unknown[]) => queries.shift());
   const execute = vi.fn(async () => 1);
   const tx = { $queryRaw: query, $executeRaw: execute };
   const database = { transaction: async (work: (transaction: typeof tx) => Promise<unknown>) => work(tx), client: tx };
@@ -22,6 +22,21 @@ describe("follower manifests", () => {
     const { database, query } = databaseWith([[{ creatorId, revision: 3n, payload: saved }]]);
     expect(await prepareFollowerManifest(database)).toEqual(saved);
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it("excludes blocked relationships in either direction from the inventory query", async () => {
+    const { database, query } = databaseWith([
+      [{ creatorId, revision: 4n, payload: null }],
+      [],
+      [{ observedAt: new Date("2026-01-01T00:00:00Z") }],
+    ]);
+    await prepareFollowerManifest(database);
+    expect(query).toHaveBeenNthCalledWith(2, expect.arrayContaining([
+      expect.stringContaining("NOT EXISTS"),
+    ]), creatorId);
+    const sql = String(query.mock.calls[1]?.[0]);
+    expect(sql).toContain('b."blockerId" = f."followerId"');
+    expect(sql).toContain('b."blockerId" = f."followeeId"');
   });
 
   it("withdraws an oversized inventory rather than publishing a partial list", async () => {
