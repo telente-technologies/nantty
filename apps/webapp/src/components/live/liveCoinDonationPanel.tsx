@@ -9,7 +9,7 @@ import { useSession } from "@/components/providers/sessionProvider";
 import { showToast } from "@/components/ui/toast";
 import { CoinPurchaseDialog } from "@/components/live/coinPurchaseDialog";
 import { coinsService } from "@/services/webActions.service";
-import { createIdempotencyKey, WebappRequestError, readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { createIdempotencyKey, isRetryableApiFailure, WebappRequestError, readErrorMessageForDisplay } from "@/services/clientApi.service";
 
 import { parseLiveDonationIntent, type LiveDonationIntent } from "@/utils/liveDonationIntent.util";
 
@@ -61,14 +61,13 @@ function LiveCoinDonationForm({ liveId, hostName, viewerId }: { readonly liveId:
       setAmount("50");
     },
     onError: (error) => {
-      if (error instanceof WebappRequestError && error.code === "INSUFFICIENT_COINS") {
+      if (error instanceof WebappRequestError && error.status >= 400 && error.status < 500 && !isRetryableApiFailure(error)) {
         if (storageKey) {
           try { sessionStorage.removeItem(storageKey); } catch { setStorageError(true); return; }
         }
         pending.current = null;
         setRecovering(false);
-        setIsCoinStoreOpen(true);
-        return;
+        if (error.code === "INSUFFICIENT_COINS") { setIsCoinStoreOpen(true); return; }
       }
       showToast({ text: readErrorMessageForDisplay(error), tone: "error" });
     },

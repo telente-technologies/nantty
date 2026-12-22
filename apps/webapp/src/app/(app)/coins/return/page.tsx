@@ -8,7 +8,7 @@ import { usePaymentPoll } from "@/components/actions/paymentPoll.hook";
 import { PaymentReturnStatus } from "@/components/actions/paymentReturnStatus";
 import { coinPurchaseReturnPathStorageKey } from "@/components/live/coinPurchaseDialog";
 import { useAuthStore } from "@/store/auth.store";
-import { matchesPurchaseReference, purchaseIntentStorageKey } from "@/utils/purchaseIntent.util";
+import { clearConfirmedCoinPurchaseIntents } from "@/utils/purchaseIntent.util";
 import { coinsService } from "@/services/webActions.service";
 import { readSafeRelativeRedirectPath } from "@/utils/safeRedirectPath.util";
 
@@ -35,10 +35,9 @@ function CoinPurchaseReturn() {
   });
   const state = confirmation.state;
   useEffect(() => {
-    if (state !== "succeeded" || !userId) return;
-    const key = purchaseIntentStorageKey(userId);
+    if ((state !== "succeeded" && state !== "failed") || !userId) return;
     try {
-      if (matchesPurchaseReference(sessionStorage.getItem(key), reference)) sessionStorage.removeItem(key);
+      clearConfirmedCoinPurchaseIntents(sessionStorage, userId, reference);
     } catch {
       // Preserve the saved request if recovery storage cannot be read.
     }

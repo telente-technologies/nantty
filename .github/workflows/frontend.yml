@@ -109,6 +109,9 @@ jobs:
         run: pnpm exec stylelint "apps/${{ matrix.app }}/src/**/*.module.css" --allow-empty-input
       - name: Contract tests
         run: pnpm --filter "./apps/${{ matrix.app }}" run --if-present test:contracts
+      - name: Coin recovery tests
+        if: matrix.app == 'webapp'
+        run: pnpm --filter @nantty/webapp exec tsx --test src/utils/coinPurchaseIntent.util.test.ts src/utils/liveDonationIntent.util.test.ts
       - name: Feed feedback tests
         if: matrix.app == 'webapp'
         run: pnpm --filter @nantty/webapp exec tsx --test src/services/feeds.service.test.ts
