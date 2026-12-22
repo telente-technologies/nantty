@@ -157,20 +157,14 @@ func TestBachsFailedCollectionNeverSendsDelivery(t *testing.T) {
 
 func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
- fake.on(http.MethodGet, "/v1/accounts/acct_source", http.StatusOK, `{"id":"acct_source","capabilities":{"platform_transfers":{"status":"active"}}}`)
- fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
- 
-	fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
 	fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
+	fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
 	collection := `{"id":"tr_collect","source":"acct_source","destination":"acct_platform","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"collect","final":"false"}}`
+	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"deliver","final":"true"}}`
 	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collection+`],"pagination":{"has_more":false}}`)
 	fake.on(http.MethodGet, "/v1/transfers/tr_collect", http.StatusOK, collection)
-	delivery := `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"paid","transfer_group":"movement-resume","metadata":{"reference":"movement-resume","leg":"deliver","final":"true"}}`
 	fake.on(http.MethodGet, "/v1/transfers/tr_delivery", http.StatusOK, delivery)
-	fake.onSequence(http.MethodPost, "/v1/transfers",
-		bachsReply{status: http.StatusGatewayTimeout, body: `{"detail":"reply lost"}`},
-		bachsReply{status: http.StatusCreated, body: delivery},
-	)
+	fake.on(http.MethodPost, "/v1/transfers", http.StatusGatewayTimeout, `{"detail":"reply lost"}`)
 	move := interfaces.WalletMove{
 		FromAccountRef: "acct_source", ToBarterId: "acct_destination", AmountMinor: 1000, Currency: "NGN", Reference: "movement-resume",
 		LegObserver: &recordingMoneyLegObserver{submittedLegs: map[string]bool{"collect": true}},
@@ -178,14 +172,20 @@ func TestBachsMovementResumesDeliveryAfterLostReply(t *testing.T) {
 	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
 		t.Fatal("the first delivery reply should be ambiguous")
 	}
+	if _, err := provider.MoveBetweenWallets(context.Background(), move); err == nil {
+		t.Fatal("an unconfirmed submission must remain held for reconciliation")
+	}
+	if len(fake.calls(http.MethodPost, "/v1/transfers")) != 1 {
+		t.Fatal("an unconfirmed delivery must not be submitted again")
+	}
+	fake.on(http.MethodGet, "/v1/transfers", http.StatusOK, `{"items":[`+collection+`,`+delivery+`],"pagination":{"has_more":false}}`)
 	result, err := provider.MoveBetweenWallets(context.Background(), move)
 	if err != nil || result.Outcome != interfaces.OutcomeSucceeded || result.ProviderTransferId != "tr_delivery" {
-		t.Fatalf("the paid collection should resume delivery: %+v %v", result, err)
+		t.Fatalf("the confirmed delivery should reconcile: %+v %v", result, err)
 	}
 	posts := fake.calls(http.MethodPost, "/v1/transfers")
-	if len(posts) != 2 || posts[0].header.Get("Idempotency-Key") != "movement-resume:deliver" ||
-		posts[1].header.Get("Idempotency-Key") != posts[0].header.Get("Idempotency-Key") {
-		t.Fatalf("delivery retries must preserve the same idempotency key: %+v", posts)
+	if len(posts) != 1 || posts[0].header.Get("Idempotency-Key") != "movement-resume:deliver" {
+		t.Fatalf("delivery must retain its original idempotency key: %+v", posts)
 	}
 }
 
