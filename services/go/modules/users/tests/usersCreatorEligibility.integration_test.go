@@ -21,7 +21,7 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 		wantDecision      string
 		wantStatus        string
 	}{
-		{"every threshold met is approved automatically", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "auto_approve", "approved"},
+		{"unverified payout requires review even when every threshold is met", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "auto_approve", "pending"},
 		{"past violation with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 20, "riskScore": 20}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"high fraud with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 55, "riskScore": 40}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"below the real follower floor is not eligible", map[string]any{}, 9_999, 700, 120_000, "not_eligible", "rejected"},
@@ -224,7 +224,7 @@ func TestEligibleCreatorCanApplyWithoutPayoutAccountAndIsHeldForManualReview(t *
 	if detail["status"] != "PENDING" || detail["decision"] != "manual_review" {
 		t.Fatalf("an eligible applicant without a payout account must be manually reviewed: %v", detail)
 	}
-	if detail["decisionNote"] != "Your application will be reviewed by our team. You can add a payout account later; earnings remain in your creator balance until one is available." {
+	if detail["decisionNote"] != "Your application will be reviewed by our team. Payout account ownership must be verified before payouts are enabled." {
 		t.Fatalf("application should explain the payout requirement is deferred: %v", detail)
 	}
 }
