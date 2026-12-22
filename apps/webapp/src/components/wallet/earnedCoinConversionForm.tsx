@@ -7,7 +7,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { createIdempotencyKey, isRetryableApiFailure, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
-import { parseCoinConversionIntent, type CoinConversionIntent } from "@/utils/coinConversionIntent.util";
+import { isConfirmableConversionQuote, parseCoinConversionIntent, type CoinConversionIntent } from "@/utils/coinConversionIntent.util";
 
 import styles from "@/app/(app)/wallet/page.module.css";
 
@@ -45,8 +45,7 @@ export function EarnedCoinConversionForm({ earnedCoins }: { readonly earnedCoins
     enabled: Boolean(userId) && valid && !uncertain,
     retry: false, staleTime: 0,
   });
-  const canConfirm = valid && quote.isSuccess && !quote.isFetching && quote.data.coins === coins &&
-    quote.data.netPayable.amountMinor >= quote.data.minimumPayout.amountMinor;
+  const canConfirm = valid && quote.isSuccess && !quote.isFetching && isConfirmableConversionQuote(coins, quote.data);
   const convert = useMutation({
     mutationFn: async (requestKey: string | null) => {
       if (!requestKey || requestKey !== currentStorageKey.current || readyKey !== requestKey || storageError) throw new Error("Conversion recovery is unavailable.");
