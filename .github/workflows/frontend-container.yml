@@ -60,11 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Check runtime contract
-        run: node --test containers/frontend/runtime.test.cjs
+        run: node --test containers/frontend/*.test.cjs
       - name: Build production image
         env:
           APP: ${{ matrix.app }}
-        run: docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" -t "nantty-frontend:$APP" .
+        run: docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" --build-arg NEXT_PUBLIC_SITE_URL=https://portal.example.test --build-arg NEXT_PUBLIC_DOCS_SITE_URL=https://docs.example.test --build-arg NEXT_PUBLIC_SANDBOX_PORTAL_URL=https://sandbox.example.test --build-arg NEXT_PUBLIC_DEVELOPER_PORTAL_URL=https://developers.example.test --build-arg NEXT_PUBLIC_NANTTY_WEB_URL=https://web.example.test -t "nantty-frontend:$APP" .
       - name: Smoke standalone server
         env:
           APP: ${{ matrix.app }}

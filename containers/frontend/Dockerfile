@@ -7,13 +7,13 @@ ENV NEXT_TELEMETRY_DISABLED=1 NANTTY_NEXT_STANDALONE=1
 COPY . .
 RUN case "$APP" in admin|ads|developer|sandbox|seller|studio|web|webapp) ;; *) exit 1 ;; esac \
     && pnpm install --frozen-lockfile --filter "{./apps/$APP}..."
-# These public origins match the existing frontend CI builds for these portals.
-RUN if [ "$APP" = developer ]; then \
-      export NEXT_PUBLIC_SITE_URL=https://developers.nantty.com NEXT_PUBLIC_DOCS_SITE_URL=https://docs.nantty.com NEXT_PUBLIC_SANDBOX_PORTAL_URL=https://sandbox.nantty.com NEXT_PUBLIC_NANTTY_WEB_URL=https://nantty.com; \
-    elif [ "$APP" = sandbox ]; then \
-      export NEXT_PUBLIC_SITE_URL=https://sandbox.nantty.com NEXT_PUBLIC_DEVELOPER_PORTAL_URL=https://developers.nantty.com NEXT_PUBLIC_NANTTY_WEB_URL=https://nantty.com; \
-    fi; \
-    pnpm --filter "./apps/$APP" run build \
+ARG NEXT_PUBLIC_SITE_URL
+ARG NEXT_PUBLIC_DOCS_SITE_URL
+ARG NEXT_PUBLIC_SANDBOX_PORTAL_URL
+ARG NEXT_PUBLIC_DEVELOPER_PORTAL_URL
+ARG NEXT_PUBLIC_NANTTY_WEB_URL
+RUN node containers/frontend/public-origins.cjs "$APP" \
+    && pnpm --filter "./apps/$APP" run build \
     && mkdir -p "apps/$APP/public" \
     && test -f "apps/$APP/.next/standalone/apps/$APP/server.js"
 
