@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -50,7 +49,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	} else {
 		return report
 	}
-	period, ok := CreatorPayoutPeriod(anchor, transfers.Container.Now())
+	_, ok := CreatorPayoutPeriod(anchor, transfers.Container.Now())
 	if !ok {
 		transfers.Container.Resources.Logger.WarnContext(ctx, "creator payout schedule is not configured or has not started")
 		return report
@@ -89,7 +88,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 				report.Skipped++
 				continue
 			}
-			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, balance.BalanceMinor, minimum, creatorPayoutPeriodReference(userId, currency, period)); err != nil {
+			if err := transfers.moveEarningsToWithdrawable(ctx, userId, currency, minimum); err != nil {
 				if errors.Is(err, errCreatorProgramMembershipRequired) || errors.Is(err, errCreatorPayoutInFlight) {
 					report.Skipped++
 					continue
@@ -104,7 +103,7 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	return report
 }
 
-func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context.Context, userId, currency string, amountMinor, minimum int64, reference string) error {
+func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context.Context, userId, currency string, minimum int64) error {
 	return databases.RunInMoneyTransaction(ctx, transfers.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		if err := (coinservices.CoinBalances{Container: transfers.Container}).RequireCreatorCashoutEligibility(ctx, transaction, userId); err != nil {
 			return err
@@ -126,6 +125,8 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 			if balance.BalanceMinor < minimum {
 				return errCreatorPayoutInFlight
 			}
+			// The credit total advances with new earnings and remains stable across retries.
+			reference := CreatorEarningsMoveReference(userId, currency, balance.CreditsTotalMinor)
 			return transfers.payEarningsIntoProviderWallet(ctx, transaction, userId, currency, balance.BalanceMinor, reference)
 		}
 		return errCreatorPayoutInFlight
@@ -169,9 +170,4 @@ func (transfers CreatorEarningsTransfers) payEarningsIntoProviderWallet(ctx cont
 
 func CreatorEarningsMoveReference(userId, currency string, creditsTotalMinor int64) string {
 	return fmt.Sprintf("creator-earnings-%s-%s-%d", userId, currency, creditsTotalMinor)
-}
-
-func creatorPayoutPeriodReference(userId, currency, period string) string {
-	digest := sha256.Sum256([]byte(userId + ":" + currency + ":" + period))
-	return fmt.Sprintf("cp_%x", digest[:24])
 }
