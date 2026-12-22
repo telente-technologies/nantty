@@ -60,7 +60,14 @@ func SplitRevenueBetweenCreatorAndPlatform(chargeMicros, creatorShareBps, multip
 	}
 	effectiveBps := creatorShareBps * multiplierBps / 10_000
 	effectiveBps = min(max(effectiveBps, 0), 10_000)
-	creator := divideRoundingHalfToEven(chargeMicros*effectiveBps, 10_000)
+	// Split before multiplying so large valid charges cannot overflow.
+	whole := (chargeMicros / 10_000) * effectiveBps
+	remainder := (chargeMicros % 10_000) * effectiveBps
+	creator := whole + remainder/10_000
+	fraction := remainder % 10_000
+	if fraction > 5_000 || (fraction == 5_000 && creator%2 == 1) {
+		creator++
+	}
 	return RevenueSplit{ChargeMicros: chargeMicros, CreatorMicros: creator, PlatformMicros: chargeMicros - creator}
 }
 
