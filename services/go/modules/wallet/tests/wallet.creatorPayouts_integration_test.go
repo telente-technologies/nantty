@@ -12,6 +12,7 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/wallet/src/configs"
+	coinservices "nantty/modules/wallet/src/modules/coins/services"
 	payoutservices "nantty/modules/wallet/src/modules/payouts/services"
 )
 
@@ -115,9 +116,21 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if invalidPreview.Status < 400 {
 		t.Fatalf("invalid conversion preview was accepted: %d %s", invalidPreview.Status, invalidPreview.Raw)
 	}
-	missingQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-missing", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if missingQuote.Status != http.StatusConflict || missingQuote.Body["code"] != "CONVERSION_QUOTE_REQUIRED" || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
-		t.Fatalf("a conversion without a reviewed quote must be refused without consuming earnings: %d %s", missingQuote.Status, missingQuote.Raw)
+	for _, tc := range []struct {
+		name string
+		body map[string]any
+	}{
+		{"omitted", map[string]any{"coins": 180, "currency": "NGN"}},
+		{"null", map[string]any{"coins": 180, "expectedCashMinor": nil}},
+		{"zero", map[string]any{"coins": 180, "expectedCashMinor": 0}},
+		{"negative", map[string]any{"coins": 180, "expectedCashMinor": -1}},
+	} {
+		t.Run("quote-"+tc.name, func(t *testing.T) {
+			response := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-"+tc.name, tc.body, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+			if response.Status != http.StatusBadRequest || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
+				t.Fatalf("invalid quote must be refused without consuming earnings: %d %s", response.Status, response.Raw)
+			}
+		})
 	}
 	staleQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-stale", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 179_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "CONVERSION_RATE_CHANGED" {
@@ -130,6 +143,23 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if converted.Status != http.StatusCreated || converted.Body["cash"].(map[string]any)["amountMinor"].(float64) != 180_000 {
 		t.Fatalf("convert: %d %s", converted.Status, converted.Raw)
 	}
+	replayBody := map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}
+	conversionHeaders := http.Header{"CloudFront-Viewer-Country": {"NG"}}
+	replay := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", replayBody, conversionHeaders)
+	if replay.Status != http.StatusCreated || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 0 ||
+		harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 180_000 {
+		t.Fatalf("replay must return the original conversion without moving funds again: %d %s", replay.Status, replay.Raw)
+	}
+	changed := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", map[string]any{"coins": 181, "currency": "NGN", "expectedCashMinor": 181_000}, conversionHeaders)
+	if changed.Status != http.StatusConflict || changed.Body["code"] != "IDEMPOTENCY_KEY_REUSED" {
+		t.Fatalf("changed replay must be rejected: %d %s", changed.Status, changed.Raw)
+	}
+	harness.suspendCreator(creator)
+	revoked := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-1", replayBody, conversionHeaders)
+	if revoked.Status != http.StatusForbidden || harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 180_000 {
+		t.Fatalf("revoked creator replay must be denied without moving funds: %d %s", revoked.Status, revoked.Raw)
+	}
+	harness.setCreatorStatus(creator, "approved")
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
 	stepUp := staff.StepUp
 	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
@@ -271,5 +301,17 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	run = harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
 	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 1 {
 		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
+	}
+}
+
+func TestConversionServiceRequiresPositiveReviewedQuote(t *testing.T) {
+	zero, negative := int64(0), int64(-1)
+	for _, expected := range []*int64{nil, &zero, &negative} {
+		_, err := (coinservices.CoinBalances{}).ConvertEarnedCoinsToCashInTransaction(t.Context(), nil, coinservices.EarnedCoinConversionInput{
+			Coins: 180, Currency: "NGN", ExpectedCashMinor: expected,
+		})
+		if err == nil {
+			t.Fatal("conversion must reject an absent or non-positive reviewed quote")
+		}
 	}
 }

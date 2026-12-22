@@ -38,7 +38,8 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
     retry: false,
   });
   const canConfirm = hasValidAmount && quote.isSuccess && !quote.isFetching &&
-    quote.data.coins === coins && quote.data.cash.amountMinor >= quote.data.minimumPayout.amountMinor;
+    quote.data.coins === coins && Number.isSafeInteger(quote.data.cash.amountMinor) &&
+    quote.data.cash.amountMinor > 0 && quote.data.cash.amountMinor >= quote.data.minimumPayout.amountMinor;
 
   const convert = useMutation({
     mutationFn: () => {
