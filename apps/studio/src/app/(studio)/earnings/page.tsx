@@ -44,7 +44,9 @@ export default function EarningsPage() {
         <EarningsHistoryCard />
         <WithdrawalsCard />
       </div>
-      {rules.data ? <AdRevenueBreakdownCard policy={rules.data.adRevenuePolicy} /> : null}
+      {rules.data ? <AdRevenueBreakdownCard policy={rules.data.adRevenuePolicy} /> : rules.isError ? (
+        <ErrorState title="Ad revenue rates didn't load" error={rules.error} onRetry={() => void rules.refetch()} />
+      ) : <Skeleton height={120} />}
       <RevenueRulesCard />
       <BrandDealsCard currency={wallet.data?.available.currency ?? "NGN"} />
     </div>
