@@ -52,3 +52,13 @@ model StoreFollow {
   @@index([followerId, createdAt])
   @@map("store_follows")
 }
+
+model FollowerManifestPublication {
+  creatorId         String @id @db.Uuid
+  revision          BigInt
+  payload           Json?
+  publishedRevision BigInt @default(0)
+  nextAttempt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@map("follower_manifest_publications")
+}
