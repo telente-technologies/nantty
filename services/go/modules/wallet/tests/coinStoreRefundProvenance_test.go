@@ -1,7 +1,9 @@
-package services
+package wallet_test
 
 import (
 	"testing"
+
+	services "nantty/modules/wallet/src/modules/coins/services"
 
 	"nantty/modules/payments/src/constants"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
@@ -11,7 +13,7 @@ import (
 func TestMatchesStoreRefundPurchase(t *testing.T) {
 	purchase := &ent.CoinPurchase{UserID: "user", Provider: "apple_iap", Reference: "apple_iap:tx", AmountMinor: 999, Currency: "USD"}
 	valid := paymentmodels.RefundedStorePurchase{Purpose: constants.PurposeCoinPurchase, UserId: "user", Store: "apple_iap", StoreTransactionId: "tx", PriceMinor: 999, Currency: "USD"}
-	if !matchesStoreRefundPurchase(purchase, valid) {
+	if !services.MatchesStoreRefundPurchase(purchase, valid) {
 		t.Fatal("matching refund rejected")
 	}
 	cases := []struct {
@@ -29,7 +31,7 @@ func TestMatchesStoreRefundPurchase(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			notice := valid
 			tc.change(&notice)
-			if matchesStoreRefundPurchase(purchase, notice) {
+			if services.MatchesStoreRefundPurchase(purchase, notice) {
 				t.Fatal("mismatched refund accepted")
 			}
 		})

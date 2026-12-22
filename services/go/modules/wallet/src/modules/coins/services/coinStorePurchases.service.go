@@ -85,7 +85,7 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	if !matchesStoreRefundPurchase(purchase, refunded) {
+	if !MatchesStoreRefundPurchase(purchase, refunded) {
 		return fmt.Errorf("store refund does not match the recorded coin purchase")
 	}
 	if purchase.Status != coinpurchase.StatusSucceeded {
@@ -137,7 +137,7 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	return purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.refunded", purchase.ID.String(), now, data)
 }
 
-func matchesStoreRefundPurchase(purchase *ent.CoinPurchase, refunded paymentmodels.RefundedStorePurchase) bool {
+func MatchesStoreRefundPurchase(purchase *ent.CoinPurchase, refunded paymentmodels.RefundedStorePurchase) bool {
 	return refunded.Purpose == paymentconstants.PurposeCoinPurchase &&
 		refunded.StoreTransactionId != "" && refunded.UserId != "" &&
 		purchase.UserID == refunded.UserId && purchase.Provider == refunded.Store &&
