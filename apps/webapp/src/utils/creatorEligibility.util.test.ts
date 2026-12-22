@@ -30,3 +30,9 @@ test("respects rejection and reapplication dates", () => {
   assert.equal(canReapply(timestamp, now), true);
   assert.equal(canReapply("invalid", now), false);
 });
+
+test("rejects individual stale metric snapshots even when the aggregate is fresh", () => {
+  const row = { ...data.requirements[0]!, dataAsOf: new Date(now - 86_400_001).toISOString() };
+  assert.equal(requirementIsAvailable(row, data, now), false);
+  assert.equal(applicationDecision({ ...data, requirements: [row, data.requirements[1]!] }, now), "unavailable");
+});

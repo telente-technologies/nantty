@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
+import { useAuthStore } from "@/store/auth.store";
 import { ErrorState } from "@/components/ui/feedback";
 import { ListRowsSkeleton } from "@/components/ui/pageSkeletons";
 import { creatorProgramService } from "@/services/creatorProgram.service";
@@ -20,14 +21,16 @@ const BENEFITS: readonly { readonly title: string; readonly body: string }[] = [
 ];
 
 export default function CreatorProgramPage() {
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(timer);
   }, []);
-  const eligibility = useQuery({ queryKey: ["creator", "eligibility"], queryFn: () => creatorProgramService.fetchMyCreatorEligibility(), refetchInterval: 60_000 });
-  const application = useQuery({ queryKey: ["creator", "application"], queryFn: () => creatorProgramService.fetchMyCreatorApplication() });
+  const eligibility = useQuery({ queryKey: ["creator", "eligibility", userId], enabled: Boolean(userId), queryFn: () => creatorProgramService.fetchMyCreatorEligibility(), refetchInterval: 60_000 });
+  const application = useQuery({ queryKey: ["creator", "application", userId], enabled: Boolean(userId), queryFn: () => creatorProgramService.fetchMyCreatorApplication() });
   const rules = useQuery({ queryKey: ["creator", "revenue-rules"], queryFn: () => creatorProgramService.fetchCreatorRevenueRules() });
+  if (!userId) return <ErrorState description="Sign in to check creator eligibility." onRetry={() => {}} />;
   if (eligibility.isLoading) return <ListRowsSkeleton label="Loading creator program" rows={5} />;
   if (eligibility.isError) return <ErrorState description="We couldn't load the creator program." error={eligibility.error} onRetry={() => void eligibility.refetch()} />;
   if (!eligibility.data) return <ErrorState description="Creator eligibility is unavailable right now." onRetry={() => void eligibility.refetch()} />;

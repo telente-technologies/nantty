@@ -12,7 +12,7 @@ function fresh(timestamp: string | undefined, now: number): boolean {
 
 export function requirementIsAvailable(row: CreatorEligibilityRequirement, data: CreatorEligibility, now: number): boolean {
   if (!row.available) return false;
-  if (metrics.has(row.key)) return data.metricsAvailable && fresh(data.metricsAsOf, now);
+  if (metrics.has(row.key)) return data.metricsAvailable && fresh(data.metricsAsOf, now) && fresh(row.dataAsOf, now);
   if (row.key === "policy_standing") return data.standingAvailable && fresh(row.dataAsOf, now);
   return true;
 }

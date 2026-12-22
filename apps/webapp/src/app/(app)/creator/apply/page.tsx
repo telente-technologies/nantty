@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useAuthStore } from "@/store/auth.store";
 import { ErrorState } from "@/components/ui/feedback";
 import { ListRowsSkeleton } from "@/components/ui/pageSkeletons";
 import { applicationDecision, canReapply } from "@/utils/creatorEligibility.util";
@@ -25,11 +26,12 @@ const SOCIAL_PLATFORMS: readonly { readonly platform: CreatorSocialLink["platfor
 const MAXIMUM_SAMPLE_LINKS = 3;
 
 export default function CreatorApplyPage() {
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const router = useRouter();
   const queryClient = useQueryClient();
-  const eligibility = useQuery({ queryKey: ["creator", "eligibility"], queryFn: () => creatorProgramService.fetchMyCreatorEligibility() });
-  const application = useQuery({ queryKey: ["creator", "application"], queryFn: () => creatorProgramService.fetchMyCreatorApplication() });
-  const accounts = useQuery({ queryKey: ["wallet", "payout-accounts"], queryFn: () => walletsService.listMyPayoutAccounts() });
+  const eligibility = useQuery({ queryKey: ["creator", "eligibility", userId], enabled: Boolean(userId), queryFn: () => creatorProgramService.fetchMyCreatorEligibility() });
+  const application = useQuery({ queryKey: ["creator", "application", userId], enabled: Boolean(userId), queryFn: () => creatorProgramService.fetchMyCreatorApplication() });
+  const accounts = useQuery({ queryKey: ["wallet", "payout-accounts", userId], enabled: Boolean(userId), queryFn: () => walletsService.listMyPayoutAccounts() });
   const [categories, setCategories] = useState<readonly CreatorContentCategory[]>([]);
   const [socialLinkByPlatform, setSocialLinkByPlatform] = useState<Record<string, string>>({});
   const [sampleContentUrls, setSampleContentUrls] = useState<string[]>([]);
@@ -38,6 +40,12 @@ export default function CreatorApplyPage() {
   const [error, setError] = useState<string | null>(null);
   const submit = useMutation({
     mutationFn: () => {
+      if (!userId || !eligibility.data || eligibility.isError || application.isError || !application.isSuccess ||
+          !["auto_approve", "manual_review"].includes(applicationDecision(eligibility.data, Date.now())) ||
+          application.data?.status === "approved" || application.data?.status === "pending" ||
+          !canReapply(application.data?.reapplyAvailableAt, Date.now())) {
+        throw new Error("Your eligibility must be confirmed before submitting.");
+      }
       if (categories.length === 0) throw new Error("Pick at least one content category.");
       if (categories.length > MAXIMUM_CATEGORIES) throw new Error(`Pick no more than ${MAXIMUM_CATEGORIES} content categories.`);
       if (!acceptedTerms) throw new Error("Accept the creator terms to continue.");
@@ -59,6 +67,7 @@ export default function CreatorApplyPage() {
   function toggleCategory(category: CreatorContentCategory) {
     setCategories((current) => (current.includes(category) ? current.filter((entry) => entry !== category) : current.length < MAXIMUM_CATEGORIES ? [...current, category] : current));
   }
+  if (!userId) return <ErrorState description="Sign in to check creator eligibility." onRetry={() => {}} />;
   if (eligibility.isLoading || application.isLoading) return <ListRowsSkeleton label="Checking creator eligibility" rows={3} />;
   if (eligibility.isError || application.isError || !eligibility.data) return <ErrorState description="Could not check creator eligibility." onRetry={() => { void eligibility.refetch(); void application.refetch(); }} />;
   const decision = applicationDecision(eligibility.data, Date.now());
