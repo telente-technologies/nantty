@@ -1,0 +1,28 @@
+name: Regenerate pnpm audit lock
+on:
+  push:
+    branches: [owl/pnpm-audit-plist-mysql2]
+    paths: [.github/workflows/regenerate-pnpm-audit-lock.yml]
+permissions:
+  contents: write
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: owl/pnpm-audit-plist-mysql2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - run: pnpm audit --prod --audit-level=high
+      - name: Commit regenerated lock
+        run: |
+          git rm .github/workflows/regenerate-pnpm-audit-lock.yml
+          git add pnpm-lock.yaml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Regenerate pnpm lock for patched dependencies'
+          git push
