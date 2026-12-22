@@ -60,15 +60,17 @@ func (catalog CoinCatalog) DefaultCoinPackDefinitions() []CoinPackDefinition {
 func (catalog CoinCatalog) SeedDefaultCoinPackagesWhenMissing(ctx context.Context) error {
 	client := catalog.Container.Client(catalog.Container.Resources.Database)
 	for _, definition := range catalog.DefaultCoinPackDefinitions() {
-		prices, _ := json.Marshal(definition.Prices)
-		err := client.CoinPackage.Create().SetID(definition.Id).SetName(definition.Name).SetCoins(definition.Coins).SetBonusCoins(definition.BonusCoins).
+		prices, err := json.Marshal(definition.Prices)
+		if err != nil {
+			return err
+		}
+		err = client.CoinPackage.Create().SetID(definition.Id).SetName(definition.Name).SetCoins(definition.Coins).SetBonusCoins(definition.BonusCoins).
 			SetPurchaseChannel(purchaseChannelForPlatform(definition.ClientPlatform)).SetClientPlatform(definition.ClientPlatform).SetPrices(prices).
-			SetStoreProductID(definition.StoreProductId).SetSortOrder(definition.SortOrder).
+			SetStoreProductID(definition.StoreProductId).SetSortOrder(definition.SortOrder).SetActive(definition.Active).
 			OnConflictColumns(coinpackage.FieldID).DoNothing().Exec(ctx)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return err
 		}
-
 	}
 	return nil
 }
