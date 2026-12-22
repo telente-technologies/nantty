@@ -80,36 +80,46 @@ export function CoinTransferForm() {
     retry: false,
   });
   const transfer = useMutation({
-    mutationFn: () => {
-      if (!accountId) throw new Error("Sign in again to continue this transfer.");
-      let intent = pendingIntent;
-      if (!intent) {
-        const recipient = selected[0];
-        if (!recipient || !quote.data) throw new Error("Choose a recipient and refresh the transfer quote.");
-        intent = { accountId, idempotencyKey: createIdempotencyKey("coin-transfer"), recipientId: recipient.id, recipientUsername: recipient.username, coins, feeBasisPoints: quote.data.feeBasisPoints };
-        window.localStorage.setItem(pendingIntentKey(accountId), JSON.stringify(intent));
-        setPendingIntent(intent);
-      }
-      if (intent.accountId !== accountId) throw new Error("Sign in to the account that started this transfer.");
-      return coinsService.transferCoins(intent.recipientId, intent.coins, intent.feeBasisPoints, intent.idempotencyKey);
-    },
-    onSuccess: (receipt) => {
-      setCompletedRecipientName(pendingIntent?.recipientUsername ?? selected[0]?.username ?? null);
-      if (accountId) window.localStorage.removeItem(pendingIntentKey(accountId));
+    mutationFn: (intent: PendingTransferIntent) =>
+      coinsService.transferCoins(intent.recipientId, intent.coins, intent.feeBasisPoints, intent.idempotencyKey),
+    onSuccess: (receipt, intent) => {
+      const saved = readPendingIntent(intent.accountId);
+      if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
+      if (intent.accountId !== accountId) return;
+      setCompletedRecipientName(intent.recipientUsername);
       setPendingIntent(null);
       setFeeChanged(false);
       queryClient.setQueryData(balanceKey, { coins: receipt.balance });
       void queryClient.invalidateQueries({ queryKey: activityKey });
     },
-    onError: (error) => {
+    onError: (error, intent) => {
       if (isFeeChanged(error)) {
-        if (accountId) window.localStorage.removeItem(pendingIntentKey(accountId));
+        const saved = readPendingIntent(intent.accountId);
+        if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
+        if (intent.accountId !== accountId) return;
         setPendingIntent(null);
         setFeeChanged(true);
-        void queryClient.invalidateQueries({ queryKey: ["coin-transfer-quote", coins] });
+        void queryClient.invalidateQueries({ queryKey: ["coin-transfer-quote", intent.coins] });
       }
     },
   });
+  const submitTransfer = () => {
+    if (!accountId) return;
+    try {
+      let intent = pendingIntent;
+      if (!intent) {
+        const recipient = selected[0];
+        if (!recipient || !quote.data) return;
+        intent = { accountId, idempotencyKey: createIdempotencyKey("coin-transfer"), recipientId: recipient.id, recipientUsername: recipient.username, coins, feeBasisPoints: quote.data.feeBasisPoints };
+        window.localStorage.setItem(pendingIntentKey(accountId), JSON.stringify(intent));
+        setPendingIntent(intent);
+      }
+      if (intent.accountId !== accountId) return;
+      transfer.mutate(intent);
+    } catch {
+      setIntentReadFailed(true);
+    }
+  };
   const onToggle = (person: UserSummary) => {
     if (pendingIntent || intentReadFailed) return;
     setSelected((current) => togglePerson(current, person).slice(-1));
@@ -148,7 +158,7 @@ export function CoinTransferForm() {
         <p className={styles.success} role="status">Sent {transfer.data.coins.toLocaleString()} coins to @{completedRecipientName ?? "the recipient"}. They receive {transfer.data.netCoins.toLocaleString()} coins; your new balance is {transfer.data.balance.toLocaleString()} coins.</p>
       ) : null}
       <p className={styles.note}>Review the amount and recipient carefully. Coin transfers are recorded immediately.</p>
-      <Button onClick={() => transfer.mutate()} busy={transfer.isPending} disabled={intentReadFailed || (!pendingIntent && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching)) || transfer.isSuccess}>
+      <Button onClick={submitTransfer} busy={transfer.isPending} disabled={intentReadFailed || (!pendingIntent && (selected.length !== 1 || !validAmount || !quote.data || quote.isFetching)) || transfer.isSuccess}>
         {pendingIntent ? "Retry exact transfer" : "Confirm transfer"}
       </Button>
     </section>
