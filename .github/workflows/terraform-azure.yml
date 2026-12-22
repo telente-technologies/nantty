@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - "infra/azure/**"
+      - ".github/scripts/azure-staging-config-digest.py"
+      - ".github/scripts/check-azure-plan.py"
+      - ".github/scripts/tests/test_azure_staging.py"
       - ".github/workflows/terraform-azure.yml"
   workflow_dispatch:
 
@@ -29,3 +32,6 @@ jobs:
         run: terraform validate -no-color
       - name: Test foundation inputs with a mocked provider
         run: terraform test -no-color
+      - name: Test staging workflow safeguards
+        working-directory: .
+        run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging.py
