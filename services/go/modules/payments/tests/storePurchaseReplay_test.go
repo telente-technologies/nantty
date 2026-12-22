@@ -1,6 +1,7 @@
-package services
+package payments_test
 
 import (
+	service "nantty/modules/payments/src/modules/gateway/services"
 	"testing"
 
 	"nantty/modules/payments/src/generated/ent"
@@ -14,7 +15,7 @@ func TestMatchesVerifiedStoreReplay(t *testing.T) {
 		OriginalTransactionID: "original", Environment: "sandbox",
 	}
 	verified := interfaces.VerifiedStorePurchase{ProductId: "sku", OriginalTransactionId: "original", Environment: "sandbox"}
-	if !matchesVerifiedStoreReplay(purchase, "coins", verified) {
+	if !service.MatchesVerifiedStoreReplay(purchase, "coins", verified) {
 		t.Fatal("matching replay rejected")
 	}
 	for _, tc := range []struct {
@@ -30,7 +31,7 @@ func TestMatchesVerifiedStoreReplay(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			copy := *purchase
 			tc.change(&copy)
-			if matchesVerifiedStoreReplay(&copy, "coins", verified) {
+			if service.MatchesVerifiedStoreReplay(&copy, "coins", verified) {
 				t.Fatal("incompatible replay accepted")
 			}
 		})
