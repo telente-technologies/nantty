@@ -29,12 +29,12 @@
     "@opentelemetry/instrumentation-amqplib": "0.72.0",
     "@opentelemetry/instrumentation-http": "0.302.0",
     "@opentelemetry/resources": "3.1.1",
-    "@opentelemetry/sdk-metrics": "3.2.0",
+    "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "amqplib": "^2.4.4",
-    "fastify": "5.12.10",
+    "fastify": "5.12.9",
     "jose": "^6.2.18",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
@@ -42,7 +42,7 @@
   "devDependencies": {
     "@nantty/eslint-config": "workspace:*",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.4",
+    "@types/react": "^19.3.3",
     "eslint": "^10.17.0",
     "prisma": "^7.10.1",
     "typescript": "^7.0.2",
