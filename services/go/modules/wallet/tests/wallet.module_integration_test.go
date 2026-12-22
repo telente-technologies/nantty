@@ -17,6 +17,7 @@ import (
 
 	"nantty/modules/ledger/src/databases"
 	moneytesting "nantty/modules/ledger/src/databases/moneyTesting"
+	"nantty/modules/ledger/src/loaders"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/payments/src/interfaces"
@@ -98,6 +99,12 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Strict fee verification needs a reachable settings source. An empty table
+	// exercises the configured environment fallback for these integration tests.
+	if _, err := money.Database.Exec("CREATE TABLE " + pgx.Identifier{walletSchema, "platform_settings"}.Sanitize() + " (key text PRIMARY KEY, value jsonb NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
+	module.Coins.Container.Resources.Platform = loaders.NewPlatformSettingsSource(money.Database, walletSchema, 0, nil)
 	money.MountModule(module)
 	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, walletSchema: walletSchema, storeTokens: storeTokens}
 }
