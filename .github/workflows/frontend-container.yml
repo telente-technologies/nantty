@@ -24,7 +24,7 @@ permissions:
   contents: read
 concurrency:
   group: frontend-container-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -63,5 +63,5 @@ jobs:
             sleep 2
           done
           if [ "$ready" != true ]; then echo "Route $route did not become ready"; exit 1; fi
-          asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(encodeURI(file));')
+          asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(file.split("/").map(encodeURIComponent).join("/"));')
           curl --fail --silent --show-error --max-time 10 -o /dev/null "http://127.0.0.1:3000/_next/static/$asset"

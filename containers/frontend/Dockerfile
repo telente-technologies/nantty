@@ -26,4 +26,6 @@ COPY --from=build --chown=node:node /repo/apps/${APP}/.next/static ./apps/${APP}
 COPY --from=build --chown=node:node /repo/apps/${APP}/public ./apps/${APP}/public
 USER node
 EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e 'const path = ["admin", "webapp"].includes(process.env.APP_NAME) ? "/login" : "/"; fetch("http://127.0.0.1:3000" + path, {redirect: "manual", signal: AbortSignal.timeout(4000)}).then(r => process.exit(r.status >= 200 && r.status < 400 ? 0 : 1)).catch(() => process.exit(1))' 
 CMD ["sh", "-c", "exec node apps/$APP_NAME/server.js"]
