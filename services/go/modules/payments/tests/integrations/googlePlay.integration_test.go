@@ -134,6 +134,8 @@ func TestGooglePlayVerifierChecksPurchasesWithThePublisherApi(t *testing.T) {
 	}{
 		{"purchased product", "productPurchase.response.json", "coins.pack.1500", "token-coins-1", "GPA.3301-1111-2222-33333", 1, false},
 		{"quantity purchase", "productPurchase.quantity.response.json", "coins.pack.1500", "token-coins-quantity", "GPA.3301-1111-2222-33333", 3, false},
+		{"explicit zero quantity", "productPurchase.zeroQuantity.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
+		{"missing multi-quantity refundable count", "productPurchase.missingRefundable.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
 		{"missing purchase state", "productPurchase.missingState.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
 		{"already partially refunded", "productPurchase.partialRefund.response.json", "coins.pack.1500", "token-coins-quantity", "", 0, true},
 		{"cancelled product", "productPurchase.cancelled.response.json", "coins.pack.1500", "token-coins-2", "", 0, true},
@@ -175,6 +177,10 @@ func TestGooglePlayRefundQuantityComesFromPublisherPurchaseState(t *testing.T) {
 	}
 	if _, _, err := verifier.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-quantity", "wrong-order"); !errors.Is(err, interfaces.ErrStoreReceiptInvalid) {
 		t.Fatalf("mismatched provider order must be rejected, got %v", err)
+	}
+	zeroQuantity, _ := startGooglePlayFixtureServer(t, "productPurchase.zeroQuantity.response.json")
+	if _, _, err := zeroQuantity.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-quantity", "GPA.3301-1111-2222-33333"); !errors.Is(err, interfaces.ErrStoreReceiptInvalid) {
+		t.Fatalf("explicit zero provider quantity must fail closed, got %v", err)
 	}
 	withoutRefundableQuantity, _ := startGooglePlayFixtureServer(t, "productPurchase.response.json")
 	if _, _, err := withoutRefundableQuantity.ReconcileRefundQuantity(context.Background(), "coins.pack.1500", "token-coins-1", "GPA.3301-1111-2222-33333"); !errors.Is(err, interfaces.ErrStoreReceiptInvalid) {
