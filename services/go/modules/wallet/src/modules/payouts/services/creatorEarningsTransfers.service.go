@@ -37,13 +37,17 @@ func (transfers CreatorEarningsTransfers) TransferCreatorEarningsToConnectedAcco
 	var anchor string
 	var minimumNGN int64
 	if raw, found, err := transfers.Container.Resources.Platform.ReadValueStrict(ctx, "creator.payoutSchedule"); err != nil {
+		transfers.Container.Resources.Logger.WarnContext(ctx, "could not read creator payout schedule", slog.Any("error", err))
+		report.Failed++
 		return report
 	} else if found {
 		var schedule struct {
 			AnchorUTC       string `json:"anchorUtc"`
 			MinimumNGNMinor int64  `json:"minimumNgnMinor"`
 		}
-		if json.Unmarshal(raw, &schedule) != nil {
+		if err := json.Unmarshal(raw, &schedule); err != nil {
+			transfers.Container.Resources.Logger.WarnContext(ctx, "invalid creator payout schedule", slog.Any("error", err))
+			report.Failed++
 			return report
 		}
 		anchor = schedule.AnchorUTC
