@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
@@ -174,7 +175,7 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 		if ent.IsNotFound(err) {
 			return ErrStoreReceiptInvalid
 		}
-		if err == nil && store == "apple_iap" && (notification.ProductId == "" || purchase.ProductID != notification.ProductId || purchase.OriginalTransactionID != notification.OriginalTransactionId) {
+		if err == nil && store == "apple_iap" && (notification.ProductId == "" || notification.OriginalTransactionId == "" || notification.Environment == "" || !strings.EqualFold(purchase.Environment, notification.Environment) || purchase.ProductID != notification.ProductId || purchase.OriginalTransactionID != notification.OriginalTransactionId) {
 			return ErrStoreReceiptInvalid
 		}
 		if err != nil || purchase.Status == storepurchase.StatusRefunded {

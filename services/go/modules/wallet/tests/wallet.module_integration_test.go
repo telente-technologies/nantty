@@ -39,11 +39,11 @@ func (verifier fakeStoreVerifier) VerifyPurchaseReceipt(_ context.Context, recei
 	}
 	accountToken, _ := verifier.accountTokens.Load(receipt.ReceiptData)
 	token, _ := accountToken.(string)
-	return interfaces.VerifiedStorePurchase{StoreTransactionId: receipt.TransactionId, ProductId: receipt.ProductId, PriceMinor: 999, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
+	return interfaces.VerifiedStorePurchase{StoreTransactionId: receipt.TransactionId, OriginalTransactionId: receipt.TransactionId, ProductId: receipt.ProductId, PriceMinor: 999, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
 }
 
 func (verifier fakeStoreVerifier) VerifySignedRefundNotification(_ context.Context, rawBody []byte, _ http.Header) (interfaces.StoreRefundNotification, error) {
-	return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: string(rawBody)}, nil
+	return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: string(rawBody), OriginalTransactionId: string(rawBody), ProductId: "com.nantty.app.coins.tier3", Environment: "sandbox"}, nil
 }
 
 type walletHarness struct {

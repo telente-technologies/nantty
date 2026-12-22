@@ -155,7 +155,7 @@ func (verifier *AppleAppStoreVerifier) VerifySignedRefundNotification(_ context.
 		return interfaces.StoreRefundNotification{}, interfaces.ErrInvalidWebhookSignature
 	}
 	notification := interfaces.StoreRefundNotification{
-		NotificationId: payload.NotificationUuid, StoreTransactionId: transaction.TransactionId, OriginalTransactionId: transaction.OriginalTransactionId,
+		Environment: transaction.Environment, NotificationId: payload.NotificationUuid, StoreTransactionId: transaction.TransactionId, OriginalTransactionId: transaction.OriginalTransactionId,
 		ProductId: transaction.ProductId, Kind: classifyAppleNotification(payload.NotificationType, payload.Subtype), AccountToken: strings.ToLower(transaction.AppAccountToken),
 	}
 	if notification.Kind == interfaces.StoreNotificationRenewed && transaction.RevocationDate == 0 {

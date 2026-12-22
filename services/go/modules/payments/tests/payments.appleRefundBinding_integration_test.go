@@ -44,7 +44,7 @@ func TestAppleRefundRequiresExactPurchaseBinding(t *testing.T) {
 			SetStore(storepurchase.StoreAppleIap).SetStoreTransactionID(transactionID).
 			SetOriginalTransactionID(original).SetProductID(product).
 			SetUserID(uuid.NewString()).SetPurpose(purpose).SetSubjectID(uuid.NewString()).
-			SetPriceMinor(999).SetCurrency("USD").SetStoreFeeMinor(300).Save(ctx)
+			SetPriceMinor(999).SetCurrency("USD").SetStoreFeeMinor(300).SetEnvironment("Sandbox").Save(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,6 +56,8 @@ func TestAppleRefundRequiresExactPurchaseBinding(t *testing.T) {
 		name, transaction, product, original string
 	}{
 		{"wrong product", transaction, "different-product", original},
+		{"wrong environment", transaction, product, original},
+		{"missing environment", transaction, product, original},
 		{"missing product", transaction, "", original},
 		{"wrong original", transaction, product, "different-original"},
 		{"missing original", transaction, product, ""},
@@ -64,10 +66,17 @@ func TestAppleRefundRequiresExactPurchaseBinding(t *testing.T) {
 	for _, test := range cases {
 		t.Run(test.name, func(t *testing.T) {
 			notificationID := uuid.NewString()
-			err := gateway.ApplyVerifiedStoreRefund(ctx, "apple_iap", interfaces.StoreRefundNotification{
-				NotificationId: notificationID, StoreTransactionId: test.transaction,
+			notice := interfaces.StoreRefundNotification{
+				Environment: "Sandbox", NotificationId: notificationID, StoreTransactionId: test.transaction,
 				ProductId: test.product, OriginalTransactionId: test.original,
-			})
+			}
+			if test.name == "wrong environment" {
+				notice.Environment = "Production"
+			}
+			if test.name == "missing environment" {
+				notice.Environment = ""
+			}
+			err := gateway.ApplyVerifiedStoreRefund(ctx, "apple_iap", notice)
 			if err != paymentservices.ErrStoreReceiptInvalid {
 				t.Fatalf("expected invalid receipt, got %v", err)
 			}
@@ -91,7 +100,7 @@ func TestAppleRefundRequiresExactPurchaseBinding(t *testing.T) {
 	}
 
 	notification := interfaces.StoreRefundNotification{
-		NotificationId: uuid.NewString(), StoreTransactionId: transaction,
+		Environment: "Sandbox", NotificationId: uuid.NewString(), StoreTransactionId: transaction,
 		ProductId: product, OriginalTransactionId: original,
 	}
 	for range 2 {
