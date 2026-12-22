@@ -22,7 +22,8 @@ import (
 
 var ErrStoreCoinQuantityInvalid = httpserver.NewApiError(http.StatusUnprocessableEntity, "STORE_COIN_QUANTITY_INVALID", "Coin purchases require exactly one store unit.")
 
-func storeCoinPlatform(store string, quantity int64) (coinpackage.ClientPlatform, error) {
+// StoreCoinPlatform validates the store and single-unit purchase quantity.
+func StoreCoinPlatform(store string, quantity int64) (coinpackage.ClientPlatform, error) {
 	if quantity != 1 {
 		return "", ErrStoreCoinQuantityInvalid
 	}
@@ -40,7 +41,7 @@ var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIa
 
 func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx context.Context, transaction *sql.Tx, userId, store string, verified interfaces.VerifiedStorePurchase) (dtos.VerifiedCoinPurchaseDto, error) {
 	client := purchases.Container.Client(transaction)
-	platform, err := storeCoinPlatform(store, verified.Quantity)
+	platform, err := StoreCoinPlatform(store, verified.Quantity)
 	if err != nil {
 		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
