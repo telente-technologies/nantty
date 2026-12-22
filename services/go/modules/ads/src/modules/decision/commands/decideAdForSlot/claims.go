@@ -36,7 +36,7 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 }
 
 func (handler Handler) sharesRevenueWithCreator(ctx context.Context, slot *slotContext) (bool, error) {
-	if slot.signal == nil || slot.signal.CreatorUserId == "" || slot.signal.CreatorUserId == slot.command.UserId {
+	if slot.signal == nil || !slot.signal.MonetizationEligible || slot.signal.CreatorUserId == "" || slot.signal.CreatorUserId == slot.command.UserId {
 		return false, nil
 	}
 	if !services.IsContentAdjacentSlot(slot.command.Slot.Kind) && slot.command.Slot.Kind != services.SlotFeedCommentThread {
