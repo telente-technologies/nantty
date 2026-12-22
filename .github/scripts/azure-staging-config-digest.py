@@ -3,7 +3,7 @@ import json
 import os
 
 keys = (
-    "ARM_TENANT_ID", "ARM_SUBSCRIPTION_ID", "STATE_ACCOUNT", "STATE_CONTAINER",
+    "ARM_CLIENT_ID", "ARM_TENANT_ID", "ARM_SUBSCRIPTION_ID", "STATE_ACCOUNT", "STATE_CONTAINER",
     "STATE_KEY", "TF_VAR_location", "TF_VAR_resource_group_name",
     "TF_VAR_workload_identity_name",
 )
