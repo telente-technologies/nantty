@@ -137,6 +137,7 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	return purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.refunded", purchase.ID.String(), now, data)
 }
 
+// MatchesStoreRefundPurchase checks the verified refund against its original purchase.
 func MatchesStoreRefundPurchase(purchase *ent.CoinPurchase, refunded paymentmodels.RefundedStorePurchase) bool {
 	return refunded.Purpose == paymentconstants.PurposeCoinPurchase &&
 		refunded.StoreTransactionId != "" && refunded.UserId != "" &&
