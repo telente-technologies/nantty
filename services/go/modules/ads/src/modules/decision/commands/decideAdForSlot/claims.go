@@ -2,6 +2,7 @@ package decideadforslot
 
 import (
 	"context"
+	"fmt"
 
 	"nantty/modules/ads/src/services"
 	"nantty/modules/ads/src/types"
@@ -19,17 +20,17 @@ func (handler Handler) buildClaims(ctx context.Context, slot *slotContext, winne
 	if slot.command.Viewer.PersonalizedAds {
 		claims.AgeBand, claims.Gender = slot.command.Viewer.AgeBand, slot.command.Viewer.Gender
 	}
-	share, err := handler.sharesRevenueWithCreator(ctx, slot)
+	eligible, err := handler.sharesRevenueWithCreator(ctx, slot)
 	if err != nil {
 		return services.AdTokenClaims{}, err
 	}
-	if share {
+	if eligible {
 		claims.CreatorUserId, claims.AiGenerated = slot.signal.CreatorUserId, slot.signal.AiGenerated
-		rows, err := handler.Container.Policies.MonetizationRows(ctx)
+		rows, share, err := handler.Container.Policies.VerifiedCreatorMonetizationPolicy(ctx)
 		if err != nil {
-			rows = nil
+			return services.AdTokenClaims{}, fmt.Errorf("load creator monetization policy: %w", err)
 		}
-		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, handler.Container.Policies.CreatorShareBps(ctx))
+		claims.CreatorShareBps, claims.MultiplierBps = services.ResolveCreatorShareWithDefault(rows, slot.signal.AiGenerated, slot.now, share)
 	}
 	return claims, nil
 }
