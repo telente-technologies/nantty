@@ -2,10 +2,10 @@ name: Frontend
 
 on:
   pull_request:
-    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", ".github/workflows/frontend.yml"]
+    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "scripts/checkNoMocksInBuild.mjs", ".github/workflows/frontend.yml"]
+    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
 
 permissions:
   contents: read
@@ -53,7 +53,7 @@ jobs:
             ads: ["apps/ads/**"]
             developer: ["apps/developer/**"]
             sandbox: ["apps/sandbox/**"]
-            mobile: ["apps/mobile/**"]
+            mobile: ["apps/mobile/**", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
 
   plan:
     needs: changes
