@@ -16,7 +16,10 @@ func TestFindTransferLegBeyondFirstTwentyPages(t *testing.T) {
 			t.Errorf("unexpected request %s", r.URL)
 		}
 		offset, err := strconv.Atoi(r.URL.Query().Get("offset"))
-		if err != nil { t.Error(err); return }
+		if err != nil {
+			t.Error(err)
+			return
+		}
 		items := make([]map[string]any, 100)
 		for i := range items {
 			id := offset+i
@@ -29,7 +32,9 @@ func TestFindTransferLegBeyondFirstTwentyPages(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	provider, err := NewBachsProvider(BachsSettings{Environment: BachsSandbox, SecretKey: "sk_sandbox_test", BaseUrl: server.URL, SupportedCurrencies: []string{"NGN"}})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	transfer, found, err := provider.findTransferLeg(context.Background(), "acct_test", "wanted", "deliver")
 	if err != nil || !found || transfer.ID != "tr_2101" {
 		t.Fatalf("transfer=%s found=%t err=%v", transfer.ID, found, err)
@@ -42,7 +47,9 @@ func TestFindTransferLegRejectsBrokenPagination(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 	provider, err := NewBachsProvider(BachsSettings{Environment: BachsSandbox, SecretKey: "sk_sandbox_test", BaseUrl: server.URL, SupportedCurrencies: []string{"NGN"}})
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, _, err := provider.findTransferLeg(context.Background(), "", "wanted", "deliver"); err == nil {
 		t.Fatal("expected incomplete pagination to fail closed")
 	}
