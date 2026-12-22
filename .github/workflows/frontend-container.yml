@@ -59,6 +59,8 @@ jobs:
         app: ${{ fromJSON(needs.plan.outputs.apps) }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Check runtime contract
+        run: node --test containers/frontend/runtime.test.cjs
       - name: Build production image
         env:
           APP: ${{ matrix.app }}
@@ -68,7 +70,7 @@ jobs:
           APP: ${{ matrix.app }}
         run: |
           set -euo pipefail
-          id=$(docker run -d -p 127.0.0.1:3000:3000 "nantty-frontend:$APP")
+          id=$(docker run -d --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "nantty-frontend:$APP")
           cleanup() {
             docker logs "$id"
             docker rm -f "$id" >/dev/null
@@ -87,5 +89,6 @@ jobs:
             sleep 2
           done
           if [ "$ready" != true ]; then echo "Route $route did not become ready"; exit 1; fi
+          docker exec "$id" node -e 'const fs = require("node:fs"); if (process.getuid() === 0) process.exit(1); try { fs.accessSync("/app/runtime.cjs", fs.constants.W_OK); process.exit(1); } catch (error) { if (error.code !== "EACCES") throw error; }' 
           asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(file.split("/").map(encodeURIComponent).join("/"));')
           curl --fail --silent --show-error --max-time 10 -o /dev/null "http://127.0.0.1:3000/_next/static/$asset"
