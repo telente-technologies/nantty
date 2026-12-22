@@ -43,4 +43,3 @@ func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
 		t.Fatal("replay changed balance")
 	}
 }
-
