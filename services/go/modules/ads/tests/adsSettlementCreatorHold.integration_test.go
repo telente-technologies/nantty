@@ -3,6 +3,7 @@ package ads_test
 import (
 	"context"
 	"testing"
+ "time"
 
 	"github.com/google/uuid"
 
@@ -45,8 +46,15 @@ func TestSettlementPreservesPreviouslyAttributedShareDuringHold(t *testing.T) {
 		t.Fatalf("hold changed the attributed split: %+v", batch)
 	}
 	earning, err := client.AdCreatorEarning.Query().Only(ctx)
-	if err != nil || earning.AccruedMicros != 400_000_000 || earning.PostedMinor != 400 {
+	if err != nil || earning.AccruedMicros != 400_000_000 || earning.PostedMinor != 0 {
 		t.Fatalf("creator liability was not preserved: %+v %v", earning, err)
+	}
+	if err := holds.Apply(ctx, "creator", true, h.clock.Now().Add(time.Second)); err != nil { t.Fatal(err) }
+	if err := settlement.ReleaseHeldCreatorEarnings(ctx); err != nil { t.Fatal(err) }
+	if err := settlement.ReleaseHeldCreatorEarnings(ctx); err != nil { t.Fatal(err) }
+	earning, err = client.AdCreatorEarning.Query().Only(ctx)
+	if err != nil || earning.PostedMinor != 400 || earning.AccruedMicros != 400_000_000 {
+		t.Fatalf("held liability not released exactly once: %+v %v", earning, err)
 	}
 	count, err = settlement.SettlePendingCharges(ctx)
 	if err != nil || count != 0 {

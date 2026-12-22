@@ -36,6 +36,9 @@ type accountSettlementTotals struct {
 }
 
 func (settlement AdSettlement) SettlePendingCharges(ctx context.Context) (int, error) {
+	if err := settlement.ReleaseHeldCreatorEarnings(ctx); err != nil {
+		return 0, err
+	}
 	rows, err := settlement.Client.AdImpression.Query().
 		Where(adimpression.ChargeMicrosGT(0), adimpression.SettlementBatchIDIsNil()).Order(ent.Asc(adimpression.FieldServedAt)).Limit(settlementBatchLimit).All(ctx)
 	if err != nil || len(rows) == 0 {
@@ -201,6 +204,13 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 	sort.Strings(creatorIds)
 	for _, creatorId := range creatorIds {
 		micros := totals.creatorMicrosByUser[creatorId]
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-hold:"+creatorId); err != nil {
+			return err
+		}
+		paused, err := creatorPausedInTransaction(ctx, tx, creatorId)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-earnings:"+creatorId+":"+totals.currency); err != nil {
 			return err
 		}
@@ -215,7 +225,10 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 			return fmt.Errorf("creator earnings exceed supported range for %s", creatorId)
 		}
 		accrued := earning.AccruedMicros + micros
-		deltaMinor := accrued/types.MicrosPerMinorUnit - earning.PostedMinor
+		deltaMinor := int64(0)
+		if !paused {
+			deltaMinor = accrued/types.MicrosPerMinorUnit - earning.PostedMinor
+		}
 		if err := tx.AdCreatorEarning.UpdateOneID(earning.ID).SetAccruedMicros(accrued).AddPostedMinor(deltaMinor).AddQualifiedImpressions(totals.creatorImpressionsBy[creatorId]).Exec(ctx); err != nil {
 			return err
 		}
