@@ -27,7 +27,12 @@ export const isNotEnoughCoinsError = (error: unknown) => error instanceof ApiErr
 
 export function useCoinBalance(enabled = true) {
   const isSignedIn = useAuthStore((state) => state.status === "signedIn");
-  return useQuery({ queryKey: COIN_BALANCE_QUERY_KEY, queryFn: coinsService.fetchCoinBalance, enabled: enabled && isSignedIn, staleTime: 30_000 });
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  return useQuery({
+    queryKey: [...COIN_BALANCE_QUERY_KEY, userId], queryFn: coinsService.fetchCoinBalance,
+    enabled: enabled && isSignedIn && Boolean(userId), staleTime: 30_000,
+    refetchInterval: 30_000, refetchOnWindowFocus: "always",
+  });
 }
 
 const waitForMilliseconds = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
