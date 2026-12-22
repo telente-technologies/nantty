@@ -73,7 +73,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
         sessionStorage.setItem(key, JSON.stringify({ ...intent, reference: checkout.reference }));
         return checkout;
       } catch (error) {
-        if (!intent.reference && error instanceof WebappRequestError && error.status >= 400 && error.status < 500 && !isRetryableApiFailure(error)) {
+        if (!intent.reference && error instanceof WebappRequestError && [400, 403, 404, 422].includes(error.status) && !isRetryableApiFailure(error)) {
           sessionStorage.removeItem(key);
           if (owner === currentUser.current) setPendingPackage(null);
         }

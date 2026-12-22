@@ -61,7 +61,7 @@ function LiveCoinDonationForm({ liveId, hostName, viewerId }: { readonly liveId:
       setAmount("50");
     },
     onError: (error) => {
-      if (error instanceof WebappRequestError && error.status >= 400 && error.status < 500 && !isRetryableApiFailure(error)) {
+      if (error instanceof WebappRequestError && [400, 403, 404, 422].includes(error.status) && !isRetryableApiFailure(error)) {
         if (storageKey) {
           try { sessionStorage.removeItem(storageKey); } catch { setStorageError(true); return; }
         }

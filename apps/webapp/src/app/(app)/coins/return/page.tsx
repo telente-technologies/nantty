@@ -28,14 +28,14 @@ function CoinPurchaseReturn() {
   const [returnPath, setReturnPath] = useState("/live");
   useEffect(() => setReturnPath(readStoredReturnPath()), []);
   const confirmation = usePaymentPoll({
-    queryKey: ["coins", "purchase", reference],
-    enabled: reference.length > 0,
+    queryKey: ["coins", "purchase", userId, reference],
+    enabled: Boolean(userId) && reference.length > 0,
     fetch: () => coinsService.confirmCoinPurchase(reference),
     readOutcome: (result) => (result.status === "pending" ? "pending" : result.status),
   });
   const state = confirmation.state;
   useEffect(() => {
-    if ((state !== "succeeded" && state !== "failed") || !userId) return;
+    if (!userId || (confirmation.data?.status !== "succeeded" && confirmation.data?.status !== "failed")) return;
     try {
       clearConfirmedCoinPurchaseIntents(sessionStorage, userId, reference);
     } catch {
@@ -43,7 +43,7 @@ function CoinPurchaseReturn() {
     }
     void queryClient.invalidateQueries({ queryKey: ["coins", "balance", userId] });
     void queryClient.invalidateQueries({ queryKey: ["coins", "activity", userId] });
-  }, [state, queryClient, userId, reference]);
+  }, [confirmation.data, queryClient, userId, reference]);
 
   return (
     <PaymentReturnStatus
