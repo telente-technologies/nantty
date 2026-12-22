@@ -83,6 +83,7 @@ func reSignAppStoreNotificationFixture(t *testing.T, signer testAppleSigner, nam
 		t.Fatalf("notification fixture %q has no data", name)
 	}
 	data["bundleId"] = "com.nantty.app"
+	data["environment"] = "Sandbox"
 	nested, ok := data["signedTransactionInfo"].(string)
 	if !ok {
 		t.Fatalf("notification fixture %q has no signed transaction", name)
@@ -191,5 +192,34 @@ func TestAppleNotificationsMapToRefundAndRenewal(t *testing.T) {
 	}
 	if _, err := verifier.VerifySignedRefundNotification(context.Background(), []byte(`{"signedPayload":"x.y.z"}`), nil); err == nil {
 		t.Fatal("a forged notification must be rejected")
+	}
+}
+
+func TestAppleRefundRejectsWrongEnvironmentAndMissingRevocation(t *testing.T) {
+	verifier, signer := newFixtureAppleVerifier(t, "", false)
+	transaction := map[string]any{"bundleId": "com.nantty.app", "environment": "Sandbox", "transactionId": "tx", "originalTransactionId": "tx", "productId": "coins"}
+	for _, tc := range []struct {
+		name        string
+		environment string
+		revocation  int64
+		valid       bool
+	}{
+		{"valid", "Sandbox", 123456789, true},
+		{"wrong environment", "Production", 123456789, false},
+		{"missing revocation", "Sandbox", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			transaction["revocationDate"] = tc.revocation
+			nested := signer.sign(t, transaction)
+			signed := signer.sign(t, map[string]any{"notificationType": "REFUND", "notificationUUID": "event", "data": map[string]any{"bundleId": "com.nantty.app", "environment": tc.environment, "signedTransactionInfo": nested}})
+			body, err := json.Marshal(map[string]string{"signedPayload": signed})
+			if err != nil {
+				t.Fatal(err)
+			}
+			notice, err := verifier.VerifySignedRefundNotification(context.Background(), body, nil)
+			if (err == nil) != tc.valid || (tc.valid && (!notice.IsRefund() || notice.StoreTransactionId != "tx")) {
+				t.Fatalf("notice %+v error %v", notice, err)
+			}
+		})
 	}
 }

@@ -167,12 +167,15 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			return err
 		}
 		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
-		if ent.IsNotFound(err) && notification.OriginalTransactionId != "" {
+		if ent.IsNotFound(err) && store != "apple_iap" && notification.OriginalTransactionId != "" {
 			purchase, err = client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.OriginalTransactionID(notification.OriginalTransactionId)).
 				Order(ent.Desc(storepurchase.FieldCreatedAt)).ForUpdate().First(ctx)
 		}
 		if ent.IsNotFound(err) {
-			return nil
+			return ErrStoreReceiptInvalid
+		}
+		if err == nil && store == "apple_iap" && (notification.ProductId == "" || purchase.ProductID != notification.ProductId || purchase.OriginalTransactionID != notification.OriginalTransactionId) {
+			return ErrStoreReceiptInvalid
 		}
 		if err != nil || purchase.Status == storepurchase.StatusRefunded {
 			return err

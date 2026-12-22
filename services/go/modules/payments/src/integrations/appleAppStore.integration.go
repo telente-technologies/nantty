@@ -140,14 +140,18 @@ func (verifier *AppleAppStoreVerifier) VerifySignedRefundNotification(_ context.
 		SignedDate       int64  `json:"signedDate"`
 		Data             struct {
 			BundleId              string `json:"bundleId"`
+			Environment           string `json:"environment"`
 			SignedTransactionInfo string `json:"signedTransactionInfo"`
 		} `json:"data"`
 	}
-	if err := verifier.signedData.VerifyAndDecode(envelope.SignedPayload, &payload); err != nil || payload.Data.BundleId != verifier.settings.BundleId || payload.NotificationUuid == "" {
+	if err := verifier.signedData.VerifyAndDecode(envelope.SignedPayload, &payload); err != nil || verifier.settings.BundleId == "" || verifier.settings.Environment == "" || payload.Data.BundleId != verifier.settings.BundleId || !strings.EqualFold(payload.Data.Environment, verifier.settings.Environment) || payload.NotificationUuid == "" || payload.NotificationType == "" {
 		return interfaces.StoreRefundNotification{}, interfaces.ErrInvalidWebhookSignature
 	}
 	transaction, err := verifier.decodeTransaction(payload.Data.SignedTransactionInfo)
 	if err != nil {
+		return interfaces.StoreRefundNotification{}, interfaces.ErrInvalidWebhookSignature
+	}
+	if transaction.ProductId == "" || transaction.OriginalTransactionId == "" || ((payload.NotificationType == "REFUND" || payload.NotificationType == "REVOKE") && transaction.RevocationDate <= 0) {
 		return interfaces.StoreRefundNotification{}, interfaces.ErrInvalidWebhookSignature
 	}
 	notification := interfaces.StoreRefundNotification{
