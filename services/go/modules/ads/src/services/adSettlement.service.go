@@ -114,9 +114,8 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 			totals.creatorImpressionsBy[row.CreatorUserID]++
 		}
 	}
-	if err := settlement.excludePausedCreators(ctx, map[uuid.UUID]*accountSettlementTotals{accountId: totals}); err != nil {
-		return 0, err
-	}
+	// Preserve the share attributed when the ad was served. A later account
+	// hold blocks payout in Wallet; it does not transfer earnings to the platform.
 	debitMinor, carry := WholeMinorUnitsAndCarry(account.SpendCarryMicros + totals.spendMicros)
 	creditUsed, err := ConsumeCreditInSpendOrder(ctx, tx, accountId, min(debitMinor, max(account.CreditMinor, 0)), now)
 	if err != nil {
@@ -209,23 +208,6 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 		}); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (settlement AdSettlement) excludePausedCreators(ctx context.Context, byAccount map[uuid.UUID]*accountSettlementTotals) error {
-	creatorIds := []string{}
-	for _, totals := range byAccount {
-		for creatorId := range totals.creatorMicrosByUser {
-			creatorIds = append(creatorIds, creatorId)
-		}
-	}
-	paused, err := (CreatorMonetisationHolds{Client: settlement.Client, Now: settlement.Now}).PausedCreators(ctx, creatorIds)
-	if err != nil || len(paused) == 0 {
-		return err
-	}
-	for _, totals := range byAccount {
-		totals.creatorMicros, totals.platformMicros = ExcludePausedCreatorsFromTotals(totals.creatorMicros, totals.platformMicros, totals.creatorMicrosByUser, totals.creatorImpressionsBy, paused)
 	}
 	return nil
 }

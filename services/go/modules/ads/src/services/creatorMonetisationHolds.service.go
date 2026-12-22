@@ -58,19 +58,6 @@ func (holds CreatorMonetisationHolds) HandleAccountHealthMessage(ctx context.Con
 	return holds.Apply(ctx, data.AccountId, data.CanMonetise, envelope.OccurredAt)
 }
 
-func ExcludePausedCreatorsFromTotals(creatorMicros, platformMicros int64, byUser, impressionsByUser map[string]int64, paused map[string]bool) (int64, int64) {
-	for creatorId, micros := range byUser {
-		if !paused[creatorId] {
-			continue
-		}
-		creatorMicros -= micros
-		platformMicros += micros
-		delete(byUser, creatorId)
-		delete(impressionsByUser, creatorId)
-	}
-	return creatorMicros, platformMicros
-}
-
 func ExcludePausedCreatorsFromConsumption(weights []ConsumptionWeight, paused map[string]bool) []ConsumptionWeight {
 	kept := make([]ConsumptionWeight, 0, len(weights))
 	for _, weight := range weights {
