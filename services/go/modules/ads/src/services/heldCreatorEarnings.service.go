@@ -3,11 +3,13 @@ package services
 import (
 	"context"
 	"fmt"
+
+	"entgo.io/ent/dialect/sql"
 	"github.com/google/uuid"
-	"nantty/modules/ads/src/generated/ent/adcreatorearning"
 
 	"nantty/modules/ads/src/events"
 	"nantty/modules/ads/src/generated/ent"
+	"nantty/modules/ads/src/generated/ent/adcreatorearning"
 	"nantty/modules/ads/src/generated/ent/adcreatormonetisationhold"
 	"nantty/modules/ads/src/types"
 )
@@ -19,14 +21,13 @@ func creatorPausedInTransaction(ctx context.Context, tx *ent.Tx, creator string)
 // AccruedMicros includes held liability. PostedMinor tracks only amounts
 // already emitted to the wallet. Run even when there are no new impressions.
 func (settlement AdSettlement) ReleaseHeldCreatorEarnings(ctx context.Context) error {
-	rows, err := settlement.Client.AdCreatorEarning.Query().All(ctx)
+	rows, err := settlement.Client.AdCreatorEarning.Query().Where(func(selector *sql.Selector) {
+        selector.Where(sql.ExprP(selector.C(adcreatorearning.FieldAccruedMicros) + " / ? > " + selector.C(adcreatorearning.FieldPostedMinor), types.MicrosPerMinorUnit))
+    }).All(ctx)
 	if err != nil {
 		return err
 	}
 	for _, row := range rows {
-		if row.AccruedMicros/types.MicrosPerMinorUnit <= row.PostedMinor {
-			continue
-		}
 		if err := settlement.releaseCreatorEarning(ctx, row.CreatorUserID, row.Currency, row.ID); err != nil {
 			return err
 		}
