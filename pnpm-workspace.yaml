@@ -80,6 +80,9 @@ trustPolicyExclude:
 
 # Lift vulnerable transitive versions to their patched releases (pnpm audit --prod).
 overrides:
+  'parse5@>=7.0.0 <8.1.1': 8.1.1
+  'semver@>=6.0.0 <6.3.2': 6.3.2
+  'semver@>=7.0.0 <7.8.6': 7.8.6
   "shell-quote@<1.11.0": "^1.12.0"
   "source-map-js@<1.2.2": "^1.2.2"
   "mysql2@<3.25.0": "^3.25.0"
