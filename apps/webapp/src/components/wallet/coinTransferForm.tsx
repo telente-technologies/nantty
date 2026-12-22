@@ -45,7 +45,11 @@ function readPendingIntent(accountId: string): PendingTransferIntent | null {
 }
 
 function removeMatchingPendingIntent(intent: PendingTransferIntent): boolean {
-  return removeMatchingTransferIntent(window.localStorage, pendingIntentKey(intent.accountId), intent.idempotencyKey);
+  try {
+    return removeMatchingTransferIntent(window.localStorage, pendingIntentKey(intent.accountId), intent.idempotencyKey);
+  } catch {
+    return false;
+  }
 }
 
 function isFeeChanged(error: unknown): boolean {
