@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"nantty/modules/ledger/src/databases"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
@@ -130,6 +131,13 @@ func (transfers CreatorEarningsTransfers) moveEarningsToWithdrawable(ctx context
 			// The unique movement reference persists the period claim across restarts.
 			period, valid := CreatorPayoutPeriod(anchor, transfers.Container.Now())
 			if !valid {
+				return errCreatorPayoutInFlight
+			}
+			recent, err := transfers.Container.Payments.HasCreatorPayoutSince(ctx, transaction, userId, currency, transfers.Container.Now().Add(-14*24*time.Hour))
+			if err != nil {
+				return err
+			}
+			if recent {
 				return errCreatorPayoutInFlight
 			}
 			reference := CreatorPayoutPeriodReference(userId, currency, period)

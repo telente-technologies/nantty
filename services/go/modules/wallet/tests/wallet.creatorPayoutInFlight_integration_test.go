@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -47,6 +48,15 @@ func TestCreatorPayoutAlreadyInFlightIsReportedAsSkipped(t *testing.T) {
 	}
 	if transferred != 1 || skipped != 1 || failed != 0 {
 		t.Fatalf("concurrent payout runs must enqueue exactly one payout and skip the other: transferred=%d skipped=%d failed=%d", transferred, skipped, failed)
+	}
+	payments := harness.wallet.Payouts.Creators.Container.Payments
+	recent, err := payments.HasCreatorPayoutSince(context.Background(), harness.Database, creator, "NGN", time.Now().Add(-14*24*time.Hour))
+	if err != nil || !recent {
+		t.Fatalf("recent payout must remain claimed: recent=%v err=%v", recent, err)
+	}
+	otherCurrency, err := payments.HasCreatorPayoutSince(context.Background(), harness.Database, creator, "USD", time.Now().Add(-14*24*time.Hour))
+	if err != nil || otherCurrency {
+		t.Fatalf("payout claim must be currency scoped: recent=%v err=%v", otherCurrency, err)
 	}
 	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 2_000_000 {
 		t.Fatalf("queued earnings must remain payable until the movement succeeds: %d", payable)

@@ -32,8 +32,9 @@ The existing provider reconciler handles uncertain outcomes using the original
 reference. A definitive failure requires reconciliation and a later eligible
 period before a new movement can be queued.
 
-Keep the anchor stable while scheduling is active. Changing it changes period
-identifiers and can allow another enqueue within the previous interval.
-Anchor changes and rollout from the earlier credit-total reference scheme
-require an operational review of outstanding and already completed movements.
+Anchor changes cannot enqueue a second movement for the same creator and
+currency within 14 days of the previous enqueue, regardless of its outcome.
+This conservative guard can delay a payout when the worker runs late.
+Rollout from the earlier credit-total reference scheme requires an operational
+review of outstanding and already completed movements.
 The schedule governs automatic earnings transfers only.
