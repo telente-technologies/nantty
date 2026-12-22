@@ -14,10 +14,11 @@ import { webappLinks } from "@/config/webappLinks.config";
 import { creatorService } from "@/services/creator.service";
 import { payoutOnboardingService } from "@/services/payoutOnboarding.service";
 import { walletService } from "@/services/wallet.service";
+import { isAdRevenuePolicy } from "@/utils/adRevenueBreakdown.util";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 
 export default function EarningsPage() {
-  const rules = useQuery({ queryKey: ["creator", "revenue-rules"], queryFn: creatorService.fetchRevenueRules, staleTime: 10 * 60_000 });
+  const rules = useQuery({ queryKey: ["creator", "revenue-rules"], queryFn: creatorService.fetchRevenueRules, staleTime: 0 });
   const fees = useQuery({ queryKey: ["payout-fees"], queryFn: payoutOnboardingService.fetchPayoutFees });
   const wallet = useQuery({ queryKey: ["wallet", "me"], queryFn: walletService.fetchMine });
   const canWithdraw = Boolean(wallet.data && wallet.data.available.amountMinor > 0 && wallet.data.verification?.withdrawalsUnlocked !== false);
@@ -44,7 +45,9 @@ export default function EarningsPage() {
         <EarningsHistoryCard />
         <WithdrawalsCard />
       </div>
-      {rules.data ? <AdRevenueBreakdownCard policy={rules.data.adRevenuePolicy} /> : rules.isError ? (
+      {rules.data && isAdRevenuePolicy(rules.data.adRevenuePolicy) ? <AdRevenueBreakdownCard policy={rules.data.adRevenuePolicy} /> : rules.data ? (
+        <ErrorState title="Ad revenue rates unavailable" description="The revenue policy could not be verified." onRetry={() => void rules.refetch()} />
+      ) : rules.isError ? (
         <ErrorState title="Ad revenue rates didn't load" error={rules.error} onRetry={() => void rules.refetch()} />
       ) : <Skeleton height={120} />}
       <RevenueRulesCard />
