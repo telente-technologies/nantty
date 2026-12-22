@@ -24,7 +24,7 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
   const { colors } = useTheme();
   const queryClient = useQueryClient();
   const [typedCoins, setTypedCoins] = useState("");
-  const pendingIdempotencyKey = useRef<string | null>(null);
+  const pendingKeys = useRef(new Map<string, string>());
   const [countryNeeded, setCountryNeeded] = useState(false);
   const balance = useCoinBalance(visible);
   const earned = balance.data?.earnedCoins ?? 0;
@@ -43,20 +43,24 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
 
   const convert = useMutation({
     mutationFn: () => {
-      pendingIdempotencyKey.current ??= generateIdempotencyKey();
       if (!canConfirm || !quote.data) throw new Error("Refresh the conversion quote before confirming.");
-      return coinsService.convertEarnedCoins(coins, quote.data.cash.amountMinor, pendingIdempotencyKey.current);
+      const fingerprint = JSON.stringify([coins, quote.data.cash.amountMinor, quote.data.cash.currency]);
+      let key = pendingKeys.current.get(fingerprint);
+      if (!key) {
+        key = generateIdempotencyKey();
+        pendingKeys.current.set(fingerprint, key);
+      }
+      return coinsService.convertEarnedCoins(coins, quote.data.cash.amountMinor, quote.data.cash.currency, key);
     },
     onError: (error) => {
       if (!isCountryRequiredError(error)) {
         void quote.refetch();
         return;
       }
-      pendingIdempotencyKey.current = null;
       setCountryNeeded(true);
     },
     onSuccess: () => {
-      pendingIdempotencyKey.current = null;
+      pendingKeys.current.clear();
       queryClient.invalidateQueries({ queryKey: COIN_BALANCE_QUERY_KEY });
       queryClient.invalidateQueries({ queryKey: ["coin-activity"] });
     },
@@ -65,7 +69,6 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
   const closeAndReset = () => {
     setTypedCoins("");
     setCountryNeeded(false);
-    pendingIdempotencyKey.current = null;
     convert.reset();
     onClose();
   };
@@ -101,8 +104,7 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
               label="Earned coins to convert"
               value={typedCoins}
               onChangeText={(text) => {
-                pendingIdempotencyKey.current = null;
-                setTypedCoins(text.replace(/[^0-9]/g, "").slice(0, 7));
+                            setTypedCoins(text.replace(/[^0-9]/g, "").slice(0, 7));
               }}
               keyboardType="number-pad"
             />
