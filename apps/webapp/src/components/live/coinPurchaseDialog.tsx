@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/store/auth.store";
-import { coinPurchaseIntentKey, readCoinPurchaseIntent } from "@/utils/coinPurchaseIntent.util";
+import { coinPurchaseIntentKey, readCoinPurchaseIntent, migrateLegacyCoinPurchaseIntent } from "@/utils/coinPurchaseIntent.util";
 
 import { CountryRequiredPicker, isCountryRequiredError } from "@/components/commerce/countryRequiredPicker";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
     setBlockedCheckout(false);
     if (!userId) return;
     try {
+      migrateLegacyCoinPurchaseIntent(sessionStorage, userId);
       const prefix = `pending-coin-purchase:${encodeURIComponent(userId)}:`;
       for (let i = 0; i < sessionStorage.length; i += 1) {
         const key = sessionStorage.key(i);

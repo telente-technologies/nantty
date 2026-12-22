@@ -28,3 +28,31 @@ export function clearConfirmedCoinPurchaseIntents(storage: Storage, userId: stri
   }
   for (const key of keys) storage.removeItem(key);
 }
+
+// Preserve requests created by the previous wallet implementation.
+export function migrateLegacyCoinPurchaseIntent(storage: Storage, userId: string): void {
+  const legacyKey = `pending-coin-purchase:${userId}`;
+  const raw = storage.getItem(legacyKey);
+  if (raw === null) return;
+  const data: unknown = JSON.parse(raw);
+  if (!data || typeof data !== "object") throw new Error("Invalid saved purchase.");
+  const { packageId, key, reference } = data as Record<string, unknown>;
+  if (typeof packageId !== "string" || !packageId || typeof key !== "string" ||
+    !/^coins_[a-f0-9]{32}$/.test(key) ||
+    !(reference === undefined || (typeof reference === "string" && reference.length > 0 && reference.length <= 200))) {
+    throw new Error("Invalid saved purchase.");
+  }
+  const target = coinPurchaseIntentKey(userId, packageId);
+  const intent = { key, reference: reference ?? null };
+  const existing = storage.getItem(target);
+  if (existing !== null) {
+    const saved = readCoinPurchaseIntent(existing);
+    if (!saved || saved.key !== key || (saved.reference && intent.reference && saved.reference !== intent.reference)) {
+      throw new Error("Conflicting saved purchases.");
+    }
+    storage.setItem(target, JSON.stringify({ key, reference: saved.reference ?? intent.reference }));
+  } else {
+    storage.setItem(target, JSON.stringify(intent));
+  }
+  storage.removeItem(legacyKey);
+}
