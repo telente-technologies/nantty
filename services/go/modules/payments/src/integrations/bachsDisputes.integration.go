@@ -88,7 +88,7 @@ func (provider *BachsProvider) ListOpenDisputes(ctx context.Context) ([]interfac
 
 func (provider *BachsProvider) ListResolvedDisputes(ctx context.Context, since time.Time) ([]interfaces.ProviderDispute, error) {
 	var disputes []interfaces.ProviderDispute
-	for _, status := range []string{"won", "lost", "closed"} {
+	for _, status := range []string{"won", "lost", "closed", "prevented"} {
 		page, err := provider.listDisputes(ctx, status, &since)
 		if err != nil {
 			return nil, err
