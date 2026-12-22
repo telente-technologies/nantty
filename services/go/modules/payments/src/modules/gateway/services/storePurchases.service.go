@@ -203,6 +203,7 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 	})
 }
 
+// MatchesVerifiedStoreReplay checks that a verified receipt matches the stored purchase.
 func MatchesVerifiedStoreReplay(existing *ent.StorePurchase, purpose string, verified interfaces.VerifiedStorePurchase) bool {
 	return existing.Status == storepurchase.StatusVerified &&
 		existing.Purpose == purpose && existing.ProductID == verified.ProductId &&
