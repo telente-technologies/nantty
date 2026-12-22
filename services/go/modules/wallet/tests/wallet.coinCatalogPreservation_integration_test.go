@@ -9,6 +9,9 @@ import (
 )
 
 func TestCoinCatalogSeedPreservesCountryPricesAndRestoresMissingPack(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
 	harness := startWalletHarness(t, true)
 	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema
 	table := pgx.Identifier{schema, "coin_packages"}.Sanitize()

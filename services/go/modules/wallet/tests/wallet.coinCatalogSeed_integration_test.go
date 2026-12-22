@@ -2,34 +2,65 @@ package wallet_test
 
 import (
 	"context"
-	"encoding/json"
+	"sync"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
+	"nantty/modules/wallet/src/modules/coins/dtos"
 )
 
-func TestCoinCatalogSeedPreservesAdminPrices(t *testing.T) {
+func TestCoinCatalogSeedPreservesConcurrentAdminUpdate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("requires PostgreSQL")
+	}
 	harness := startWalletHarness(t, true)
-	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema
-	table := pgx.Identifier{schema, "coin_packages"}.Sanitize()
-	if _, err := harness.Database.Exec("UPDATE "+table+" SET prices = $1::jsonb, active = false WHERE id = $2", `{"NGN":12345}`, "web-coins-1"); err != nil {
-		t.Fatal(err)
+	ctx := context.Background()
+	row := dtos.CoinPackagePriceRowDto{
+		Id: "web-coins-1", Name: "Admin price", ClientPlatform: "web",
+		Coins: 100, BonusCoins: 17, Prices: map[string]int64{"NGN": 12345},
+		Active: false, SortOrder: 99,
 	}
-	for range 2 {
-		if err := harness.wallet.Coins.Catalog.SeedDefaultCoinPackagesWhenMissing(context.Background()); err != nil {
-			t.Fatal(err)
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		<-start
+		for range 10 {
+			if err := harness.wallet.Coins.Catalog.SeedDefaultCoinPackagesWhenMissing(ctx); err != nil {
+				errs <- err
+				return
+			}
 		}
-	}
-	var prices []byte
-	var active bool
-	if err := harness.Database.QueryRow("SELECT prices, active FROM "+table+" WHERE id = $1", "web-coins-1").Scan(&prices, &active); err != nil {
+	}()
+	go func() {
+		defer wg.Done()
+		<-start
+		_, err := harness.wallet.Coins.Catalog.UpsertCoinPriceRow(ctx, row)
+		if err != nil {
+			errs <- err
+		}
+	}()
+	close(start)
+	wg.Wait()
+	close(errs)
+	for err := range errs {
 		t.Fatal(err)
 	}
-	var actual map[string]int64
-	if err := json.Unmarshal(prices, &actual); err != nil {
+	rows, err := harness.wallet.Coins.Catalog.ListCoinPriceTable(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if len(actual) != 1 || actual["NGN"] != 12345 || active {
-		t.Fatalf("startup changed administrator configuration: %s active=%v", prices, active)
+	for _, actual := range rows {
+		if actual.Id != row.Id {
+			continue
+		}
+		if actual.Name != row.Name || actual.Coins != row.Coins || actual.BonusCoins != row.BonusCoins ||
+			actual.Active || actual.SortOrder != row.SortOrder || len(actual.Prices) != 1 ||
+			actual.Prices["NGN"] != 12345 || len(actual.CountryPrices) != 0 {
+			t.Fatalf("admin update was not preserved: %+v", actual)
+		}
+		return
 	}
+	t.Fatal("admin package missing")
 }
