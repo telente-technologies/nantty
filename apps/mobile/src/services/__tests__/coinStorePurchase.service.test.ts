@@ -189,4 +189,26 @@ describe("coin store purchases", () => {
     expect(mocks.finishTransaction).not.toHaveBeenCalled();
   });
 
+  it("continues recovering other transactions after a receipt fails", async () => {
+    const { billing, mocks, purchase } = fakeBilling();
+    const second = { ...purchase, id: "second", transactionId: "second" } as Purchase;
+    mocks.getAvailablePurchases.mockResolvedValue([purchase, purchase, second] as never);
+    const api = storeApi();
+    api.redeemStoreReceipt.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).rejects.toThrow("receipt unavailable");
+    expect(api.redeemStoreReceipt).toHaveBeenCalledTimes(2);
+    expect(mocks.finishTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.finishTransaction).toHaveBeenCalledWith({ purchase: second, isConsumable: true });
+  });
+
+  it("never restores an unbound purchase when the account token is empty", async () => {
+    const { billing, mocks, purchase } = fakeBilling();
+    mocks.getAvailablePurchases.mockResolvedValue([{ ...purchase, appAccountToken: "" }] as never);
+    const api = storeApi();
+    api.getCoinStoreAccountToken.mockResolvedValueOnce({ appAccountToken: "", obfuscatedAccountId: "" });
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).resolves.toBe(0);
+    expect(api.redeemStoreReceipt).not.toHaveBeenCalled();
+    expect(mocks.finishTransaction).not.toHaveBeenCalled();
+  });
+
 });
