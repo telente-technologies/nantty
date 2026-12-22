@@ -34,7 +34,9 @@ func (holds CreatorMonetisationHolds) PausedCreators(ctx context.Context, creato
 func (holds CreatorMonetisationHolds) Apply(ctx context.Context, accountId string, canMonetise bool, occurredAt time.Time) error {
 	newerOrRestrictive := entsql.ExprP(`"ad_creator_monetisation_holds"."health_changed_at" < EXCLUDED."health_changed_at" OR ("ad_creator_monetisation_holds"."health_changed_at" = EXCLUDED."health_changed_at" AND NOT "ad_creator_monetisation_holds"."is_paused" AND EXCLUDED."is_paused")`)
 	tx, err := holds.Client.Tx(ctx)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	if _, err = tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-hold:"+accountId); err != nil {
 		_ = tx.Rollback()
 		return err
