@@ -11,6 +11,7 @@ export const hostedCheckoutHosts: readonly string[] = ["checkout.flutterwave.com
 export function readHostedCheckoutUrl(session: HostedCheckoutSession, origin: string): string | null {
   const raw = session.checkoutUrl || session.authorizationUrl || "";
   if (!raw) return null;
+  if (/[\\\u0000-\u001f\u007f]/.test(raw)) return null;
   if (raw.startsWith("/") && !raw.startsWith("//")) return raw;
   try {
     const url = new URL(raw, origin);

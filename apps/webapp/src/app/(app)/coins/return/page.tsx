@@ -7,6 +7,8 @@ import { Suspense, useEffect, useState } from "react";
 import { usePaymentPoll } from "@/components/actions/paymentPoll.hook";
 import { PaymentReturnStatus } from "@/components/actions/paymentReturnStatus";
 import { coinPurchaseReturnPathStorageKey } from "@/components/live/coinPurchaseDialog";
+import { useAuthStore } from "@/store/auth.store";
+import { matchesPurchaseReference, purchaseIntentStorageKey } from "@/utils/purchaseIntent.util";
 import { coinsService } from "@/services/webActions.service";
 import { readSafeRelativeRedirectPath } from "@/utils/safeRedirectPath.util";
 
@@ -22,6 +24,7 @@ function CoinPurchaseReturn() {
   const searchParams = useSearchParams();
   const reference = searchParams.get("reference") ?? searchParams.get("tx_ref") ?? "";
   const queryClient = useQueryClient();
+  const userId = useAuthStore((state) => state.user?.id ?? null);
   const [returnPath, setReturnPath] = useState("/live");
   useEffect(() => setReturnPath(readStoredReturnPath()), []);
   const confirmation = usePaymentPoll({
@@ -32,8 +35,16 @@ function CoinPurchaseReturn() {
   });
   const state = confirmation.state;
   useEffect(() => {
-    if (state === "succeeded") void queryClient.invalidateQueries({ queryKey: ["coins", "balance"] });
-  }, [state, queryClient]);
+    if (state !== "succeeded" || !userId) return;
+    const key = purchaseIntentStorageKey(userId);
+    try {
+      if (matchesPurchaseReference(sessionStorage.getItem(key), reference)) sessionStorage.removeItem(key);
+    } catch {
+      // Preserve the saved request if recovery storage cannot be read.
+    }
+    void queryClient.invalidateQueries({ queryKey: ["coins", "balance", userId] });
+    void queryClient.invalidateQueries({ queryKey: ["coins", "activity", userId] });
+  }, [state, queryClient, userId, reference]);
 
   return (
     <PaymentReturnStatus

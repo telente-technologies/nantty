@@ -16,7 +16,7 @@ describe("readHostedCheckoutUrl", () => {
   });
 
   it("blocks other hosts, plain http, protocol-relative and script links", () => {
-    for (const checkoutUrl of ["https://evil.example/pay", "http://checkout.flutterwave.com/x", "//evil.example/pay", "javascript:alert(1)", "https://checkout.flutterwave.com.evil.example/x", ""]) {
+    for (const checkoutUrl of ["https://evil.example/pay", "http://checkout.flutterwave.com/x", "//evil.example/pay", "javascript:alert(1)", "/\\evil.example/pay", "https://checkout.flutterwave.com.evil.example/x", ""]) {
       assert.equal(readHostedCheckoutUrl({ checkoutUrl, reference: "r" }, origin), null, checkoutUrl);
     }
   });

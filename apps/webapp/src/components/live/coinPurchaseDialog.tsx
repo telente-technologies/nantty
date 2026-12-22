@@ -2,14 +2,16 @@
 
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAuthStore } from "@/store/auth.store";
+import { purchaseIntentStorageKey, parsePurchaseIntent } from "@/utils/purchaseIntent.util";
 
 import { CountryRequiredPicker, isCountryRequiredError } from "@/components/commerce/countryRequiredPicker";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/feedback";
 import { CoinIcon } from "@/components/ui/icons";
 import { ModalDialog } from "@/components/ui/modalDialog";
-import { readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { createIdempotencyKey, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 import { openHostedCheckout } from "@/utils/hostedCheckout.util";
@@ -21,13 +23,50 @@ export const coinPurchaseReturnPathStorageKey = "nantty.coins.returnPath";
 
 export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly isOpen: boolean; readonly onClose: () => void; readonly coinsNeeded?: number }) {
   const [selectedPackageId, setSelectedPackageId] = useState<string | null>(null);
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const storageKey = userId ? purchaseIntentStorageKey(userId) : null;
+  const currentKey = useRef(storageKey);
+  currentKey.current = storageKey;
+  const [readyKey, setReadyKey] = useState<string | null>(null);
+  const [storageError, setStorageError] = useState(false);
+  const [pendingPackage, setPendingPackage] = useState<string | null>(null);
+  useEffect(() => {
+    setReadyKey(null);
+    setStorageError(false);
+    setPendingPackage(null);
+    setSelectedPackageId(null);
+    setCountryNeeded(false);
+    setBlockedCheckout(false);
+    if (!storageKey) return;
+    try {
+      const saved = parsePurchaseIntent(sessionStorage.getItem(storageKey));
+      setPendingPackage(saved?.packageId ?? null);
+      setSelectedPackageId(saved?.packageId ?? null);
+      setReadyKey(storageKey);
+    } catch {
+      setStorageError(true);
+    }
+  }, [storageKey]);
   const router = useRouter();
   const [countryNeeded, setCountryNeeded] = useState(false);
   const [blockedCheckout, setBlockedCheckout] = useState(false);
   const packagesQuery = useQuery({ queryKey: ["coins", "packages", "web"], queryFn: coinsService.fetchWebCoinPackages, enabled: isOpen, retry: false });
   const purchaseMutation = useMutation({
-    mutationFn: (packageId: string) => coinsService.startCoinPurchase(packageId),
-    onSuccess: (checkout) => {
+    mutationFn: async ({ packageId, ownerKey }: { packageId: string; ownerKey: string }) => {
+      if (ownerKey !== currentKey.current || readyKey !== ownerKey || storageError) throw new Error("Purchase recovery unavailable.");
+      let saved = parsePurchaseIntent(sessionStorage.getItem(ownerKey));
+      if (saved && saved.packageId !== packageId) throw new Error("Resolve the pending purchase first.");
+      if (!saved) {
+        saved = { packageId, key: createIdempotencyKey("coins") };
+        sessionStorage.setItem(ownerKey, JSON.stringify(saved));
+      }
+      if (ownerKey === currentKey.current) setPendingPackage(packageId);
+      const checkout = await coinsService.startCoinPurchase(packageId, saved.key);
+      sessionStorage.setItem(ownerKey, JSON.stringify({ ...saved, reference: checkout.reference }));
+      return checkout;
+    },
+    onSuccess: (checkout, request) => {
+      if (request.ownerKey !== currentKey.current) return;
       try {
         window.sessionStorage.setItem(coinPurchaseReturnPathStorageKey, `${window.location.pathname}${window.location.search}`);
       } catch {
@@ -35,7 +74,8 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
       }
       if (openHostedCheckout(checkout) === "blocked") setBlockedCheckout(true);
     },
-    onError: (error) => {
+    onError: (error, request) => {
+      if (request.ownerKey !== currentKey.current) return;
       setCountryNeeded(isCountryRequiredError(error));
       void presentPaymentProblem(error, (href) => router.push(href));
     },
@@ -54,7 +94,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
           <Button variant="secondary" onClick={onClose}>
             Not now
           </Button>
-          <Button onClick={() => selectedPackageId && purchaseMutation.mutate(selectedPackageId)} disabled={!selectedPackageId || (purchaseMutation.isSuccess && !blockedCheckout)} busy={purchaseMutation.isPending}>
+          <Button onClick={() => selectedPackageId && storageKey && purchaseMutation.mutate({ packageId: selectedPackageId, ownerKey: storageKey })} disabled={!selectedPackageId || !storageKey || readyKey !== storageKey || storageError || countryNeeded} busy={purchaseMutation.isPending}>
             Continue to checkout
           </Button>
         </>
@@ -64,7 +104,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
         <CountryRequiredPicker
           onSaved={() => {
             setCountryNeeded(false);
-            if (selectedPackageId) purchaseMutation.mutate(selectedPackageId);
+            if (selectedPackageId && storageKey) purchaseMutation.mutate({ packageId: selectedPackageId, ownerKey: storageKey });
           }}
         />
       ) : packagesQuery.isLoading ? (
@@ -78,7 +118,7 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
           <legend className="visuallyHidden">Coin packs</legend>
           {packagesQuery.data?.map((coinPackage) => (
             <label key={coinPackage.id} className={styles.option}>
-              <input type="radio" name="coin-pack" checked={selectedPackageId === coinPackage.id} onChange={() => setSelectedPackageId(coinPackage.id)} />
+              <input type="radio" name="coin-pack" disabled={Boolean(pendingPackage) || purchaseMutation.isPending} checked={selectedPackageId === coinPackage.id} onChange={() => setSelectedPackageId(coinPackage.id)} />
               <CoinIcon size={20} />
               <span className={styles.optionText}>
                 <span className={styles.optionTitle}>{(coinPackage.coins + (coinPackage.bonusCoins ?? 0)).toLocaleString()} coins</span>
@@ -90,6 +130,9 @@ export function CoinPurchaseDialog({ isOpen, onClose, coinsNeeded }: { readonly 
           ))}
         </fieldset>
       )}
+      {storageError ? <p role="alert">Purchase recovery storage is unavailable.</p> : null}
+      {pendingPackage ? <p role="status">Resume the pending checkout before starting another purchase.</p> : null}
+      {packagesQuery.isError ? <p role="alert">Unable to load coin packages.</p> : null}
       <p className={styles.muted}>Coins are digital items. They can't be withdrawn or exchanged for cash.</p>
       {blockedCheckout ? (
         <p className={styles.error} role="alert">
