@@ -108,7 +108,7 @@ export function CoinTransferForm() {
     },
     onError: (error, requestKey) => {
       if (currentStorageKey.current !== requestKey) return;
-      if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error))) && intent.current) {
+      if ((isRetryableApiFailure(error) || (uncertain && !isFeeChanged(error)) || (typeof error === "object" && error !== null && "status" in error && [401, 403, 404].includes(Number(error.status)))) && intent.current) {
         setUncertain(true);
         return;
       }
