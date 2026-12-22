@@ -49,4 +49,16 @@ jobs:
 
       - name: Build unsigned iOS Simulator app
         working-directory: apps/mobile/ios
-        run: xcodebuild -workspace Nantty.xcworkspace -scheme Nantty -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/nantty-ios-derived-data" CODE_SIGNING_ALLOWED=NO build
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/nantty-ios-build.log"
+          build=(xcodebuild -workspace Nantty.xcworkspace -scheme Nantty -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/nantty-ios-derived-data" CODE_SIGNING_ALLOWED=NO build)
+          if "${build[@]}" 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          if ! grep -q 'ExpoModulesMacros scan-modules.*timed out' "$log" || ! grep -q 'Scanning for @ExpoModule classes' "$log"; then
+            exit 1
+          fi
+          echo "Expo module scan timed out; retrying the simulator build once."
+          "${build[@]}"

@@ -1,0 +1,149 @@
+name: Azure foundation staging
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-foundation-staging
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: azure-staging-plan
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+    outputs:
+      digest: ${{ steps.save.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_USE_CLI: "false"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
+      STATE_CONTAINER: ${{ vars.STATE_CONTAINER }}
+      STATE_KEY: ${{ vars.STATE_KEY }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+      TF_VAR_resource_group_name: ${{ vars.RESOURCE_GROUP_NAME }}
+      TF_VAR_workload_identity_name: ${{ vars.WORKLOAD_IDENTITY_NAME }}
+      PLAN_PASSWORD: ${{ secrets.PLAN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Check configuration and apply protection
+        run: |
+          for key in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID STATE_ACCOUNT STATE_CONTAINER STATE_KEY TF_VAR_location TF_VAR_resource_group_name TF_VAR_workload_identity_name PLAN_PASSWORD; do
+            test -n "${!key}" || { echo "Missing $key"; exit 1; }
+          done
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-staging-apply" | jq -e '
+            any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify existing state blob
+        run: |
+          test "$(az storage blob exists --auth-mode login --account-name "$STATE_ACCOUNT" --container-name "$STATE_CONTAINER" --name "$STATE_KEY" --query exists -o tsv)" = true
+      - name: Initialize and plan
+        working-directory: infra/azure
+        run: |
+          test -s .terraform.lock.hcl || { echo "Committed provider lock required"; exit 1; }
+          terraform init -input=false -lockfile=readonly -reconfigure -backend-config="storage_account_name=$STATE_ACCOUNT" -backend-config="container_name=$STATE_CONTAINER" -backend-config="key=$STATE_KEY"
+          terraform state pull | jq -e '.lineage | type == "string" and length > 0' > /dev/null
+          terraform plan -input=false -lock-timeout=5m -out=plan.bin > /dev/null
+          terraform show -json plan.bin | python3 ../../.github/scripts/check-azure-plan.py
+          terraform show -no-color plan.bin
+      - name: Encrypt saved plan
+        id: save
+        working-directory: infra/azure
+        run: |
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 600000 -pass env:PLAN_PASSWORD -in plan.bin -out plan.enc
+          echo "digest=$(sha256sum plan.enc | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "Encrypted plan SHA256: $(sha256sum plan.enc | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Saved plan SHA256: $(sha256sum plan.bin | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: azure-staging-plan
+          path: infra/azure/plan.enc
+          retention-days: 1
+          if-no-files-found: error
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main'
+    name: Apply approved plan ${{ needs.plan.outputs.digest }}
+    runs-on: ubuntu-latest
+    environment: azure-staging-apply
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARM_USE_OIDC: "true"
+      ARM_USE_AZUREAD: "true"
+      ARM_USE_CLI: "false"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
+      STATE_CONTAINER: ${{ vars.STATE_CONTAINER }}
+      STATE_KEY: ${{ vars.STATE_KEY }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+      TF_VAR_resource_group_name: ${{ vars.RESOURCE_GROUP_NAME }}
+      TF_VAR_workload_identity_name: ${{ vars.WORKLOAD_IDENTITY_NAME }}
+      PLAN_PASSWORD: ${{ secrets.PLAN_PASSWORD }}
+      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
+    steps:
+      - name: Verify protected environment
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-staging-apply" | jq -e '
+            any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+          for key in ARM_CLIENT_ID ARM_TENANT_ID ARM_SUBSCRIPTION_ID STATE_ACCOUNT STATE_CONTAINER STATE_KEY TF_VAR_location TF_VAR_resource_group_name TF_VAR_workload_identity_name PLAN_PASSWORD EXPECTED_DIGEST; do
+            test -n "${!key}" || { echo "Missing $key"; exit 1; }
+          done
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: azure-staging-plan
+          path: infra/azure
+      - name: Verify and decrypt approved artifact
+        working-directory: infra/azure
+        run: |
+          echo "$EXPECTED_DIGEST  plan.enc" | sha256sum --check --status
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:PLAN_PASSWORD -in plan.enc -out plan.bin
+          terraform version
+          terraform show -json plan.bin | python3 ../../.github/scripts/check-azure-plan.py
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Initialize existing backend and apply saved plan
+        working-directory: infra/azure
+        run: |
+          test "$(az storage blob exists --auth-mode login --account-name "$STATE_ACCOUNT" --container-name "$STATE_CONTAINER" --name "$STATE_KEY" --query exists -o tsv)" = true
+          test -s .terraform.lock.hcl || { echo "Committed provider lock required"; exit 1; }
+          terraform init -input=false -lockfile=readonly -reconfigure -backend-config="storage_account_name=$STATE_ACCOUNT" -backend-config="container_name=$STATE_CONTAINER" -backend-config="key=$STATE_KEY"
+          terraform state pull | jq -e '.lineage | type == "string" and length > 0' > /dev/null
+          terraform show -json plan.bin | python3 ../../.github/scripts/check-azure-plan.py
+          terraform apply -input=false -lock-timeout=5m plan.bin
