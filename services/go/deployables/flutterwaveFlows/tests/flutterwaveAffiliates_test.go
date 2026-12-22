@@ -39,7 +39,7 @@ func startAffiliateScene(t *testing.T, sellerDepositMinor int64) *affiliateScene
 		harness.deposit(scene.seller, sellerDepositMinor)
 		harness.runWorkers()
 	}
-	settings := creatorsconfigs.CreatorsSettings{Money: moneytesting.MoneyModuleSettingsForTests("creators", moneytesting.CreateFreshSchemaWithMigrations(t, harness.Database, "creators", creatorsmigrations.Files), harness.LedgerSchema), DefaultTierId: "starter"}
+	settings := creatorsconfigs.CreatorsSettings{Money: moneytesting.MoneyModuleSettingsForTests("creators", moneytesting.CreateFreshSchemaWithMigrations(t, harness.Database, "creators", creatorsmigrations.Files), harness.LedgerSchema), DefaultTierId: "starter", UsersSchema: harness.usersSchema}
 	module, err := creatorssrc.StartCreatorsModuleWithSettings(context.Background(), settings, harness.Dependencies, harness.Overrides())
 	if err != nil {
 		t.Fatal(err)
