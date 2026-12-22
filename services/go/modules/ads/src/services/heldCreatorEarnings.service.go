@@ -22,8 +22,8 @@ func creatorPausedInTransaction(ctx context.Context, tx *ent.Tx, creator string)
 // already emitted to the wallet. Run even when there are no new impressions.
 func (settlement AdSettlement) ReleaseHeldCreatorEarnings(ctx context.Context) error {
 	rows, err := settlement.Client.AdCreatorEarning.Query().Where(func(selector *sql.Selector) {
-        selector.Where(sql.ExprP(selector.C(adcreatorearning.FieldAccruedMicros) + " / ? > " + selector.C(adcreatorearning.FieldPostedMinor), types.MicrosPerMinorUnit))
-    }).All(ctx)
+		selector.Where(sql.ExprP(selector.C(adcreatorearning.FieldAccruedMicros)+" / ? > "+selector.C(adcreatorearning.FieldPostedMinor), types.MicrosPerMinorUnit))
+	}).All(ctx)
 	if err != nil {
 		return err
 	}
