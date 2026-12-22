@@ -132,6 +132,10 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 			}
 		})
 	}
+	wrongCurrency := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-wrong-currency", map[string]any{"coins": 180, "currency": "USD", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	if wrongCurrency.Status < 400 || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
+		t.Fatalf("mismatched quote currency must not consume earnings: %d %s", wrongCurrency.Status, wrongCurrency.Raw)
+	}
 	staleQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-stale", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 179_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "CONVERSION_RATE_CHANGED" {
 		t.Fatalf("a mismatched expectedCashMinor quote must fail closed: %d %s", staleQuote.Status, staleQuote.Raw)

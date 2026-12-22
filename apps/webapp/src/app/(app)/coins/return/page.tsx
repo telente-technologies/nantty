@@ -42,11 +42,13 @@ function CoinPurchaseReturn() {
     } catch {
       // Preserve the saved request if recovery storage cannot be read.
     }
+    if (verifiedStatus !== "succeeded") return;
     void queryClient.invalidateQueries({ queryKey: ["coins", "balance", userId] });
     void queryClient.invalidateQueries({ queryKey: ["coins", "activity", userId] });
-  }, [confirmation.data, queryClient, userId, reference]);
+  }, [confirmation.data?.status, queryClient, userId, reference]);
 
   return (
+    <>
     <PaymentReturnStatus
       state={state}
       notice={confirmation.notice}
@@ -55,8 +57,12 @@ function CoinPurchaseReturn() {
       succeededText={`${confirmation.data?.coins.toLocaleString() ?? ""} coins are in your balance.`}
       failedText="We couldn't confirm this purchase. If you were charged, the coins will appear once the payment is confirmed."
       continueHref={returnPath}
-      continueLabel="Back to the live"
+      continueLabel="Continue"
     />
+    {state === "failed" && reference && userId && confirmation.data?.status !== "failed" ? (
+      <button type="button" onClick={() => void confirmation.refetch()}>Retry verification</button>
+    ) : null}
+    </>
   );
 }
 
