@@ -42,7 +42,7 @@ jobs:
           const { execFileSync } = require("node:child_process");
           const apps = ["admin", "ads", "developer", "sandbox", "seller", "studio", "web", "webapp"];
           const files = process.env.BASE
-            ? execFileSync("git", ["diff", "--name-only", process.env.BASE, "HEAD"], { encoding: "utf8" }).split("\n")
+            ? execFileSync("git", ["diff", "--name-only", process.env.BASE, "HEAD"], { encoding: "utf8" }).split("\n").filter(Boolean)
             : [];
           const shared = !process.env.BASE || files.some(file => !file.startsWith("apps/"));
           const selected = shared ? apps : apps.filter(app => files.some(file => file.startsWith("apps/" + app + "/")));
