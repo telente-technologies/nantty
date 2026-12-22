@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
 import { clearPendingLiveDonation, readPendingLiveDonation, savePendingLiveDonation } from "./pendingLiveDonation.util";
 
 function storage() {
@@ -11,16 +12,16 @@ describe("pending live donations", () => {
     const session = storage();
     const attempt = { coins: 50, idempotencyKey: "donation-key-1" };
     savePendingLiveDonation(session, "alice", "live-1", attempt);
-    expect(readPendingLiveDonation(session, "alice", "live-1")).toEqual(attempt);
-    expect(readPendingLiveDonation(session, "bob", "live-1")).toBeNull();
-    expect(readPendingLiveDonation(session, "alice", "live-2")).toBeNull();
+    assert.deepEqual(readPendingLiveDonation(session, "alice", "live-1"), attempt);
+    assert.equal(readPendingLiveDonation(session, "bob", "live-1"), null);
+    assert.equal(readPendingLiveDonation(session, "alice", "live-2"), null);
     clearPendingLiveDonation(session, "alice", "live-1");
-    expect(readPendingLiveDonation(session, "alice", "live-1")).toBeNull();
+    assert.equal(readPendingLiveDonation(session, "alice", "live-1"), null);
   });
 
   it("rejects invalid stored requests", () => {
     const session = storage();
     savePendingLiveDonation(session, "alice", "live-1", { coins: -1, idempotencyKey: "donation-key-1" });
-    expect(() => readPendingLiveDonation(session, "alice", "live-1")).toThrow();
+    assert.throws(() => readPendingLiveDonation(session, "alice", "live-1"));
   });
 });

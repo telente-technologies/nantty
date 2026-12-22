@@ -6,7 +6,7 @@ const mockSendTip = jest.fn();
 const mockGenerateKey = jest.fn(() => "tip-test-key");
 
 jest.mock("@/services/money/coins.service", () => ({ coinsService: { sendTip: (...args: unknown[]) => mockSendTip(...args) } }));
-jest.mock("@/services/core/apiClient.service", () => ({ generateIdempotencyKey: () => mockGenerateKey() }));
+jest.mock("@/services/core/apiClient.service", () => ({ ApiError: class extends Error {}, generateIdempotencyKey: () => mockGenerateKey() }));
 jest.mock("@/theme", () => ({
   useTheme: () => ({ colors: { chip: "#eee", textMuted: "#666", success: "#080", error: "#f00", primary: "#111", divider: "#ddd", primaryTint: "#fafafa" } }),
   makeThemedStyles: (factory: (colors: Record<string, string>) => unknown) => () => factory({ primary: "#111", divider: "#ddd", primaryTint: "#fafafa" }),

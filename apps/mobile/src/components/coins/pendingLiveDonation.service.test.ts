@@ -1,20 +1,20 @@
-const values = new Map<string, string>();
+const mockValues = new Map<string, string>();
 jest.mock("expo-crypto", () => ({
   CryptoDigestAlgorithm: { SHA256: "sha256" },
   digestStringAsync: async (_algorithm: string, value: string) => value,
 }));
 jest.mock("@/utils/secureStorage.util", () => ({
   secureStorage: {
-    get: async (key: string) => values.get(key) ?? null,
-    set: async (key: string, value: string) => { values.set(key, value); },
-    remove: async (key: string) => { values.delete(key); },
+    get: async (key: string) => mockValues.get(key) ?? null,
+    set: async (key: string, value: string) => { mockValues.set(key, value); },
+    remove: async (key: string) => { mockValues.delete(key); },
   },
 }));
 
 import { clearPendingLiveDonation, readPendingLiveDonation, savePendingLiveDonation } from "./pendingLiveDonation.service";
 
 describe("pending live donations", () => {
-  beforeEach(() => values.clear());
+  beforeEach(() => mockValues.clear());
 
   it("restores the same request per account until cleared", async () => {
     const attempt = { accountId: "alice", liveId: "live-1", coins: 50, note: "", idempotencyKey: "donation-key-1" };
@@ -27,7 +27,7 @@ describe("pending live donations", () => {
   });
 
   it("rejects invalid saved requests", async () => {
-    values.set("nantty.pendingLiveDonation.v1.alice", JSON.stringify({ accountId: "alice", coins: -1 }));
+    mockValues.set("nantty.pendingLiveDonation.v1.alice", JSON.stringify({ accountId: "alice", coins: -1 }));
     await expect(readPendingLiveDonation("alice")).rejects.toThrow();
   });
 });
