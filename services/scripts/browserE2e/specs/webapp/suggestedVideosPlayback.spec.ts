@@ -2,7 +2,7 @@ import { expect, test } from "../../src/test.js";
 import { logInThroughLoginPage } from "../../src/helpers/webappAuth.helper.js";
 
 const startClipId = "clip_amaka_haul";
-const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_replacement"].map((id) => ({
+const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_replacement", "clip_playback_reconnected"].map((id) => ({
   id,
   kind: "clip",
   author: { id: "playback-author", name: "Playback Author", username: "playbackauthor", avatarUrl: null, verified: false, isCreator: false },
@@ -27,6 +27,7 @@ const playbackClips = [startClipId, "clip_playback_retained", "clip_playback_rep
 const startingClip = playbackClips[0]!;
 const retainedClip = playbackClips[1]!;
 const replacementClip = playbackClips[2]!;
+const reconnectedClip = playbackClips[3]!;
 
 test.describe("suggested video playback", () => {
   test.use({ guardOptions: { allowConsoleErrors: [/status of 404.*(?:not-a-real-clip|\/bff\/realtime)/], allowServerErrors: [] } });
@@ -35,12 +36,20 @@ test.describe("suggested video playback", () => {
     let streamRequestCount = 0;
     let startPostRequestCount = 0;
     let feedbackSubmitted = false;
+    let reconnected = false;
     let replacementIds: string[] = [];
 
     await page.addInitScript(() => {
+      const state = window as Window & { rejectStalePlays?: () => void; resumePlays?: () => void };
+      const pending: Array<(reason: DOMException) => void> = [];
+      let deferPlayback = true;
+      state.resumePlays = () => { deferPlayback = false; };
+      state.rejectStalePlays = () => {
+        for (const reject of pending.splice(0)) reject(new DOMException("Playback denied", "NotAllowedError"));
+      };
       HTMLMediaElement.prototype.play = function () {
         this.dataset.playRequested = "true";
-        return Promise.resolve();
+        return deferPlayback ? new Promise<void>((_resolve, reject) => pending.push(reject)) : Promise.resolve();
       };
       HTMLMediaElement.prototype.pause = function () {
         this.dataset.playRequested = "false";
@@ -56,7 +65,7 @@ test.describe("suggested video playback", () => {
     });
     await page.route("**/bff/api/v1/clips**", async (route) => {
       streamRequestCount += 1;
-      const selected = feedbackSubmitted ? [replacementClip] : [startingClip, retainedClip];
+      const selected = reconnected ? [reconnectedClip] : feedbackSubmitted ? [replacementClip] : [startingClip, retainedClip];
       replacementIds = selected.map((clip) => clip.id);
       await route.fulfill({ status: 200, json: { data: selected, nextCursor: null } });
     });
@@ -75,6 +84,10 @@ test.describe("suggested video playback", () => {
     const startingCard = page.locator(`[data-clip-id="${startClipId}"]`);
     await expect(startingCard).toBeVisible();
     await expect(startingCard.locator("video")).toHaveAttribute("data-play-requested", "true");
+    await page.evaluate(() => (window as Window & { resumePlays?: () => void }).resumePlays?.());
+    await page.getByRole("button", { name: "Unmute videos" }).click();
+    await page.evaluate(() => (window as Window & { rejectStalePlays?: () => void }).rejectStalePlays?.());
+    await expect(startingCard.getByRole("button", { name: "Play clip" })).toHaveCount(0);
     await initialStream;
     const retainedClipId = retainedClip.id;
     await page.locator(`[data-clip-id="${retainedClipId}"]`).waitFor({ state: "attached" });
@@ -84,13 +97,15 @@ test.describe("suggested video playback", () => {
     await expect(page.locator(`[data-clip-id="${retainedClipId}"]`)).toBeVisible();
     await expect(page.locator(`[data-clip-id="${retainedClipId}"] video`)).toHaveAttribute("data-play-requested", "true");
 
+    const requestsBeforeReconnect = streamRequestCount;
+    reconnected = true;
     await page.clock.setFixedTime(now + 61_000);
     await page.evaluate(() => {
       window.dispatchEvent(new Event("offline"));
       window.dispatchEvent(new Event("online"));
     });
-    await expect.poll(() => replacementIds[0] !== startClipId ? replacementIds[0] : "").toBeTruthy();
-    await expect.poll(() => streamRequestCount).toBe(2);
+    await expect.poll(() => streamRequestCount).toBeGreaterThan(requestsBeforeReconnect);
+    await expect.poll(() => replacementIds[0]).toBe(reconnectedClip.id);
     const replacementId = replacementIds[0];
     expect(replacementId).not.toBe(retainedClipId);
     expect(startPostRequestCount).toBe(1);
