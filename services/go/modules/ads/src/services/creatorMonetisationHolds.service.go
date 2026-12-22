@@ -2,10 +2,7 @@ package services
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	entsql "entgo.io/ent/dialect/sql"
-	"errors"
 	"fmt"
 	"time"
 
@@ -32,13 +29,15 @@ func (holds CreatorMonetisationHolds) PausedCreators(ctx context.Context, creato
 }
 
 func (holds CreatorMonetisationHolds) Apply(ctx context.Context, accountId string, canMonetise bool, occurredAt time.Time) error {
-	newerOrRestrictive := entsql.ExprP(`"ad_creator_monetisation_holds"."health_changed_at" < EXCLUDED."health_changed_at" OR ("ad_creator_monetisation_holds"."health_changed_at" = EXCLUDED."health_changed_at" AND NOT "ad_creator_monetisation_holds"."is_paused" AND EXCLUDED."is_paused")`)
-	err := holds.Client.AdCreatorMonetisationHold.Create().SetID(accountId).SetIsPaused(!canMonetise).SetHealthChangedAt(occurredAt).SetUpdatedAt(holds.Now().UTC()).
-		OnConflict(entsql.ConflictColumns(adcreatormonetisationhold.FieldID), entsql.ResolveWithNewValues(), entsql.UpdateWhere(newerOrRestrictive)).Exec(ctx)
-	if errors.Is(err, sql.ErrNoRows) {
+	existing, err := holds.Client.AdCreatorMonetisationHold.Get(ctx, accountId)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
+	}
+	if existing != nil && occurredAt.Before(existing.HealthChangedAt) {
 		return nil
 	}
-	return err
+	return holds.Client.AdCreatorMonetisationHold.Create().SetID(accountId).SetIsPaused(!canMonetise).SetHealthChangedAt(occurredAt).SetUpdatedAt(holds.Now().UTC()).
+		OnConflictColumns(adcreatormonetisationhold.FieldID).UpdateNewValues().Exec(ctx)
 }
 
 func (holds CreatorMonetisationHolds) HandleAccountHealthMessage(ctx context.Context, body []byte) error {
