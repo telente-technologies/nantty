@@ -1,6 +1,7 @@
-package services
+package wallet_test
 
 import (
+	services "nantty/modules/wallet/src/modules/coins/services"
 	"testing"
 
 	paymentconstants "nantty/modules/payments/src/constants"
@@ -21,7 +22,7 @@ func TestStoreCoinPlatformRequiresSingleUnit(t *testing.T) {
 		{paymentconstants.StoreGooglePlay, 2, "", false},
 		{"unknown", 1, "", false},
 	} {
-		platform, err := storeCoinPlatform(tc.store, tc.quantity)
+		platform, err := services.StoreCoinPlatform(tc.store, tc.quantity)
 		if (err == nil) != tc.valid || platform != tc.platform {
 			t.Errorf("store %q quantity %d: got %q, %v", tc.store, tc.quantity, platform, err)
 		}
