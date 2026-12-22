@@ -108,6 +108,10 @@ describe("sponsored posts", () => {
       const failing = { ownerAccountId: () => Promise.reject(new Error("commerce unavailable")) };
       expect((await insert(contextFor({ blocked: false, muted: false }, storeAd, failing))).map((view) => view.id)).not.toContain("ad-ad1");
     });
+    it("skips a store ad when the owner lookup returns no account", async () => {
+      const unresolved = { ownerAccountId: () => Promise.resolve(null) };
+      expect((await insert(contextFor({ blocked: false, muted: false }, storeAd, unresolved))).map((view) => view.id)).not.toContain("ad-ad1");
+    });
   });
 });
 

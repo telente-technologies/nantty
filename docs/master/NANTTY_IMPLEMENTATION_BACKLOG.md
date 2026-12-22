@@ -1,5 +1,16 @@
 # Nantty implementation backlog
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+- [IMPLEMENTED_UNVERIFIED] Route every payout finalizer through saved definitive-failure recovery before generic provider lookup, sharing the same logic with confirmation and prepared sending. Preserve gross hold until compensation verifies; never send another rejected payout or duplicate an ambiguous compensation.
+- [PARTIAL] Focused Bachs payment safety PostgreSQL/race CI passed (50485439259, head 5584555). Full Backend integration and current-head required checks remain mandatory; do not merge on focused evidence alone.
+- [VERIFIED] Direct-sale verified fee allocation now includes every platform-collected group, including direct groups; hosted integer allocation, direct-only/mixed ledger and USD payout regressions passed in run 50485439259 at 5584555. True provider-split settlement remains separate; no historical settlement amounts are rewritten.
+
+## Coin posting order and reversal provenance — 2026-12-18
+
+- [IMPLEMENTED_UNVERIFIED] Persist account-local posting order and restore original coin lots when reversing outgoing transfers; verify fresh-schema, upgrade, ambiguous-upgrade rollback, concurrent/idempotent posting, equal/backwards clocks and subsequent purchase refunds in GitHub CI.
+- [TODO] Keep PR #142 open until current-head required checks and review pass. Existing conventions, migration checksum, Go and Bachs compensation test failures were observed on head `538a9865896a3f536f50c9300b5aa4437a2bc302`; do not treat this focused fix as repairing every PR failure.
+- [IMPLEMENTED_UNVERIFIED] Overlapping finalized-chargeback/staff-reversal requests now fail closed under the shared purchase row lock, before coins, circulation, losses, holds or refunds change. Verify the new partial/full/spent/rounding/duplicate API regressions on GitHub; any residual cash-refund policy needs separate reconciliation rather than bypassing the guard.
 ## Current coin/refund evidence correction — 2026-12-19
 
 - Rechecked `main` at `1df1c4ec298f426a7d94172676715cad4e317c92`. PR #79 (coin provenance/reversal) merged as `319c229aa166e6e98971679a0165b87399631746`; PR #83 (native StoreKit/Play Billing with account binding) merged as `68eea11cd4267adb5232d852a6422f737e3d625f`; PR #84 (creator standing/payout gates) merged as `211222c907847c62e9570391f8604ed9dacd743c`; PR #86 (NGN 20,000 conversion minimum) merged as `283694faa05421d3eaf7af0e954508fe36231790`.

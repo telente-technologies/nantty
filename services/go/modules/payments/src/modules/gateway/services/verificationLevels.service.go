@@ -5,11 +5,14 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"nantty/modules/ledger/src/databases"
 	ledgerutils "nantty/modules/ledger/src/utils"
+	"nantty/modules/payments/src/constants"
+	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
 	"nantty/modules/payments/src/generated/ent/verificationlevelrecord"
 	"nantty/modules/payments/src/modules/gateway/models"
@@ -44,18 +47,23 @@ func (gateway *PaymentGateway) ReadVerificationLevelInTransaction(ctx context.Co
 }
 
 func (gateway *PaymentGateway) readVerificationLevel(ctx context.Context, executor verificationLevelExecutor, userId string) (models.VerificationLevelView, error) {
-	inputs := models.VerificationInputs{ValidationMode: gateway.customerValidationMode()}
+	inputs := models.VerificationInputs{ValidationMode: payoutValidationMode(gateway.Container.Settings.DefaultProvider, gateway.customerValidationMode())}
 	account, err := gateway.FindConnectedAccountRowForUser(ctx, executor, userId)
 	if err != nil && !errors.Is(err, ErrConnectedAccountMissing) {
 		return models.VerificationLevelView{}, err
 	}
 	inputs.PayoutAccountReady = err == nil && ConnectedAccountReadyForPayouts(account)
-	validated, err := gateway.Container.Client(executor).CustomerValidation.Query().
-		Where(customervalidation.UserID(userId), customervalidation.StatusEQ(customervalidation.StatusVerified)).Exist(ctx)
-	if err != nil {
+	validation, err := gateway.Container.Client(executor).CustomerValidation.Query().
+		Where(customervalidation.UserID(userId), customervalidation.StatusEQ(customervalidation.StatusVerified)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
 		return models.VerificationLevelView{}, err
 	}
-	inputs.BankAccountValidated = validated
+	if validation != nil {
+		inputs.BankAccountValidated, err = gateway.currentValidationMatches(ctx, executor, validation)
+		if err != nil {
+			return models.VerificationLevelView{}, err
+		}
+	}
 	if inputs.Country, inputs.IdentityVerified, err = gateway.readIdentityFacts(ctx, executor, userId); err != nil {
 		return models.VerificationLevelView{}, err
 	}
@@ -76,7 +84,7 @@ func (gateway *PaymentGateway) readIdentityFacts(ctx context.Context, executor v
 	if err := executor.QueryRowContext(ctx, query, userId).Scan(&country, &verified); err != nil {
 		return "", false, err
 	}
-	return country, verified, nil
+	return strings.ToUpper(strings.TrimSpace(country)), verified, nil
 }
 
 func (gateway *PaymentGateway) RequireVerificationLevel(ctx context.Context, userId string, minimum int) error {
@@ -140,4 +148,13 @@ func (gateway *PaymentGateway) refreshVerificationLevelInTransaction(ctx context
 		"userId": userId, "level": view.Level, "previousLevel": record.Level, "payoutVerified": view.PayoutVerified,
 		"identityVerified": view.IdentityVerified, "country": view.Country, "method": view.Method,
 	})
+}
+
+// Bachs cannot attest the BVN binding. Even optional or disabled validation
+// must not unlock Nigerian payouts while that attestation is unavailable.
+func payoutValidationMode(provider, configured string) string {
+	if provider == constants.ProviderBachs {
+		return models.CustomerValidationRequired
+	}
+	return configured
 }

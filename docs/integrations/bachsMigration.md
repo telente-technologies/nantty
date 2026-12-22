@@ -47,6 +47,7 @@ Paths are relative to `services/go/modules/payments/src`.
 | Saved cards and off-session charges | Checkout with `save_payment_method` and `customer_creation`, then `POST /v1/charges` against the customer's default card | `integrations/bachsSavedCards.integration.go` |
 | Webhooks | HMAC-SHA256 over `timestamp.body`, `X-Bachs-Signature` and `X-Bachs-Signature-V2`, 5-minute tolerance; payment, refund, payout, transfer, dispute, subscription, invoice, virtual-account and account/capability events | `integrations/bachsWebhook*.integration.go`, `modules/webhooks` |
 | Payouts | `POST /v1/payouts/destinations`, `POST /v1/payouts`, `GET /v1/payouts/{id}`, `GET /v1/balances`; fees follow the documented payout fee schedule | `integrations/bachsPayouts.integration.go` |
+| Connected USD payout destinations | `POST /v1/accounts/{id}/account-links` with `type: payout_destination`, account-scoped `GET /v1/payouts/destinations`, `GET /v1/payouts/destinations/{id}` | `integrations/bachsPayoutDestinations.integration.go`, `modules/gateway/services/payoutDestinations.service.go` |
 | Wallets | One connected account per user (`POST /v1/accounts`), its permanent NGN virtual account (`POST /v1/virtual-accounts` with `X-Account-Id`), balances, two-leg transfers between the platform and accounts | `integrations/bachsWallets.integration.go`, `bachsTransfers` |
 | Seller and creator KYC | Connected accounts, `/v1/accounts/{id}/persons` (BVN), person and company documents, `/v1/files`, `/v1/accounts/{id}/capabilities`, account links (hosted onboarding), business structures, `/v1/reference/banks`, `/v1/misc/bank-accounts/resolve` | `integrations/bachsConnect.integration.go`, `modules/gateway/services/accountVerification.service.go` |
 | Payees | Connected accounts and payout destinations under `X-Account-Id` | `integrations/bachsPayees.integration.go` |
@@ -56,13 +57,37 @@ Paths are relative to `services/go/modules/payments/src`.
 
 KYC flow: the payout identity step creates (or reuses, with
 `Idempotency-Key: account:<userId>`) the user's connected account and adds the
-representative person with the BVN. `POST /api/v1/payments/payout-onboarding/me/bank-validation`
+representative person with the BVN. The account country follows the verified
+profile country; non-Nigerian accounts request the documented international
+payout capability. `POST /api/v1/payments/payout-onboarding/me/bank-validation`
 returns `{ status, verificationUrl?, requirements? }`; `verificationUrl` is a
 `https://connect.bachs.io` account link, returned only when Bachs needs more than
 we collected. `GET …/bank-validation` and `account.*` / `capability.*` webhooks
 re-read capabilities and requirements: an active `payouts` capability verifies
 the user, `restricted` with no resolution fails them, and outstanding
 requirements keep them pending. The legacy provider's BVN consent flow is gone.
+Nantty binds the result to encrypted submitted identity details, normalized
+authoritative profile country, and the exact resolved bank account; missing
+country fails closed. Bachs capability status is not a bank ownership check.
+Changing those details invalidates the result. Existing unbound records and
+existing Bachs persons cannot establish which BVN was verified, so reverification
+is refused and requires support. The committed API reference does not establish
+that changing a person triggers a fresh BVN verification.
+Apply both Users country-revision and reader-lock grant migrations before
+deploying the Payments reader. The reader role receives column-scoped SELECT
+and UPDATE on `country_revision` for `FOR SHARE`; the database trigger replaces
+direct revision assignments, and no other profile fields become writable.
+The database advances a profile's revision for every normalized
+country change, including SQL writes, and retains it on same-country and
+unrelated updates. Validation binds both the profile ID and revision, so a
+change-and-restore or a recreated profile invalidates the old binding. Older
+sealed validations lack these fields and fail closed; Bachs reverification
+remains explicitly unsupported rather than being silently approved.
+
+The connected payout-owner snapshot is also checked after account preparation.
+This does not independently bind previously stored payout destinations or
+certify all KYC and payout paths. Authorized shortfall resolution, ambiguous
+provider-write reconciliation, and provider activation remain release gates.
 
 Nantty's billing scheduler is separate from Bachs-managed subscriptions. The
 [saved-card guide](bachs/reference/guides/payments/charge-a-saved-card.md)
@@ -73,12 +98,75 @@ The USD-only restriction below applies to Bachs's recurring-product service,
 not to every individually scheduled saved-card charge. Available card rails
 and cardholder consent still need sandbox and launch verification.
 
-Withdrawals: the amount plus the payout fee is first collected from the
-user's connected account to the platform (`leg: collect`), then paid out from the
-platform to the user's verified destination (`leg: deliver`, final). Both legs
-share `transfer_group = reference`, and verification falls back to the final leg.
+Withdrawals collect the saved amount plus fee from the user's connected account
+before the platform payout. Delivery requires a matching paid collection, and
+confirmation checks the saved financial context. Branch codes are refused;
+bank details outside NGN require an existing payout destination because the
+adapter does not capture the currency-specific routing fields.
+
+For direct-mode USD sellers, `POST
+/api/v1/payments/payout-onboarding/me/payout-destination-link` creates a hosted
+`payout_destination` link scoped to the seller's verified connected account;
+creating a link requires a single-use step-up proof. Verified eligible sellers
+can enroll and refresh the destination from desktop and mobile payout setup.
+After the seller completes enrollment, `POST
+/api/v1/payments/payout-onboarding/me/payout-destinations/refresh` reads and
+revalidates destinations under that account and persists only a provider-
+returned approved, usable USD bank destination. The client cannot choose a
+destination ID. USD seller checkout is refused until this verified binding is
+usable; NGN bank and identity binding is unchanged.
+Provider verification outages fail closed with a temporary-unavailable response
+rather than asking the seller to replace a valid destination.
+
+The current platform-only checkout does not credit the seller's connected
+balance. After authoritative settlement, a durable platform-to-connected-account
+movement funds the seller's gross payable, including the payout fee. Nantty
+waits for that movement to succeed before issuing the account-scoped payout, so
+the connected balance is not collected into the platform and debited again.
+For integer fee boundaries, the payout uses the smallest net whose actual quoted
+fee plus net covers the seller payable. If that gross exceeds the payable by one
+minor unit, the platform funds and books the difference as a payment-processing
+expense; a larger difference is rejected rather than charged to the seller.
+Successful direct USD settlement is covered by the hosted fake-provider flow;
+live/sandbox certification is still required. A failed payout returns the
+verified funded gross amount before the seller's failure outcome releases any
+hold; unresolved funding or returns remain held for reconciliation.
+
+Each Bachs collection, delivery, payout and compensation leg now has a durable
+`provider_money_legs` intent with immutable amount, fee, currency, source,
+destination and idempotency context, plus its claim/submission times, attempts,
+provider ID and outcome. Competing workers claim a leg under a database lock.
+Recovery re-reads the exact provider leg before resending, so a paid collection
+can resume delivery, while a pending or failed collection never triggers
+delivery. An intent that crashed before provider submission remains safe to
+resume.
+
+A confirmed failed delivery or payout after collection starts a separate
+idempotent compensation transfer for the gross collected amount, including the
+retained payout fee. Nantty verifies that return before applying the upstream
+failure outcome that releases the hold. Pending or failed compensation keeps
+the operation processing and its hold in place, with a reconciliation case for
+a verified rejection. Submitted writes whose outcomes cannot be proven are marked
+reconciliation-required with an auditable reason, even within Bachs's
+24-hour idempotency window; provider pagination or a not-found response is not
+proof that a write never occurred. A saved provider ID is re-read directly
+and checked against the saved context. Pre-submission intents can still be sent
+after a crash because they have no submitted timestamp. A claim is fenced by
+its attempt number and must be current when the submission boundary is recorded.
+Once that boundary is committed, a crash before the actual HTTP request is
+indistinguishable from a lost reply and remains held for reconciliation.
 
 ## Explicitly unsupported (returns `ErrCapabilityNotSupported`)
+
+**Parent #116 Connect cutover blocker:** the current account-creation request
+still includes the old `transfers` and `virtual_accounts` capability names.
+The mirrored [Connect migration guide](bachs/reference/connect/migrate/changes.md)
+states that New Connect rejects those names in favor of `platform_transfers`
+and `ngn_virtual_accounts`, while capability-list and webhook responses may
+still use legacy names. The documented cutover is 22 December 2026 at 22:59
+UTC. The parent integration must migrate and verify its request and response
+handling before launch; this coin-safety follow-up does not implement that
+provider-contract migration.
 
 | Capability | Behaviour |
 | --- | --- |
@@ -144,10 +232,50 @@ and the identity verification card); nothing reports a fake success.
   idempotency headers, `X-Account-Id` scope).
 - The money harness and integration tests run against the fake Bachs API in
   `integrations/paymentsTesting/fakeBachs*.util.go`.
-- End-to-end money flows: `services/go/deployables/bachsFlows/tests`.
+- End-to-end money flows: `services/go/deployables/bachsFlows/tests`. The Ghana
+  buyer/verified Ghana seller direct USD payout flow enrolls and refreshes a
+  seller-bound approved USD destination, rejects pending, wrong-owner and
+  wrong-currency destinations before checkout, and asserts account scope and
+  exact-once gross funding/payout balances. Raw unapproved USD bank details
+  remain unsupported.
+- A deterministic stale-reconciliation race regression verifies that a
+  concurrent authoritative success cannot be overwritten by a stale update.
+- Hosted run 49302027969 passed Payments, Wallet, focused recovery and backend
+  convention checks; subsequent Ghana USD enrollment and direct payout coverage
+  also passed using the fake. These results are not provider certification.
+  Current-head external PR checks require maintainer approval. Embedded CodeQL
+  skipped analysis because its database exceeded the size limit.
+- The hosted runner follow-up passed the full Payments, Wallet and Bachs flow
+  suites, including the one-minor-unit rounding and pending connected-payout
+  return regressions. Real-provider sandbox checks and legal review remain
+  launch gates.
 - Sandbox smoke stack: `security/regression/startSandboxStack.sh` serves the same
   fake on 127.0.0.1:18998 (`TestServeFakeBachsForLocalApiSmoke`) for
   `services/scripts/apiSmoke` and `services/scripts/browserE2e`.
+
+## Payout profile binding
+
+Approved USD destinations use a versioned HMAC fingerprint over the provider
+account, destination ID, personal profile ID, country revision, and country.
+The existing fingerprint column persists this binding; no schema change or
+automatic backfill of old approvals is performed. Provider account creation
+idempotency also includes the profile ID and country revision.
+
+Checkout, direct payout preparation, and payout dispatch recheck the current
+profile against the binding. Preparation takes a profile row lock inside its
+money transaction. Checkout rechecks after the provider's remote verification.
+Changing country and restoring it cannot revive an old destination. Replacing
+the profile also invalidates it, even when the country and revision match.
+Destination refresh refuses to bless a stale binding using old verification.
+The seller must complete payout identity verification and destination setup
+again. Existing unversioned destination fingerprints require the same process.
+Already prepared payouts remain pending when the binding is stale; this guard
+does not discard earnings or mark a provider payment successful.
+
+`payments.payoutProfileBinding_integration_test.go` covers unchanged bindings,
+country reversions, profile replacement, checkout rejection, preparation and
+dispatch rejection, and refresh rejection. Hosted database execution and a real
+Bachs sandbox payout remain verification gates.
 
 ## Sandbox verification gates before launch
 
@@ -167,3 +295,18 @@ and the identity verification card); nothing reports a fake success.
    and reviewed by Nigerian counsel.
 8. Live keys, the webhook endpoint registration and, if used, API-key IP
    allowlisting of `terraform output nat_public_ips`.
+
+## BVN binding approval blocker
+
+Bachs' [person read API](https://docs.bachs.io/api-reference/persons/read-a-person)
+returns `bvn_provided` and a general verification status. The BVN is never
+returned and the verification object does not report how verification was
+established. These fields cannot attest that the verified representative used
+the BVN in Nantty's sealed onboarding binding.
+
+Bachs bank validation therefore cannot start, and existing Bachs validation
+records cannot satisfy the current binding check. Payout eligibility must
+remain blocked until Bachs documents and supplies an authoritative attestation
+of the submitted BVN for the specific person and account, or an independently
+approved verification method provides that binding. Do not treat a successful
+person creation, `bvn_provided`, or an active payout capability as that proof.

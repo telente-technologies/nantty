@@ -176,7 +176,7 @@ func TestTransferReversalsTargetNewerReceivedLots(t *testing.T) {
 	harness.AssertLedgerHealthy()
 }
 
-func TestLegacyClawbackReferencesRemainTargeted(t *testing.T) {
+func TestLegacyClawbacksRetainFungibleFIFOHistory(t *testing.T) {
 	harness := startWalletHarness(t, true)
 	buyer := uuid.NewString()
 	a := startAndCompleteCoinPurchase(t, harness, buyer, "legacy-a")
@@ -186,7 +186,6 @@ func TestLegacyClawbackReferencesRemainTargeted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// This is the journal shape written before clawback source metadata existed.
 	harness.post(ledgermodels.JournalEntryRequest{
 		Reference: "coin-purchase-reversal:" + purchaseB.ID.String(), Kind: "coins.purchaseReversed",
 		Lines: []ledgermodels.JournalLineRequest{
@@ -200,11 +199,11 @@ func TestLegacyClawbackReferencesRemainTargeted(t *testing.T) {
 	}
 	reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
 	result := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchaseA.ID.String()+"/reverse", reviewer.AccessToken, "reverse-legacy-a", map[string]any{"reason": "Legacy replay test"}, reviewer.StepUp())
-	if result.Status != http.StatusOK || result.Body["clawbackShortfallCoins"].(float64) != 0 {
+	if result.Status != http.StatusOK || result.Body["clawbackShortfallCoins"].(float64) != 100 {
 		t.Fatalf("reverse older purchase after legacy clawback: %d %s", result.Status, result.Raw)
 	}
-	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)); got != 0 {
-		t.Fatalf("balance = %d, want 0", got)
+	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)); got != 100 {
+		t.Fatalf("balance = %d, want 100 unrelated coins retained", got)
 	}
 	harness.AssertLedgerHealthy()
 }

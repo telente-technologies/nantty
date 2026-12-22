@@ -13,7 +13,8 @@ describe("coin transfer retry classification", () => {
 
   it("allows recovery after a known rejected request", () => {
     expect(isDefinitiveCoinTransferRejection(new ApiError(402, "insufficient balance"))).toBe(true);
-    expect(isDefinitiveCoinTransferRejection(new ApiError(403, "transfer blocked"))).toBe(true);
+    expect(isDefinitiveCoinTransferRejection(new ApiError(401, "sign in required"))).toBe(false);
+    expect(isDefinitiveCoinTransferRejection(new ApiError(403, "access denied"))).toBe(false);
     expect(isDefinitiveCoinTransferRejection(new ApiError(429, "rate limited"))).toBe(false);
   });
 

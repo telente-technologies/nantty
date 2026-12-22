@@ -6,6 +6,12 @@ import (
 	"time"
 )
 
+func (fake *FakeBachs) SetTransferHistoryHidden(hidden bool) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.HideTransferHistory = hidden
+}
+
 func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 	segments := request.segments
 	switch {
@@ -21,6 +27,13 @@ func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 			}
 		}
 		return http.StatusOK, map[string]any{"total": len(items), "items": items}
+	case segments[0] == "payouts" && len(segments) == 2 && segments[1] != "destinations" && request.method == http.MethodGet:
+		for _, payout := range fake.Transfers {
+			if payout.Kind == "payout" && payout.Id == segments[1] && payout.Source == firstNonEmptyText(request.accountId, FakeBachsPlatformId) {
+				return http.StatusOK, fake.payoutJson(payout)
+			}
+		}
+		return http.StatusNotFound, "NOT_FOUND: Payout not found"
 	case segments[0] == "payouts" && len(segments) == 2 && segments[1] == "destinations" && request.method == http.MethodGet:
 		items := []map[string]any{}
 		for _, destination := range fake.Destinations {
@@ -36,14 +49,21 @@ func (fake *FakeBachs) routeMoney(request fakeBachsRequest) (int, any) {
 			return http.StatusOK, fake.destinationJson(destination)
 		}
 		return http.StatusNotFound, "NOT_FOUND: Destination not found"
-	case segments[0] == "transfers" && request.method == http.MethodPost:
+	case segments[0] == "transfers" && len(segments) == 1 && request.method == http.MethodPost:
 		return fake.createTransfer(request)
-	case segments[0] == "transfers" && request.method == http.MethodGet:
+	case segments[0] == "transfers" && len(segments) == 2 && request.method == http.MethodGet:
+		for _, transfer := range fake.Transfers {
+			if transfer.Kind == "transfer" && transfer.Id == segments[1] {
+				return http.StatusOK, fake.transferJson(transfer)
+			}
+		}
+		return http.StatusNotFound, "NOT_FOUND: Transfer not found"
+	case segments[0] == "transfers" && len(segments) == 1 && request.method == http.MethodGet:
 		items := []map[string]any{}
 		for index := len(fake.Transfers) - 1; index >= 0; index-- {
 			transfer := fake.Transfers[index]
 			account := request.query["connected_account_id"]
-			if transfer.Kind == "transfer" && (account == "" || transfer.Source == account || transfer.Destination == account) {
+			if !fake.HideTransferHistory && transfer.Kind == "transfer" && (account == "" || transfer.Source == account || transfer.Destination == account) {
 				items = append(items, fake.transferJson(transfer))
 			}
 		}
@@ -74,7 +94,8 @@ func firstNonEmptyText(values ...string) string {
 
 func (fake *FakeBachs) destinationJson(destination *FakeBachsDestination) map[string]any {
 	return map[string]any{
-		"id": destination.Id, "name": destination.AccountName, "type": "bank_account", "currency": destination.Currency, "status": destination.Status,
+		"id": destination.Id, "account_id": destination.AccountId, "name": destination.AccountName, "type": "bank_account",
+		"currency": destination.Currency, "status": destination.Status, "is_default": destination.Default,
 		"is_usable": destination.Status == "approved", "account_number": destination.AccountNumber, "bank_code": destination.BankCode, "account_name": destination.AccountName,
 	}
 }
@@ -118,16 +139,28 @@ func (fake *FakeBachs) createPayout(request fakeBachsRequest) (int, any) {
 			return http.StatusConflict, "CONFLICT: Payout with this reference already exists"
 		}
 	}
-	if fake.balanceOf(request.accountId, destination.Currency) < amount+fake.BankTransferFeeMinor {
+	fee := fake.payoutFee(destination.Currency, amount)
+	if fake.balanceOf(request.accountId, destination.Currency) < amount+fee {
 		return http.StatusBadRequest, "INSUFFICIENT_BALANCE: Insufficient balance"
 	}
-	fake.adjustBalance(request.accountId, destination.Currency, -(amount + fake.BankTransferFeeMinor))
+	fake.adjustBalance(request.accountId, destination.Currency, -(amount + fee))
 	payout := &FakeBachsTransfer{
 		Id: fake.newId("po_"), Reference: reference, Kind: "payout", Status: "processing", Currency: destination.Currency, Source: firstNonEmptyText(request.accountId, FakeBachsPlatformId),
-		Destination: destination.AccountNumber, DestinationId: destination.Id, Narration: text(request.body["narration"]), AmountMinor: amount, FeeMinor: fake.BankTransferFeeMinor, CreatedAt: time.Now().UTC(),
+		Destination: destination.AccountNumber, DestinationId: destination.Id, Narration: text(request.body["narration"]), AmountMinor: amount, FeeMinor: fee, CreatedAt: time.Now().UTC(),
 	}
 	fake.Transfers = append(fake.Transfers, payout)
 	return http.StatusOK, fake.payoutJson(payout)
+}
+
+func (fake *FakeBachs) payoutFee(currency string, amount int64) int64 {
+	if currency == "USD" {
+		fee := amount / 100
+		if amount%100 != 0 {
+			fee++
+		}
+		return min(max(fee, 100), 1_500)
+	}
+	return fake.BankTransferFeeMinor
 }
 
 func (fake *FakeBachs) payoutJson(payout *FakeBachsTransfer) map[string]any {
@@ -165,11 +198,18 @@ func (fake *FakeBachs) createTransfer(request fakeBachsRequest) (int, any) {
 	if fake.balanceOf(source, currency) < amount {
 		return http.StatusBadRequest, "INSUFFICIENT_BALANCE: Insufficient available balance"
 	}
-	fake.adjustBalance(source, currency, -amount)
-	fake.adjustBalance(destination, currency, amount)
+	status := fake.NextTransferStatus
+	if status == "" {
+		status = "paid"
+	}
+	fake.NextTransferStatus = ""
+	if status == "paid" {
+		fake.adjustBalance(source, currency, -amount)
+		fake.adjustBalance(destination, currency, amount)
+	}
 	metadata, _ := request.body["metadata"].(map[string]any)
 	transfer := &FakeBachsTransfer{
-		Id: fake.newId("tr_"), Reference: text(request.body["transfer_group"]), Kind: "transfer", Status: "paid", Currency: currency, Source: source, Destination: destination,
+		Id: fake.newId("tr_"), Reference: text(request.body["transfer_group"]), Kind: "transfer", Status: status, Currency: currency, Source: source, Destination: destination,
 		Leg: text(metadata["leg"]), Final: text(metadata["final"]) == "true", AmountMinor: amount, CreatedAt: time.Now().UTC(),
 	}
 	fake.Transfers = append(fake.Transfers, transfer)

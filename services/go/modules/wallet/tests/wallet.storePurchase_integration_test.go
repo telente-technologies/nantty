@@ -45,10 +45,11 @@ func TestInAppPurchaseBooksTheStoreFeeAndARefundClawsBackOrFlagsTheShortfall(t *
 	if spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "spend-before-refund", map[string]any{"recipientUserId": uuid.NewString(), "coins": 500}); spend.Status != http.StatusCreated {
 		t.Fatalf("spend: %d", spend.Status)
 	}
+	startAndCompleteCoinPurchase(t, harness, buyer, "unrelated-after-store-spend")
 	if response := harness.Call(http.MethodPost, "/webhooks/store-notifications/apple_iap", "", "", []byte("apple-txn-1")); response.Status != http.StatusOK {
 		t.Fatalf("refund notification: %d %s", response.Status, response.Raw)
 	}
-	if harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 0 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
+	if harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 100 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
 		t.Fatal("clawback did not recover the remaining purchased coins without creating user debt")
 	}
 	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 500 {
@@ -59,6 +60,9 @@ func TestInAppPurchaseBooksTheStoreFeeAndARefundClawsBackOrFlagsTheShortfall(t *
 	_ = harness.Database.QueryRow(`SELECT count(*) FROM "`+schema+`".wallet_risk_flags WHERE user_id = $1`, buyer).Scan(&flags)
 	if flags != 1 {
 		t.Fatalf("risk flags = %d", flags)
+	}
+	if denied := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "held-after-store-refund", map[string]any{"recipientUserId": uuid.NewString(), "coins": 10}); denied.Status != http.StatusForbidden || denied.Body["code"] != "COIN_SPENDING_RESTRICTED" {
+		t.Fatalf("store refund shortfall did not hold unrelated coins: %d %s", denied.Status, denied.Raw)
 	}
 	harness.AssertLedgerHealthy()
 }

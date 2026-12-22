@@ -10,7 +10,9 @@ import (
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/payouttransfer"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/integrations"
+	"nantty/modules/payments/src/integrations/providerHttp"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/payments/src/modules/gateway/models"
 )
@@ -71,12 +73,37 @@ func (gateway *PaymentGateway) SendPreparedSellerPayout(ctx context.Context, ref
 	if err != nil {
 		return PayoutTransferStatus{}, err
 	}
+	if status, handled, err := gateway.resumeFailedBachsPayout(ctx, transfer); handled {
+		return status, err
+	}
 	if transfer.Status != payouttransfer.StatusProcessing || transfer.ProviderTransferCode != "" {
 		return PayoutTransferStatus{Reference: reference, Status: string(transfer.Status)}, nil
+	}
+	if err := gateway.requireCurrentDirectPayoutDestination(ctx, transfer); err != nil {
+		return PayoutTransferStatus{}, err
 	}
 	provider, err := gateway.Container.Payouts(transfer.Provider)
 	if err != nil {
 		return PayoutTransferStatus{}, err
+	}
+	if err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		current, err := gateway.Container.Client(transaction).PayoutTransfer.Query().Where(payouttransfer.Reference(reference)).ForUpdate().Only(ctx)
+		if err != nil {
+			return err
+		}
+		if err := gateway.checkClaimedPayoutJournal(ctx, transaction, current); err != nil {
+			return err
+		}
+		return gateway.preparePayoutMoneyLegs(ctx, transaction, current)
+	}); err != nil {
+		return PayoutTransferStatus{}, err
+	}
+	funded, err := gateway.ensureDirectPayoutFunding(ctx, transfer)
+	if err != nil {
+		return PayoutTransferStatus{}, err
+	}
+	if !funded {
+		return gateway.readTransferStatus(ctx, gateway.Container.Resources.Database, reference)
 	}
 	return gateway.claimAndSendPayoutToProvider(ctx, provider, transfer)
 }
@@ -85,10 +112,10 @@ const payoutSendClaimLifetime = 15 * time.Minute
 
 func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
 	now := gateway.Container.Now().UTC()
-	claimed, err := gateway.Container.Client(gateway.Container.Resources.Database).PayoutTransfer.Update().
-		Where(payouttransfer.ID(transfer.ID), payouttransfer.StatusEQ(payouttransfer.StatusProcessing), payouttransfer.ProviderTransferCode(""),
-			payouttransfer.Or(payouttransfer.SendClaimedAtIsNil(), payouttransfer.SendClaimedAtLT(now.Add(-payoutSendClaimLifetime)))).
-		SetSendClaimedAt(now).Save(ctx)
+	update := gateway.Container.Client(gateway.Container.Resources.Database).PayoutTransfer.Update().
+		Where(payouttransfer.ID(transfer.ID), payouttransfer.StatusEQ(payouttransfer.StatusProcessing), payouttransfer.ProviderTransferCode(""))
+	update.Where(payouttransfer.Or(payouttransfer.SendClaimedAtIsNil(), payouttransfer.SendClaimedAtLT(now.Add(-payoutSendClaimLifetime))))
+	claimed, err := update.SetSendClaimedAt(now).Save(ctx)
 	if err != nil {
 		return PayoutTransferStatus{}, err
 	}
@@ -99,19 +126,66 @@ func (gateway *PaymentGateway) claimAndSendPayoutToProvider(ctx context.Context,
 }
 
 func (gateway *PaymentGateway) sendPayoutToProvider(ctx context.Context, provider interfaces.PayoutProvider, transfer *ent.PayoutTransfer) (PayoutTransferStatus, error) {
+	if err := gateway.requireCurrentDirectPayoutDestination(ctx, transfer); err != nil {
+		return PayoutTransferStatus{}, err
+	}
 	request := interfaces.TransferRequest{
-		RecipientCode: transfer.ProviderDestinationID, AmountMinor: transfer.AmountMinor, Currency: transfer.Currency, Reference: transfer.Reference,
-		Reason: "Nantty payout " + transfer.Purpose, SourceWalletRef: transfer.SourceWalletRef,
+		RecipientCode: transfer.ProviderDestinationID, ConnectedAccountID: transfer.ConnectedAccountID,
+		AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor, Currency: transfer.Currency, Reference: transfer.Reference,
+		Reason: "Nantty payout " + transfer.Purpose, SourceWalletRef: transfer.SourceWalletRef, LegObserver: gateway.providerMoneyLegObserver(),
 	}
 	if transfer.SealedDestination != nil {
 		if refusal, err := gateway.completeWalletPayoutRequest(ctx, transfer, &request); err != nil || refusal != "" {
 			if refusal != "" {
+				if transfer.Provider == integrations.BachsProviderName {
+					return gateway.failOrCompensateBachsPayout(ctx, transfer, refusal, "")
+				}
 				return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomeFailed, FailureReason: refusal})
 			}
 			return PayoutTransferStatus{}, err
 		}
 	}
+	if bachs, ok := provider.(*integrations.BachsProvider); ok {
+		leg, legErr := gateway.Container.Client(gateway.Container.Resources.Database).ProviderMoneyLeg.Query().Where(
+			providermoneyleg.OperationType("payout"), providermoneyleg.OperationReference(transfer.Reference), providermoneyleg.Leg("payout"),
+		).Only(ctx)
+		if legErr != nil && !ent.IsNotFound(legErr) {
+			return PayoutTransferStatus{}, legErr
+		}
+		if legErr == nil && leg.Status == providermoneyleg.StatusFailed {
+			return gateway.failOrCompensateBachsPayout(ctx, transfer, leg.FailureReason, leg.ProviderID)
+		}
+		if (legErr == nil && leg.SubmittedAt != nil) || transfer.ProviderTransferCode != "" {
+			recovered, verifyErr := bachs.VerifyBachsPayout(ctx, request)
+			if verifyErr != nil || recovered.ProviderTransferId == "" {
+				gateway.requireStaleMoneyLegReconciliation(ctx, "payout", transfer.Reference)
+				gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout could not be reconciled before resubmission",
+					"reference", transfer.Reference, "error", providerhttp.RedactSecrets(errorString(verifyErr)))
+				return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomePending})
+			}
+			if recovered.Outcome == interfaces.OutcomeFailed {
+				return gateway.failOrCompensateBachsPayout(ctx, transfer, recovered.FailureReason, recovered.ProviderTransferId)
+			}
+			return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{
+				ProviderCode: recovered.ProviderTransferId, Outcome: recovered.Outcome, FailureReason: recovered.FailureReason,
+			})
+		}
+	}
 	result, err := provider.CreateTransfer(ctx, request)
+	if transfer.Provider == integrations.BachsProviderName && err != nil {
+		var requestError *integrations.ProviderRequestError
+		if errors.As(err, &requestError) && requestError.Code == "UNSUPPORTED_BRANCH" {
+			return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{Outcome: interfaces.OutcomePending, FailureReason: requestError.Error()})
+		}
+		if isDefinitiveProviderRejection(err) {
+			return gateway.failOrCompensateBachsPayout(ctx, transfer, truncateReason(providerhttp.RedactSecrets(err.Error())), result.ProviderTransferId)
+		}
+		gateway.Container.Resources.Logger.WarnContext(ctx, "bachs payout needs reconciliation before releasing its hold", "reference", transfer.Reference)
+		return gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{ProviderCode: result.ProviderTransferId, Outcome: interfaces.OutcomePending})
+	}
+	if transfer.Provider == integrations.BachsProviderName && result.Outcome == interfaces.OutcomeFailed {
+		return gateway.failOrCompensateBachsPayout(ctx, transfer, result.FailureReason, result.ProviderTransferId)
+	}
 	switch {
 	case errors.Is(err, interfaces.ErrTransferNeedsOtp):
 		gateway.Container.Resources.Logger.ErrorContext(ctx, "the provider asked for a transfer OTP; disable transfer OTP on the dashboard", "reference", transfer.Reference)
@@ -153,60 +227,4 @@ func (gateway *PaymentGateway) HandleTransferNotification(ctx context.Context, n
 		return err
 	}
 	return gateway.confirmTransferWithProvider(ctx, transfer, notification.EventType)
-}
-
-func (gateway *PaymentGateway) confirmTransferWithProvider(ctx context.Context, transfer *ent.PayoutTransfer, eventType string) error {
-	if transfer.Status != payouttransfer.StatusProcessing {
-		return nil
-	}
-	provider, err := gateway.Container.Payouts(transfer.Provider)
-	if err != nil {
-		return err
-	}
-	confirmed, err := provider.VerifyTransfer(ctx, transfer.Reference)
-	if err != nil {
-		return convertProviderError(err)
-	}
-	if confirmed.Outcome == interfaces.OutcomeFailed && eventType == "transfer.reversed" {
-		confirmed.FailureReason = "transfer reversed by the bank"
-		gateway.Container.Resources.Logger.WarnContext(ctx, "payout transfer reversed", "reference", transfer.Reference)
-	}
-	_, err = gateway.recordTransferOutcome(ctx, transfer.Reference, transferOutcome{ProviderCode: confirmed.ProviderTransferId, Outcome: confirmed.Outcome, FailureReason: confirmed.FailureReason})
-	return err
-}
-
-func (gateway *PaymentGateway) FinalizeTransferByReferenceWithProvider(ctx context.Context, reference string) (PayoutTransferStatus, error) {
-	transfer, err := gateway.Container.Client(gateway.Container.Resources.Database).PayoutTransfer.Query().Where(payouttransfer.Reference(reference)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return PayoutTransferStatus{Reference: reference, Status: PayoutTransferMissing}, nil
-	}
-	if err != nil {
-		return PayoutTransferStatus{}, err
-	}
-	if transfer.Status == payouttransfer.StatusProcessing {
-		if transfer.ProviderTransferCode == "" {
-			provider, err := gateway.Container.Payouts(transfer.Provider)
-			if err != nil {
-				return PayoutTransferStatus{}, err
-			}
-			if _, verifyErr := provider.VerifyTransfer(ctx, transfer.Reference); verifyErr != nil {
-				if !isDefinitiveProviderRejection(verifyErr) {
-					return PayoutTransferStatus{Reference: reference, Status: string(transfer.Status)}, nil
-				}
-				return gateway.claimAndSendPayoutToProvider(ctx, provider, transfer)
-			}
-		}
-		if err := gateway.confirmTransferWithProvider(ctx, transfer, ""); err != nil {
-			return PayoutTransferStatus{}, err
-		}
-	}
-	return gateway.readTransferStatus(ctx, gateway.Container.Resources.Database, reference)
-}
-
-func (gateway *PaymentGateway) readTransferStatus(ctx context.Context, executor databases.ExecutorQuerier, reference string) (PayoutTransferStatus, error) {
-	transfer, err := gateway.Container.Client(executor).PayoutTransfer.Query().Where(payouttransfer.Reference(reference)).Only(ctx)
-	if err != nil {
-		return PayoutTransferStatus{}, err
-	}
-	return PayoutTransferStatus{Reference: reference, Status: string(transfer.Status)}, nil
 }

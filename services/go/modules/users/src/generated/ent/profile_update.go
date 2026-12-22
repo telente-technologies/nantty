@@ -220,6 +220,27 @@ func (_u *ProfileUpdate) ClearCountryCode() *ProfileUpdate {
 	return _u
 }
 
+// SetCountryRevision sets the "country_revision" field.
+func (_u *ProfileUpdate) SetCountryRevision(v int64) *ProfileUpdate {
+	_u.mutation.ResetCountryRevision()
+	_u.mutation.SetCountryRevision(v)
+	return _u
+}
+
+// SetNillableCountryRevision sets the "country_revision" field if the given value is not nil.
+func (_u *ProfileUpdate) SetNillableCountryRevision(v *int64) *ProfileUpdate {
+	if v != nil {
+		_u.SetCountryRevision(*v)
+	}
+	return _u
+}
+
+// AddCountryRevision adds value to the "country_revision" field.
+func (_u *ProfileUpdate) AddCountryRevision(v int64) *ProfileUpdate {
+	_u.mutation.AddCountryRevision(v)
+	return _u
+}
+
 // SetTheme sets the "theme" field.
 func (_u *ProfileUpdate) SetTheme(v profile.Theme) *ProfileUpdate {
 	_u.mutation.SetTheme(v)
@@ -453,6 +474,11 @@ func (_u *ProfileUpdate) check() error {
 			return &ValidationError{Name: "country_code", err: fmt.Errorf(`ent: validator failed for field "Profile.country_code": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CountryRevision(); ok {
+		if err := profile.CountryRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "country_revision", err: fmt.Errorf(`ent: validator failed for field "Profile.country_revision": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Theme(); ok {
 		if err := profile.ThemeValidator(v); err != nil {
 			return &ValidationError{Name: "theme", err: fmt.Errorf(`ent: validator failed for field "Profile.theme": %w`, err)}
@@ -538,6 +564,12 @@ func (_u *ProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.CountryCodeCleared() {
 		_spec.ClearField(profile.FieldCountryCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.CountryRevision(); ok {
+		_spec.SetField(profile.FieldCountryRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCountryRevision(); ok {
+		_spec.AddField(profile.FieldCountryRevision, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Theme(); ok {
 		_spec.SetField(profile.FieldTheme, field.TypeEnum, value)
@@ -818,6 +850,27 @@ func (_u *ProfileUpdateOne) ClearCountryCode() *ProfileUpdateOne {
 	return _u
 }
 
+// SetCountryRevision sets the "country_revision" field.
+func (_u *ProfileUpdateOne) SetCountryRevision(v int64) *ProfileUpdateOne {
+	_u.mutation.ResetCountryRevision()
+	_u.mutation.SetCountryRevision(v)
+	return _u
+}
+
+// SetNillableCountryRevision sets the "country_revision" field if the given value is not nil.
+func (_u *ProfileUpdateOne) SetNillableCountryRevision(v *int64) *ProfileUpdateOne {
+	if v != nil {
+		_u.SetCountryRevision(*v)
+	}
+	return _u
+}
+
+// AddCountryRevision adds value to the "country_revision" field.
+func (_u *ProfileUpdateOne) AddCountryRevision(v int64) *ProfileUpdateOne {
+	_u.mutation.AddCountryRevision(v)
+	return _u
+}
+
 // SetTheme sets the "theme" field.
 func (_u *ProfileUpdateOne) SetTheme(v profile.Theme) *ProfileUpdateOne {
 	_u.mutation.SetTheme(v)
@@ -1064,6 +1117,11 @@ func (_u *ProfileUpdateOne) check() error {
 			return &ValidationError{Name: "country_code", err: fmt.Errorf(`ent: validator failed for field "Profile.country_code": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.CountryRevision(); ok {
+		if err := profile.CountryRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "country_revision", err: fmt.Errorf(`ent: validator failed for field "Profile.country_revision": %w`, err)}
+		}
+	}
 	if v, ok := _u.mutation.Theme(); ok {
 		if err := profile.ThemeValidator(v); err != nil {
 			return &ValidationError{Name: "theme", err: fmt.Errorf(`ent: validator failed for field "Profile.theme": %w`, err)}
@@ -1166,6 +1224,12 @@ func (_u *ProfileUpdateOne) sqlSave(ctx context.Context) (_node *Profile, err er
 	}
 	if _u.mutation.CountryCodeCleared() {
 		_spec.ClearField(profile.FieldCountryCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.CountryRevision(); ok {
+		_spec.SetField(profile.FieldCountryRevision, field.TypeInt64, value)
+	}
+	if value, ok := _u.mutation.AddedCountryRevision(); ok {
+		_spec.AddField(profile.FieldCountryRevision, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.Theme(); ok {
 		_spec.SetField(profile.FieldTheme, field.TypeEnum, value)
