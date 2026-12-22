@@ -44,7 +44,7 @@ class AzureStagingTests(unittest.TestCase):
                 [sys.executable, str(SCRIPTS / "check-azure-plan.py")],
                 input=json.dumps({"resource_changes": [change]}), capture_output=True, text=True,
             ).returncode
-        change = {"address": "azurerm_resource_group.foundation", "change": {"actions": ["create"]}}
+        change = {"address": "azurerm_resource_group.foundation", "change": {"actions": ["create"]}
         self.assertEqual(check(change), 0)
         self.assertNotEqual(check({**change, "change": {"actions": ["delete", "create"]}}), 0)
         self.assertNotEqual(check({**change, "previous_address": "old"}), 0)
