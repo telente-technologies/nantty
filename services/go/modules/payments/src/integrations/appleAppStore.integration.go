@@ -41,6 +41,7 @@ type AppleAppStoreVerifier struct {
 }
 
 type appleTransactionPayload struct {
+	Quantity              int64  `json:"quantity"`
 	TransactionId         string `json:"transactionId"`
 	OriginalTransactionId string `json:"originalTransactionId"`
 	BundleId              string `json:"bundleId"`
@@ -100,6 +101,7 @@ func (verifier *AppleAppStoreVerifier) VerifyPurchaseReceipt(ctx context.Context
 func convertAppleTransaction(transaction appleTransactionPayload) interfaces.VerifiedStorePurchase {
 	currency := strings.ToUpper(transaction.Currency)
 	verified := interfaces.VerifiedStorePurchase{
+		Quantity:           transaction.Quantity,
 		StoreTransactionId: transaction.TransactionId, OriginalTransactionId: transaction.OriginalTransactionId, ProductId: transaction.ProductId,
 		PriceMinor: convertMilliunitsToMinorUnits(transaction.Price, currency), Currency: currency, Environment: strings.ToLower(transaction.Environment),
 		PurchasedAt: time.UnixMilli(transaction.PurchaseDate).UTC(), IsSubscription: transaction.Type == "Auto-Renewable Subscription",
