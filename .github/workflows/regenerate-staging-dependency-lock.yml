@@ -65,7 +65,10 @@ jobs:
               raise SystemExit("Invalid lock size")
           blob = api("git/blobs", {"content": base64.b64encode(content).decode(), "encoding": "base64"})["sha"]
           tree = api("git/commits/" + base)["tree"]["sha"]
-          updated = api("git/trees", {"base_tree": tree, "tree": [{"path": "pnpm-lock.yaml", "mode": "100644", "type": "blob", "sha": blob}]})["sha"]
+          updated = api("git/trees", {"base_tree": tree, "tree": [
+              {"path": "pnpm-lock.yaml", "mode": "100644", "type": "blob", "sha": blob},
+              {"path": ".github/workflows/regenerate-staging-dependency-lock.yml", "mode": "100644", "type": "blob", "sha": None},
+          ]})["sha"]
           if updated == tree: raise SystemExit(0)
           commit = api("git/commits", {"message": "Regenerate dependency lock", "tree": updated, "parents": [base]})["sha"]
           api("git/refs/" + ref, {"sha": commit, "force": False}, "PATCH")
