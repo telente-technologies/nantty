@@ -2,9 +2,13 @@ package services
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
 
 	"nantty/modules/ads/src/generated/ent"
 	"nantty/modules/ads/src/generated/ent/adcreatormonetisationhold"
@@ -29,15 +33,21 @@ func (holds CreatorMonetisationHolds) PausedCreators(ctx context.Context, creato
 }
 
 func (holds CreatorMonetisationHolds) Apply(ctx context.Context, accountId string, canMonetise bool, occurredAt time.Time) error {
-	existing, err := holds.Client.AdCreatorMonetisationHold.Get(ctx, accountId)
-	if err != nil && !ent.IsNotFound(err) {
-		return err
+	if accountId == "" || occurredAt.IsZero() {
+		return fmt.Errorf("monetisation standing requires an account and event timestamp")
 	}
-	if existing != nil && occurredAt.Before(existing.HealthChangedAt) {
+	// Compare inside the upsert so concurrent deliveries cannot restore an
+	// older approval. A pause wins when timestamps are identical.
+	column := `"` + adcreatormonetisationhold.Table + `"."` + adcreatormonetisationhold.FieldHealthChangedAt + `"`
+	newer := entsql.ExprP(column + ` < EXCLUDED."health_changed_at" OR (` + column +
+		` = EXCLUDED."health_changed_at" AND EXCLUDED."is_paused")`)
+	err := holds.Client.AdCreatorMonetisationHold.Create().SetID(accountId).SetIsPaused(!canMonetise).
+		SetHealthChangedAt(occurredAt).SetUpdatedAt(holds.Now().UTC()).
+		OnConflict(entsql.ConflictColumns(adcreatormonetisationhold.FieldID), entsql.ResolveWithNewValues(), entsql.UpdateWhere(newer)).Exec(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
-	return holds.Client.AdCreatorMonetisationHold.Create().SetID(accountId).SetIsPaused(!canMonetise).SetHealthChangedAt(occurredAt).SetUpdatedAt(holds.Now().UTC()).
-		OnConflictColumns(adcreatormonetisationhold.FieldID).UpdateNewValues().Exec(ctx)
+	return err
 }
 
 func (holds CreatorMonetisationHolds) HandleAccountHealthMessage(ctx context.Context, body []byte) error {
