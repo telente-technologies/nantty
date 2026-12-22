@@ -8,6 +8,7 @@ import { useSession } from "@/components/providers/sessionProvider";
 import { Button } from "@/components/ui/button";
 import { createIdempotencyKey, readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { coinsService } from "@/services/webActions.service";
+import { removeMatchingTransferIntent } from "@/utils/coinTransferIntent.util";
 import type { UserSummary } from "@/types";
 
 import styles from "./coinTransferForm.module.css";
@@ -44,13 +45,7 @@ function readPendingIntent(accountId: string): PendingTransferIntent | null {
 }
 
 function removeMatchingPendingIntent(intent: PendingTransferIntent): boolean {
-  try {
-    const saved = readPendingIntent(intent.accountId);
-    if (saved?.idempotencyKey === intent.idempotencyKey) window.localStorage.removeItem(pendingIntentKey(intent.accountId));
-    return true;
-  } catch {
-    return false;
-  }
+  return removeMatchingTransferIntent(window.localStorage, pendingIntentKey(intent.accountId), intent.idempotencyKey);
 }
 
 function isFeeChanged(error: unknown): boolean {
