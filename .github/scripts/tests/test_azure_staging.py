@@ -41,6 +41,8 @@ class AzureStagingTests(unittest.TestCase):
         self.assertEqual(check(change), 0)
         self.assertNotEqual(check({**change, "change": {"actions": ["delete", "create"]}}), 0)
         self.assertNotEqual(check({**change, "previous_address": "old"}), 0)
+        self.assertNotEqual(check({**change, "change": {"actions": ["no-op"], "importing": {"id": "existing"}}}), 0)
+        self.assertNotEqual(check({**change, "deposed": "old"}), 0)
         self.assertNotEqual(check({**change, "address": "unexpected"}), 0)
 
 

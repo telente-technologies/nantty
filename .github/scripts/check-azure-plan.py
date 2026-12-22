@@ -12,5 +12,5 @@ for change in plan.get("resource_changes", []):
     actions = change["change"]["actions"]
     if change["address"] not in allowed or actions not in (["no-op"], ["create"], ["update"]):
         sys.exit("Forbidden resource or action")
-    if change.get("deposed") or change.get("previous_address"):
-        sys.exit("Moves and deposed resources are forbidden")
+    if change.get("deposed") or change.get("previous_address") or change["change"].get("importing") is not None:
+        sys.exit("Imports, moves and deposed resources are forbidden")
