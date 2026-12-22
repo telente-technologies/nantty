@@ -89,7 +89,7 @@ func TestBachsCreateTransferFindsOrCreatesTheBankDestination(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
 	fake.on(http.MethodGet, "/v1/payouts/destinations", http.StatusOK, `{"destinations":[],"total":0,"limit":100,"offset":0}`)
 	fake.on(http.MethodPost, "/v1/payouts/destinations", http.StatusCreated, `{"id":"dst_new","name":"Ada","type":"bank_account","currency":"NGN","status":"pending_review","is_usable":false}`)
-	fake.on(http.MethodGet, "/v1/payouts/destinations/dst_new", http.StatusOK, `{"id":"dst_new","type":"bank_account","currency":"NGN","status":"pending_review","is_usable":false}`)
+	fake.on(http.MethodGet, "/v1/payouts/destinations/dst_new", http.StatusOK, `{"id":"dst_new","type":"bank_account","currency":"NGN","status":"pending_review","is_usable":false,"bank_code":"058","account_number":"0123456789"}`)
 	request := bachsTransfer()
 	request.RecipientCode, request.BankCode, request.AccountNumber, request.BeneficiaryName = "bank:058:6789", "058", "0123456789", "Ada Lovelace"
 	if _, err := provider.CreateTransfer(context.Background(), request); err == nil || isDefinitive(err) {
