@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,20 +17,40 @@ import (
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
+	"nantty/platform/httpserver"
 )
+
+var ErrStoreCoinQuantityInvalid = httpserver.NewApiError(http.StatusUnprocessableEntity, "STORE_COIN_QUANTITY_INVALID", "Coin purchases require exactly one store unit.")
+
+func storeCoinPlatform(store string, quantity int64) (coinpackage.ClientPlatform, error) {
+	if quantity != 1 {
+		return "", ErrStoreCoinQuantityInvalid
+	}
+	switch store {
+	case paymentconstants.StoreAppleIap:
+		return coinpackage.ClientPlatformIos, nil
+	case paymentconstants.StoreGooglePlay:
+		return coinpackage.ClientPlatformAndroid, nil
+	default:
+		return "", ErrCoinPackageNotFound
+	}
+}
 
 var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIap: coinpurchase.SourceApple, paymentconstants.StoreGooglePlay: coinpurchase.SourceGoogle}
 
 func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx context.Context, transaction *sql.Tx, userId, store string, verified interfaces.VerifiedStorePurchase) (dtos.VerifiedCoinPurchaseDto, error) {
 	client := purchases.Container.Client(transaction)
-	platform := map[string]coinpackage.ClientPlatform{paymentconstants.StoreAppleIap: coinpackage.ClientPlatformIos, paymentconstants.StoreGooglePlay: coinpackage.ClientPlatformAndroid}[store]
-	if platform != coinpackage.ClientPlatformIos && platform != coinpackage.ClientPlatformAndroid {
+	platform, err := storeCoinPlatform(store, verified.Quantity)
+	if err != nil {
+		return dtos.VerifiedCoinPurchaseDto{}, err
+	}
+	if verified.IsSubscription {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
 	}
 	table := pgx.Identifier{purchases.Container.Settings.Money.DatabaseSchema, "coin_store_sku_archive"}.Sanitize()
 	var packageID string
 	var coins, bonusCoins int64
-	err := transaction.QueryRowContext(ctx, "SELECT package_id, coins, bonus_coins FROM "+table+" WHERE platform = $1 AND product_id = $2", string(platform), verified.ProductId).Scan(&packageID, &coins, &bonusCoins)
+	err = transaction.QueryRowContext(ctx, "SELECT package_id, coins, bonus_coins FROM "+table+" WHERE platform = $1 AND product_id = $2", string(platform), verified.ProductId).Scan(&packageID, &coins, &bonusCoins)
 	if errors.Is(err, sql.ErrNoRows) {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
 	}

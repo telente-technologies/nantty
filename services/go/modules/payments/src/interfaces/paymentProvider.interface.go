@@ -129,6 +129,7 @@ type StoreReceipt struct {
 }
 
 type VerifiedStorePurchase struct {
+	Quantity              int64
 	StoreTransactionId    string
 	OriginalTransactionId string
 	ProductId             string

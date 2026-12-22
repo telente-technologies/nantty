@@ -39,7 +39,7 @@ func (verifier fakeStoreVerifier) VerifyPurchaseReceipt(_ context.Context, recei
 	}
 	accountToken, _ := verifier.accountTokens.Load(receipt.ReceiptData)
 	token, _ := accountToken.(string)
-	return interfaces.VerifiedStorePurchase{StoreTransactionId: receipt.TransactionId, ProductId: receipt.ProductId, PriceMinor: 999, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
+	return interfaces.VerifiedStorePurchase{Quantity: 1, StoreTransactionId: receipt.TransactionId, ProductId: receipt.ProductId, PriceMinor: 999, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
 }
 
 func (verifier fakeStoreVerifier) VerifySignedRefundNotification(_ context.Context, rawBody []byte, _ http.Header) (interfaces.StoreRefundNotification, error) {
