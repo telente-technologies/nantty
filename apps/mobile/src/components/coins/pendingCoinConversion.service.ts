@@ -3,13 +3,14 @@ import { Platform } from "react-native";
 
 import { generateIdempotencyKey } from "@/services/core/apiClient.service";
 import { secureStorage } from "@/utils/secureStorage.util";
+import type { Money } from "@/types";
 
 export interface PendingCoinConversion {
   readonly accountId: string;
   readonly idempotencyKey: string;
   readonly coins: number;
   readonly cashMinor: number;
-  readonly currency: string;
+  readonly currency: Money["currency"];
 }
 
 const operations = new Map<string, Promise<unknown>>();
@@ -52,7 +53,7 @@ export function readPendingCoinConversion(accountId: string) {
   return serialized(accountId, () => read(accountId));
 }
 
-export function beginCoinConversion(accountId: string, coins: number, cashMinor: number, currency: string) {
+export function beginCoinConversion(accountId: string, coins: number, cashMinor: number, currency: Money["currency"]) {
   return serialized(accountId, async () => {
     const existing = await read(accountId);
     if (existing) {
