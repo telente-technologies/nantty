@@ -47,5 +47,14 @@ func (handler Handler) sharesRevenueWithCreator(ctx context.Context, slot *slotC
 		handler.Container.Logger.WarnContext(ctx, "creator standing lookup failed; declining ad", "error", err)
 		return false, err
 	}
-	return paid, nil
+	if !paid {
+		return false, nil
+	}
+	holds := services.CreatorMonetisationHolds{Client: handler.Container.Client, Now: handler.Container.Now}
+	paused, err := holds.PausedCreators(ctx, []string{slot.signal.CreatorUserId})
+	if err != nil {
+		handler.Container.Logger.WarnContext(ctx, "creator monetisation hold lookup failed; declining ad", "error", err)
+		return false, err
+	}
+	return !paused[slot.signal.CreatorUserId], nil
 }

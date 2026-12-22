@@ -81,6 +81,15 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 		t.Fatalf("a suspended creator earns nothing and a stale approval cannot undo it: %q %q", creator, declined)
 	}
 
+	holds := services.CreatorMonetisationHolds{Client: h.module.Container.Client, Now: h.clock.Now}
+	if err := holds.Apply(ctx, "approved-creator", false, h.clock.Now()); err != nil {
+		t.Fatal(err)
+	}
+	signal("post-paused", "approved-creator", true)
+	if creator, declined := creatorOfServedImpression("post-paused", 3); declined != "" || creator != "" {
+		t.Fatalf("an approved creator on hold must receive no share: %q %q", creator, declined)
+	}
+
 	signal("post-legacy", "legacy-creator", true)
 	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "legacy-creator" {
 		t.Fatalf("existing approved creators must retain their share: %q", creator)
