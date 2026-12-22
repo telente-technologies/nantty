@@ -21,7 +21,7 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 		wantDecision      string
 		wantStatus        string
 	}{
-		{"unverified payout requires review even when every threshold is met", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "auto_approve", "pending"},
+		{"unverified payout requires review even when every threshold is met", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"past violation with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 20, "riskScore": 20}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"high fraud with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 55, "riskScore": 40}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"below the real follower floor is not eligible", map[string]any{}, 9_999, 700, 120_000, "not_eligible", "rejected"},
@@ -64,6 +64,9 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 			application := harness.expect("POST", "/api/v1/creators/applications", token, map[string]any{
 				"contentCategories": []string{"tech"}, "socialLinks": []any{}, "sampleContentUrls": []string{}, "payoutAccountId": "pa_1", "acceptedCreatorTermsVersion": "1",
 			}, http.StatusCreated, "Idempotency-Key", "creator-case-key-0001")
+			if testCase.wantStatus == "pending" && application["decision"] != "manual_review" {
+				t.Fatalf("unverified payout must require manual review: %v", application)
+			}
 			if application["status"] != testCase.wantStatus {
 				t.Fatalf("unexpected application %v", application)
 			}
