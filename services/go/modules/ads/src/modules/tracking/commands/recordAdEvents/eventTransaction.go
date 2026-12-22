@@ -15,10 +15,22 @@ import (
 	"nantty/modules/ads/src/services"
 )
 
+var errCreatorStandingChanged = errors.New("creator standing changed")
+
 func (handler Handler) applyInTransaction(ctx context.Context, claims services.AdTokenClaims, event dtos.AdEventDto, verdict services.FraudVerdict) (services.EventEffects, bool, error) {
 	var effects services.EventEffects
 	var duplicate bool
 	err := handler.Container.RunInTransaction(ctx, func(tx *ent.Tx) error {
+		if claims.CreatorUserId != "" {
+			members := services.CreatorProgramMembers{Client: tx.Client(), Now: handler.Container.Now}
+			approved, err := members.IsApprovedCreatorForUpdate(ctx, claims.CreatorUserId)
+			if err != nil {
+				return err
+			}
+			if !approved {
+				return errCreatorStandingChanged
+			}
+		}
 		impressionId, err := uuid.Parse(claims.ImpressionId)
 		if err != nil {
 			return err
