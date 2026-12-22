@@ -121,12 +121,15 @@ func (balances CoinBalances) QuoteEarnedConversion(ctx context.Context, coins in
 		Cash:          dtos.MoneyDto{AmountMinor: cash, Currency: currency},
 		MinimumPayout: dtos.MoneyDto{AmountMinor: minimum, Currency: currency},
 		ConversionFee: dtos.MoneyDto{AmountMinor: 0, Currency: currency},
-		Held: dtos.MoneyDto{AmountMinor: 0, Currency: currency},
-		NetPayable: dtos.MoneyDto{AmountMinor: cash, Currency: currency},
+		Held:          dtos.MoneyDto{AmountMinor: 0, Currency: currency},
+		NetPayable:    dtos.MoneyDto{AmountMinor: cash, Currency: currency},
 	}, nil
 }
 
 func (balances CoinBalances) ConvertEarnedCoinsToCashInTransaction(ctx context.Context, transaction *sql.Tx, input EarnedCoinConversionInput) (dtos.CoinConversionReceiptDto, error) {
+	if input.ExpectedCashMinor == nil || *input.ExpectedCashMinor <= 0 {
+		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusConflict, "CONVERSION_QUOTE_REQUIRED", "Request a conversion quote and review the payout before confirming.")
+	}
 	if err := balances.requireApprovedCreator(ctx, transaction, input.UserId); err != nil {
 		return dtos.CoinConversionReceiptDto{}, err
 	}
@@ -134,11 +137,9 @@ func (balances CoinBalances) ConvertEarnedCoinsToCashInTransaction(ctx context.C
 	if err != nil {
 		return dtos.CoinConversionReceiptDto{}, err
 	}
-	if input.ExpectedCashMinor == nil {
-		return dtos.CoinConversionReceiptDto{}, httpserver.NewApiError(http.StatusConflict, "CONVERSION_QUOTE_REQUIRED", "Request a conversion quote and review the payout before confirming.")
-	}
+
 	valuePerCoin, minimum, cash := quote.ValuePerCoin.AmountMinor, quote.MinimumPayout.AmountMinor, quote.Cash.AmountMinor
-	if input.ExpectedCashMinor != nil && *input.ExpectedCashMinor != cash {
+	if *input.ExpectedCashMinor != cash {
 		payout, formatErr := money.FormatMajorUnits(cash, input.Currency)
 		if formatErr != nil {
 			return dtos.CoinConversionReceiptDto{}, formatErr

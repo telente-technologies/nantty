@@ -12,6 +12,7 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/wallet/src/configs"
+	coinservices "nantty/modules/wallet/src/modules/coins/services"
 	payoutservices "nantty/modules/wallet/src/modules/payouts/services"
 )
 
@@ -115,9 +116,21 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if invalidPreview.Status < 400 {
 		t.Fatalf("invalid conversion preview was accepted: %d %s", invalidPreview.Status, invalidPreview.Raw)
 	}
-	missingQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-missing", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if missingQuote.Status != http.StatusConflict || missingQuote.Body["code"] != "CONVERSION_QUOTE_REQUIRED" || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
-		t.Fatalf("a conversion without a reviewed quote must be refused without consuming earnings: %d %s", missingQuote.Status, missingQuote.Raw)
+	for _, tc := range []struct {
+		name string
+		body map[string]any
+	}{
+		{"omitted", map[string]any{"coins": 180, "currency": "NGN"}},
+		{"null", map[string]any{"coins": 180, "expectedCashMinor": nil}},
+		{"zero", map[string]any{"coins": 180, "expectedCashMinor": 0}},
+		{"negative", map[string]any{"coins": 180, "expectedCashMinor": -1}},
+	} {
+		t.Run("quote-"+tc.name, func(t *testing.T) {
+			response := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-"+tc.name, tc.body, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+			if response.Status != http.StatusBadRequest || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
+				t.Fatalf("invalid quote must be refused without consuming earnings: %d %s", response.Status, response.Raw)
+			}
+		})
 	}
 	staleQuote := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-quote-stale", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 179_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if staleQuote.Status != http.StatusConflict || staleQuote.Body["code"] != "CONVERSION_RATE_CHANGED" {
@@ -271,5 +284,17 @@ func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.
 	run = harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
 	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 1 {
 		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
+	}
+}
+
+func TestConversionServiceRequiresPositiveReviewedQuote(t *testing.T) {
+	zero, negative := int64(0), int64(-1)
+	for _, expected := range []*int64{nil, &zero, &negative} {
+		_, err := (coinservices.CoinBalances{}).ConvertEarnedCoinsToCashInTransaction(t.Context(), nil, coinservices.EarnedCoinConversionInput{
+			Coins: 180, Currency: "NGN", ExpectedCashMinor: expected,
+		})
+		if err == nil {
+			t.Fatal("conversion must reject an absent or non-positive reviewed quote")
+		}
 	}
 }
