@@ -223,3 +223,12 @@ func (gateway *PaymentGateway) HasOpenMovement(ctx context.Context, executor dat
 	return gateway.Container.Client(executor).ProviderMovement.Query().Where(providermovement.Kind(kind), providermovement.UserID(userId),
 		providermovement.StatusIn(providermovement.StatusPending, providermovement.StatusProcessing)).Exist(ctx)
 }
+
+func (gateway *PaymentGateway) HasCreatorPayoutSince(ctx context.Context, executor databases.ExecutorQuerier, userId, currency string, since time.Time) (bool, error) {
+	return gateway.Container.Client(executor).ProviderMovement.Query().Where(
+		providermovement.Kind(models.MovementCreatorPayout),
+		providermovement.UserID(userId),
+		providermovement.Currency(currency),
+		providermovement.CreatedAtGT(since),
+	).Exist(ctx)
+}

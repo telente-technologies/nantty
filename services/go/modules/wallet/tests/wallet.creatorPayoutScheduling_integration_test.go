@@ -9,7 +9,7 @@ import (
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 )
 
-func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.T) {
+func TestScheduledCreatorPayoutSkipsSuspendedMemberUntilReapproved(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test: needs Postgres")
 	}
