@@ -37,8 +37,8 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 	if metricsProvided {
 		var err error
 		metricsSnapshotID, err = uuid.Parse(command.Input.CreatorMetricsSnapshotId)
-		if err != nil {
-			return usersErrors.Unprocessable("Creator eligibility snapshot identifier must be a UUID")
+		if err != nil || metricsSnapshotID == uuid.Nil {
+			return usersErrors.Unprocessable("Creator eligibility snapshot identifier must be a nonzero UUID")
 		}
 	}
 	standingProvided := command.Input.DaysSinceLastViolation != nil
@@ -59,9 +59,19 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 	if standingProvided {
 		var err error
 		standingSnapshotID, err = uuid.Parse(command.Input.CreatorStandingSnapshotId)
-		if err != nil {
-			return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a UUID")
+		if err != nil || standingSnapshotID == uuid.Nil {
+			return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a nonzero UUID")
 		}
+	}
+	// PostgreSQL timestamps have microsecond precision. Normalize before
+	// storing and comparing so an identical nanosecond replay remains identical.
+	if metricsProvided {
+		normalized := command.Input.CreatorMetricsAsOf.UTC().Truncate(time.Microsecond)
+		command.Input.CreatorMetricsAsOf = &normalized
+	}
+	if standingProvided {
+		normalized := command.Input.CreatorStandingAsOf.UTC().Truncate(time.Microsecond)
+		command.Input.CreatorStandingAsOf = &normalized
 	}
 	owner, err := handler.Container.Client.Profile.Query().Where(profile.ID(command.ProfileId)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -102,7 +112,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_METRICS_SNAPSHOT_STALE", "Creator eligibility metric snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorMetricsAsOf.Equal(*existing.CreatorMetricsAsOf) {
-					sameSnapshot := existing.CreatorMetricsSnapshotID != nil && existing.CreatorMetricsSnapshotID.String() == command.Input.CreatorMetricsSnapshotId && existing.CreatorRealFollowers == *command.Input.RealFollowers && existing.VerifiedFollowers == *command.Input.VerifiedFollowers && existing.QualifyingImpressionsLast30Days == *command.Input.QualifyingImpressions30d && existing.CreatorOriginalPostsLast60Days == *command.Input.OriginalPostsLast60Days
+					sameSnapshot := existing.CreatorMetricsSnapshotID != nil && *existing.CreatorMetricsSnapshotID == metricsSnapshotID && existing.CreatorRealFollowers == *command.Input.RealFollowers && existing.VerifiedFollowers == *command.Input.VerifiedFollowers && existing.QualifyingImpressionsLast30Days == *command.Input.QualifyingImpressions30d && existing.CreatorOriginalPostsLast60Days == *command.Input.OriginalPostsLast60Days
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_METRICS_SNAPSHOT_CONFLICT", "Creator eligibility metric snapshots must be newer than the current snapshot")
 					}
@@ -115,7 +125,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_STALE", "Creator policy standing snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorStandingAsOf.Equal(*existing.CreatorStandingAsOf) {
-					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId && (command.Input.IdVerified == nil || existing.IDVerified == *command.Input.IdVerified)
+					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && *existing.CreatorStandingSnapshotID == standingSnapshotID && (command.Input.IdVerified == nil || existing.IDVerified == *command.Input.IdVerified)
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_CONFLICT", "Creator policy standing snapshots must be newer than the current snapshot")
 					}

@@ -34,3 +34,33 @@ func TestCreatorStandingRequiresCompleteRiskEvidence(t *testing.T) {
 	input["fraudScore"] = 11
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusConflict, headers...)
 }
+
+func TestCreatorSnapshotsRejectNilUUIDAndAcceptEquivalentUUIDReplay(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	_, token := harness.newAccount("creator.nil-snapshot", "Creator Nil Snapshot")
+	profileID := harness.profileIdOf(token)
+	headers := []string{"X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Standing-Token", strings.Repeat("s", 32), "X-Creator-Metrics-Token", strings.Repeat("c", 32)}
+	path := "/api/v1/internal/profiles/" + profileID + "/signals"
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	input := map[string]any{
+		"realFollowers": 12000, "verifiedFollowers": 700, "qualifyingImpressionsLast30Days": 120000,
+		"originalPostsLast60Days": 12, "source": "analytics_creator_eligibility_v1",
+		"creatorMetricsSnapshotId": uuid.Nil.String(), "creatorMetricsAsOf": now,
+	}
+	harness.expect("PUT", path, "", input, http.StatusUnprocessableEntity, headers...)
+	input["creatorMetricsSnapshotId"] = uuid.NewString()
+	harness.expect("PUT", path, "", input, http.StatusNoContent, headers...)
+	input["creatorMetricsSnapshotId"] = strings.ToUpper(input["creatorMetricsSnapshotId"].(string))
+	harness.expect("PUT", path, "", input, http.StatusNoContent, headers...)
+
+	standing := map[string]any{
+		"daysSinceLastViolation": 180, "fraudScore": 0, "riskScore": 0, "borderlineContent": false,
+		"creatorStandingSource": "moderation_creator_standing_v2", "creatorStandingAsOf": now,
+		"creatorStandingSnapshotId": uuid.Nil.String(),
+	}
+	harness.expect("PUT", path, "", standing, http.StatusUnprocessableEntity, headers...)
+	standing["creatorStandingSnapshotId"] = uuid.NewString()
+	harness.expect("PUT", path, "", standing, http.StatusNoContent, headers...)
+	standing["creatorStandingSnapshotId"] = strings.ToUpper(standing["creatorStandingSnapshotId"].(string))
+	harness.expect("PUT", path, "", standing, http.StatusNoContent, headers...)
+}
