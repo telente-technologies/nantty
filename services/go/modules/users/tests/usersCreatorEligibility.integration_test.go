@@ -21,7 +21,7 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 		wantDecision      string
 		wantStatus        string
 	}{
-		{"unverified payout requires review even when every threshold is met", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "auto_approve", "pending"},
+		{"unverified payout requires review even when every threshold is met", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 10}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"past violation with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 20, "riskScore": 20}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"high fraud with thresholds goes to manual review", map[string]any{"originalPostsLast60Days": 12, "daysSinceLastViolation": 400, "fraudScore": 55, "riskScore": 40}, 12_000, 700, 120_000, "manual_review", "pending"},
 		{"below the real follower floor is not eligible", map[string]any{}, 9_999, 700, 120_000, "not_eligible", "rejected"},
@@ -50,6 +50,9 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 			eligibility := harness.expect("GET", "/api/v1/creators/eligibility", token, nil, http.StatusOK)
 			if eligibility["decision"] != testCase.wantDecision || len(eligibility["requirements"].([]any)) != 7 {
 				t.Fatalf("unexpected eligibility %v", eligibility)
+			}
+			if testCase.wantDecision == "manual_review" && eligibility["decisionNote"] == "You meet every requirement. Your application will be approved automatically." {
+				t.Fatalf("eligibility must not promise automatic approval: %v", eligibility)
 			}
 			if testCase.wantStatus == "unavailable" {
 				harness.expect("POST", "/api/v1/creators/applications", token, map[string]any{
