@@ -215,6 +215,8 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter "{./apps/mobile}..."
+      - name: Verify native plist consumers against the security override
+        run: node scripts/checkStorePlistCompatibility.cjs
       - run: pnpm --filter ./apps/mobile exec tsc --noEmit
       - run: pnpm --filter ./apps/mobile run --if-present lint
       - name: Feed feedback tests
