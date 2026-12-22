@@ -126,7 +126,10 @@ func (service *LiveService) validateReplyTarget(ctx context.Context, liveId uuid
 func (service *LiveService) insertComment(ctx context.Context, actor types.Actor, gate commentGate, text string, replyTo *uuid.UUID, mentions ResolvedMentions) (types.LiveCommentView, error) {
 	var created *ent.LiveComment
 	err := service.RunInTransaction(ctx, func(tx *ent.Tx) error {
-		session, err := service.lockLiveSession(ctx, tx, gate.session.ID)
+		session, err := tx.LiveSession.Query().Where(livesession.ID(gate.session.ID)).ForShare().Only(ctx)
+		if ent.IsNotFound(err) {
+			return liveerrors.LiveNotFound
+		}
 		if err != nil {
 			return err
 		}
