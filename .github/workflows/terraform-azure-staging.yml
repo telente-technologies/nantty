@@ -21,12 +21,15 @@ jobs:
     outputs:
       digest: ${{ steps.save.outputs.digest }}
       config_digest: ${{ steps.config.outputs.digest }}
+      artifact_id: ${{ steps.upload.outputs.artifact-id }}
     env:
       GH_TOKEN: ${{ github.token }}
       ARM_USE_OIDC: "true"
       ARM_USE_AZUREAD: "true"
       ARM_USE_CLI: "false"
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      PLAN_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      APPLY_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
@@ -52,7 +55,7 @@ jobs:
             any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
       - name: Bind plan configuration
         id: config
-        run: python3 .github/scripts/azure-staging-config-digest.py >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/azure-staging-config-digest.py plan >> "$GITHUB_OUTPUT"
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -78,7 +81,8 @@ jobs:
           echo "digest=$(sha256sum plan.enc | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "Encrypted plan SHA256: $(sha256sum plan.enc | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
           echo "Saved plan SHA256: $(sha256sum plan.bin | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: azure-staging-plan
           path: infra/azure/plan.enc
@@ -102,6 +106,8 @@ jobs:
       ARM_USE_AZUREAD: "true"
       ARM_USE_CLI: "false"
       ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      PLAN_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      APPLY_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
       ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
@@ -114,6 +120,7 @@ jobs:
       PLAN_PASSWORD: ${{ secrets.PLAN_PASSWORD }}
       EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
       EXPECTED_CONFIG_DIGEST: ${{ needs.plan.outputs.config_digest }}
+      EXPECTED_ARTIFACT_ID: ${{ needs.plan.outputs.artifact_id }}
     steps:
       - name: Verify protected environment
         run: |
@@ -129,11 +136,15 @@ jobs:
           terraform_wrapper: false
       - name: Verify plan configuration binding
         run: |
-          test -n "$EXPECTED_CONFIG_DIGEST"
-          test "$(python3 .github/scripts/azure-staging-config-digest.py)" = "digest=$EXPECTED_CONFIG_DIGEST"
+          [[ "$EXPECTED_CONFIG_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$EXPECTED_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$EXPECTED_ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          actual=$(python3 .github/scripts/azure-staging-config-digest.py apply)
+          test "$actual" = "digest=$EXPECTED_CONFIG_DIGEST"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: azure-staging-plan
+          artifact-ids: ${{ needs.plan.outputs.artifact_id }}
+          merge-multiple: true
           path: infra/azure
       - name: Verify and decrypt approved artifact
         working-directory: infra/azure

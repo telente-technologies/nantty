@@ -1,35 +1,42 @@
+import importlib.util
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 import unittest
 
 SCRIPTS = Path(__file__).resolve().parents[1]
-KEYS = (
-    "ARM_CLIENT_ID", "ARM_TENANT_ID", "ARM_SUBSCRIPTION_ID", "STATE_ACCOUNT", "STATE_CONTAINER",
-    "STATE_KEY", "TF_VAR_location", "TF_VAR_resource_group_name",
-    "TF_VAR_workload_identity_name",
-)
+spec = importlib.util.spec_from_file_location("config", SCRIPTS / "azure-staging-config-digest.py")
+config = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(config)
 
 
 class AzureStagingTests(unittest.TestCase):
-    def digest(self, values):
-        return subprocess.run(
-            [sys.executable, str(SCRIPTS / "azure-staging-config-digest.py")],
-            env={**os.environ, **values}, capture_output=True, text=True,
-        )
-
     def test_configuration_binding(self):
-        values = {key: f"value-{key}" for key in KEYS}
-        first = self.digest(values)
-        self.assertEqual(first.returncode, 0)
-        self.assertEqual(first.stdout, self.digest(values).stdout)
-        for key in KEYS:
+        values = {key: f"value-{key}" for key in config.keys}
+        values["TF_VAR_subscription_id"] = values["ARM_SUBSCRIPTION_ID"]
+        plan = {**values, "ARM_CLIENT_ID": values["PLAN_CLIENT_ID"]}
+        apply = {**values, "ARM_CLIENT_ID": values["APPLY_CLIENT_ID"]}
+        digest = config.configuration_digest("plan", plan)
+        self.assertEqual(digest, config.configuration_digest("apply", apply))
+        for key in config.keys:
             with self.subTest(key=key):
-                changed = self.digest({**values, key: "different"})
-                self.assertNotEqual(first.stdout, changed.stdout)
-                self.assertNotEqual(self.digest({**values, key: ""}).returncode, 0)
+                changed = {**plan, key: "different"}
+                if key == "ARM_SUBSCRIPTION_ID":
+                    changed["TF_VAR_subscription_id"] = "different"
+                if key == "PLAN_CLIENT_ID":
+                    changed["ARM_CLIENT_ID"] = "different"
+                self.assertNotEqual(digest, config.configuration_digest("plan", changed))
+                with self.assertRaises(ValueError):
+                    config.configuration_digest("plan", {**plan, key: ""})
+        with self.assertRaises(ValueError):
+            config.configuration_digest("apply", plan)
+        with self.assertRaises(ValueError):
+            config.configuration_digest("plan", {**plan, "APPLY_CLIENT_ID": plan["PLAN_CLIENT_ID"]})
+        with self.assertRaises(ValueError):
+            config.configuration_digest("plan", {**plan, "TF_VAR_subscription_id": ""})
+        with self.assertRaises(ValueError):
+            config.configuration_digest("other", plan)
 
     def test_plan_rejects_replacements_and_moves(self):
         def check(change):
