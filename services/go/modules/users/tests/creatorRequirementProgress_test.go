@@ -1,6 +1,10 @@
-package services
+package users_test
 
-import "testing"
+import (
+	"testing"
+
+	service "nantty/modules/users/src/modules/creatorProgram/services"
+)
 
 func TestCreatorRequirementProgress(t *testing.T) {
 	for _, tc := range []struct {
@@ -16,7 +20,7 @@ func TestCreatorRequirementProgress(t *testing.T) {
 		{"unavailable zero target", 0, 0, false, false, 0, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			row := newCreatorRequirement("real_followers", "Followers", tc.current, tc.target, tc.available, "analytics", "")
+			row := service.NewCreatorRequirement("real_followers", "Followers", tc.current, tc.target, tc.available, "analytics", "")
 			if row.Met != tc.met || row.CurrentValue != tc.value || row.Remaining != tc.remaining || row.RequiredValue != tc.target || row.Available != tc.available {
 				t.Fatalf("unexpected requirement: %+v", row)
 			}

@@ -144,7 +144,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		if metric.key == "policy_standing" {
 			available = standingAvailable
 		}
-		requirements = append(requirements, newCreatorRequirement(metric.key, metric.label, current, metric.required, available, metric.source, metric.asOf))
+		requirements = append(requirements, NewCreatorRequirement(metric.key, metric.label, current, metric.required, available, metric.source, metric.asOf))
 	}
 	allMet := true
 	for _, requirement := range requirements {
@@ -177,7 +177,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 }
 
 // Unavailable values must never be presented as measured progress.
-func newCreatorRequirement(key, label string, current, required int, available bool, source, asOf string) Requirement {
+func NewCreatorRequirement(key, label string, current, required int, available bool, source, asOf string) Requirement {
 	if !available {
 		return Requirement{Key: key, Label: label, RequiredValue: required, Source: source, DataAsOf: asOf}
 	}
