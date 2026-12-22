@@ -21,9 +21,9 @@
     "@opentelemetry/instrumentation": "0.302.0",
     "@opentelemetry/instrumentation-http": "0.302.0",
     "@opentelemetry/resources": "3.1.1",
-    "@opentelemetry/sdk-metrics": "3.2.0",
+    "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
-    "fastify": "5.12.10",
+    "fastify": "5.12.9",
     "jose": "^6.2.18"
   },
   "devDependencies": {
