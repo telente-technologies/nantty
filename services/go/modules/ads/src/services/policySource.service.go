@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -159,4 +160,55 @@ func (source *PolicySource) refreshWhenStale(ctx context.Context) error {
 
 func adFrequencyFormatEquals(format string) predicate.AdFrequencyPolicy {
 	return adfrequencypolicy.Format(format)
+}
+
+func (source *PolicySource) VerifiedCreatorMonetizationPolicy(ctx context.Context) ([]MonetizationPolicyRow, int64, error) {
+	reader, ok := source.Settings.(interface {
+		ReadValueStrict(context.Context, string) (json.RawMessage, bool, error)
+	})
+	if !ok {
+		return nil, 0, fmt.Errorf("strict creator monetization settings reader unavailable")
+	}
+	share := source.shareBps()
+	raw, found, err := reader.ReadValueStrict(ctx, RevenueSettingKey)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read creator revenue share: %w", err)
+	}
+	if found {
+		var revenue struct {
+			CreatorAdShareBasisPoints *int64 `json:"creatorAdShareBasisPoints"`
+		}
+		if err := json.Unmarshal(raw, &revenue); err != nil {
+			return nil, 0, fmt.Errorf("invalid creator revenue settings: %w", err)
+		}
+		if revenue.CreatorAdShareBasisPoints != nil {
+			share = *revenue.CreatorAdShareBasisPoints
+		}
+	}
+	if share < 0 || share > 10_000 {
+		return nil, 0, fmt.Errorf("invalid creator revenue share: %d", share)
+	}
+	raw, found, err = reader.ReadValueStrict(ctx, MonetizationSettingKey)
+	if err != nil {
+		return nil, 0, fmt.Errorf("read creator monetization policy: %w", err)
+	}
+	if !found {
+		return nil, share, nil
+	}
+	var policy struct {
+		Rows []struct {
+			Id            string `json:"id"`
+			MultiplierBps int64  `json:"multiplierBps"`
+			Active        bool   `json:"active"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(raw, &policy); err != nil || policy.Rows == nil {
+		return nil, 0, fmt.Errorf("invalid creator monetization policy")
+	}
+	for _, row := range policy.Rows {
+		if row.Active && (row.Id == "" || row.MultiplierBps < 0 || row.MultiplierBps > 30_000) {
+			return nil, 0, fmt.Errorf("invalid creator monetization policy row")
+		}
+	}
+	return ParseMonetizationSetting(raw, share), share, nil
 }
