@@ -3,6 +3,8 @@ package services
 import (
 	"context"
 	"encoding/json"
+    "database/sql"
+    "errors"
 	"fmt"
 	"time"
 
@@ -22,29 +24,39 @@ type CreatorProgramMembers struct {
 }
 
 func (members CreatorProgramMembers) Apply(ctx context.Context, userId string, approved bool, occurredAt time.Time) error {
-	existing, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
-	if err != nil && !ent.IsNotFound(err) {
-		return err
-	}
-	if existing != nil && occurredAt.Before(existing.StatusChangedAt) {
-		return nil
-	}
-	return members.Client.AdCreatorProgramMember.Create().SetID(userId).SetApproved(approved).SetStatusChangedAt(occurredAt).SetUpdatedAt(members.Now().UTC()).
-		OnConflictColumns(adcreatorprogrammember.FieldID).UpdateNewValues().Exec(ctx)
+	if userId == "" || occurredAt.IsZero() {
+        return fmt.Errorf("creator standing requires an account and event timestamp")
+    }
+    // Insert without overwriting an existing row, then compare the timestamp in
+    // the UPDATE itself so concurrent deliveries cannot restore stale approval.
+    err := members.Client.AdCreatorProgramMember.Create().SetID(userId).SetApproved(approved).
+        SetStatusChangedAt(occurredAt).SetUpdatedAt(members.Now().UTC()).
+        OnConflictColumns(adcreatorprogrammember.FieldID).DoNothing().Exec(ctx)
+    if err != nil && !errors.Is(err, sql.ErrNoRows) {
+        return err
+    }
+    newer := adcreatorprogrammember.StatusChangedAtLT(occurredAt)
+    if !approved {
+        newer = adcreatorprogrammember.Or(newer, adcreatorprogrammember.And(
+            adcreatorprogrammember.StatusChangedAtEQ(occurredAt), adcreatorprogrammember.Approved(true)))
+    }
+    return members.Client.AdCreatorProgramMember.Update().
+        Where(adcreatorprogrammember.ID(userId), newer).
+        SetApproved(approved).SetStatusChangedAt(occurredAt).SetUpdatedAt(members.Now().UTC()).Exec(ctx)
 }
 
-func (members CreatorProgramMembers) IsCreatorPaidForCommentThreadAds(ctx context.Context, userId string, signalSaysEligible bool) (bool, error) {
-	if userId == "" {
-		return false, nil
-	}
-	row, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
-	if ent.IsNotFound(err) {
-		return signalSaysEligible, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return row.Approved, nil
+func (members CreatorProgramMembers) IsCreatorApproved(ctx context.Context, userId string) (bool, error) {
+    if userId == "" {
+        return false, nil
+    }
+    row, err := members.Client.AdCreatorProgramMember.Get(ctx, userId)
+    if ent.IsNotFound(err) {
+        return false, nil
+    }
+    if err != nil {
+        return false, err
+    }
+    return row.Approved, nil
 }
 
 func (members CreatorProgramMembers) HandleCreatorProgramMessage(ctx context.Context, envelope platformevents.EventEnvelope) error {

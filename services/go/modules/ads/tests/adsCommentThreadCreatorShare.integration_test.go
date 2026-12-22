@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+    "sync"
 	"testing"
 	"time"
 
@@ -11,7 +12,8 @@ import (
 
 	"nantty/modules/ads/src/generated/ent/adimpression"
 	"nantty/modules/ads/src/jobs"
-	platformevents "nantty/platform/events"
+	"nantty/modules/ads/src/services"
+    platformevents "nantty/platform/events"
 )
 
 func creatorProgramEvent(eventType, data string, occurredAt time.Time) []byte {
@@ -74,8 +76,8 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	}
 
 	signal("post-legacy", "legacy-creator", true)
-	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "legacy-creator" {
-		t.Fatalf("creators approved before the projection existed keep earning via the content signal: %q", creator)
+	if creator, _ := creatorOfServedImpression("post-legacy", 3); creator != "" {
+		t.Fatalf("an unverified content signal must not authorize a creator share: %q", creator)
 	}
 
 	signal("post-gone", "approved-creator", true)
@@ -88,4 +90,31 @@ func TestCommentThreadAdsShareRevenueOnlyWithApprovedCreators(t *testing.T) {
 	if err := jobs.HandleDomainEventMessage(h.module.Container)(ctx, malformed); !errors.Is(err, platformevents.ErrPoisonMessage) {
 		t.Fatalf("an unknown standing is a poison message: %v", err)
 	}
+}
+
+func TestCreatorStandingProjectionRejectsStaleConcurrentApprovals(t *testing.T) {
+    h := startAdsAgainstFreshSchema(t)
+    ctx := context.Background()
+    members := services.CreatorProgramMembers{Client: h.module.Container.Client, Now: h.clock.Now}
+    at := h.clock.Now()
+    var group sync.WaitGroup
+    errs := make(chan error, 20)
+    for i := 0; i < 20; i++ {
+        group.Add(1)
+        go func(i int) {
+            defer group.Done()
+            approved := i%2 == 0
+            when := at
+            if approved { when = at.Add(-time.Hour) }
+            errs <- members.Apply(ctx, "concurrent-creator", approved, when)
+        }(i)
+    }
+    group.Wait()
+    close(errs)
+    for err := range errs { if err != nil { t.Fatal(err) } }
+    approved, err := members.IsCreatorApproved(ctx, "concurrent-creator")
+    if err != nil || approved { t.Fatalf("stale approval restored standing: %v %v", approved, err) }
+    if err := members.Apply(ctx, "concurrent-creator", true, at); err != nil { t.Fatal(err) }
+    approved, err = members.IsCreatorApproved(ctx, "concurrent-creator")
+    if err != nil || approved { t.Fatalf("equal-time approval overrode suspension: %v %v", approved, err) }
 }
