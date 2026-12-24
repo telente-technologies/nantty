@@ -85,6 +85,30 @@ class BackendStagingTests(unittest.TestCase):
                             wait.assert_called_once_with(["--name", "example"], "old")
                             traffic.assert_called_once_with(["--name", "example"], "old")
 
+    def test_readiness_rejects_failed_or_redirected_responses(self):
+        with patch.object(staging.urllib.request, "build_opener") as build, \
+                patch.object(staging.time, "sleep") as sleep:
+            build.return_value.open.side_effect = OSError("unavailable")
+            with self.assertRaisesRegex(RuntimeError, "readiness"):
+                staging.healthy("https://identity.example/readyz")
+            self.assertEqual(build.return_value.open.call_count, 30)
+            self.assertEqual(sleep.call_count, 29)
+            handler = build.call_args.args[0]
+            self.assertIsNone(handler.redirect_request(None, None, 302, "", {}, "https://other.example"))
+
+    def test_readiness_failure_restores_previous_traffic(self):
+        plan = (["--name", "example"], "old", "new", "go-identity", target())
+        with patch.object(staging.shared, "prepare_target", return_value=plan), \
+                patch.object(staging.shared, "az") as command, \
+                patch.object(staging, "verify_revision"), \
+                patch.object(staging, "verify_traffic"), \
+                patch.object(staging.shared, "wait_revision"), \
+                patch.object(staging, "healthy", side_effect=[RuntimeError("unready"), None]) as health:
+            with self.assertRaisesRegex(RuntimeError, "unready"):
+                staging.deploy({"go-identity": target()}, "staging", SUBSCRIPTION, "r123")
+            self.assertTrue(any("old=100" in call.args for call in command.call_args_list))
+            self.assertEqual(health.call_count, 2)
+
     def test_rejects_untrusted_registry_before_network_calls(self):
         item = {**target(), "image": "other.example/image@sha256:" + "a" * 64}
         with patch.object(staging.subprocess, "check_output") as command:

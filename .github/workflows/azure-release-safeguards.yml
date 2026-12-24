@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - ".github/scripts/azure-staging-release.py"
+      - ".github/scripts/azure-backend-staging.py"
+      - ".github/scripts/tests/test_azure_backend_staging.py"
       - ".github/scripts/azure-staging-dependencies.py"
       - ".github/scripts/azure-web-staging.py"
       - ".github/scripts/tests/test_azure_staging_release.py"
@@ -23,3 +25,4 @@ jobs:
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_dependencies.py
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_release.py
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_web_staging.py
+      - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_backend_staging.py

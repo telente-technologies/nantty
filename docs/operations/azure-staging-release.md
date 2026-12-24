@@ -24,7 +24,7 @@ The image workflow publishes a release-coverage.json artifact and a job summary 
 
 ## Safety and recovery
 
-Deployment compares the published configuration with the current environment settings and requires a matching plan digest at apply. It checks staging resource IDs, region, tags, readiness and revision traffic. On failure it attempts to restore and verify prior traffic for all targets. Inspect the workflow logs and Azure revisions if rollback verification fails.
+Deployment compares the published configuration with the current environment settings and requires a matching plan digest at apply. It checks staging resource IDs, region, tags, readiness and revision traffic. On failure it attempts to restore and verify prior traffic for all targets. Backend deployments also probe the configured HTTPS readiness URL after traffic changes and after rollback. The hosted runner must be able to reach these URLs; redirects and non-200 responses fail verification. Inspect the workflow logs and Azure revisions if rollback verification fails.
 
 The automatic path excludes `go-money` until its image has a successful protected migration receipt. Deploy it through the [money migration workflow](azure-money-migrations.md) and the manual backend workflow. Changes to migration files, SQL or Prisma schemas block automatic deployment until reviewed and deployed through the manual path. Other schema changes require reviewer inspection. No migrations are run automatically.
 

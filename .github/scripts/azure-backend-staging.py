@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location("azure_staging", Path(__file__).with_name("azure-web-staging.py"))
@@ -91,6 +93,26 @@ def verify_traffic(common, revision):
         raise ValueError("Azure ingress traffic does not match the expected revision")
 
 
+def healthy(url):
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect)
+    for attempt in range(30):
+        try:
+            request = urllib.request.Request(url + "?probe=" + str(time.time_ns()),
+                                             headers={"Cache-Control": "no-cache"})
+            with opener.open(request, timeout=5) as response:
+                if response.status == 200:
+                    return
+        except (OSError, ValueError):
+            pass
+        if attempt < 29:
+            time.sleep(10)
+    raise RuntimeError("Backend readiness endpoint did not return HTTP 200")
+
+
 def deploy(targets, group, subscription, suffix):
     if (not re.fullmatch(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", subscription)
             or not re.fullmatch(r"[A-Za-z0-9_.()-]{1,90}", group)
@@ -101,21 +123,23 @@ def deploy(targets, group, subscription, suffix):
     changes = []
     try:
         for common, previous, revision, service, target in plans:
-            changes.append((common, previous))
+            changes.append((common, previous, target["health_url"]))
             shared.az("containerapp", "update", *common, "--image", target["image"],
                       "--revision-suffix", suffix)
             verify_revision(common, revision, target["image"])
             shared.az("containerapp", "ingress", "traffic", "set", *common,
                       "--revision-weight", revision + "=100")
             verify_traffic(common, revision)
+            healthy(target["health_url"])
     except Exception:
         failures = []
-        for common, previous in reversed(changes):
+        for common, previous, url in reversed(changes):
             try:
                 shared.az("containerapp", "ingress", "traffic", "set", *common,
                           "--revision-weight", previous + "=100")
                 shared.wait_revision(common, previous)
                 verify_traffic(common, previous)
+                healthy(url)
             except Exception:
                 failures.append(previous)
         if failures:
