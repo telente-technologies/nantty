@@ -35,6 +35,9 @@ func startAffiliateScene(t *testing.T, sellerDepositMinor int64) *affiliateScene
 	scene := &affiliateScene{harness: harness, seller: harness.newUser("NG"), creator: harness.newUser("NG"), buyer: uuid.NewString(), storeId: uuid.NewString(), productId: uuid.NewString()}
 	harness.verifyToLevelOne(scene.seller)
 	harness.verifyToLevelOne(scene.creator)
+	if _, err := harness.Database.Exec(`UPDATE "`+harness.usersSchema+`".profiles SET creator_status = 'approved' WHERE account_id = $1 AND kind = 'personal'`, scene.creator); err != nil {
+		t.Fatal(err)
+	}
 	if sellerDepositMinor > 0 {
 		harness.deposit(scene.seller, sellerDepositMinor)
 		harness.runWorkers()
