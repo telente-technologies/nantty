@@ -17,8 +17,8 @@ func TestCreatorPayoutScheduleFailuresAreReported(t *testing.T) {
 	harness := startWalletHarness(t, true)
 	for _, tc := range []struct {
 		name string
-		raw json.RawMessage
-		err error
+		raw  json.RawMessage
+		err  error
 	}{
 		{name: "unavailable", err: errors.New("settings unavailable")},
 		{name: "malformed", raw: json.RawMessage(`{"anchorUtc":`)},
