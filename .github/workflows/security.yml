@@ -31,7 +31,23 @@ jobs:
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
       - name: Scan the full git history
-        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --baseline-path .gitleaks-baseline.json --exit-code 1 .'
+        shell: bash
+        run: |
+          set -uo pipefail
+          report="$RUNNER_TEMP/gitleaks-report.json"
+          trap 'rm -f "$report"' EXIT
+          status=0
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --baseline-path .gitleaks-baseline.json --report-format json --report-path "$report" --exit-code 1 . || status=$?
+          if [ "$status" -ne 0 ] && [ -f "$report" ]; then
+            python3 - "$report" <<'PYREPORT'
+          import json, sys
+          from pathlib import Path
+          for finding in json.loads(Path(sys.argv[1]).read_text()) or []:
+              fields = ("RuleID", "File", "StartLine", "Commit", "Fingerprint")
+              print(json.dumps({key: finding.get(key) for key in fields}, ensure_ascii=True))
+          PYREPORT
+          fi
+          exit "$status"
 
   dependency-audit:
     runs-on: ubuntu-latest
