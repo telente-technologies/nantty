@@ -327,3 +327,12 @@ func TestBachsTransferRecoveryRejectsBrokenPagination(t *testing.T) {
 		t.Fatal("incomplete history must not authorize a transfer")
 	}
 }
+
+func TestBachsPayoutRejectsMismatchedResponseDestination(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/payouts/destinations/dst_1", http.StatusOK, bachsUsableDestination)
+	fake.on(http.MethodPost, "/v1/payouts", http.StatusOK, `{"id":"po_1","status":"completed","amount":"5000.00","currency":"NGN","destination":"dst_other","reference":"wd-1"}`)
+	if _, err := provider.CreateTransfer(context.Background(), bachsTransfer()); err == nil || isDefinitive(err) {
+		t.Fatal("a mismatched payout response must remain an uncertain outcome")
+	}
+}

@@ -140,7 +140,14 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", err.Error())
 	}
 	if request.SourceWalletRef != "" {
-		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, "payout", false, currency, request.AmountMinor+request.FeeMinor, request.LegObserver)
+		fee, err := provider.QuotePayoutFee(currency, request.AmountMinor)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		if fee > math.MaxInt64-request.AmountMinor {
+			return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", "payout amount plus fee exceeds the supported range")
+		}
+		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, "payout", false, currency, request.AmountMinor+fee, request.LegObserver)
 		if err != nil {
 			return interfaces.TransferResult{}, err
 		}
