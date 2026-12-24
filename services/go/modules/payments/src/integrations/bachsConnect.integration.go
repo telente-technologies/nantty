@@ -153,6 +153,7 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 			}
 		}
 	}
+	}
 	if account.IsActive != nil && !*account.IsActive {
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "The payment account was deactivated.")
