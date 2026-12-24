@@ -145,7 +145,7 @@ export function ConvertEarnedCoinsSheet({ visible, onClose }: ConvertEarnedCoins
                 <Text size={13}>Conversion fee: {formatMoneyForDisplay(quote.data.conversionFee)}</Text>
                 <Text size={13}>Held at conversion: {formatMoneyForDisplay(quote.data.held)}</Text>
                 <Text size={14} weight={600}>Net payable: {formatMoneyForDisplay(quote.data.netPayable)}</Text>
-                <Text size={12} color={colors.textMuted}>Minimum: {formatMoneyForDisplay(quote.data.minimumPayout)}. Withdrawal fees and holds are assessed separately.</Text>
+                <Text size={12}>Minimum: {formatMoneyForDisplay(quote.data.minimumPayout)}. Withdrawal fees and holds are assessed separately.</Text>
               </View>
             ) : null}
             <Button title="Convert" disabled={!canConfirm} loading={convert.isPending} onPress={() => convert.mutate()} />
