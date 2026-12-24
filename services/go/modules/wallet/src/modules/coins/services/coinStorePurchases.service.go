@@ -102,7 +102,7 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	if !MatchesStoreRefundPurchase(purchase, refunded) {
 		return interfaces.ErrStoreReceiptInvalid
 	}
-	if purchase.Status != coinpurchase.StatusSucceeded && purchase.Status != coinpurchase.StatusPartiallyRefunded {
+	if purchase.Status != coinpurchase.StatusSucceeded {
 		return interfaces.ErrStoreReceiptInvalid
 	}
 	clawback, err := purchases.unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)

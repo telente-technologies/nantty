@@ -69,6 +69,9 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 		}
 		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
 		if ent.IsNotFound(err) {
+			if store == "apple_iap" {
+				return ErrStoreReceiptInvalid
+			}
 			return interfaces.ErrStoreReceiptInvalid
 		}
 		if err != nil {
