@@ -62,29 +62,16 @@ func (catalog CoinCatalog) DefaultCoinPackDefinitions() []CoinPackDefinition {
 func (catalog CoinCatalog) SeedDefaultCoinPackagesWhenMissing(ctx context.Context) error {
 	client := catalog.Container.Client(catalog.Container.Resources.Database)
 	for _, definition := range catalog.DefaultCoinPackDefinitions() {
-		prices, _ := json.Marshal(definition.Prices)
-		err := client.CoinPackage.Create().SetID(definition.Id).SetName(definition.Name).SetCoins(definition.Coins).SetBonusCoins(definition.BonusCoins).
-			SetPurchaseChannel(purchaseChannelForPlatform(definition.ClientPlatform)).SetClientPlatform(definition.ClientPlatform).SetPrices(prices).
-			SetStoreProductID(definition.StoreProductId).SetSortOrder(definition.SortOrder).
-			OnConflictColumns(coinpackage.FieldID).DoNothing().Exec(ctx)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		existing, err := client.CoinPackage.Get(ctx, definition.Id)
+		prices, err := json.Marshal(definition.Prices)
 		if err != nil {
 			return err
 		}
-		merged, changed := DecodeCoinPackagePrices(existing), false
-		for currency, amount := range definition.Prices {
-			if _, priced := merged[currency]; !priced {
-				merged[currency], changed = amount, true
-			}
-		}
-		if changed {
-			encoded, _ := json.Marshal(merged)
-			if err := existing.Update().SetPrices(encoded).Exec(ctx); err != nil {
-				return err
-			}
+		err = client.CoinPackage.Create().SetID(definition.Id).SetName(definition.Name).SetCoins(definition.Coins).SetBonusCoins(definition.BonusCoins).
+			SetPurchaseChannel(purchaseChannelForPlatform(definition.ClientPlatform)).SetClientPlatform(definition.ClientPlatform).SetPrices(prices).
+			SetStoreProductID(definition.StoreProductId).SetSortOrder(definition.SortOrder).SetActive(definition.Active).
+			OnConflictColumns(coinpackage.FieldID).DoNothing().Exec(ctx)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
 		}
 	}
 	return nil
