@@ -1,4 +1,3 @@
-import { resolve } from "node:path";
 import type { NextConfig } from "next";
 
 const isDevelopmentBuild = process.env.NODE_ENV === "development";
@@ -44,9 +43,6 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  ...(process.env.NANTTY_NEXT_STANDALONE === "1" && process.env.NANTTY_CLOUDFLARE_STATIC_EXPORT !== "1" && process.env.NANTTY_CLOUDFLARE_PRELAUNCH !== "1"
-    ? { output: "standalone" as const, outputFileTracingRoot: resolve(process.cwd(), "../..") }
-    : {}),
   ...(isCloudflareStaticExport ? { output: "export" as const } : {}),
   experimental: { authInterrupts: true },
   reactStrictMode: true,
