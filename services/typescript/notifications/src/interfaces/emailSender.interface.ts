@@ -7,6 +7,8 @@ export interface OutgoingEmail {
   readonly replyTo?: string;
   readonly headers?: Readonly<Record<string, string>>;
   readonly tags?: Readonly<Record<string, string>>;
+  readonly operationId?: string;
+  readonly recoverOnly?: boolean;
 }
 
 export interface EmailSender {

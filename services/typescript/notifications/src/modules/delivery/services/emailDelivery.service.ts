@@ -84,6 +84,8 @@ export class EmailDeliveryService {
       const { sender, ...rendered } = await render(unsubscribeUrl);
       const message: OutgoingEmail = {
         to: request.recipient.email ?? "",
+        operationId: claim.id,
+        recoverOnly: claim.attemptCount > 1,
         ...rendered,
         ...(sender === undefined ? {} : { from: sender.from, replyTo: sender.replyTo }),
         ...(mailKind === "marketing" ? { headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),

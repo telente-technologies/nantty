@@ -13,6 +13,7 @@ import type { PostNotificationSubscriberSource } from "./interfaces/postNotifica
 import { postNotificationFanoutBatchSize, widgetRefreshFanoutBatchSize, widgetRefreshMaximumDirectRecipients } from "./constants/delivery.constant.js";
 import { RunPostNotificationFanoutHandler } from "./modules/postNotifications/commands/runPostNotificationFanout/runPostNotificationFanout.handler.js";
 import { LoggingEmailSender } from "./integrations/loggingEmail.integration.js";
+import { AzureEmailSender } from "./integrations/azureEmail.integration.js";
 import { SesEmailSender } from "./integrations/sesEmail.integration.js";
 import { RabbitMqMessageBroker } from "./integrations/rabbitMqBroker.integration.js";
 import { RabbitMqConnection } from "./integrations/rabbitMqConnection.integration.js";
@@ -98,7 +99,7 @@ export function createContainer(config: NotificationsConfig, logger: Logger, ove
   const jobQueue: JobQueue = overrides.jobQueue ?? broker;
   const sesFeedbackReader = overrides.sesFeedbackReader !== undefined ? overrides.sesFeedbackReader : config.queues.sesFeedback === "" ? null : new SqsQueueClient(config.aws.region, config.aws.endpoint);
   const identity: IdentityDirectory = overrides.identity ?? new IdentityHttpDirectory(config.identity.baseUrl, config.identity.internalToken);
-  const emailSender: EmailSender = overrides.emailSender ?? (config.emailProvider === "log" ? new LoggingEmailSender(logger) : new SesEmailSender({ region: config.aws.region, endpoint: config.aws.endpoint, fromAddress: config.email.fromAddress, configurationSet: config.email.configurationSet }));
+  const emailSender: EmailSender = overrides.emailSender ?? createEmailSender(config, logger);
   const pushSender: PushSender = overrides.pushSender ?? new ProviderAwarePushSender(
     config.pushProvider,
     new ExpoPushSender(),
@@ -187,4 +188,13 @@ export type Container = ReturnType<typeof createContainer>;
 function createMessageBroker(config: NotificationsConfig, logger: Logger): MessageBroker {
   if (config.messageBus === "sqs") return new SqsMessageBroker(new SqsQueueClient(config.aws.region, config.aws.endpoint), logger);
   return new RabbitMqMessageBroker(new RabbitMqConnection(config.rabbitMq.url, "notifications", logger), config.rabbitMq.prefetch, logger);
+}
+
+function createEmailSender(config: NotificationsConfig, logger: Logger): EmailSender {
+  if (config.emailProvider === "log") return new LoggingEmailSender(logger);
+  if (config.emailProvider === "azure") {
+    if (config.azureEmail === undefined) throw new Error("Azure email configuration is required");
+    return new AzureEmailSender({ ...config.azureEmail, fromAddress: config.email.fromAddress });
+  }
+  return new SesEmailSender({ region: config.aws.region, endpoint: config.aws.endpoint, fromAddress: config.email.fromAddress, configurationSet: config.email.configurationSet });
 }
