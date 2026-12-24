@@ -1,0 +1,13 @@
+# Azure backend staging
+
+The [service manifest](../../infra/azure/backend-staging/services.json) maps the existing Go, TypeScript, Elixir and Python container builds to staging names, ports and readiness routes. GitHub pull requests build the images on hosted runners without publishing. The manual [image workflow](../../.github/workflows/azure-backend-images.yml) publishes selected images from main to GHCR only after approval in `azure-backend-publish`. Configure required independent reviewers, prevent self-review and restrict the environment to main.
+
+The [deployment workflow](../../.github/workflows/azure-backend-staging.yml) updates existing Container Apps only. Configure `azure-backend-staging-plan` and `azure-backend-staging-apply` with identical `BACKEND_TARGETS`, `RESOURCE_GROUP` and `AZURE_SUBSCRIPTION_ID`. Protect apply with independent reviewers, prevent self-review and restrict both environments to main. Configure the apply OIDC identity using `AZURE_CLIENT_ID` and `AZURE_TENANT_ID`, with an exact environment federation subject and permissions scoped to the staging apps. Configure GHCR pull access on each app separately.
+
+Each `BACKEND_TARGETS` entry uses the manifest service key and name, an exact GHCR digest, the matching HTTPS ingress hostname and readiness path, the successful publishing run ID, and that run's full source SHA. The artifact and source SHA are checked before Azure login. Publish artifacts expire after 30 days. Republish when they expire.
+
+Configure each existing Container App with multiple revision mode, a single container, one named revision receiving 100% of traffic, and an HTTP readiness probe on the manifest port and path. Supply service-specific runtime configuration and secrets through Azure secret references. Internal ingress is appropriate for private services. Provision networking, databases, queues, object storage, identities and registry access separately under authorized infrastructure review. The workflow does not create these resources.
+
+Review schema compatibility before entering `schema-compatible`. This workflow does not run database migrations. Apply reviewed, backward-compatible migrations separately before deploying a revision that requires them, and retain a rollback-compatible schema. Enter `authorize-paid-staging` only when staging resource changes are authorized.
+
+All targets are checked before updates. Each new revision must be healthy and use the approved digest before traffic moves. Traffic assignments are verified. On failure, prior traffic is restored and the previous revision is checked. These checks establish Azure revision readiness and routing. Public gateway smoke tests and cross-service journeys still require separate staging verification.
