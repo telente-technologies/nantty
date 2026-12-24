@@ -38,3 +38,5 @@ decision and reviewer. Revisions are allocated under a database lock. Missing,
 withdrawn or stale manifests and conflicting replays return 409. Evidence
 storage failures fail closed. Verification remains independently required for
 verifiedFollowers. No automated fraud classifier is implied by this workflow.
+
+Recording or revoking a follower review requires an active staff session with `applications:creators` and step-up authentication.
