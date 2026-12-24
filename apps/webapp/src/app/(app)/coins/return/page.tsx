@@ -8,7 +8,7 @@ import { usePaymentPoll } from "@/components/actions/paymentPoll.hook";
 import { PaymentReturnStatus } from "@/components/actions/paymentReturnStatus";
 import { coinPurchaseReturnPathStorageKey } from "@/components/live/coinPurchaseDialog";
 import { useAuthStore } from "@/store/auth.store";
-import { clearConfirmedCoinPurchaseIntents, migrateLegacyCoinPurchaseIntent } from "@/utils/purchaseIntent.util";
+import { clearConfirmedCoinPurchaseIntents, migrateLegacyCoinPurchaseIntent } from "@/utils/coinPurchaseIntent.util";
 import { coinsService } from "@/services/webActions.service";
 import { readSafeRelativeRedirectPath } from "@/utils/safeRedirectPath.util";
 
@@ -42,7 +42,7 @@ function CoinPurchaseReturn() {
     } catch {
       // Preserve the saved request if recovery storage cannot be read.
     }
-    if (verifiedStatus !== "succeeded") return;
+    if (confirmation.data?.status !== "succeeded") return;
     void queryClient.invalidateQueries({ queryKey: ["coins", "balance", userId] });
     void queryClient.invalidateQueries({ queryKey: ["coins", "activity", userId] });
   }, [confirmation.data?.status, queryClient, userId, reference]);
