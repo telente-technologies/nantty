@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.nantty.com/events/coinPurchase.partiallyRefunded.v1.json",
+  "title": "CoinPurchasePartiallyRefunded",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "coinPurchaseId",
+    "userId",
+    "packageId",
+    "coins",
+    "source",
+    "amount",
+    "refundedAmount",
+    "refundedCoins",
+    "cumulativeRefundedCoins",
+    "refundedQuantity",
+    "purchasedQuantity",
+    "recoveredCoins",
+    "shortfallCoins"
+  ],
+  "properties": {
+    "coinPurchaseId": { "type": "string" },
+    "userId": { "type": "string" },
+    "packageId": { "type": "string" },
+    "coins": { "type": "integer", "minimum": 0 },
+    "source": { "enum": ["web", "apple", "google"] },
+    "amount": { "$ref": "coinPurchase.refunded.v1.json#/properties/amount" },
+    "refundedAmount": { "$ref": "coinPurchase.refunded.v1.json#/properties/amount" },
+    "refundedCoins": { "type": "integer", "minimum": 0 },
+    "cumulativeRefundedCoins": { "type": "integer", "minimum": 0 },
+    "refundedQuantity": { "type": "integer", "minimum": 1 },
+    "purchasedQuantity": { "type": "integer", "minimum": 1 },
+    "recoveredCoins": { "type": "integer", "minimum": 0 },
+    "shortfallCoins": { "type": "integer", "minimum": 0 }
+  }
+}

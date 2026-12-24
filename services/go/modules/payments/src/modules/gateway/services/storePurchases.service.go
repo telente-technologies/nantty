@@ -6,6 +6,8 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
+
 	"nantty/modules/ledger/src/databases"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/storepurchase"
@@ -76,6 +78,16 @@ func (gateway *PaymentGateway) RecordVerifiedStorePurchaseWithFeeInTransaction(c
 	if _, err := gateway.Container.StoreVerifier(store); err != nil {
 		return RecordedStorePurchase{}, err
 	}
+	if verified.PriceMinor <= 0 || feeBasisPoints < 0 || feeBasisPoints >= 10_000 {
+		return RecordedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
+	}
+	quantity := verified.Quantity
+	if quantity == 0 {
+		quantity = 1
+	}
+	if quantity < 1 {
+		return RecordedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
+	}
 	client := gateway.Container.Client(transaction)
 	existing, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(verified.StoreTransactionId)).Only(ctx)
 	if err == nil {
@@ -98,6 +110,10 @@ func (gateway *PaymentGateway) RecordVerifiedStorePurchaseWithFeeInTransaction(c
 	if err != nil {
 		return RecordedStorePurchase{}, err
 	}
+	refundStates := pgx.Identifier{gateway.Container.Settings.Money.DatabaseSchema, "store_purchase_refund_states"}.Sanitize()
+	if _, err := transaction.ExecContext(ctx, `INSERT INTO `+refundStates+` (store_purchase_id, purchase_quantity, refunded_quantity, updated_at) VALUES ($1, $2, 0, $3)`, created.ID, quantity, gateway.Container.Now().UTC()); err != nil {
+		return RecordedStorePurchase{}, err
+	}
 	return convertStorePurchaseRecord(created), nil
 }
 
@@ -105,7 +121,16 @@ func StoreFeeRoundedUp(priceMinor, basisPoints int64) int64 {
 	if priceMinor <= 0 || basisPoints <= 0 {
 		return 0
 	}
-	return (priceMinor*basisPoints + 9_999) / 10_000
+	if basisPoints >= 10_000 {
+		return priceMinor
+	}
+	whole := (priceMinor / 10_000) * basisPoints
+	partialProduct := (priceMinor % 10_000) * basisPoints
+	partial := partialProduct / 10_000
+	if partialProduct%10_000 != 0 {
+		partial++
+	}
+	return whole + partial
 }
 
 func convertStorePurchaseRecord(purchase *ent.StorePurchase) RecordedStorePurchase {
@@ -148,54 +173,6 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreSubscriptionNotice(ctx context.
 		return gateway.notifyStoreSubscriptionHandlers(ctx, transaction, models.StoreSubscriptionNotice{
 			Store: store, Kind: string(notification.Kind), StoreTransactionId: notification.StoreTransactionId, OriginalTransactionId: notification.OriginalTransactionId,
 			ProductId: notification.ProductId, ExpiresAt: notification.ExpiresAt, OccurredAt: now, AccountToken: notification.AccountToken, Transaction: notification.Transaction,
-		})
-	})
-}
-
-func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, store string, notification interfaces.StoreRefundNotification) error {
-	if store == "google_play" && notification.RefundType != 1 {
-		return ErrPartialStoreRefundNeedsReconciliation
-	}
-	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-		client := gateway.Container.Client(transaction)
-		claimed, err := gateway.claimWebhookEventInTransaction(ctx, client, store, "refund:"+notification.NotificationId, "refund", notification.StoreTransactionId, nil, nil)
-		if err != nil || !claimed {
-			return err
-		}
-		if err := client.WebhookEvent.Update().Where(webhookevent.Provider(store), webhookevent.EventKey(truncate("refund:"+notification.NotificationId, 255))).
-			SetProcessedAt(gateway.Container.Now().UTC()).AddAttemptCount(1).Exec(ctx); err != nil {
-			return err
-		}
-		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
-		if ent.IsNotFound(err) && notification.OriginalTransactionId != "" {
-			purchase, err = client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.OriginalTransactionID(notification.OriginalTransactionId)).
-				Order(ent.Desc(storepurchase.FieldCreatedAt)).ForUpdate().First(ctx)
-		}
-		if ent.IsNotFound(err) {
-			return nil
-		}
-		if err != nil || purchase.Status == storepurchase.StatusRefunded {
-			return err
-		}
-		refundedAt := notification.RefundedAt
-		if refundedAt.IsZero() {
-			refundedAt = gateway.Container.Now().UTC()
-		}
-		if err := purchase.Update().SetStatus(storepurchase.StatusRefunded).SetRefundedAt(refundedAt).Exec(ctx); err != nil {
-			return err
-		}
-		handler, err := gateway.storeRefundHandler(purchase.Purpose)
-		if err != nil {
-			return err
-		}
-		if err := handler.HandleStorePurchaseRefunded(ctx, transaction, models.RefundedStorePurchase{
-			Store: store, StoreTransactionId: purchase.StoreTransactionID, UserId: purchase.UserID, Purpose: purchase.Purpose,
-			SubjectId: purchase.SubjectID, PriceMinor: purchase.PriceMinor, Currency: purchase.Currency, RefundedAt: refundedAt,
-		}); err != nil {
-			return err
-		}
-		return gateway.Container.Outbox.EnqueueInTransaction(ctx, transaction, "storePurchase.refunded", purchase.ID.String(), refundedAt, map[string]any{
-			"store": store, "storeTransactionId": purchase.StoreTransactionID, "userId": purchase.UserID, "purpose": purchase.Purpose, "subjectId": purchase.SubjectID,
 		})
 	})
 }
