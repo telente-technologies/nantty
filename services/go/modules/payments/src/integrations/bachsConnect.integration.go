@@ -97,7 +97,7 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 }
 
 func (provider *BachsProvider) CreateOnboardingLink(ctx context.Context, accountId, returnUrl, refreshUrl string) (interfaces.OnboardingLink, error) {
-	return provider.CreatePayoutDestinationLink(ctx, accountId, returnUrl, refreshUrl)
+	return provider.createPayoutOnboardingLink(ctx, accountId, returnUrl, refreshUrl)
 }
 
 func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, accountId string) (interfaces.AccountVerification, error) {
