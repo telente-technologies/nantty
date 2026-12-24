@@ -3,16 +3,17 @@ package services
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentconstants "nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
-	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
@@ -47,8 +48,11 @@ func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx cont
 	if verified.IsSubscription {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
 	}
-	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).Only(ctx)
-	if ent.IsNotFound(err) {
+	table := pgx.Identifier{purchases.Container.Settings.Money.DatabaseSchema, "coin_store_sku_archive"}.Sanitize()
+	var packageID string
+	var coins, bonusCoins int64
+	err = transaction.QueryRowContext(ctx, "SELECT package_id, coins, bonus_coins FROM "+table+" WHERE platform = $1 AND product_id = $2", string(platform), verified.ProductId).Scan(&packageID, &coins, &bonusCoins)
+	if errors.Is(err, sql.ErrNoRows) {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
 	}
 	if err != nil {
@@ -71,7 +75,7 @@ func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx cont
 	if err != nil {
 		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
-	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(pack.ID).SetCoins(pack.Coins + pack.BonusCoins).
+	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(packageID).SetCoins(coins + bonusCoins).
 		SetChannel(coinpurchase.ChannelStoreIap).SetSource(sourceByStore[store]).SetProvider(store).
 		SetReference(store + ":" + verified.StoreTransactionId).SetAmountMinor(recorded.PriceMinor).SetCurrency(recorded.Currency).
 		SetStoreFeeMinor(recorded.StoreFeeMinor).SetStatus(coinpurchase.StatusSucceeded).SetCreditedAt(now).SetCreatedAt(now).Save(ctx)

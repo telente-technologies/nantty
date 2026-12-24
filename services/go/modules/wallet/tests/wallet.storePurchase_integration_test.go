@@ -62,3 +62,41 @@ func TestInAppPurchaseBooksTheStoreFeeAndARefundClawsBackOrFlagsTheShortfall(t *
 	}
 	harness.AssertLedgerHealthy()
 }
+
+func TestStoreRecoveryProductsIncludeInactivePackagesOnlyForRequestedPlatform(t *testing.T) {
+	harness := startWalletHarness(t, true)
+	token := harness.Tokens.UserAccessToken(uuid.NewString())
+	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema
+	if _, err := harness.Database.Exec(`UPDATE "`+schema+`".coin_packages SET active = false, store_product_id = $1 WHERE client_platform = 'ios' AND purchase_channel = 'store_iap' AND store_product_id = $2`, "retired.ios.coin", "com.nantty.app.coins.tier3"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.Database.Exec(`DELETE FROM "`+schema+`".coin_packages WHERE store_product_id = $1 AND client_platform = 'ios'`, "retired.ios.coin"); err != nil {
+		t.Fatal(err)
+	}
+	path := "/api/v1/coins/iap/recovery-products"
+	if response := harness.Call(http.MethodGet, path+"?platform=ios", "", "", nil); response.Status != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated recovery: %d", response.Status)
+	}
+	if response := harness.Call(http.MethodGet, path+"?platform=web", token, "", nil); response.Status != http.StatusUnprocessableEntity {
+		t.Fatalf("unsupported platform: %d", response.Status)
+	}
+	for _, platform := range []string{"ios", "android"} {
+		response := harness.Call(http.MethodGet, path+"?platform="+platform, token, "", nil)
+		if response.Status != http.StatusOK {
+			t.Fatalf("recovery %s: %d %s", platform, response.Status, response.Raw)
+		}
+		ids, ok := response.Body["productIds"].([]any)
+		if !ok {
+			t.Fatalf("missing product ids: %v", response.Body)
+		}
+		found := false
+		for _, id := range ids {
+			if id == "retired.ios.coin" {
+				found = true
+			}
+		}
+		if found != (platform == "ios") {
+			t.Fatalf("historical SKU scope %s: %v", platform, ids)
+		}
+	}
+}
