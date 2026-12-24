@@ -79,12 +79,15 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   { pathPrefix: "/api/v1/me/post-comments", upstream: "social", authentication: "required", methods: ["GET"], exactPathOnly: true },
   { pathPrefix: "/api/v1/users/me/follow-requests", upstream: "social", authentication: "required" },
   { pathPrefix: "/api/v1/users/me/blocked", upstream: "social", authentication: "required" },
+  { pathPrefix: "/api/v1/users/me/lists", upstream: "social", authentication: "required", methods: ["GET", "POST"], exactPathOnly: true },
+  { pathPrefix: "/api/v1/users/me/lists/*/members/*", upstream: "social", authentication: "required", methods: ["PUT", "DELETE"], exactPathOnly: true },
   { pathPrefix: "/api/v1/users/*/follow", upstream: "social", authentication: "required" },
   { pathPrefix: "/api/v1/users/*/follow-status", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/users/*/followers", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/users/*/following", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/users/*/connections", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/users/*/block", upstream: "social", authentication: "required" },
+  { pathPrefix: "/api/v1/users/*/mute", upstream: "social", authentication: "required", methods: ["GET", "PUT", "DELETE"], exactPathOnly: true },
   { pathPrefix: "/api/v1/users/*/post-notifications", upstream: "social", authentication: "required", methods: ["GET", "PUT"], exactPathOnly: true },
   { pathPrefix: "/api/v1/users/*/posts", upstream: "social", authentication: "optional", methods: ["GET"] },
   { pathPrefix: "/api/v1/users/*/stories", upstream: "social", authentication: "optional", methods: ["GET"] },
@@ -270,9 +273,7 @@ export const upstreamRoutes: readonly UpstreamRoute[] = [
   { pathPrefix: "/api/v1/admin/finance/", upstream: "identity", authentication: "optional" },
   { pathPrefix: "/api/v1/admin/", upstream: "identity", authentication: "optional" },
 ];
-
 export const sensitiveGuestPathPrefixes: readonly string[] = ["/api/v1/feeds/", "/api/v1/explore", "/api/v1/search", "/api/v1/products", "/api/v1/stores", "/api/v1/clips", "/api/v1/subscription-offers/"];
-
 export function isChatReportSubmission(method: string, path: string, body: Uint8Array | undefined): boolean {
   const normalizedPath = path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
   if (method.toUpperCase() !== "POST" || normalizedPath !== "/api/v1/reports" || body === undefined) return false;
@@ -281,7 +282,6 @@ export function isChatReportSubmission(method: string, path: string, body: Uint8
     return (typeof parsed.conversationId === "string" && parsed.conversationId !== "") || parsed.targetType === "conversation" || parsed.targetType === "group";
   } catch { return false; }
 }
-
 function doesPathMatchRoute(path: string, routePath: string): boolean {
   if (!routePath.includes("*")) return path === routePath || path.startsWith(routePath.endsWith("/") ? routePath : `${routePath}/`);
   const routeSegments = routePath.split("/");

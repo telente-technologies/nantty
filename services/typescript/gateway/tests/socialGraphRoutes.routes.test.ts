@@ -47,6 +47,19 @@ describe("social graph routes", () => {
     }
   });
 
+  it("routes account mute and list membership controls to social with authentication", () => {
+    for (const method of ["GET", "PUT", "DELETE"]) {
+      expect(resolveUpstreamRouteForRequest(method, `/api/v1/users/${storeId}/mute`)).toMatchObject({ upstream: "social", authentication: "required" });
+    }
+    for (const method of ["GET", "POST"]) {
+      expect(resolveUpstreamRouteForRequest(method, "/api/v1/users/me/lists")).toMatchObject({ upstream: "social", authentication: "required" });
+    }
+    for (const method of ["PUT", "DELETE"]) {
+      expect(resolveUpstreamRouteForRequest(method, `/api/v1/users/me/lists/${storeId}/members/${storeId}`)).toMatchObject({ upstream: "social", authentication: "required" });
+    }
+    expect(resolveUpstreamRouteForRequest("GET", `/api/v1/users/${storeId}/mute/extra`)?.upstream).not.toBe("social");
+  });
+
   it("sends place search to social for signed-in readers only", () => {
     expect(resolveUpstreamRouteForRequest("GET", "/api/v1/places/search")).toMatchObject({ upstream: "social", authentication: "required" });
     expect(resolveUpstreamRouteForRequest("POST", "/api/v1/places/search")).toBeUndefined();

@@ -43,7 +43,7 @@ function SuggestedVideosViewer() {
   const [continueWithoutStartClip, setContinueWithoutStartClip] = useState(false);
   const [activeClipId, setActiveClipId] = useState<string | null>(requestedStartId);
   const [isMuted, setIsMuted] = useState(true);
-  const [commentsForClip, setCommentsForClip] = useState<Clip | null>(null);
+  const [commentsForClipId, setCommentsForClipId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const interactions = useClipInteractions();
   const queryClient = useQueryClient();
@@ -73,6 +73,7 @@ function SuggestedVideosViewer() {
     enabled: streamEnabled,
   });
   const clips = useMemo(() => buildSuggestedVideoSequence(startClip, (stream.data?.pages ?? []).map((page) => page.data)), [startClip, stream.data]);
+  const commentsForClip = clips.find((clip) => clip.id === commentsForClipId) ?? null;
   const sentinelRef = useInfiniteScrollSentinel({ hasNextPage: stream.hasNextPage, isFetchingNextPage: stream.isFetchingNextPage, fetchNextPage: stream.fetchNextPage, rootMargin: "1200px" });
 
   const goBack = useCallback(() => {
@@ -147,7 +148,7 @@ function SuggestedVideosViewer() {
             onToggleLike={() => interactions.toggleLikeOnClip(clip)}
             onLikeByDoubleTap={() => interactions.likeClipWithDoubleTap(clip)}
             onToggleFollow={() => interactions.toggleFollowOnClipAuthor(clip)}
-            onOpenComments={() => setCommentsForClip(clip)}
+            onOpenComments={() => setCommentsForClipId(clip.id)}
             onShareLink={() => interactions.shareClipLink(clip)}
           />
         ))}
@@ -169,7 +170,7 @@ function SuggestedVideosViewer() {
         </button>
       </header>
       {renderBody()}
-      <ClipCommentsSheet postId={commentsForClip?.id ?? null} postAuthorId={commentsForClip?.author.id} totalComments={commentsForClip?.comments ?? 0} quoteCount={commentsForClip?.quotes} viewerCanReply={commentsForClip?.viewerCanReply} replyRestriction={commentsForClip?.replyRestriction} onClose={() => setCommentsForClip(null)} />
+      <ClipCommentsSheet postId={commentsForClip?.id ?? null} postAuthorId={commentsForClip?.author.id} totalComments={commentsForClip?.comments ?? 0} quoteCount={commentsForClip?.quotes} viewerCanReply={commentsForClip?.viewerCanReply} replyRestriction={commentsForClip?.replyRestriction} onClose={() => setCommentsForClipId(null)} />
     </main>
   );
 }

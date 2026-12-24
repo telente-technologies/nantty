@@ -4,6 +4,7 @@ import { buildPageFromOverfetchedRows } from "../../../../utils/cursor.util.js";
 import type { MyPostCommentItem, MyPostSummary } from "../../models/myPostComments.model.js";
 import { commentRepository } from "../../repositories/comment.repository.js";
 import { myPostCommentsRepository } from "../../repositories/myPostComments.repository.js";
+import { withoutBlockedAncestors } from "../../repositories/commentViewerFilter.repository.js";
 import { buildCommentViews } from "../../services/commentView.service.js";
 import type { ListMyPostCommentsQuery } from "./listMyPostComments.query.js";
 
@@ -13,10 +14,18 @@ const postExcerptLength = 140;
 export function createListMyPostCommentsHandler(context: HandlerContext): Handler<ListMyPostCommentsQuery, Page<MyPostCommentItem>> {
   return async (query) => {
     const db = context.database.client;
-    const page = buildPageFromOverfetchedRows(await myPostCommentsRepository.page(db, query), query.limit);
+    const visible = [];
+    let cursor = query.cursor;
+    while (visible.length <= query.limit) {
+      const rows = await myPostCommentsRepository.page(db, { ...query, cursor });
+      visible.push(...await withoutBlockedAncestors(db, query.ownerId, rows));
+      if (rows.length <= query.limit) break;
+      cursor = rows.at(-1)?.id;
+    }
+    const page = buildPageFromOverfetchedRows(visible, query.limit);
     const topLevelVisible = page.data.filter((row) => row.parentCommentId === null && row.hiddenAt === null).map((row) => row.id);
     const [previews, replied, posts] = await Promise.all([
-      commentRepository.previewRepliesFor(db, topLevelVisible, previewRepliesPerComment),
+      commentRepository.previewRepliesFor(db, topLevelVisible, previewRepliesPerComment, query.ownerId),
       myPostCommentsRepository.parentsRepliedBy(db, query.ownerId, page.data.map((row) => row.id)),
       myPostCommentsRepository.postSummaries(db, [...new Set(page.data.map((row) => row.postId))]),
     ]);

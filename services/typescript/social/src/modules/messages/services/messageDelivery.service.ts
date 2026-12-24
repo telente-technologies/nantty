@@ -1,3 +1,4 @@
+import { blockRepository } from "../../blocks/repositories/block.repository.js";
 import { socialEventTypes } from "../../../events/eventTypes.event.js";
 import type { DomainEventInput } from "../../../events/outbox.event.js";
 import type { Message } from "../../../generated/prisma/client.js";
@@ -23,17 +24,17 @@ export async function applyMessageDelivery(db: Db, request: DeliveryRequest): Pr
   const { conversation, message, now } = request;
   const senderId = message.senderId;
   const teamAudience = request.storeTeamIds !== undefined && request.storeTeamIds.length > 0 ? { memberIds: [...request.storeTeamIds] } : {};
-  const recipientIdsForControl = conversation.members.filter((member) => member.accountId !== senderId).map((member) => member.accountId);
+  const blocked = conversation.kind === "group" ? await blockRepository.everyoneBlockedByOrBlocking(db, senderId) : new Set<string>();
+  const recipients = conversation.members.filter((member) => member.accountId !== senderId && !blocked.has(member.accountId));
+  const recipientIds = recipients.map((member) => member.accountId);
   if (message.kind === "control") {
-    return [{ eventType: socialEventTypes.messageCreated, subject: conversation.id, occurredAt: now, data: { conversationId: conversation.id, message: request.messageEnvelope as never, recipientIds: recipientIdsForControl, ...teamAudience } }];
+    return [{ eventType: socialEventTypes.messageCreated, subject: conversation.id, occurredAt: now, data: { conversationId: conversation.id, message: request.messageEnvelope as never, recipientIds, ...teamAudience } }];
   }
   await conversationRepository.touchLastMessage(db, conversation.id, message.kind, now);
-  await conversationRepository.incrementUnreadForOthers(db, conversation.id, senderId);
-  const recipients = conversation.members.filter((member) => member.accountId !== senderId);
+  await conversationRepository.incrementUnreadForRecipients(db, conversation.id, recipientIds);
   const events: DomainEventInput[] = [];
   const bothInChats = conversation.kind === "direct" && conversation.members.every((member) => member.inboxFolder === "chats");
   if (bothInChats && recipients[0] !== undefined) events.push(...(await recordDirectSendForStreak(db, conversation.id, senderId, recipients[0].accountId, now)));
-  const recipientIds = recipients.map((member) => member.accountId);
   const pushRecipients = await selectPushRecipients(db, conversation, recipients, now);
   events.push({
     eventType: socialEventTypes.messageSent,
@@ -53,7 +54,7 @@ export async function applyMessageDelivery(db: Db, request: DeliveryRequest): Pr
     }
   }
   if (conversation.kind !== "direct") {
-    for (const userId of request.mentions.userIdsToNotify) {
+    for (const userId of request.mentions.userIdsToNotify.filter((id) => !blocked.has(id))) {
       events.push({ eventType: socialEventTypes.mentionCreated, subject: message.id, occurredAt: now, data: { recipientUserId: userId, mentionedUserId: userId, actor, authorId: senderId, surface: "group", conversationId: conversation.id, excerpt: "", url: `/chats/${conversation.id}` } });
     }
     if (request.mentions.mentionsAll) {

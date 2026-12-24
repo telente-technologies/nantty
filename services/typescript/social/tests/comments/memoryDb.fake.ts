@@ -84,6 +84,11 @@ export function memoryTable(rows: Row[], withMedia = false, defaults: () => Row 
     findFirst: async (args: { where?: Where; orderBy?: unknown } = {}) => shape(sortRows(rows.filter((row) => matches(row, args.where)), args.orderBy)[0]),
     findUnique: async ({ where }: { where: Where }) => shape(rows.find((row) => matches(row, where))),
     count: async ({ where }: { where?: Where } = {}) => rows.filter((row) => matches(row, where)).length,
+    groupBy: async ({ where }: { where?: Where }) => {
+      const counts = new Map<unknown, number>();
+      for (const row of rows.filter((candidate) => matches(candidate, where))) counts.set(row["parentCommentId"], (counts.get(row["parentCommentId"]) ?? 0) + 1);
+      return [...counts].map(([parentCommentId, count]) => ({ parentCommentId, _count: { _all: count } }));
+    },
     create: async ({ data }: { data: Row }) => {
       const nested = (data["media"] as { create?: Row[] } | undefined)?.create;
       const row = { ...defaults(), id: randomUUID(), createdAt: new Date(), ...data, ...(withMedia ? { media: nested ?? [] } : {}) };
@@ -121,6 +126,7 @@ export interface MemoryStore {
   readonly posts: Row[];
   readonly comments: Row[];
   readonly blocks: Row[];
+  readonly mutedAccounts: Row[];
   readonly follows: Row[];
   readonly snapshots: Row[];
   readonly postMutes: Row[];
@@ -131,11 +137,12 @@ export interface MemoryStore {
 }
 
 export function createMemoryStore(seed: { posts?: Row[]; comments?: Row[]; postDefaults?: () => Row; commentDefaults?: () => Row } = {}): MemoryStore {
-  const store = { posts: seed.posts ?? [], comments: seed.comments ?? [], blocks: [] as Row[], follows: [] as Row[], snapshots: [] as Row[], postMutes: [] as Row[], events: [] as Row[], privateAccountIds: new Set<string>(), now: new Date("2026-10-10T12:00:00Z") } as MemoryStore;
+  const store = { posts: seed.posts ?? [], comments: seed.comments ?? [], blocks: [] as Row[], mutedAccounts: [] as Row[], follows: [] as Row[], snapshots: [] as Row[], postMutes: [] as Row[], events: [] as Row[], privateAccountIds: new Set<string>(), now: new Date("2026-10-10T12:00:00Z") } as MemoryStore;
   const tables: Row = {
     post: memoryTable(store.posts, true, seed.postDefaults),
     comment: memoryTable(store.comments, false, seed.commentDefaults, (where) => resolveCommentRelations(store, where)),
     block: memoryTable(store.blocks),
+    mutedAccount: memoryTable(store.mutedAccounts),
     follow: memoryTable(store.follows),
     commentRankSnapshot: memoryTable(store.snapshots),
     postNotificationMute: memoryTable(store.postMutes),

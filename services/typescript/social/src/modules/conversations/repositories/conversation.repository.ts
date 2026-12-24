@@ -46,6 +46,9 @@ export const conversationRepository = {
   touchLastMessage: (db: Db, conversationId: string, kind: Prisma.ConversationUncheckedUpdateInput["lastMessageKind"], at: Date) =>
     db.conversation.update({ where: { id: conversationId }, data: { lastMessageAt: at, lastMessageKind: kind } }),
 
+  incrementUnreadForRecipients: (db: Db, conversationId: string, accountIds: readonly string[]) =>
+    db.conversationMember.updateMany({ where: { conversationId, accountId: { in: [...accountIds] }, leftAt: null }, data: { unreadCount: { increment: 1 } } }),
+
   incrementUnreadForOthers: (db: Db, conversationId: string, senderId: string) =>
     db.conversationMember.updateMany({ where: { conversationId, accountId: { not: senderId }, leftAt: null }, data: { unreadCount: { increment: 1 } } }),
 

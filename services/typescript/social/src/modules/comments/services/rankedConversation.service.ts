@@ -2,6 +2,7 @@ import { badRequest } from "../../../errors/social.error.js";
 import type { HandlerContext } from "../../../types/handlerContext.type.js";
 import { filterAuthorsVisibleToViewer } from "../../follows/services/profileAccess.service.js";
 import type { CommentRow } from "../repositories/comment.repository.js";
+import { withVisibleReplyCounts } from "../repositories/commentViewerFilter.repository.js";
 import { commentRankingRepository, rankingCandidateLimit, rankSnapshotLifetimeMs, rankSnapshotReuseMs } from "../repositories/commentRanking.repository.js";
 import type { QuoteThreadItem } from "../models/comment.model.js";
 import { chooseConversationChain, maximumPreviewChainLength } from "./commentChain.service.js";
@@ -33,13 +34,21 @@ async function createRankedSnapshot(context: HandlerContext, viewerId: string | 
   const db = context.database.client;
   const now = context.clock.now();
   const reusable = await commentRankingRepository.findReusableSnapshot(db, post.id, viewerId, new Date(now.getTime() - rankSnapshotReuseMs));
-  if (reusable !== null) return { snapshot: reusable, hasTail: (await commentRankingRepository.countRootsUpTo(db, post.id, viewerId, reusable.createdAt)) > commentKeysIn(reusable.commentIds).length };
+  if (reusable !== null) {
+    const [total, retained] = await Promise.all([
+      commentRankingRepository.countRootsUpTo(db, post.id, viewerId, reusable.createdAt),
+      commentRankingRepository.rootsByIds(db, commentKeysIn(reusable.commentIds), viewerId),
+    ]);
+    return { snapshot: reusable, hasTail: total > retained.length };
+  }
   const [candidates, authorRepliedRootIds, quotes] = await Promise.all([
     commentRankingRepository.rankingCandidates(db, post.id, post.authorId, viewerId),
     commentRankingRepository.rootsWithAuthorReplies(db, post.id, post.authorId),
     rankableQuotesForViewer(context, viewerId, post),
   ]);
-  const ranked = rankConversationRoots([...(await keepVisibleAuthors(context, viewerId, candidates)), ...quotes], { postAuthorId: post.authorId, authorRepliedRootIds, now });
+  const visibleCandidates = await keepVisibleAuthors(context, viewerId, candidates);
+  const candidatesWithVisibleReplies = await withVisibleReplyCounts(db, viewerId, visibleCandidates);
+  const ranked = rankConversationRoots([...candidatesWithVisibleReplies, ...quotes], { postAuthorId: post.authorId, authorRepliedRootIds, now });
   const snapshot = await commentRankingRepository.createSnapshot(db, { postId: post.id, viewerId, pinnedCommentId: ranked.find((row) => row.isPinned)?.id ?? null, commentIds: ranked.map((row) => row.id), createdAt: now });
   return { snapshot, hasTail: candidates.length >= rankingCandidateLimit };
 }
@@ -62,31 +71,42 @@ export async function loadRankedRootsPage(context: HandlerContext, viewerId: str
   }
   const ids = snapshot.commentIds;
   if (cursor.offset < ids.length) {
-    const pageKeys = ids.slice(cursor.offset, cursor.offset + limit);
-    const quoteIds = pageKeys.filter(isQuoteSnapshotKey).map(quoteIdFromSnapshotKey);
+    const remainingKeys = ids.slice(cursor.offset);
+    const quoteIds = remainingKeys.filter(isQuoteSnapshotKey).map(quoteIdFromSnapshotKey);
     const [rows, quotes] = await Promise.all([
-      commentRankingRepository.rootsByIds(db, commentKeysIn(pageKeys), viewerId).then((found) => keepVisibleAuthors(context, viewerId, found)),
+      commentRankingRepository.rootsByIds(db, commentKeysIn(remainingKeys), viewerId).then((found) => keepVisibleAuthors(context, viewerId, found)),
       loadQuoteItemsByIds(context, viewerId, post, quoteIds),
     ]);
     const byId = new Map(rows.map((row) => [row.id, row]));
-    const order = pageKeys.flatMap((key): RankedEntry[] => {
-      if (isQuoteSnapshotKey(key)) return quotes.has(quoteIdFromSnapshotKey(key)) ? [{ type: "quote", id: quoteIdFromSnapshotKey(key) }] : [];
-      return byId.has(key) ? [{ type: "comment", id: key }] : [];
+    const visible = remainingKeys.flatMap((key, index): { entry: RankedEntry; offset: number }[] => {
+      if (isQuoteSnapshotKey(key)) return quotes.has(quoteIdFromSnapshotKey(key)) ? [{ entry: { type: "quote", id: quoteIdFromSnapshotKey(key) }, offset: cursor.offset + index + 1 }] : [];
+      return byId.has(key) ? [{ entry: { type: "comment", id: key }, offset: cursor.offset + index + 1 }] : [];
     });
-    const nextOffset = cursor.offset + pageKeys.length;
-    const more = nextOffset < ids.length || cursor.hasTail;
-    return { roots: order.flatMap((entry) => (entry.type === "comment" ? (byId.get(entry.id) ?? []) : [])), quotes, order, nextCursor: more ? encodeRankedCursor({ ...cursor, offset: nextOffset }) : null };
+    const selected = visible.slice(0, limit);
+    if (selected.length > 0) {
+      const order = selected.map((item) => item.entry);
+      const nextOffset = selected.at(-1)!.offset;
+      const more = visible.length > limit || cursor.hasTail;
+      return { roots: order.flatMap((entry) => (entry.type === "comment" ? (byId.get(entry.id) ?? []) : [])), quotes, order, nextCursor: more ? encodeRankedCursor({ ...cursor, offset: nextOffset }) : null };
+    }
+    cursor = { ...cursor, offset: ids.length };
   }
   if (!cursor.hasTail) return { roots: [], quotes: new Map(), order: [], nextCursor: null };
-  const tail = await commentRankingRepository.tailRoots(db, post.id, viewerId, commentKeysIn(ids), snapshot.createdAt, cursor.tailAfterId, limit);
-  const pageRows = tail.slice(0, limit);
-  const last = pageRows.at(-1);
-  const roots = await keepVisibleAuthors(context, viewerId, pageRows);
+  const visibleTail: CommentRow[] = [];
+  let after = cursor.tailAfterId;
+  while (visibleTail.length <= limit) {
+    const tail = await commentRankingRepository.tailRoots(db, post.id, viewerId, commentKeysIn(ids), snapshot.createdAt, after, limit);
+    visibleTail.push(...await keepVisibleAuthors(context, viewerId, tail));
+    if (tail.length <= limit) break;
+    after = tail.at(-1)!.id;
+  }
+  const roots = visibleTail.slice(0, limit);
+  const last = roots.at(-1);
   return {
     roots,
     quotes: new Map(),
     order: roots.map((row) => ({ type: "comment" as const, id: row.id })),
-    nextCursor: tail.length > limit && last !== undefined ? encodeRankedCursor({ ...cursor, tailAfterId: last.id }) : null,
+    nextCursor: visibleTail.length > limit && last !== undefined ? encodeRankedCursor({ ...cursor, tailAfterId: last.id }) : null,
   };
 }
 

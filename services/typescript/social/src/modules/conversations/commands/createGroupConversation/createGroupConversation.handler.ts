@@ -7,6 +7,7 @@ import { loadConversationViewForMember } from "../../services/conversationViewBy
 import { requireSealedGroupAttributes, verifyEncryptedGroupPhoto } from "../../services/groupAttributes.service.js";
 import { resolveAddableMemberIds } from "../../services/groupMembers.service.js";
 import { requireDirectGroupAddsAllowed } from "../../services/directGroupAddPolicy.service.js";
+import { requireUnblockedGroup } from "../../services/groupBlockPolicy.service.js";
 import type { CreateGroupConversationCommand } from "./createGroupConversation.command.js";
 
 export function createCreateGroupConversationHandler(context: HandlerContext): Handler<CreateGroupConversationCommand, ConversationView> {
@@ -17,6 +18,7 @@ export function createCreateGroupConversationHandler(context: HandlerContext): H
     const now = context.clock.now();
     const conversation = await context.database.transaction(async (transaction) => {
       await requireDirectGroupAddsAllowed(transaction, addable);
+      await requireUnblockedGroup(transaction, [creatorId, ...addable], "GROUP_MEMBERS_BLOCKED");
       const created = await conversationRepository.create(transaction, { kind: "group", encryptedAttributes: sealed, createdById: creatorId, lastMessageAt: now, createdAt: now, ...(photoMediaId === undefined ? {} : { photoMediaId }) }, [
         { accountId: creatorId, role: "owner", inboxFolder: "chats" },
         ...addable.map((accountId) => ({ accountId, role: "member" as const, inboxFolder: "chats" as const })),

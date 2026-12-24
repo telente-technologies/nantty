@@ -21,6 +21,8 @@ export function ReplySettingsSheet({ post, onClose }: ReplySettingsSheetProps) {
         cached?.pages ? { ...cached, pages: cached.pages.map((page) => ({ ...page, data: page.data.map((item) => (item.id === updated.id ? { ...item, replyPolicy: updated.replyPolicy, viewerCanReply: updated.viewerCanReply, replyRestriction: updated.replyRestriction } : item)) })) } : cached,
       );
     }
+    void queryClient.invalidateQueries({ queryKey: ["suggestedClipsStream"] });
+    void queryClient.invalidateQueries({ queryKey: ["suggestedVideos"] });
   };
   const update = useMutation({
     mutationFn: (replyPolicy: ReplyPolicy) => postsService.updateReplySettings(post?.id ?? "", replyPolicy),
@@ -35,6 +37,7 @@ export function ReplySettingsSheet({ post, onClose }: ReplySettingsSheetProps) {
     <ActionSheet
       visible={post !== null}
       onClose={onClose}
+      closeBeforeSelect={false}
       title="Who can reply?"
       subtitle="Choose who can reply to this post. You can always reply."
       options={replyPolicyOptions.map((option) => ({

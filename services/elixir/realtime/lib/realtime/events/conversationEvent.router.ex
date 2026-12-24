@@ -50,7 +50,9 @@ defmodule Realtime.Events.ConversationEventRouter do
 
   def broadcast(event) do
     with {:ok, "conversation:" <> conversation_id = topic, payload} <- route(event) do
-      PubSub.broadcast(Realtime.PubSub, topic, {:realtime_event, topic, payload})
+      if event["type"] not in ["message.created", "message.updated"] do
+        PubSub.broadcast(Realtime.PubSub, topic, {:realtime_event, topic, payload})
+      end
 
       for account_id <- fanout_account_ids(event) do
         user_topic = "user:#{account_id}"
