@@ -111,7 +111,7 @@ func TestAppleCreatorSubscriptionReceiptsCarryTheAccountTokenAndPrice(t *testing
 
 	notify := func(notificationType, subtype string) interfaces.StoreRefundNotification {
 		payload := map[string]any{"notificationType": notificationType, "subtype": subtype, "notificationUUID": notificationType + subtype,
-			"data": map[string]any{"bundleId": "com.nantty.app", "signedTransactionInfo": signer.sign(t, creatorTransaction("tx-2"))}}
+			"data": map[string]any{"bundleId": "com.nantty.app", "environment": "Sandbox", "signedTransactionInfo": signer.sign(t, creatorTransaction("tx-2"))}}
 		raw, _ := json.Marshal(map[string]string{"signedPayload": signer.sign(t, payload)})
 		notification, err := verifier.VerifySignedRefundNotification(context.Background(), raw, nil)
 		if err != nil {

@@ -157,6 +157,7 @@ const (
 )
 
 type StoreRefundNotification struct {
+	Environment           string
 	NotificationId        string
 	StoreTransactionId    string
 	RefundedAt            time.Time

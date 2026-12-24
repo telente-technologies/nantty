@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -67,20 +68,17 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			return err
 		}
 		purchase, err := client.StorePurchase.Query().Where(storepurchase.StoreEQ(storepurchase.Store(store)), storepurchase.StoreTransactionID(notification.StoreTransactionId)).ForUpdate().Only(ctx)
-		if ent.IsNotFound(err) && store == "apple_iap" && notification.OriginalTransactionId != "" && notification.ProductId != "" {
-			// Resolve only an unambiguous purchase for the signed original ID and product.
-			// Never select the latest renewal when several purchases share the original ID.
-			purchase, err = client.StorePurchase.Query().Where(
-				storepurchase.StoreEQ(storepurchase.Store(store)),
-				storepurchase.OriginalTransactionID(notification.OriginalTransactionId),
-				storepurchase.ProductID(notification.ProductId),
-			).ForUpdate().Only(ctx)
-		}
 		if ent.IsNotFound(err) {
+			if store == "apple_iap" {
+				return ErrStoreReceiptInvalid
+			}
 			return interfaces.ErrStoreReceiptInvalid
 		}
 		if err != nil {
 			return err
+		}
+		if store == "apple_iap" && (notification.ProductId == "" || notification.OriginalTransactionId == "" || notification.Environment == "" || !strings.EqualFold(purchase.Environment, notification.Environment) || purchase.ProductID != notification.ProductId || purchase.OriginalTransactionID != notification.OriginalTransactionId) {
+			return ErrStoreReceiptInvalid
 		}
 		if notification.ProductId != "" && notification.ProductId != purchase.ProductID {
 			return interfaces.ErrStoreReceiptInvalid

@@ -79,7 +79,13 @@ jobs:
           cache-dependency-path: services/go/**/go.sum
       - name: Format check
         working-directory: services/go
-        run: test -z "$(gofmt -l $(go list -m -f '{{.Dir}}'))"
+        run: |
+          files="$(gofmt -l $(go list -m -f '{{.Dir}}'))"
+          if [ -n "$files" ]; then
+            printf '%s\n' "$files"
+            gofmt -d $files
+            exit 1
+          fi
       - name: Build, vet and unit tests with the race detector
         working-directory: services/go
         run: |

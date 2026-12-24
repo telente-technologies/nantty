@@ -1,5 +1,9 @@
 # Nantty Verification & Test Evidence
 
+## Current Apple and Google coin refund evidence — PR #216
+
+PR [#216](https://github.com/telente-technologies/nantty/pull/216) builds on [#179](https://github.com/telente-technologies/nantty/pull/179). Status **IMPLEMENTED_UNVERIFIED** pending required GitHub CI on the current head. Apple signed notification and nested transaction verification bind refunds to the stored transaction, original transaction, product and environment. Google reconciles cumulative refunded quantity with the Play API, locks refund state and applies only the new quantity. Wallet reversals preserve source-lot provenance and persisted posting order, record unrecovered shortfalls without negative user balances, and reject overlapping staff reversals after provider chargebacks. Live Apple/Google sandbox events, production credentials, delayed-event recovery and cross-device synchronization remain unverified. Historical posting-order backfill uses legacy timestamps and entry ordering, so corrupted historical order requires separate reconciliation.
+
 ## Current coin/store verification correction — 2026-12-19
 
 - Current `main`: `1df1c4ec298f426a7d94172676715cad4e317c92`. PR #79 merged as `319c229aa166e6e98971679a0165b87399631746`; GitHub current-head checks passed for Go, integration, Mobile, CodeQL, security, Terraform, conventions and dependency audit ([PR #79](https://github.com/telente-technologies/nantty/pull/79), [Backend run 49132448448](https://github.com/telente-technologies/nantty/actions/runs/49132448448)).
