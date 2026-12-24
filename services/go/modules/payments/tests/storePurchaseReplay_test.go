@@ -19,7 +19,7 @@ func TestMatchesVerifiedStoreReplay(t *testing.T) {
 		t.Fatal("matching replay rejected")
 	}
 	for _, tc := range []struct {
-		name string
+		name   string
 		change func(*ent.StorePurchase)
 	}{
 		{"purpose", func(p *ent.StorePurchase) { p.Purpose = "other" }},
