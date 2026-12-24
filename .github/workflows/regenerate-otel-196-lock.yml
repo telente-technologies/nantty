@@ -3,7 +3,7 @@ on:
   push:
     branches: ["dependabot/npm_and_yarn/opentelemetry/exporter-trace-otlp-http-0.303.0"]
     paths:
-      - ".github/workflows/regenerate-staging-dependency-lock.yml"
+      - ".github/workflows/regenerate-otel-196-lock.yml"
       - "services/typescript/*/package.json"
       - "scripts/checkStorePlistCompatibility.cjs"
 permissions:
