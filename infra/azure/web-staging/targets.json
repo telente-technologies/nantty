@@ -1,0 +1,42 @@
+{
+  "admin": {
+    "name": "nantty-stg-admin",
+    "port": 3000,
+    "health_path": "/login"
+  },
+  "ads": {
+    "name": "nantty-stg-ads",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "developer": {
+    "name": "nantty-stg-developer",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "sandbox": {
+    "name": "nantty-stg-sandbox",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "seller": {
+    "name": "nantty-stg-seller",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "studio": {
+    "name": "nantty-stg-studio",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "web": {
+    "name": "nantty-stg-web",
+    "port": 3000,
+    "health_path": "/"
+  },
+  "webapp": {
+    "name": "nantty-stg-webapp",
+    "port": 3000,
+    "health_path": "/login"
+  }
+}

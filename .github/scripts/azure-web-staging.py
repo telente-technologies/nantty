@@ -1,0 +1,146 @@
+"""Deploy digest-pinned frontend images to existing Container Apps only."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+TARGET_FILE = Path(__file__).resolve().parents[2] / "infra/azure/web-staging/targets.json"
+SPECS = json.loads(TARGET_FILE.read_text())
+
+APPS = {"admin", "ads", "developer", "sandbox", "seller", "studio", "web", "webapp"}
+IMAGE = re.compile(r"[a-z0-9][a-z0-9.-]*(?::[0-9]+)?/[a-z0-9._/-]+@sha256:[0-9a-f]{64}")
+NAME = re.compile(r"[a-z][a-z0-9-]{1,30}[a-z0-9]")
+
+
+def configuration(raw):
+    targets = json.loads(raw)
+    if not isinstance(targets, dict) or not targets or not set(targets) <= APPS:
+        raise ValueError("Expected a nonempty map of supported frontend apps")
+    names = set()
+    for app, target in targets.items():
+        if set(target) != {"name", "image", "health_url"}:
+            raise ValueError("Each target requires name, image and health_url")
+        if not NAME.fullmatch(target["name"]) or target["name"] in names:
+            raise ValueError("Invalid or duplicate Container App name")
+        if target["name"] != SPECS[app]["name"]:
+            raise ValueError("Container App name must match the staging target manifest")
+        names.add(target["name"])
+        if not IMAGE.fullmatch(target["image"]):
+            raise ValueError("Image must be registry-qualified and pinned by SHA256")
+        url = urllib.parse.urlsplit(target["health_url"])
+        expected = SPECS[app]["health_path"]
+        if (url.scheme != "https" or not url.hostname or url.username or url.password
+                or url.path != expected or url.query or url.fragment or url.port):
+            raise ValueError("Health URL must be an HTTPS origin with the app health path")
+    return targets
+
+
+def az(*args):
+    result = subprocess.run(["az", *args, "--only-show-errors", "-o", "json"],
+                            check=True, capture_output=True, text=True)
+    return json.loads(result.stdout) if result.stdout.strip() else None
+
+
+def healthy(url):
+    # Do not follow redirects to another origin.
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
+
+    opener = urllib.request.build_opener(NoRedirect)
+    for _ in range(30):
+        try:
+            with opener.open(url, timeout=5) as response:
+                if 200 <= response.status < 300:
+                    return
+        except (OSError, ValueError):
+            pass
+        time.sleep(10)
+    raise RuntimeError("Health check failed")
+
+
+def deploy(targets, group, suffix):
+    if not group or not re.fullmatch(r"[a-z][a-z0-9-]{0,20}", suffix):
+        raise ValueError("Missing resource group or invalid revision suffix")
+    changes = []
+    try:
+        for app, target in sorted(targets.items()):
+            name = target["name"]
+            common = ["--resource-group", group, "--name", name]
+            current = az("containerapp", "show", *common)
+            props = current["properties"]["configuration"]
+            if props["activeRevisionsMode"].lower() != "multiple":
+                raise ValueError("Multiple revision mode is required")
+            ingress = props["ingress"]
+            host = urllib.parse.urlsplit(target["health_url"]).hostname
+            hosts = {ingress.get("fqdn")} | {
+                domain["name"] for domain in ingress.get("customDomains", [])}
+            if host not in hosts or ingress.get("targetPort") != SPECS[app]["port"]:
+                raise ValueError("Health host or ingress port does not match the target")
+            containers = current["properties"]["template"]["containers"]
+            if len(containers) != 1:
+                raise ValueError("Exactly one application container is required")
+            path = urllib.parse.urlsplit(target["health_url"]).path
+            if not any(probe.get("type") == "Readiness" and
+                       probe.get("httpGet", {}).get("path") == path and
+                       probe.get("httpGet", {}).get("port") == SPECS[app]["port"]
+                       for probe in containers[0].get("probes", [])):
+                raise ValueError("Matching HTTP readiness probe required")
+            traffic = ingress["traffic"]
+            if (len(traffic) != 1 or traffic[0].get("weight") != 100
+                    or traffic[0].get("latestRevision") or not traffic[0].get("revisionName")):
+                raise ValueError("Traffic must be pinned to one existing revision")
+            previous = traffic[0]["revisionName"]
+            revision = name + "--" + suffix
+            existing = az("containerapp", "revision", "list", *common)
+            if any(item["name"] == revision for item in existing):
+                raise ValueError("Revision already exists")
+            # Record rollback before update so partial failures are covered.
+            changes.append((common, previous, target["health_url"]))
+            az("containerapp", "update", *common, "--image", target["image"],
+               "--revision-suffix", suffix)
+            ready = False
+            for _ in range(60):
+                rev = az("containerapp", "revision", "show", *common, "--revision", revision)
+                if rev["properties"].get("healthState") == "Healthy":
+                    ready = True
+                    break
+                time.sleep(10)
+            if not ready:
+                raise RuntimeError("New revision did not become healthy")
+            az("containerapp", "ingress", "traffic", "set", *common,
+               "--revision-weight", revision + "=100")
+            healthy(target["health_url"])
+    except Exception:
+        failures = []
+        for common, previous, url in reversed(changes):
+            try:
+                az("containerapp", "ingress", "traffic", "set", *common,
+                   "--revision-weight", previous + "=100")
+                healthy(url)
+            except Exception:
+                failures.append(previous)
+        if failures:
+            print("Rollback verification failed for: " + ", ".join(failures), file=sys.stderr)
+        raise
+
+
+def main():
+    targets = configuration(os.environ["WEB_TARGETS"])
+    if sys.argv[1] == "validate":
+        print("Validated targets: " + ", ".join(sorted(targets)))
+    elif sys.argv[1] == "deploy":
+        if os.environ.get("PAID_AUTHORIZATION") != "authorize-paid-staging":
+            raise ValueError("Explicit paid-resource authorization required")
+        deploy(targets, os.environ["RESOURCE_GROUP"], os.environ["REVISION_SUFFIX"])
+    else:
+        raise ValueError("Unknown operation")
+
+
+if __name__ == "__main__":
+    main()
