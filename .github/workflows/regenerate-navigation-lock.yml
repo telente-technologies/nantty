@@ -3,7 +3,7 @@ on:
   push:
     branches: ["dependabot/npm_and_yarn/react-navigation/bottom-tabs-7.23.0"]
     paths:
-      - ".github/workflows/regenerate-staging-dependency-lock.yml"
+      - ".github/workflows/regenerate-navigation-lock.yml"
       - "apps/mobile/package.json"
       - "scripts/checkStorePlistCompatibility.cjs"
 permissions:
