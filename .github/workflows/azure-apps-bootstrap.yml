@@ -1,0 +1,140 @@
+name: Azure staging app bootstrap
+on:
+  pull_request:
+    paths:
+      - "infra/azure/**"
+      - ".github/scripts/azure-apps-bootstrap.*"
+      - ".github/scripts/tests/test_azure_apps_bootstrap.py"
+      - ".github/workflows/azure-apps-bootstrap.yml"
+  workflow_dispatch:
+    inputs:
+      apply_authorization:
+        description: Optional authorize-azure-staging-bootstrap for paid app creation
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-apps-bootstrap-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Validate bootstrap configuration and safeguards
+        run: |
+          python3 -m unittest discover -s .github/scripts/tests -p test_azure_apps_bootstrap.py
+          terraform -chdir=infra/azure/apps-staging fmt -check -recursive
+          terraform -chdir=infra/azure/apps-staging init -backend=false -input=false -lockfile=readonly
+          terraform -chdir=infra/azure/apps-staging validate
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: azure-apps-plan
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+      packages: read
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      EXPECTED_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      PLAN_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      APPLY_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
+      STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
+      STATE_CONTAINER: ${{ vars.STATE_CONTAINER }}
+      STATE_RESOURCE_GROUP: ${{ vars.STATE_RESOURCE_GROUP }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      MONEY_MIGRATION_RUN_ID: ${{ vars.MONEY_MIGRATION_RUN_ID }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_resource_group_name: ${{ vars.RESOURCE_GROUP }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+      TF_VAR_container_environment_id: ${{ vars.CONTAINER_ENVIRONMENT_ID }}
+      TF_VAR_identity_id: ${{ vars.APP_IDENTITY_ID }}
+      TF_VAR_registry_username: ${{ vars.REGISTRY_USERNAME }}
+      TF_VAR_registry_secret_id: ${{ vars.REGISTRY_SECRET_ID }}
+      TF_VAR_targets: ${{ vars.APP_TARGETS }}
+      TF_VAR_app_config: ${{ vars.APP_CONFIG }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - id: plan
+        name: Produce create-only plan
+        run: bash .github/scripts/azure-apps-bootstrap.sh plan
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && inputs.apply_authorization == 'authorize-azure-staging-bootstrap'
+    runs-on: ubuntu-latest
+    environment: azure-apps-apply
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+      actions: read
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      EXPECTED_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
+      PLAN_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      APPLY_CLIENT_ID: ${{ vars.AZURE_APPLY_CLIENT_ID }}
+      STATE_ACCOUNT: ${{ vars.STATE_ACCOUNT }}
+      STATE_CONTAINER: ${{ vars.STATE_CONTAINER }}
+      STATE_RESOURCE_GROUP: ${{ vars.STATE_RESOURCE_GROUP }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      MONEY_MIGRATION_RUN_ID: ${{ vars.MONEY_MIGRATION_RUN_ID }}
+      TF_VAR_subscription_id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      TF_VAR_resource_group_name: ${{ vars.RESOURCE_GROUP }}
+      TF_VAR_location: ${{ vars.AZURE_LOCATION }}
+      TF_VAR_container_environment_id: ${{ vars.CONTAINER_ENVIRONMENT_ID }}
+      TF_VAR_identity_id: ${{ vars.APP_IDENTITY_ID }}
+      TF_VAR_registry_username: ${{ vars.REGISTRY_USERNAME }}
+      TF_VAR_registry_secret_id: ${{ vars.REGISTRY_SECRET_ID }}
+      TF_VAR_targets: ${{ vars.APP_TARGETS }}
+      TF_VAR_app_config: ${{ vars.APP_CONFIG }}
+      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
+      APPLY_AUTHORIZATION: ${{ inputs.apply_authorization }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - name: Verify independent approval
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-apps-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+      - name: Recheck and apply the approved create-only plan
+        run: bash .github/scripts/azure-apps-bootstrap.sh apply
