@@ -1,5 +1,6 @@
 name: Azure staging release images
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   plan:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: azure-release-plan
     outputs:

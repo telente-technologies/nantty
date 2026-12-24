@@ -85,7 +85,7 @@ def write_coverage(front, services):
 
 
 def validate_run(run, run_id, sha):
-    if (run.get("id") != int(run_id) or run.get("event") != "push" or run.get("head_branch") != "main"
+    if (run.get("id") != int(run_id) or run.get("event") not in ("push", "workflow_dispatch") or run.get("head_branch") != "main"
             or run.get("head_sha") != sha or run.get("status") != "completed" or run.get("conclusion") != "success"
             or (run.get("path") or "").split("@", 1)[0] != WORKFLOW
             or (run.get("repository") or {}).get("full_name") != REPOSITORY

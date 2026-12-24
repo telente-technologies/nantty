@@ -16,6 +16,7 @@ class ReleaseTests(unittest.TestCase):
                "repository": {"full_name": release.REPOSITORY},
                "head_repository": {"full_name": release.REPOSITORY}}
         release.validate_run(run, 123, SHA)
+        release.validate_run({**run, "event": "workflow_dispatch"}, 123, SHA)
         for key, value in [("event", "pull_request"), ("head_branch", "feature"),
                            ("path", "other.yml"), ("conclusion", "failure"), ("head_sha", "b" * 40)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -29,6 +30,7 @@ class ReleaseTests(unittest.TestCase):
                "head_repository": {"full_name": release.REPOSITORY}}
         manifest = {"app": "web", "source_sha": SHA, "image": "image"}
         release.web.validate_provenance("web", target, run, manifest)
+        release.web.validate_provenance("web", target, {**run, "event": "workflow_dispatch"}, manifest)
         with self.assertRaises(ValueError):
             release.web.validate_provenance("web", target, {**run, "path": "other.yml"}, manifest)
 

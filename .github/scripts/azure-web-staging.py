@@ -177,7 +177,7 @@ PUBLISH_WORKFLOW = ".github/workflows/frontend-staging-publish.yml"
 def validate_provenance(app, target, run, manifest):
     path = (run.get("path") or "").split("@", 1)[0]
     publication = ((run.get("event") == "workflow_dispatch" and path == PUBLISH_WORKFLOW)
-                   or (run.get("event") == "push" and path == ".github/workflows/azure-staging-release.yml"))
+                   or (run.get("event") in ("push", "workflow_dispatch") and path == ".github/workflows/azure-staging-release.yml"))
     if (run.get("id") != target["publish_run_id"] or not publication
             or run.get("head_branch") != "main" or run.get("status") != "completed"
             or run.get("conclusion") != "success"

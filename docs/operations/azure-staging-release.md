@@ -8,6 +8,10 @@ Configure `azure-release-plan`, `azure-release-publish` and `azure-release-apply
 
 Publication builds every configured target on hosted runners with at most three builds in parallel. Review runner and registry costs before enabling. Configure actual public frontend build settings in `PUBLIC_BUILD_CONFIG`; never include secrets. The bootstrap, DNS and TLS workflows remain separately approved.
 
+## Retry a release
+
+The image workflow can be dispatched on main after a failed or stale release. It rebuilds the current main commit and uses the same publication and independent deployment approval gates. Dispatches on other branches cannot publish or deploy. Schema changes still require the separately reviewed migration path.
+
 ## Coverage evidence
 
 The image workflow publishes a release-coverage.json artifact and a job summary listing configured and missing frontend and backend targets. This is configuration coverage, not proof of deployment. The money service requires a separate migration and deployment. Managed email delivery and desktop distribution are outside this release workflow and require separate verification. Do not describe staging as complete until those paths and all configured targets have passed their own checks.
