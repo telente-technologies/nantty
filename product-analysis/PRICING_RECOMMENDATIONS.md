@@ -17,7 +17,7 @@ Core account access, recovery, privacy/security controls, reporting/appeals, bas
 
 ## Revenue policy is confirmed; persisted settings need verification
 
-The founder has resolved fees: no sales commission; actual Flutterwave processing and withdrawal costs pass through at cost. The fresh-install platform-settings default is now zero escrow fee. Existing database settings may retain the superseded 150/100-bps fee and must be read and corrected through an audited admin change before staging/launch. Keep checkout, receipts and terms aligned to the effective setting.
+The founder has resolved fees: no sales commission; actual Bachs processing and withdrawal costs pass through at cost. The fresh-install platform-settings default is now zero escrow fee. Existing database settings may retain the superseded 150/100-bps fee and must be read and corrected through an audited admin change before staging/launch. Keep checkout, receipts and terms aligned to the effective setting.
 
 ## Working founder prices and unresolved values
 

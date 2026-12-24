@@ -8,7 +8,7 @@
 ## External & Infrastructure Blockers (Not Simulated)
 Per `docs/master/NANTTY_BLOCKERS.md`:
 1. **External Provider Credentials:**
-   - Live PSP / Flutterwave keys, Smile ID keys, Kwikpik partner logistics credentials, and statutory CSAM external matcher / NCMEC reporting credentials are absent in sandbox.
+   - Live PSP / Bachs keys, Smile ID keys, Kwikpik partner logistics credentials, and statutory CSAM external matcher / NCMEC reporting credentials are absent in sandbox.
 2. **Database & Toolchain Gates Required Before Cutover:**
    - Run `go test ./...` across `services/go` (specifically validating `services/go/platform/staffauth/tests/permissionCatalog.constant_test.go`, `services/go/modules/payments`, `services/go/modules/creators`, `services/go/modules/users`, `services/go/modules/ads`, `services/go/modules/wallet`, and `services/go/modules/catalog`) against PostgreSQL.
    - Run `prisma generate && vitest run` in `services/typescript/social` and `services/typescript/notifications` in an environment with access to `binaries.prisma.sh` (or cached Prisma engines).

@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, stepUpStaff, type StaffActor, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { createStoreWithProduct, psql } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState } from "../src/fakeBachs.util.js";
 import { expectClearError, expectLedgerBalancedSince } from "../src/journeyChecks.util.js";
 
 function caseOf(subscriptionId: string): Record<string, string> | undefined {

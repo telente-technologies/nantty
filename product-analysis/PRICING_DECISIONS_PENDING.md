@@ -23,7 +23,7 @@ Do not infer which interpretation the founder intended from “10% of the most.�
 
 1. Verify Apple/Google fee program enrollment and actual storefront-supported points for Nantty’s developer accounts. Do not presume Apple Small Business Program approval.
 2. Confirm which country-specific Google fee schedule, install cohort, billing fee and effective date apply to Nantty’s subscriptions. Do not use one global Play fee.
-3. Confirm Flutterwave merchant-level USD recurring-card eligibility, supported card countries, settlement and billing currency, tokenization/recurring authorization, renewals, retries and refunds before Black checkout.
+3. Confirm Bachs merchant-level USD recurring-card eligibility, supported card countries, settlement and billing currency, tokenization/recurring authorization, renewals, retries and refunds before Black checkout.
 4. Approve country-level tax inclusion/exclusion behavior with finance/legal/tax support and preserve the price’s tax basis.
 5. Confirm whether Black remains at 20% of normal ads and verify Blue Basic 60% / Gold Basic 50% mean the shown fraction of normal platform-controlled inventory.
 

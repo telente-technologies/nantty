@@ -2,7 +2,7 @@ import type { WalletDailyLimits } from "@/utils/walletLimits.util";
 
 import type { Money } from "./money.type";
 
-export type PaymentsProvider = "flutterwave";
+export type PaymentsProvider = "bachs";
 
 export interface WalletFundingNumber {
   readonly accountNumber: string;
@@ -60,7 +60,7 @@ export type BvnConsentStatus = "not_started" | "pending" | "verified" | "failed"
 
 export interface BvnConsentStart {
   readonly status: BvnConsentStatus;
-  readonly consentUrl?: string;
+  readonly verificationUrl?: string;
   readonly reference?: string;
 }
 

@@ -13,10 +13,10 @@ func TestConcurrentSendersOfAnUnconfirmedPayoutPostTheTransferOnce(t *testing.T)
 	user := uuid.NewString()
 	token, accountId := harness.fundWithdrawableBalance(user, 100_000)
 	reference := harness.withdraw(token, "send-claim-withdraw", accountId, 50_000).Body["reference"].(string)
-	harness.Flutterwave.LoseNextTransferReply = true
+	harness.Bachs.LoseNextTransferReply = true
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	if status := harness.withdrawalStatus(reference); status != "processing" || harness.Flutterwave.Calls("POST /transfers") != 1 {
-		t.Fatalf("a lost reply leaves the payout processing: %s after %d posts", status, harness.Flutterwave.Calls("POST /transfers"))
+	if status := harness.withdrawalStatus(reference); status != "processing" || harness.Bachs.Calls("POST /payouts") != 1 {
+		t.Fatalf("a lost reply leaves the payout processing: %s after %d posts", status, harness.Bachs.Calls("POST /payouts"))
 	}
 	var group sync.WaitGroup
 	for range 5 {
@@ -29,7 +29,7 @@ func TestConcurrentSendersOfAnUnconfirmedPayoutPostTheTransferOnce(t *testing.T)
 		}()
 	}
 	group.Wait()
-	if posts := harness.Flutterwave.Calls("POST /transfers"); posts != 1 {
+	if posts := harness.Bachs.Calls("POST /payouts"); posts != 1 {
 		t.Fatalf("a payout whose send is already claimed must not be posted again: %d posts", posts)
 	}
 	harness.FinishTransfer(reference, true)

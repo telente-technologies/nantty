@@ -48,7 +48,7 @@ type MoneyHarness struct {
 	Database     *sql.DB
 	LedgerSchema string
 	Ledger       *ledgerservices.Ledger
-	Flutterwave  *FakeFlutterwave
+	Bachs        *FakeBachs
 	UsersSchema  string
 	Directory    *PermissiveAccountDirectory
 	Tokens       *moneytesting.TestTokenAuthority
@@ -65,7 +65,7 @@ func StartMoneyHarnessWithPayments(t *testing.T, storeVerifiers map[string]inter
 	return startMoneyHarness(t, storeVerifiers)
 }
 
-func StartMoneyHarnessWithFlutterwave(t *testing.T) *MoneyHarness {
+func StartMoneyHarnessWithBachs(t *testing.T) *MoneyHarness {
 	t.Helper()
 	return startMoneyHarness(t, nil)
 }
@@ -76,7 +76,7 @@ func startMoneyHarness(t *testing.T, storeVerifiers map[string]interfaces.StoreR
 	ledgerSchema := moneytesting.CreateFreshSchemaWithMigrations(t, database, "ledger", ledgermigrations.Files)
 	harness := &MoneyHarness{
 		T: t, Database: database, LedgerSchema: ledgerSchema, Ledger: ledgerservices.NewLedgerInSchema(ledgerSchema),
-		Flutterwave: StartFakeFlutterwave(t), Directory: &PermissiveAccountDirectory{Unverified: map[string]bool{}}, Tokens: moneytesting.NewTestTokenAuthority(t), Publisher: &events.RecordingPublisher{}, Audit: &RecordingStaffAudit{},
+		Bachs: StartFakeBachs(t), Directory: &PermissiveAccountDirectory{Unverified: map[string]bool{}}, Tokens: moneytesting.NewTestTokenAuthority(t), Publisher: &events.RecordingPublisher{}, Audit: &RecordingStaffAudit{},
 		Mux:          http.NewServeMux(),
 		Dependencies: servicemodule.Dependencies{Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), Health: health.NewRegistryForService("money-test")},
 	}
@@ -84,7 +84,7 @@ func startMoneyHarness(t *testing.T, storeVerifiers map[string]interfaces.StoreR
 	paymentsSchema := moneytesting.CreateFreshSchemaWithMigrations(t, database, "payments", paymentmigrations.Files)
 	settings := configs.PaymentsSettings{
 		Money:             moneytesting.MoneyModuleSettingsForTests("payments", paymentsSchema, ledgerSchema),
-		AllowedReturnUrls: []string{"https://nantty.test/pay/return", "https://app.nantty.test/pay/return"}, DefaultProvider: "flutterwave",
+		AllowedReturnUrls: []string{"https://nantty.test/pay/return", "https://app.nantty.test/pay/return"}, DefaultProvider: "bachs",
 		EscrowFeeBps: 150, BusinessEscrowFeeBps: 100, EscrowMode: "e2", CheckoutExpiryMinutes: 15, ConnectedAccountCountry: "NG", UsersSchema: harness.UsersSchema,
 		CheckoutChannels: []string{"card", "bank", "ussd", "bank_transfer"}, SubaccountBearsFee: true, CardVerificationAmount: 5000,
 		OnboardingReturnUrl: "https://nantty.test/seller/verification/return", OnboardingRefreshUrl: "https://nantty.test/seller/verification/refresh",
@@ -92,11 +92,12 @@ func startMoneyHarness(t *testing.T, storeVerifiers map[string]interfaces.StoreR
 		UnverifiedSellerSalesCaps:   map[string]int64{"NGN": 1 << 50, "USD": 1 << 50},
 		DataEncryptionKey:           bytes.Repeat([]byte{7}, 32), SavedCardFingerprintKey: "fingerprint-test-key", InternalApiToken: strings.Repeat("i", 32),
 	}
-	fakeSettings := harness.Flutterwave.Settings()
-	fakeSettings.RetryBaseDelay = time.Millisecond
-	adapter := integrations.NewFlutterwaveProvider(fakeSettings)
-	providers := map[string]interfaces.PaymentProvider{"flutterwave": adapter}
-	applyFlutterwaveHarnessSettings(&settings)
+	adapter, err := integrations.NewBachsProvider(harness.Bachs.Settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	providers := map[string]interfaces.PaymentProvider{"bachs": adapter}
+	applyBachsHarnessSettings(&settings)
 	module, err := paymentsrc.StartPaymentsModuleWithSettings(context.Background(), settings, harness.Dependencies, harness.Overrides(), container.Overrides{Providers: providers, StoreVerifiers: storeVerifiers, Accounts: harness.Directory, Audit: harness.Audit})
 	if err != nil {
 		t.Fatal(err)
@@ -201,9 +202,9 @@ func (harness *MoneyHarness) AssertLedgerHealthy() {
 	}
 }
 
-func applyFlutterwaveHarnessSettings(settings *configs.PaymentsSettings) {
-	settings.DefaultProvider = "flutterwave"
-	settings.Flutterwave = configs.FlutterwaveSettings{SecretKey: FakeFlutterwaveSecretKey, WebhookHash: FakeFlutterwaveWebhookHash, MerchantId: FakeFlutterwaveMerchantId}
+func applyBachsHarnessSettings(settings *configs.PaymentsSettings) {
+	settings.DefaultProvider = "bachs"
+	settings.Bachs = configs.BachsSettings{Environment: "sandbox", SecretKey: FakeBachsSecretKey, WebhookSecret: FakeBachsWebhookSecret, SupportedCurrencies: []string{"NGN", "USD"}}
 	settings.Wallets = configs.WalletSettings{
 		AliasEmailDomain: "wallets.nantty.test", PsaCountries: []string{"NG"}, DepositFeeBps: 50, DepositFeeCaps: map[string]int64{"NGN": 100_000},
 		DepositHold: 24 * time.Hour, FirstDepositHold: 72 * time.Hour, CardBuyerWalletAtCheckout: true, MovementStuckAfter: time.Hour,

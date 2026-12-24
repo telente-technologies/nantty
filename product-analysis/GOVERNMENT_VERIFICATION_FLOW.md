@@ -47,7 +47,7 @@ No state may grant administrative permissions, wallet/payment privileges, visibi
 ## Pricing/provider gates
 
 - The owner resolved the price conflict: USD 300/month in Nigeria and USD 500/month internationally. Admin changes must be audited, effective-dated, and must not rewrite existing subscription terms or immutable price history.
-- Public Flutterwave Payment Plan documentation supports recurring plans in general; it does not prove merchant-specific USD recurring card collection and settlement in the target country. Confirm account enablement, USD card coverage, tokenization, cross-border recurring authorization, settlement currencies, refunds, dunning, webhook signing and provider terms with Flutterwave. Run sandbox-only evidence before enabling.
+- Public Bachs Payment Plan documentation supports recurring plans in general; it does not prove merchant-specific USD recurring card collection and settlement in the target country. Confirm account enablement, USD card coverage, tokenization, cross-border recurring authorization, settlement currencies, refunds, dunning, webhook signing and provider terms with Bachs. Run sandbox-only evidence before enabling.
 - Black is web-only by this specification. No mobile external link should bypass store billing rules; no in-app purchase is enabled without distinct compliance/product approval.
 - Annual Black is off by default even if the engine supports a yearly amount.
 

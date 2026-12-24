@@ -21,6 +21,7 @@ import (
 var ErrFundingNotRejectable = httpserver.NewApiError(http.StatusConflict, "FUNDING_NOT_REJECTABLE", "This deposit can no longer be sent back.")
 var ErrFundingReversalPending = httpserver.NewApiError(http.StatusAccepted, "FUNDING_REVERSAL_PENDING", "The provider is still processing this deposit reversal.")
 var ErrFundingReversalFailed = httpserver.NewApiError(http.StatusBadGateway, "FUNDING_REVERSAL_FAILED", "The payment provider could not complete this deposit reversal.")
+var ErrFundingReversalNotSupported = httpserver.NewApiError(http.StatusUnprocessableEntity, "FUNDING_REVERSAL_NOT_SUPPORTED", "The payment provider cannot send this deposit back. Return it with a payout to the sender after review.")
 
 func mustUuid(value string) uuid.UUID {
 	parsed, _ := uuid.Parse(value)
@@ -56,6 +57,12 @@ func (gateway *PaymentGateway) RejectWalletFunding(ctx context.Context, fundingR
 		return err
 	}
 	result, err := provider.ReverseFunding(ctx, funding.ProviderReference, funding.Currency)
+	if errors.Is(err, interfaces.ErrCapabilityNotSupported) {
+		if releaseErr := gateway.ReleasePendingFundingReversal(ctx, fundingReference); releaseErr != nil {
+			return releaseErr
+		}
+		return ErrFundingReversalNotSupported
+	}
 	if err != nil {
 		var requestError *integrations.ProviderRequestError
 		if (errors.As(err, &requestError) && requestError.IsDefinitiveRejection()) || errors.Is(err, interfaces.ErrProviderNotConfigured) || errors.Is(err, interfaces.ErrCurrencyNotSupported) {

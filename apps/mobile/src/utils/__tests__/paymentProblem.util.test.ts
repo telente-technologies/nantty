@@ -23,10 +23,10 @@ describe("payment problem dialogs", () => {
     expect(describePaymentProblem(new Error("boom"))).toBeNull();
   });
 
-  it("names Flutterwave when it is the provider and stays neutral otherwise", () => {
-    expect(paymentPartnerLine("flutterwave")).toMatch(/Flutterwave/);
+  it("names Bachs when it is the provider and stays neutral otherwise", () => {
+    expect(paymentPartnerLine("bachs")).toMatch(/Bachs/);
     expect(paymentPartnerLine(null)).toBe("Pay by card or bank transfer.");
-    expect(paidThroughLabel("flutterwave")).toBe("Flutterwave");
+    expect(paidThroughLabel("bachs")).toBe("Bachs");
     expect(paidThroughLabel(undefined)).toBe("Card / bank transfer");
     expect(checkoutEscrowNote(true)).toMatch(/your own wallet/);
     expect(checkoutEscrowNote(false)).toMatch(/no escrow/);

@@ -2,15 +2,10 @@ package services
 
 import (
 	"context"
-	"database/sql"
-	"errors"
 	"log/slog"
 	"time"
 
-	"nantty/modules/ledger/src/databases"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
-	"nantty/modules/payments/src/generated/ent"
-	"nantty/modules/payments/src/generated/ent/connectedaccount"
 	"nantty/modules/payments/src/generated/ent/paymentintent"
 	"nantty/modules/payments/src/generated/ent/payouttransfer"
 )
@@ -19,7 +14,6 @@ type ProviderMirrorReport struct {
 	AccountsChecked        int            `json:"accountsChecked"`
 	PendingIntentsVerified int            `json:"pendingIntentsVerified"`
 	TransfersConfirmed     int            `json:"transfersConfirmed"`
-	DirectChargesSettled   int            `json:"directChargesSettled"`
 	BalanceBreaks          []BalanceBreak `json:"balanceBreaks"`
 	Failures               int            `json:"failures"`
 }
@@ -79,111 +73,10 @@ func (gateway *PaymentGateway) ReconcileProviderMirror(ctx context.Context) (Pro
 			report.BalanceBreaks = append(report.BalanceBreaks, BalanceBreak{Currency: balance.Currency, ProviderMinor: balance.AvailableMinor, LedgerMinor: ledgerBalance})
 		}
 	}
-	sellers, err := client.ConnectedAccount.Query().Where(connectedaccount.SettlementSubaccountCodeNEQ("")).All(ctx)
-	if err != nil {
-		return report, err
-	}
-	var failures []error
-	for _, seller := range sellers {
-		report.AccountsChecked++
-		settled, err := gateway.settleDirectChargesForSubaccount(ctx, seller, now.Add(-7*24*time.Hour), now)
-		report.DirectChargesSettled += settled
-		if err != nil {
-			failures = append(failures, err)
-			report.Failures++
-		}
-	}
 	if len(report.BalanceBreaks) > 0 {
 		gateway.Container.Resources.Logger.WarnContext(ctx, "provider balance does not match the ledger", slog.Any("breaks", report.BalanceBreaks))
 	}
-	return report, errors.Join(failures...)
-}
-
-func (gateway *PaymentGateway) settleDirectChargesForSubaccount(ctx context.Context, seller *ent.ConnectedAccount, from, to time.Time) (int, error) {
-	provider, err := gateway.Container.Payouts(seller.Provider)
-	if err != nil {
-		return 0, err
-	}
-	settlements, err := provider.ListSettlements(ctx, seller.SettlementSubaccountCode, from, to)
-	if err != nil {
-		return 0, convertProviderError(err)
-	}
-	count := 0
-	for _, settlement := range settlements {
-		if settlement.Status != "success" {
-			continue
-		}
-		references, err := provider.ListSettlementChargeReferences(ctx, settlement.ProviderSettlementId)
-		if err != nil {
-			return count, convertProviderError(err)
-		}
-		for _, reference := range references {
-			settled, err := gateway.postDirectChargeSettled(ctx, reference, settlement.ProviderSettlementId, seller.SettlementSubaccountCode)
-			if err != nil {
-				return count, err
-			}
-			if settled {
-				count++
-			}
-		}
-	}
-	return count, nil
-}
-
-type directSettlement struct {
-	journalReference string
-	sellerUserId     string
-	amountMinor      int64
-}
-
-func directSettlementsFor(intent *ent.PaymentIntent, subaccount string) []directSettlement {
-	if groups := checkoutGroupsOf(intent); len(groups) > 0 {
-		var settlements []directSettlement
-		for _, group := range groups {
-			if group.IsDirect() && group.Subaccount == subaccount {
-				settlements = append(settlements, directSettlement{journalReference: "direct-settled-" + intent.Reference + "-" + group.OrderId, sellerUserId: group.SellerUserId, amountMinor: group.ShareMinor})
-			}
-		}
-		return settlements
-	}
-	if !IsConnectedAccountCharge(intent) {
-		return nil
-	}
-	return []directSettlement{{journalReference: "direct-settled-" + intent.Reference, sellerUserId: intent.BeneficiaryUserID, amountMinor: AppliedCollectionAmount(intent)}}
-}
-
-func (gateway *PaymentGateway) postDirectChargeSettled(ctx context.Context, reference, settlementId, subaccount string) (bool, error) {
-	intent, err := gateway.Container.Client(gateway.Container.Resources.Database).PaymentIntent.Query().Where(paymentintent.Reference(reference)).Only(ctx)
-	if ent.IsNotFound(err) || (err == nil && intent.Status != paymentintent.StatusSucceeded) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	posted := false
-	for _, settlement := range directSettlementsFor(intent, subaccount) {
-		if _, found, err := gateway.Container.Ledger.FindJournalEntryByReference(ctx, gateway.Container.Resources.Database, settlement.journalReference); err != nil || found {
-			if err != nil {
-				return posted, err
-			}
-			continue
-		}
-		err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-			_, err := gateway.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
-				Reference: settlement.journalReference, Kind: "directPayment.settledByProvider", ExternalReference: settlementId, Description: "The provider settled the direct payment to the seller's bank",
-				Lines: []ledgermodels.JournalLineRequest{
-					{Account: ledgermodels.SellerSettlingByProviderAccount(settlement.sellerUserId, intent.Currency), Direction: ledgermodels.Debit, AmountMinor: settlement.amountMinor},
-					{Account: ledgermodels.SellerProviderHeldFundsAccount(settlement.sellerUserId, intent.Currency), Direction: ledgermodels.Credit, AmountMinor: settlement.amountMinor},
-				},
-			})
-			return err
-		})
-		if err != nil {
-			return posted, err
-		}
-		posted = true
-	}
-	return posted, nil
+	return report, nil
 }
 
 const pendingIntentReconcileWindow = 30 * 24 * time.Hour

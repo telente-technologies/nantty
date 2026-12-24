@@ -364,7 +364,7 @@ Panic-free handler wrapper, unified outbox store (ledger's per-row attempt/backo
 
 ## Verification (2026-10-10)
 
-Each finding was checked against the current code on 2026-10-10. "Stage 1" means the Flutterwave phase 2 stage 1 work (`docs/integrations/flutterwaveMigration.md` §9). Payment, wallet, ledger, escrow, orders-payment and checkout code was not edited in this pass, because the Flutterwave stage 2 work is changing it. Open rows in those areas name the cause and the owner. The combined summary is in `VERIFICATION_SUMMARY.md`.
+Each finding was checked against the current code on 2026-10-10. "Stage 1" means the legacy provider phase 2 stage 1 work (`docs/integrations/bachsMigration.md` §9). Payment, wallet, ledger, escrow, orders-payment and checkout code was not edited in this pass, because the legacy provider stage 2 work is changing it. Open rows in those areas name the cause and the owner. The combined summary is in `VERIFICATION_SUMMARY.md`.
 
 Counts for the 95 findings:
 
@@ -479,5 +479,5 @@ The §2 gosec items: 4 false positives, 1 open (accepted low risk).
 | gosec G202 creators | — | False positive | `creatorsDirectory.repository.go:179-251`: the `where` fragments are constants with `$n` placeholders; `LIMIT` uses `strconv.Itoa`; tables use `pgx.Identifier.Sanitize` | — |
 | gosec G202 admin metricsSources | — | False positive | `admin/.../platformMetrics/services/metricsSources.service.go:23` uses `pgx.Identifier{schema,name}.Sanitize()`; all values are bound | — |
 | gosec G704 ads moneyTopUps | — | False positive | `ads/.../moneyTopUps.integration.go:40`: the base URL comes from config (`MoneyHttpUrl`); the path segments are `url.PathEscape`d | — |
-| gosec G304 payments config | — | Open (accepted, low) | `payments/src/configs/payments.config.go:212` `os.ReadFile` of an operator-set path | Owner: Flutterwave stage 2 (optional: `os.Root`) |
+| gosec G304 payments config | — | Open (accepted, low) | `payments/src/configs/payments.config.go:212` `os.ReadFile` of an operator-set path | Owner: legacy provider stage 2 (optional: `os.Root`) |
 | gosec G104 ads storeCampaignReport | — | False positive | `ads/.../storeCampaignReport.handler.go:67,72`: the main `Close` error is checked; the ignored `Close` is on the scan-error return path | — |

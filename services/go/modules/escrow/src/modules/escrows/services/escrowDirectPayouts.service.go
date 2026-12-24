@@ -19,7 +19,7 @@ const PurposeDirectSale = "direct_sale"
 
 func (service EscrowService) PayDirectSellersAfterSettlement(ctx context.Context, limit int) int {
 	client := service.Container.Client(service.Container.Resources.Database)
-	due, err := client.Escrow.Query().Where(escrow.PaymentModeEQ(escrow.PaymentModeDirect), escrow.Provider(paymentconstants.ProviderFlutterwave),
+	due, err := client.Escrow.Query().Where(escrow.PaymentModeEQ(escrow.PaymentModeDirect), escrow.ProviderIn(paymentconstants.ProvidersHoldingEscrowInBuyerWallets()...),
 		escrow.CurrencyNEQ("NGN"), escrow.DirectPayoutReference(""), escrow.StatusEQ(escrow.StatusReleased), escrow.SellerAmountMinorGT(0)).Limit(limit).All(ctx)
 	if err != nil {
 		return 0

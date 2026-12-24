@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, stepUpUser, type StaffActor, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { addToCart, checkout, createBuyerWithAddress, createStoreWithProduct, onboardPayoutAccount, psql, shipAndDeliver, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { deliverFlutterwaveWebhook, payCheckoutThroughProvider, readWallet, settle, signCardCompletion, verifyNigerianUserToLevelOne } from "../src/fakeFlutterwave.util.js";
+import { deliverBachsWebhook, payCheckoutThroughProvider, readWallet, signCardCompletion, verifyNigerianUserToLevelOne } from "../src/fakeBachs.util.js";
 import { expectClearError, expectLedgerBalancedSince, sleep } from "../src/journeyChecks.util.js";
 import { approveExistingUserAsCreator, withRelaxedCreatorThresholds } from "../src/liveFixtures.util.js";
 import { verifySellerBusiness } from "../src/sellerVerification.util.js";
@@ -44,9 +44,9 @@ describe("payments adversarial checks against the live stack", () => {
     const placed = await checkout(buyer, addressId);
     const reference = await initialize(buyer, placed.checkoutId);
     const signed = await signCardCompletion(reference, 10_000);
-    const deliveries = await Promise.all(Array.from({ length: 4 }, () => deliverFlutterwaveWebhook(signed)));
+    const deliveries = await Promise.all(Array.from({ length: 4 }, () => deliverBachsWebhook(signed)));
     expect(deliveries.every((delivery) => delivery.status === 200), deliveries.map(describeResponse).join(" | ")).toBe(true);
-    const late = await deliverFlutterwaveWebhook(signed);
+    const late = await deliverBachsWebhook(signed);
     expect(late.status, describeResponse(late)).toBe(200);
     const orderId = placed.orderIds[0]!;
     expect(await waitFor(async () => psql(`select status from escrow.escrows where order_id = '${orderId}'`)[0]?.[0] === "held" || undefined, 30_000, 500)).toBe(true);
@@ -99,7 +99,6 @@ describe("payments adversarial checks against the live stack", () => {
     const placed = await checkout(buyer, addressId, { [store.storeId]: "direct" });
     const orderId = placed.orderIds[0]!;
     await payCheckoutThroughProvider(await initialize(buyer, placed.checkoutId), 20_000);
-    await settle("NGN");
     await shipAndDeliver(store, orderId);
     const confirmed = await callApi("POST", `/api/v1/orders/${orderId}/confirm-receipt`, { token: buyer.accessToken, body: {} });
     expect([200, 201, 204], describeResponse(confirmed)).toContain(confirmed.status);

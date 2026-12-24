@@ -16,7 +16,7 @@ func (harness *walletHarness) fundWithdrawableBalance(userId string, amountMinor
 	harness.T.Helper()
 	harness.OnboardConnectedAccount(userId, false)
 	harness.SeedWalletAvailable(userId, amountMinor)
-	harness.Flutterwave.FundMainBalance("NGN", 100_000_000)
+	harness.Bachs.FundMainBalance("NGN", 100_000_000)
 	token := harness.Tokens.UserAccessToken(userId)
 	account := harness.Call(http.MethodPost, "/api/v1/wallets/me/payout-accounts", token, "", map[string]any{"bankCode": "058", "accountNumber": "0123454821"}, harness.stepUp(token))
 	if account.Status != http.StatusCreated {
@@ -87,7 +87,7 @@ func TestStaffSeeWithdrawalDetailsAndCanHoldThenApproveOrRejectWithFundsReturned
 	}
 	row := rows[0].(map[string]any)
 	destination := row["destination"].(map[string]any)
-	if row["userId"] != user || row["provider"] != "flutterwave" || destination["accountLast4"] != "4821" || destination["bankName"] == "" || destination["addedAt"] == nil {
+	if row["userId"] != user || row["provider"] != "bachs" || destination["accountLast4"] != "4821" || destination["bankName"] == "" || destination["addedAt"] == nil {
 		t.Fatalf("staff row: %v", row)
 	}
 	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")

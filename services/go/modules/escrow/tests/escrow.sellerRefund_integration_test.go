@@ -27,7 +27,7 @@ func TestSellerPartialRefundComesOutOfHeldEscrowOnce(t *testing.T) {
 		t.Fatalf("partial seller refund: %d %s", first.Status, first.Raw)
 	}
 	harness.RunMoneyWorkers()
-	if calls := harness.Flutterwave.Calls("POST /transactions"); calls != 0 || harness.balance(ledgermodels.WalletAvailableAccount(buyer, "NGN")) != 100_000 {
+	if calls := harness.Bachs.Calls("POST /refunds"); calls != 0 || harness.balance(ledgermodels.WalletAvailableAccount(buyer, "NGN")) != 100_000 {
 		t.Fatalf("a settled escrow refunds the requested amount inside the buyer's wallet: %d card refunds, balances %v", calls, harness.NonZeroBalances())
 	}
 	_ = reference
@@ -47,8 +47,8 @@ func TestSellerRefundOfADirectOrderIsInFullAndBookedAsSellerDebt(t *testing.T) {
 	}
 	harness.deliverRefundProcessed(reference)
 	sellerId := sellerForOrder(orderId)
-	if harness.balance(ledgermodels.SellerDebtAccount(sellerId, "NGN")) != 197_200 || harness.Flutterwave.Calls("POST /transactions") != 1 {
-		t.Fatalf("the seller owes the refunded share and provider is called once: %d %v", harness.Flutterwave.Calls("POST /transactions"), harness.NonZeroBalances())
+	if harness.balance(ledgermodels.SellerDebtAccount(sellerId, "NGN")) != 197_200 || harness.Bachs.Calls("POST /refunds") != 1 {
+		t.Fatalf("the seller owes the refunded share and provider is called once: %d %v", harness.Bachs.Calls("POST /refunds"), harness.NonZeroBalances())
 	}
 	harness.AssertLedgerHealthy()
 }

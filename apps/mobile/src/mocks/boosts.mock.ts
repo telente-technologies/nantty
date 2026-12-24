@@ -256,7 +256,7 @@ export const boostsMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/ads/boosts/balance/top-ups", ({ body, idempotencyKey }) => {
     const amount = moneyBody(body);
     const key = requireIdempotencyKey(idempotencyKey);
-    return { topUpId: `top_${key}`, reference: `ref_${key}`, checkoutUrl: `https://checkout.flutterwave.com/v3/hosted/pay/mock-ad-top-up-${amount.amountMinor}` };
+    return { topUpId: `top_${key}`, reference: `ref_${key}`, checkoutUrl: `https://sandbox-checkout.bachs.io/c/mock-ad-top-up-${amount.amountMinor}` };
   }),
   createMockRoute("POST", "/api/v1/ads/boosts/balance/withdrawals/quote", ({ body }) => {
     const amount = moneyBody(body);
@@ -307,7 +307,7 @@ export const boostsMocks: MockRoute[] = [
       createdAt, status: request.paymentMethod === "card" ? "active" : "in_review", endsAt: createdAt + request.durationDays * DAY_MS, rejectionReason: null,
     };
     boosts.set(record.id, record);
-    return { boost: presentBoost(record), checkoutUrl: request.paymentMethod === "card" ? `https://checkout.flutterwave.com/v3/hosted/pay/mock-boost-${record.id}` : null };
+    return { boost: presentBoost(record), checkoutUrl: request.paymentMethod === "card" ? `https://sandbox-checkout.bachs.io/c/mock-boost-${record.id}` : null };
   }),
   createMockRoute("GET", "/api/v1/ads/boosts/:boostId", ({ params }) => presentBoost(requireOwnedBoost(params.boostId!))),
   createMockRoute("POST", "/api/v1/ads/boosts/:boostId/pause", ({ params }) => {
@@ -354,7 +354,7 @@ export const boostsMocks: MockRoute[] = [
     const pending = request.paymentMethod === "card";
     return {
       boost: presentBoost(record), change: { id: `chg_${key}`, status: pending ? "pending_payment" : "applied", additionalCost: change.quote.additionalCost },
-      checkoutUrl: pending ? `https://checkout.flutterwave.com/v3/hosted/pay/mock-boost-change-${key}` : null,
+      checkoutUrl: pending ? `https://sandbox-checkout.bachs.io/c/mock-boost-change-${key}` : null,
     };
   }),
   createMockRoute("GET", "/api/v1/ads/boosts/:boostId/report", ({ params }) => {

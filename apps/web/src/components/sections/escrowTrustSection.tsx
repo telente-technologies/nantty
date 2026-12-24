@@ -30,7 +30,7 @@ export function EscrowTrustSection() {
             tone="dark"
             eyebrow="Payment protection, where available"
             headingId="escrow-heading"
-            heading="What you ordered is what you pay for."
+            heading="Trust shouldn’t be an afterthought in online commerce."
             description="Nantty is being built with payment-partner escrow for eligible Nigerian orders. Funds remain in the buyer’s own provider account—not with Nantty—and release follows delivery confirmation or dispute review. This demo illustrates the planned flow."
           />
           <ul className={styles.promiseList}>

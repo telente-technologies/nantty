@@ -10,9 +10,8 @@ const (
 	WebhookKindDispute        WebhookKind = "dispute"
 	WebhookKindSubscription   WebhookKind = "subscription"
 	WebhookKindInvoice        WebhookKind = "invoice"
-	WebhookKindIdentification WebhookKind = "identification"
 	WebhookKindWalletFunding  WebhookKind = "walletFunding"
-	WebhookKindBvnConsent     WebhookKind = "bvnConsent"
+	WebhookKindAccount        WebhookKind = "account"
 	WebhookKindOther          WebhookKind = "other"
 )
 

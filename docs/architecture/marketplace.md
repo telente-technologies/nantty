@@ -29,9 +29,9 @@ flowchart TD
   F -- yes --> G[Server calculation<br/>prices, shipping, discounts, fees, taxes]
   F1 --> E
   G --> H[Checkout<br/>stock reserved TTL 15 min]
-  H --> I[Payment<br/>one Flutterwave checkout per cart,<br/>or the buyer's wallet]
+  H --> I[Payment<br/>one Bachs checkout per cart,<br/>or the buyer's wallet]
   I --> J[Order + order groups paid]
-  J --> K[Escrow locked in the buyer's<br/>Flutterwave payout subaccount]
+  J --> K[Escrow locked in the buyer's<br/>Bachs payout subaccount]
   K --> L[Seller fulfils and ships]
   L --> M[Delivered]
   M --> N[Completed<br/>buyer confirm or auto after N days]
@@ -130,8 +130,8 @@ sequenceDiagram
   CM->>CM: policy: allow, hold, review, reject (deterministic)
   CM->>CM: tx: reserve stock, create checkout, order groups, snapshots
   CM->>M: InitPayment(groups, amount, key)
-  M-->>B: Flutterwave hosted checkout link (one per checkout)
-  B->>M: pays on Flutterwave, charge.completed webhook arrives
+  M-->>B: Bachs hosted checkout link (one per checkout)
+  B->>M: pays on Bachs, charge.completed webhook arrives
   M->>M: check verif-hash, re-verify by id, mark paid, escrow or direct per group
   M-->>CM: payment.succeeded via outbox
   CM->>CM: commit reservation, groups to paid, notify sellers
@@ -174,9 +174,9 @@ Parent `Order` status is derived: all groups terminal means closed; any `dispute
 
 ## 6. Escrow state machine
 
-> Flutterwave is the only payment provider (owner, 2026-10-11).
+> Bachs is the only payment provider (owner, 2026-10-11).
 
-Provider flows, setup and open questions: `docs/integrations/flutterwaveMigration.md` (§3 and Appendix B). A multi-seller cart is one payment; each escrow group is locked in the buyer's payout subaccount (PSA) and released PSA → PSA to its seller.
+Provider flows, setup and open questions: `docs/integrations/bachsMigration.md` (§3 and Appendix B). A multi-seller cart is one payment; each escrow group is locked in the buyer's payout subaccount (PSA) and released PSA → PSA to its seller.
 
 Escrow is one row per order group, owned and mutated only by go-money.
 
@@ -204,7 +204,7 @@ stateDiagram-v2
 | --- | --- |
 | Release triggers | Buyer confirm-receipt, or auto-release 3 days after `delivered` (admin-configurable default; a dispute pauses the timer; auto-release job, reference `escrowAutoRelease.job.ts`) |
 | Amounts | The founder's intended launch policy is 0% sales commission. Actual payment-provider processing/withdrawal charges are passed through at cost and disclosed before confirmation; the checkout quote and verified provider amount are authoritative. Shipping follows the group to the seller. Computed in minor units |
-| Where the money is | Escrow stays in the buyer's own Flutterwave payout subaccount, locked by the ledger; release moves it buyer PSA → seller PSA, then the 24h seller lock applies before withdrawal. No sales commission is intended to be sent to Nantty. Outside Nigeria (no PSA yet) sales use direct payment |
+| Where the money is | Escrow stays in the buyer's own Bachs payout subaccount, locked by the ledger; release moves it buyer PSA → seller PSA, then the 24h seller lock applies before withdrawal. No sales commission is intended to be sent to Nantty. Outside Nigeria (no PSA yet) sales use direct payment |
 | Seller visibility | Wallet shows `escrow`, locked, pending transfer, `available`, payout requested, settling to your bank (direct) and debt per currency |
 | Disputes | Opening a dispute freezes the escrow and pauses auto-release; admin resolves with refund, partial or release; every action audited. Refunds before release unlock the money in the buyer's PSA (or go back to the card on request); for a direct share already settled, or a chargeback after payout, the seller gets a debt that is netted from later payouts and turns direct mode off |
 | Idempotency | Release, refund and split are journals with unique idempotency keys |
@@ -217,7 +217,7 @@ stateDiagram-v2
 | Seller dashboard (`apps/seller`, `dashboard.`) | Catalog, inventory, shipping profiles, accept/pack/ship with tracking, returns, disputes, wallet and payouts, promotions. E-commerce management only | MOCK-ONLY, remove POS-era roles |
 | Admin (`apps/admin`) | Orders, disputes, refunds, ledger, payouts, escrow oversight | MOCK-ONLY |
 | go-commerce | Catalog, stock reservation, cart, shipping calc, orders | PROPOSED |
-| go-money | Flutterwave payments, escrow, seller balances, ledger, payouts | PROPOSED |
+| go-money | Bachs payments, escrow, seller balances, ledger, payouts | PROPOSED |
 | Gateway | Public edge only; idempotency and per-route limits not yet implemented | EXISTING proxy (inventory 2.2) |
 
 ## 8. Recommendations

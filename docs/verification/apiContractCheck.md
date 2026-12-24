@@ -96,7 +96,7 @@ Tests: Go integration tests per domain (catalog team/settings, wallet seller mon
 
 Live run (sandbox via `startSandboxStack.sh`, then `docker compose stop`): full apiSmoke 94 tests, 89 pass. After fixing literal route registration for the route sweep, the route sweep, the new seller journey, seller edge, commerce journey and frontend contracts pass (24/24). The 4 other failures are environmental: the realtime container could not install Hex, so live socket and event-flow consumer checks failed. The happy-path seller payout cannot run in smoke (credits stay pending for days and payout verification is asynchronous), so the journey checks clear refusals and the schedule; the paid path is covered by `wallet.sellerMoney_integration_test.go`.
 
-## Flutterwave stage 1 changes (2026-10-10)
+## Bachs stage 1 changes (2026-10-10)
 
 - `POST /api/v1/payments/saved-cards/charges` and `POST /api/v1/payments/subscriptions/checkout` require `Idempotency-Key`. The second has no frontend caller.
 - Withdrawals, adding a payout account and `PUT /api/v1/payments/payout-onboarding/me/bank` require `X-Step-Up-Token` from `POST /api/v1/auth/step-up`.
@@ -1235,21 +1235,21 @@ Grouped by area (the per-app tables have the full list):
 - **ty:search** (1): `GET /api/v1/search/suggest`
 - **ty:social** (9): `DELETE /api/v1/posts/:postId/tags/me`, `DELETE /api/v1/posts/:postId`, `GET /api/v1/me/tagging-settings`, `GET /api/v1/users/:userId/follow-status`, `POST /api/v1/posts/:postId/impressions`, `POST /api/v1/posts/:postId/profile-visits`, `POST /api/v1/sounds`, `PUT /api/v1/me/tagging-settings`, `PUT /api/v1/posts/:postId/tags`
 
-## Flutterwave stage 2 changes (2026-10-10)
+## Bachs stage 2 changes (2026-10-10)
 
-Flutterwave is now the only provider (`PAYMENTS_PROVIDER=flutterwave`, 2026-10-11).
+Bachs is now the only provider (`PAYMENTS_PROVIDER=bachs`, 2026-10-11).
 
 | Endpoint | Change | Clients |
 |---|---|---|
-| `POST /api/v1/payments/payout-onboarding/me/bank-validation?returnTo=` | Response is now `{ status, consentUrl?, reference? }`. Under Flutterwave it starts the BVN consent; open `consentUrl` in a browser, then poll the GET below | mobile, webapp, seller, studio payout setup (open the URL when present) |
+| `POST /api/v1/payments/payout-onboarding/me/bank-validation?returnTo=` | Response is now `{ status, consentUrl?, reference? }`. Under Bachs it starts the BVN consent; open `consentUrl` in a browser, then poll the GET below | mobile, webapp, seller, studio payout setup (open the URL when present) |
 | `GET /api/v1/payments/payout-onboarding/me/bank-validation` | New: `{ status: not_started\|pending\|verified\|failed }` (reads the BVN result) | same |
 | `GET /api/v1/payments/wallet/me` | New: `{ wallet: { provider, currency, status, accountName, accountNumber, bankName, bankCode, fundingNumbers[], createdAt, frozenAt }, balances: { currency, availableMinor, depositHoldMinor, escrowLockedMinor, outgoingMinor, reservedPayoutMinor, debtMinor } }`; `409 WALLET_NOT_READY` before L1 | wallet screens (stage 4) |
 | `POST /api/v1/payments/wallet/me/activate` | New: creates the PSA once the user is L1; idempotent | wallet screens |
 | `POST /api/v1/payments/wallet-payments/{reference}` | New, `Idempotency-Key` required: pays a pending intent (order, coins, ads top-up, boost, subscription) from the wallet. `422 INSUFFICIENT_WALLET_FUNDS`, `409 WALLET_ON_HOLD`, `422 WALLET_PAYMENT_NOT_ALLOWED`, `409 ALREADY_PAID` | checkout (stage 4) |
 | `POST /api/v1/orders/checkout`, `POST /api/v1/coins/purchases`, `POST /api/v1/creators/earnings/convert`, `POST /api/v1/boosts` | `422 COUNTRY_REQUIRED` when neither the address nor the profile (nor a trusted CDN header) gives a country; save it with `PATCH /api/v1/users/me/preferences { countryCode }` and retry | mobile + webapp checkout show a country picker (done); coins/boost dialogs still show the message |
 | Order checkout, catalog publish, bulk publish | `403 VERIFICATION_REQUIRED` with `verifyUrl` when a seller outside Nigeria is not L1 | seller dashboard (show `verifyUrl`), webapp/mobile cart |
-| `POST /api/v1/wallets/me/withdrawals` | New errors under Flutterwave: `409 WALLET_DEBT_OUTSTANDING`, `422 PAYOUT_ACCOUNT_NAME_MISMATCH`, `409 WALLET_ON_HOLD` | wallet withdraw screens |
-| `POST /webhooks/flutterwave` | New; the gateway forwards `verif-hash` (and only on webhook routes) | — |
+| `POST /api/v1/wallets/me/withdrawals` | New errors under Bachs: `409 WALLET_DEBT_OUTSTANDING`, `422 PAYOUT_ACCOUNT_NAME_MISMATCH`, `409 WALLET_ON_HOLD` | wallet withdraw screens |
+| `POST /webhooks/bachs` | New; the gateway forwards `verif-hash` (and only on webhook routes) | — |
 | Admin: `/api/v1/admin/payments/...` | See `apps/admin/apiContract.md` (dead-letter list/inspect/replay, funding reject, wallet unfreeze, reconciliation run) | admin console page `/commerce/webhooks` |
 | Internal: `GET /api/v1/internal/sellers/{userId}/selling-eligibility` | New, `x-internal-token` = `MONEY_INTERNAL_API_TOKEN`: `{ canSell, country, level, reason, verifyUrl }` | catalog (go-commerce) via `platform/sellingeligibility` |
 
@@ -1276,7 +1276,7 @@ Flutterwave is now the only provider (`PAYMENTS_PROVIDER=flutterwave`, 2026-10-1
 | Endpoint | Change | Clients |
 |---|---|---|
 | `GET /api/v1/payments/{reference}` | New, owner-only (404 for anyone else, 401 signed out): `{ id, reference, purpose, subjectId, provider, amount, status: pending\|succeeded\|failed\|cancelled, refundedAmount, paidAt, createdAt }`; a pending payment is verified with the provider first; never returns provider links | webapp `/pay/return` polls it. Coin return, mobile order payment (needs the saved card) and seller subscription confirmation (trial verify) keep their purpose endpoints |
-| `POST /payments/initialize`, `POST /coins/purchases`, `POST /creators/{id}/subscriptions`, ads `POST …/top-ups` | `provider` is server-selected from `PAYMENTS_PROVIDER`; the old field is accepted (`flutterwave`) and ignored. Ads top-ups no longer require it; the stored provider is the one money used | all apps (no change needed) |
+| `POST /payments/initialize`, `POST /coins/purchases`, `POST /creators/{id}/subscriptions`, ads `POST …/top-ups` | `provider` is server-selected from `PAYMENTS_PROVIDER`; the old field is accepted (`bachs`) and ignored. Ads top-ups no longer require it; the stored provider is the one money used | all apps (no change needed) |
 | `GET /api/v1/payments/wallet/me` | New `limits: { tier: basic\|mid\|full, dailyLimit, spentToday, remainingToday, resetsAt }` | webapp wallet card and mobile Add money show the user's own remaining amount |
 | `POST /api/v1/orders/checkout` | `403 SELLER_DEBT_LIMIT` with `details.audience: "buyer"` and buyer copy ("This seller can't take new orders right now…"); `422 PAYMENT_AMOUNT_OUT_OF_RANGE` keeps `details` across the money gRPC hop; a refused checkout puts the items back in the cart | webapp and mobile show the buyer dialog |
 | Subscription `channel` | the old provider-named web channel is now `web_checkout` (migration `20261011090000`) | admin, webapp mocks updated |

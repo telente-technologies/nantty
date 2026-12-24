@@ -6,7 +6,7 @@ export interface HostedCheckoutSession {
 
 export type HostedCheckoutOutcome = "redirected" | "blocked";
 
-export const defaultHostedCheckoutHosts: readonly string[] = ["checkout.flutterwave.com", "checkout-testing.flutterwave.com"];
+export const defaultHostedCheckoutHosts: readonly string[] = ["checkout.bachs.io", "sandbox-checkout.bachs.io"];
 
 export function readHostedCheckoutUrl(session: HostedCheckoutSession, allowedHosts: readonly string[] = defaultHostedCheckoutHosts): string | null {
   const candidate = (session.checkoutUrl || session.authorizationUrl || "").trim();

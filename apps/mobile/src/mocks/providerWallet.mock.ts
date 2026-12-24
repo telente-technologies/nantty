@@ -18,7 +18,7 @@ const buildWallet = () => {
   const user = getSignedInMockUser();
   return {
     wallet: {
-      provider: "flutterwave",
+      provider: "bachs",
       currency: "NGN",
       status: "active",
       accountName: `${user.name ?? "Nantty User"}`.toUpperCase(),
@@ -51,7 +51,7 @@ export const providerWalletMocks: MockRoute[] = [
   createMockRoute("POST", "/api/v1/payments/payout-onboarding/me/bank-validation", () => {
     state.bvnStatus = "pending";
     state.bvnChecks = 0;
-    return { status: "pending", consentUrl: "https://checkout.flutterwave.com/v3/bvn/mock-consent", reference: "bvn-mock-consent" };
+    return { status: "pending", verificationUrl: "https://connect.bachs.io/onboarding/mock-account", reference: "bvn-mock-consent" };
   }),
   createMockRoute("GET", "/api/v1/payments/payout-onboarding/me/bank-validation", () => {
     if (state.bvnStatus === "pending" && ++state.bvnChecks >= 2) {

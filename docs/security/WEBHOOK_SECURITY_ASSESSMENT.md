@@ -1,6 +1,6 @@
 # Nantty Webhook Security Assessment (Inbound & Outbound)
 
-- **Scope**: All inbound provider webhook/callback receivers (`Flutterwave`, `Apple App Store`, `Google Play`, `Smile ID`, `Kwikpik`, `LiveKit`) and outbound customer/developer/seller/social HTTP fetchers (`Developer/Sandbox Webhooks`, `Seller Webhooks`, `Social Link Preview Unfurler`).
+- **Scope**: All inbound provider webhook/callback receivers (`Bachs`, `Apple App Store`, `Google Play`, `Smile ID`, `Kwikpik`, `LiveKit`) and outbound customer/developer/seller/social HTTP fetchers (`Developer/Sandbox Webhooks`, `Seller Webhooks`, `Social Link Preview Unfurler`).
 
 ---
 
@@ -8,7 +8,7 @@
 
 | Provider / Endpoint | Authentication & Integrity Check | Replay / Size / Flood Controls | Status |
 | --- | --- | --- | --- |
-| **Flutterwave** (`POST /api/v1/webhooks/payments/flutterwave`) | Constant-time `Verif-Hash` / `flutterwave-signature` check (`webhookProcessing.service.go`). | `1 MiB` `MaxBytesReader`; SHA-256 digest + unique `(provider, event_key)` in `webhook_events`; card secrets redacted prior to raw payload storage. | **Verified in Source** *(live sandbox blocked)* |
+| **Bachs** (`POST /api/v1/webhooks/payments/bachs`) | Constant-time `Verif-Hash` / `bachs-signature` check (`webhookProcessing.service.go`). | `1 MiB` `MaxBytesReader`; SHA-256 digest + unique `(provider, event_key)` in `webhook_events`; card secrets redacted prior to raw payload storage. | **Verified in Source** *(live sandbox blocked)* |
 | **Apple / Google Play Refunds** (`POST /api/v1/webhooks/stores/{store}`) | Apple JWS certificate chain + OID + ES256; Google Play constant-time push token / RS256 OIDC JWT (`webhooks.controller.go`). | `1 MiB` `MaxBytesReader`; transaction binding (`SEC-2026-002`). | **Verified in Source** *(live sandbox blocked)* |
 | **Smile ID KYC** (`POST /api/v1/webhooks/smile-id{,/web-sdk,/hosted-link}`) | HMAC-SHA256 (`VerifySmileIdSignature`) + callback timestamp freshness (`SmileCallbackTimestampIsFresh`) + case/user/product/captureAttempt binding (`applySmileResult.handler.go`); Terraform restricts callback SG/WAF rules to Smile ID documented IPv4 `/32` CIDRs. | `256 KiB` `MaxBytesReader`; `25s` processing timeout; idempotent replay counter on completed cases. | **Verified in Source** *(live sandbox blocked)* |
 | **Kwikpik Logistics** (`POST /api/v1/logistics/webhooks/kwikpik`) | HMAC-SHA256 (`X-Kwikpik-Signature` `t=...,v1=...`) verified with secret (`kwikpik.webhook.go`); Gateway configured with `exactPathOnly: true, rawBodyPassthrough: true`. | `1 MiB` `io.LimitReader`; deterministic `ProviderEventId` fallback hash for deduplication. | **Verified in Source** *(live sandbox blocked)* |

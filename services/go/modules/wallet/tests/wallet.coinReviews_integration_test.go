@@ -117,7 +117,7 @@ func TestCoinTransferReversalUsesGlobalAccountLockOrder(t *testing.T) {
 
 func TestStaffReviewAndReverseCoinTransactionsWithClawbackAndRefund(t *testing.T) {
 	harness := startWalletHarness(t, true)
-	harness.Flutterwave.RefundStatus = "pending"
+	harness.Bachs.RefundStatus = "pending"
 	buyer, recipient, other := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	harness.buyCoinsOnTheWeb(buyer, "web-coins-1")
 	buyerToken := harness.Tokens.UserAccessToken(buyer)
@@ -179,13 +179,13 @@ func TestStaffReviewAndReverseCoinTransactionsWithClawbackAndRefund(t *testing.T
 	if purchaseReversal.Status != http.StatusOK || purchaseReversal.Body["transactionStatus"] != "refunded" || purchaseReversal.Body["clawbackShortfallCoins"].(float64) != 70 {
 		t.Fatalf("reverse purchase: %d %s", purchaseReversal.Status, purchaseReversal.Raw)
 	}
-	if harness.Flutterwave.Calls("POST /transactions") != 1 || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 40 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
+	if harness.Bachs.Calls("POST /refunds") != 1 || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 40 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
 		t.Fatal("purchase reversal must claw back only the 30 unspent coins from the purchase")
 	}
 	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 90 {
 		t.Fatal("unrecovered transfer and purchase clawback losses were not recorded")
 	}
-	if harness.balance(ledgermodels.RefundsPayableAccount("flutterwave", "NGN")) != 100_000 {
+	if harness.balance(ledgermodels.RefundsPayableAccount("bachs", "NGN")) != 100_000 {
 		t.Fatal("refund must stay payable until the provider confirms it")
 	}
 	harness.AssertLedgerHealthy()

@@ -6,11 +6,12 @@ import (
 )
 
 type WalletOwner struct {
-	UserId      string
-	AccountName string
-	AliasEmail  string
-	MobileNo    string
-	Country     string
+	UserId            string
+	ProviderAccountId string
+	AccountName       string
+	AliasEmail        string
+	MobileNo          string
+	Country           string
 }
 
 type ProviderWallet struct {

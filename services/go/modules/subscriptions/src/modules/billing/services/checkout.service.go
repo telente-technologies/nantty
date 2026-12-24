@@ -156,7 +156,7 @@ func (billing Billing) StartCheckout(ctx context.Context, request CheckoutReques
 	if err != nil {
 		return CheckoutView{}, err
 	}
-	view := CheckoutView{SubscriptionId: subscriptionId.String(), Provider: "flutterwave", Price: money(quote.AmountMinor, currency), Discount: quote, Trial: request.WithTrial, BillingNote: webBillingNote(price),
+	view := CheckoutView{SubscriptionId: subscriptionId.String(), Provider: billing.Container.Payments.Container.Settings.DefaultProvider, Price: money(quote.AmountMinor, currency), Discount: quote, Trial: request.WithTrial, BillingNote: webBillingNote(price),
 		Offer: checkoutOfferSummaryOf(offer, quote, currency)}
 	metadata := map[string]string{"subscriptionId": subscriptionId.String(), "profileId": profile.ProfileId}
 	if request.WithTrial {

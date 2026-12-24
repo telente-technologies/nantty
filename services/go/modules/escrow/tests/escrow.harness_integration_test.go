@@ -67,7 +67,7 @@ func (harness *escrowHarness) relayQueuedRefunds() {
 func (harness *escrowHarness) deliverRefundProcessed(paymentReference string) {
 	harness.T.Helper()
 	harness.relayQueuedRefunds()
-	body, headers, found := harness.Flutterwave.RefundWebhookForCharge(paymentReference, "completed")
+	body, headers, found := harness.Bachs.RefundWebhookForCharge(paymentReference, "completed")
 	if !found {
 		harness.T.Fatalf("no refund for %s", paymentReference)
 	}
@@ -98,7 +98,7 @@ func startEscrowHarness(t *testing.T) *escrowHarness {
 		t.Fatal(err)
 	}
 	money.MountModule(module)
-	money.Flutterwave.FundMainBalance("NGN", 10_000_000)
+	money.Bachs.FundMainBalance("NGN", 10_000_000)
 	harness := &escrowHarness{MoneyHarness: money, escrow: module, clock: time.Now(), onboarded: map[string]string{}}
 	module.Application.Container.Now = func() time.Time { return harness.clock }
 	return harness

@@ -108,7 +108,7 @@ export const ordersMocks: MockRoute[] = [
     const reference = `chk-${orderId}`;
     const checkoutUrl = `/pay/demo?reference=${encodeURIComponent(reference)}`;
     const amount = buildOrderFromRecord(record).total;
-    const payment = { reference, provider: "flutterwave", status: "pending", amount, checkoutUrl, authorizationUrl: checkoutUrl };
+    const payment = { reference, provider: "bachs", status: "pending", amount, checkoutUrl, authorizationUrl: checkoutUrl };
     return { orderId, checkoutId: record.checkoutGroupId ?? orderId, reference, checkoutUrl, authorizationUrl: checkoutUrl, callbackUrl: "/pay/return", paymentsInCheckout: 1, payment };
   }),
   createMockRoute("POST", "/api/v1/payments/wallet-payments/:reference", ({ params }) => {
@@ -116,14 +116,14 @@ export const ordersMocks: MockRoute[] = [
     const record = findOrderRecordVisibleToSignedInUser(reference.replace(/^chk-/, ""));
     payOrderFromMockWallet(reference, buildOrderFromRecord(record).total.amountMinor);
     markCheckoutGroupAsPaid(record.id);
-    return { reference, status: "paid", provider: "flutterwave" };
+    return { reference, status: "paid", provider: "bachs" };
   }),
   createMockRoute("GET", "/api/v1/payments/channels", () => ({ channels: ["card", "bank_transfer", "ussd"] })),
   createMockRoute("POST", "/api/v1/payments/orders/:orderId/verify", ({ params }) => ({ status: advanceMockOrderPayment(params.orderId!) })),
   createMockRoute("GET", "/api/v1/payments/:reference", ({ params }) => {
     const reference = params.reference!;
     const outcome = advanceMockOrderPayment(reference.replace(/^chk-/, ""));
-    return { reference, purpose: "order_checkout", provider: "flutterwave", status: outcome === "paid" ? "succeeded" : outcome };
+    return { reference, purpose: "order_checkout", provider: "bachs", status: outcome === "paid" ? "succeeded" : outcome };
   }),
 ];
 

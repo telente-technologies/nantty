@@ -18,7 +18,7 @@ func setPayoutAccountBranchBank(t *testing.T, harness *walletHarness, accountID,
 	}
 }
 
-func TestPayoutDispatchIncludesTheCurrentRequiredBranchCode(t *testing.T) {
+func TestPayoutDispatchToABranchBankReachesItsDestination(t *testing.T) {
 	harness := startWalletHarness(t, false)
 	token, accountID := harness.fundWithdrawableBalance(uuid.NewString(), 100_000)
 	setPayoutAccountBranchBank(t, harness, accountID, "BR-001")
@@ -28,9 +28,9 @@ func TestPayoutDispatchIncludesTheCurrentRequiredBranchCode(t *testing.T) {
 	}
 	reference := created.Body["reference"].(string)
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	transfer := harness.Flutterwave.TransferByReference(reference)
-	if transfer == nil || transfer.DestinationBranchCode != "BR-001" {
-		t.Fatalf("provider transfer must carry the validated branch code: %+v", transfer)
+	transfer := harness.Bachs.TransferByReference(reference)
+	if transfer == nil || transfer.Kind != "payout" || harness.Bachs.Destinations[transfer.DestinationId] == nil || harness.Bachs.Destinations[transfer.DestinationId].BankCode != "BRANCH" {
+		t.Fatalf("the validated branch-bank payout must reach its Bachs destination: %+v", transfer)
 	}
 }
 
@@ -44,8 +44,8 @@ func TestPayoutWithLegacyMissingBranchIsNotSent(t *testing.T) {
 	}
 	reference := created.Body["reference"].(string)
 	report := harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	if report.Errors != 1 || harness.Flutterwave.TransferByReference(reference) != nil {
-		t.Fatalf("a payout with missing branch details must not reach the provider: report=%+v transfer=%+v", report, harness.Flutterwave.TransferByReference(reference))
+	if report.Errors != 1 || harness.Bachs.TransferByReference(reference) != nil {
+		t.Fatalf("a payout with missing branch details must not reach the provider: report=%+v transfer=%+v", report, harness.Bachs.TransferByReference(reference))
 	}
 	var status, reason string
 	schema := harness.wallet.Payouts.Container.Settings.Money.DatabaseSchema

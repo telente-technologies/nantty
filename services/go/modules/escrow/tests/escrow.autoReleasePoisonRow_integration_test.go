@@ -20,7 +20,7 @@ func TestTheAutoReleaseSweepSkipsAPoisonRowAndReleasesTheRowsBehindIt(t *testing
 	client := harness.escrow.Application.Container.Client(harness.Database)
 	poisonOrder := uuid.NewString()
 	client.Escrow.Create().SetOrderID(poisonOrder).SetOrderReference("ZM-LEGACY").SetCheckoutID(uuid.NewString()).SetPaymentIntentID(uuid.New()).
-		SetPaymentReference("legacy-" + uuid.NewString()[:8]).SetProvider("flutterwave").SetBuyerUserID(uuid.NewString()).SetStoreID(uuid.NewString()).
+		SetPaymentReference("legacy-" + uuid.NewString()[:8]).SetProvider("bachs").SetBuyerUserID(uuid.NewString()).SetStoreID(uuid.NewString()).
 		SetSellerUserID(uuid.NewString()).SetAmountMinor(50_000).SetCurrency("NGN").SetCommissionBps(150).SetCommissionMinor(750).SetSellerAmountMinor(48_550).
 		SetProcessingFeeMinor(700).SetStatus(escrow.StatusHeld).SetAutoReleaseAt(harness.clock.Add(-48 * time.Hour)).SetDeliveredAt(harness.clock.Add(-120 * time.Hour)).SaveX(context.Background())
 	harness.clock = harness.clock.Add(harness.escrow.Application.Container.Settings.UndeliveredReleaseWindow() + time.Hour)

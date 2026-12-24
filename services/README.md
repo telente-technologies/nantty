@@ -20,7 +20,7 @@ pnpm backend:dev:live         # go-live on :8102 (feed, live, gifts, coins)
 pnpm backend:dev:commerce     # go-commerce on :8107 (catalog, inventory, orders)
 pnpm backend:dev:gateway      # gateway on :8080; verifies JWTs via JWKS, applies CORS/rate limits and routes /api/v1/* and /webhooks/* to 11 upstreams
 pnpm backend:dev:trust        # go-trust (chat reports, advisory suspension cases) on :8106
-pnpm backend:dev:money        # go-money on :8103 (HTTP) and :9103 (internal gRPC); Flutterwave test keys are empty by default (`PAYMENTS_PROVIDER=flutterwave`)
+pnpm backend:dev:money        # go-money on :8103 (HTTP) and :9103 (internal gRPC); Bachs test keys are empty by default (`PAYMENTS_PROVIDER=bachs`)
 pnpm backend:dev:ads          # go-ads on :8110
 pnpm backend:dev:search       # ts-search on :8109
 pnpm backend:dev:support      # ts-support on :8111
@@ -337,17 +337,17 @@ return the original; different lines are rejected. Reversals post an opposite en
 Integrity: `VerifyTrialBalanceAndCachedBalances` pages accounts by id (500 per page) and compares cached balances with their
 lines; it runs daily, also runs the provider mirror reconciliation, and is exposed at `GET /api/v1/admin/ledger/integrity`.
 
-**Flutterwave, Nantty holding no customer money.** Flutterwave is the only payment provider. Each verified user in
-Nigeria gets a Flutterwave payout subaccount (PSA, `WALLET_PSA_COUNTRIES`); the ledger mirrors it as
-`asset:providerWallet:flutterwave:{ref}` against the user's liability accounts. Escrow money stays locked (in the ledger)
+**Bachs, Nantty holding no customer money.** Bachs is the only payment provider. Each verified user in
+Nigeria gets a Bachs payout subaccount (PSA, `WALLET_PSA_COUNTRIES`); the ledger mirrors it as
+`asset:providerWallet:bachs:{ref}` against the user's liability accounts. Escrow money stays locked (in the ledger)
 inside the buyer's own PSA and moves buyer PSA → seller PSA on release. Card checkouts settle to the main balance and are
 then moved into the buyer's PSA. The intended launch policy is **0% Nantty sales commission** for standard and Business
-orders. Actual Flutterwave processing and withdrawal charges are passed through at cost and must be shown in checkout or
+orders. Actual Bachs processing and withdrawal charges are passed through at cost and must be shown in checkout or
 the withdrawal quote before confirmation; these are provider charges, not sales commission. Fresh-install defaults are
 zero, but an existing `admin.platform_settings.revenue` document can retain legacy 150/100-bps values and must be audited
 and corrected before staging or launch. Historical fee ledger lines remain readable. Daily reconciliation compares every
 PSA balance and statement, the main balance and settlements with the ledger, opens cases and freezes wallets on any break
-(design: [`docs/integrations/flutterwaveMigration.md`](../docs/integrations/flutterwaveMigration.md) §2.3).
+(design: [`docs/integrations/bachsMigration.md`](../docs/integrations/bachsMigration.md) §2.3).
 
 Seller money follows the owner's checkout plan as ledger accounts: `seller:{id}:escrow:{escrowId}` → `seller:{id}:pending`
 (locked; a maturity row per credit, `SELLER_CREDIT_HOLD_PERIOD` 24h, matured every 5 min) → `seller:{id}:available` →
@@ -357,17 +357,17 @@ Seller money follows the owner's checkout plan as ledger accounts: `seller:{id}:
 `platform:coinTransferFees`, `platform:coinsInCirculation`.
 
 **Payments** (`modules/payments`). Capability interfaces (`PaymentProvider`, `WalletProvider`, `PayoutProvider`,
-`IdentityVerifier`, `DisputeProvider`, `SavedCardProvider`, …) with one adapter, `flutterwave` v3
-(`src/integrations/flutterwave*.integration.go`, fake API in `paymentsTesting/fakeFlutterwave*.util.go`). Design, flows and
-go-live checklist: [`docs/integrations/flutterwaveMigration.md`](../docs/integrations/flutterwaveMigration.md).
-Money is int64 minor units end to end; Flutterwave's decimal major units are parsed exactly (`platform/money`). Money-moving
+`IdentityVerifier`, `DisputeProvider`, `SavedCardProvider`, …) with one adapter, `bachs` v3
+(`src/integrations/bachs*.integration.go`, fake API in `paymentsTesting/fakeBachs*.util.go`). Design, flows and
+go-live checklist: [`docs/integrations/bachsMigration.md`](../docs/integrations/bachsMigration.md).
+Money is int64 minor units end to end; Bachs' decimal major units are parsed exactly (`platform/money`). Money-moving
 POSTs are sent once; an unknown outcome is resolved by a GET by our reference, never by a blind retry. One intent per
 checkout: the intent and an outbox row commit first, then Standard checkout (`POST /v3/payments`, `payload_hash`) returns a
-hosted link. Webhooks (`POST /webhooks/flutterwave`) are checked against `verif-hash` (`FLUTTERWAVE_WEBHOOK_HASH`) in constant
+hosted link. Webhooks (`POST /webhooks/bachs`) are checked against `verif-hash` (`BACHS_WEBHOOK_SECRET`) in constant
 time, stored in the webhook inbox and only used as a trigger: every charge is re-verified by id (`GET /transactions/{id}/verify`)
 and must match reference, amount, currency and customer. Refunds go through `POST /transactions/{id}/refund` and are polled;
 chargebacks are polled hourly and answered with evidence. Payout identity is BVN consent plus bank-account resolve (name
-match, watchlist → manual review); BVN/NIN are sealed with `DATA_ENCRYPTION_KEY`. Saved cards: the Flutterwave card token is
+match, watchlist → manual review); BVN/NIN are sealed with `DATA_ENCRYPTION_KEY`. Saved cards: the Bachs card token is
 stored encrypted and pinned to the issuing email; renewals use tokenized charges keyed per subscription period. IAP: Apple
 JWS + App Store Server API and Google Play Developer API verifiers with refund claw-back.
 
@@ -390,16 +390,16 @@ back coins and record the spent part as `user:{id}:coinDebt` plus a `wallet_risk
 `CREATOR_MINIMUM_PAYOUTS`; the default NGN conversion minimum is ₦20,000 / 2,000,000 kobo) into `creator:{id}:earningsPayable` (Nantty owes it); below-minimum conversion is rejected before ledger posting, leaving earned coins in the creator-earned account, and an absent/zero configured currency minimum fails closed. The daily run moves payable cash to `seller:{id}:available` once
 the creator's payout account is verified (`CREATOR_TRANSFER_MINIMUMS`); payable cash gaps remain payable until then. Payout accounts are AES-256-GCM encrypted (owner id as associated
 data, `DATA_ENCRYPTION_KEY`), the name comes from the provider's resolve call. Withdrawals take only available money capped
-by the user's PSA balance (read before the transaction; the Flutterwave transfer fee quoted on top), go `pending_review → queued → processing → paid | failed`, can be cancelled before processing, and
+by the user's PSA balance (read before the transaction; the Bachs transfer fee quoted on top), go `pending_review → queued → processing → paid | failed`, can be cancelled before processing, and
 are paid by the daily payout run (`WALLET_PAYOUT_RUN_INTERVAL`, or `POST /api/v1/admin/payouts/run`) through the
-payments module's Flutterwave transfer (`debit_subaccount` = the user's PSA; go-money is the only caller of the transfer API). Prepaid ad balances:
+payments module's Bachs transfer (`debit_subaccount` = the user's PSA; go-money is the only caller of the transfer API). Prepaid ad balances:
 `POST /api/v1/ads/balance/top-ups`, `adSpend.batched` debits (or `POST /api/v1/internal/ads/spend-batches`), boost
 debit/refund per `ads_money.proto` at `POST /api/v1/internal/ads/boost-{debits,refunds}`, unused-balance refunds behind
 `ADS_PREPAID_REFUNDS_ENABLED` (legal review). Seller reserve: `PUT /api/v1/admin/wallet/seller-reserves/{sellerUserId}`
 keeps the reserve % locked for `holdDays` when credits mature.
 
 **Subscriptions** (`modules/subscriptions`). Admin price table per country (`/api/v1/admin/subscriptions/price-table`,
-seeded from docs/pricing.md), per-profile billing through our own renewal engine (Flutterwave tokenized charges), trials (card verification, eligibility, reminders,
+seeded from docs/pricing.md), per-profile billing through our own renewal engine (Bachs tokenized charges), trials (card verification, eligibility, reminders,
 `start_date`), best-of bundle vs yearly, Black grace, IAP for Blue/Premium, and `GET /api/v1/internal/entitlements/{userId}`
 (`X-Internal-Token`: `sellerPlan`, `premium`, `blue`, `gold[]`, `black[]`, `trial`).
 
@@ -426,8 +426,8 @@ winner, a tie settles as keep-own, viewers are never refunded. Money events are 
 | Admin: `/admin/ledger/*`, `/admin/payments/reconciliations`, `/admin/payments/disputes/{id}/evidence`, `/admin/coins/price-table*`, `/admin/disputes*` (resolve needs step-up), `/admin/orders/{id}/escrow[/refund]`, `/admin/withdrawals*`, `/admin/payouts/run`, `/admin/creator-tiers*`, `/admin/creators/{userId}/program` | staff tokens (`nantty-admin` audience) with `money.*` permissions |
 
 The subscriptions module (web billing and creator subscriptions), App Store and Play verification, wallet deposits into
-Flutterwave payout subaccounts and payout-account name matching are built (updated 2026-10-11). Open payment items are in
-`docs/integrations/flutterwaveMigration.md` (cutover status). Referrals and purchase loyalty/cashback were removed by the owner
+Bachs payout subaccounts and payout-account name matching are built (updated 2026-10-11). Open payment items are in
+`docs/integrations/bachsMigration.md` (cutover status). Referrals and purchase loyalty/cashback were removed by the owner
 (no rewards module); engagement Nantty Points in go-live are not money.
 
 > Legacy escrow-fee settings remain in the admin revenue schema for compatibility; fresh-install defaults are 0 bps. The founder's intended policy is no sales commission. A pre-existing revenue document may still contain old rates and must be audited before staging or launch.

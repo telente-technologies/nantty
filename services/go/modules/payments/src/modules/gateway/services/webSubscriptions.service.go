@@ -133,14 +133,6 @@ func (gateway *PaymentGateway) HandleSubscriptionChargeNotification(ctx context.
 	if !strings.HasPrefix(notification.Reference, "sub-") {
 		return nil
 	}
-	provider, err := gateway.Container.DefaultProvider()
-	if err != nil {
-		return err
-	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: notification.Reference})
-	if err != nil || verification.Outcome != interfaces.OutcomeSucceeded {
-		return convertProviderError(err)
-	}
 	client := gateway.Container.Client(gateway.Container.Resources.Database)
 	row, err := client.BillingSubscription.Query().Where(billingsubscription.Reference(notification.Reference)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -148,6 +140,14 @@ func (gateway *PaymentGateway) HandleSubscriptionChargeNotification(ctx context.
 	}
 	if err != nil {
 		return err
+	}
+	provider, err := gateway.Container.Provider(row.Provider)
+	if err != nil {
+		return err
+	}
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: notification.Reference, ProviderChargeId: notification.ProviderChargeId, ProviderCheckoutId: row.ProviderCheckoutID})
+	if err != nil || verification.Outcome != interfaces.OutcomeSucceeded {
+		return convertProviderError(err)
 	}
 	if err := gateway.recordProviderCustomerInTransaction(ctx, client, row.OwnerUserID, row.Provider, verification.ProviderCustomerId); err != nil {
 		return err

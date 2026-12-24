@@ -159,7 +159,7 @@ The owner must decide for each open one whether to change the code or the text; 
 | 8 | Gold Business ad load | Ad-free | Gold checkmark alone shows 50%; only the Business seller plan and combined Gold+Premium are 0% | `subscriptions/src/loaders/adLoad.loader.go` |
 | 9 | Discount offer links | One per account | One claim per link per account; claims on different links allowed (best single discount still wins) | `billing/services/offerClaims.service.go` |
 | 10 | Combined Gold discount | Shown at checkout | Bundle default 15%; admin copy says "up to 16%" | `subscriptionRules.loader.go`, `configurationDocuments.service.go` |
-| 11 | Payments | Flutterwave only | Matches: Flutterwave, Apple and Google are the only integrated payment paths | `services/go/modules/payments/src/integrations` |
+| 11 | Payments | Bachs only | Matches: Bachs, Apple and Google are the only integrated payment paths | `services/go/modules/payments/src/integrations` |
 | 12 | CSAM | Reported to the authorities | Hash matching is an empty, disabled interface; no reporting integration | `services/python/intelligence/.../csam_hash_match_interface_service.py` |
 | 13 | Parental consent | Under-18s need a parent's consent | No consent or age-assurance flow; Help `safety-and-reporting/child-safety.md` implies one exists | `services/go/modules/auth/src/utils/inputValidation.util.go` |
 | 14 | Coin prices | Help: about ₦1,200 in the app on both platforms | Defaults give about ₦1,031 web, ₦1,429 iOS, ₦1,177 Android per 100 coins | `wallet/src/configs/wallet.config.go`; Help `buy-coins.md`, `app-store-purchases.md` |
@@ -182,7 +182,7 @@ The owner must decide for each open one whether to change the code or the text; 
 11. Retention periods for live recordings, KYC documents and shared locations.
 12. A transparency report (removals, appeals, government requests), as Meta and Twitch publish.
 13. A public ad library for political and issue ads, if political ads are allowed.
-14. Paystack: resolved — owner confirmed Flutterwave is the only payment provider (2026-10-17); no Paystack work.
+14. Paystack: resolved — owner confirmed Bachs is the only payment provider (2026-10-17); no Paystack work.
 15. A separate Virtual Items Policy page (new document key) once coins, gifts and Nantty Points rules settle, as TikTok and Kick do.
 
 ## 8. Prioritised list of policy improvements

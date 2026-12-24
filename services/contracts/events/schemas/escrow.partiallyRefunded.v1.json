@@ -135,7 +135,7 @@
         "wallet",
         "paymentMethod"
       ],
-      "description": "wallet: unlocked in the buyer's own Nantty (Flutterwave) wallet. paymentMethod: refunded through Flutterwave to the card or account the buyer paid with."
+      "description": "wallet: unlocked in the buyer's own Nantty (Bachs) wallet. paymentMethod: refunded through Bachs to the card or account the buyer paid with."
     },
     "refundBreakdown": {
       "oneOf": [

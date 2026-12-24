@@ -87,7 +87,7 @@ func TestFundingAdsFromEarningsIsCappedIdempotentAndReturnsUnusedCredit(t *testi
 	if refund.Status != http.StatusAccepted || refund.Body["refunded"].(map[string]any)["amountMinor"].(float64) != 30_000 {
 		t.Fatalf("unused earnings-funded credit must return even with card refunds off: %d %s", refund.Status, refund.Raw)
 	}
-	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	harness.RunMoneyWorkers()
 	if harness.balance(prepaid) != 0 || harness.balance(ledgermodels.WalletAvailableAccount(user, "NGN")) != 80_000 {
 		t.Fatalf("the refund must land back in available: %v", harness.NonZeroBalances())
@@ -137,7 +137,7 @@ func TestBoostsPaidFromEarningsReturnUnspentMoneyToAvailable(t *testing.T) {
 	if returned := harness.Call(http.MethodPost, "/api/v1/internal/ads/boost-refunds", "", "", refund, internalHeaders); returned.Status != http.StatusOK {
 		t.Fatalf("boost refund: %d %s", returned.Status, returned.Raw)
 	}
-	harness.Flutterwave.FundMainBalance("NGN", 1_000_000)
+	harness.Bachs.FundMainBalance("NGN", 1_000_000)
 	harness.RunMoneyWorkers()
 	if harness.balance(ledgermodels.WalletAvailableAccount(user, "NGN")) != 100_000 || harness.balance(ledgermodels.AdvertiserPrepaidBalanceAccount("user-"+user, "NGN")) != 0 {
 		t.Fatalf("a cancelled earnings-paid boost must return the money to available: %v", harness.NonZeroBalances())

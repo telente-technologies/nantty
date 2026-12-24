@@ -14,21 +14,21 @@ func TestCheckmarkShareRefundPostsOneLedgerEntryAcrossRetries(t *testing.T) {
 	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-1", AmountMinor: 450_000, Currency: "NGN", Reason: "Checkmark verification rejected"}
 	ctx := context.Background()
 
-	harness.Flutterwave.FailNextRequests = 3
+	harness.Bachs.FailNextRequests = 3
 	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err == nil {
 		t.Fatal("a provider outage must surface so the refund is retried")
 	}
 	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
-	if amounts := harness.Flutterwave.RefundAmountsMinor(); len(amounts) != 1 || amounts[0] != 450_000 {
-		t.Fatalf("only the checkmark share is refunded, once: %v", harness.Flutterwave.Refunds)
+	if amounts := harness.Bachs.RefundAmountsMinor(); len(amounts) != 1 || amounts[0] != 450_000 {
+		t.Fatalf("only the checkmark share is refunded, once: %v", harness.Bachs.Refunds)
 	}
 	entry, found, err := harness.Ledger.FindJournalEntryByReference(ctx, harness.Database, request.Reference)
 	if err != nil || !found || entry.Kind != "verification.checkmarkShareRefunded" {
 		t.Fatalf("ledger entry keyed by the idempotency reference: found=%v err=%v kind=%q", found, err, entry.Kind)
 	}
-	payable := ledgermodels.RefundsPayableAccount("flutterwave", "NGN")
+	payable := ledgermodels.RefundsPayableAccount("bachs", "NGN")
 	if balance, err := harness.Ledger.ReadAccountBalance(ctx, harness.Database, payable); err != nil || balance != 450_000 {
 		t.Fatalf("the retry must not post the share twice: balance=%d err=%v", balance, err)
 	}

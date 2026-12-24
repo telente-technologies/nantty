@@ -600,7 +600,7 @@ Every code change made while fixing `docs/audit/frontend-backend-audit.md` is lo
    - Test: `escrow.refundAfterPayoutKeepsFees_integration_test.go` — `TestARefundAfterTheSellerWasPaidReturnsOnlyTheSellersPortionAndKeepsNanttysFees`.
 3. **Non-NGN direct-sale payouts require business verification** (owner decision 4).
    - `payments/.../walletPayouts.service.go:109`: `PrepareDirectSellerPayoutInTransaction` now calls `RequireSellerVerifiedForWithdrawal` before the payout-level check. The helper returns nil when the user has no `OrderPayable` rows, so ordinary wallet users are unaffected.
-   - Fixtures updated: `payments.directPayoutGate_integration_test.go` records `RecordSellerVerification`; `flutterwaveCardAndDirect_test.go` marks the seller business-verified.
+   - Fixtures updated: `payments.directPayoutGate_integration_test.go` records `RecordSellerVerification`; `legacy providerCardAndDirect_test.go` marks the seller business-verified.
    - Test: `TestADirectSalePayoutNeedsPayoutVerificationAConfirmedRecipientAndNoDebt`.
 4. **A name-matched-only Level 1 bank is capped at ₦100,000/day in optional mode** (owner decision 1).
    - `wallet/src/configs/withdrawalLimits.config.go:17,23,37,61-75,91-97`: new `NameMatchedOnlyDailyCapMinor` (default `NGN:10000000` = ₦100,000), env `WALLET_WITHDRAWAL_NAME_MATCHED_DAILY_CAPS`, and `ParseCurrencyCaps`.
@@ -643,7 +643,7 @@ Every code change made while fixing `docs/audit/frontend-backend-audit.md` is lo
    - `RequireVerificationLevel(VerificationLevelPayout)`;
    - no debt in any currency (`ErrDirectPayoutDebtOutstanding`, read inside the transaction);
    - the confirmed recipient bank above.
-   - Not applied: the two withdrawal-only checks, `RequirePayoutAccountVerified` (Flutterwave NGN wallet) and `RequireSellerVerifiedForWithdrawal` (business verification). Direct payouts only run for non-NGN sales, and those checks failed the verified-Ghana-seller e2e (`seller payout after settlement: 0`). Listed for the owner.
+   - Not applied: the two withdrawal-only checks, `RequirePayoutAccountVerified` (legacy provider NGN wallet) and `RequireSellerVerifiedForWithdrawal` (business verification). Direct payouts only run for non-NGN sales, and those checks failed the verified-Ghana-seller e2e (`seller payout after settlement: 0`). Listed for the owner.
    - Test: `payments.directPayoutGate_integration_test.go` (unverified, recipient not confirmed → refused; verified → prepared; verified with a USD seller debt → `ErrDirectPayoutDebtOutstanding`).
 3. Debt-limit bypass.
    - Correction to the audit: the withdrawal transaction already refused any same-currency `SellerDebt`/`WalletDebt`/`CreatorEarningsDebt` (`walletBalances.service.go:26-28` via `providerWalletWithdrawals.service.go:24`).
@@ -673,7 +673,7 @@ Every code change made while fixing `docs/audit/frontend-backend-audit.md` is lo
 9. Clawback shortfall → seller debt — **already the safe default.** The shortfall is booked to the seller's `WalletDebt` with an alert and `wallet.debtRecorded` (`escrowWalletClawback.service.go:51,64-72`). The platform absorbs the returned processing fee. Owner decision listed.
 **Verified (real output):**
 - `go test -race -count=1 ./...`: payments → `ok nantty/modules/payments 36.092s` (+8 subpackages ok); wallet → `ok nantty/modules/wallet 66.808s` (+7 ok); orders → `ok nantty/modules/orders 14.385s` (+10 ok).
-- deployables → `ok …/flutterwaveFlows 143.709s`, `ok …/goCommerce 18.343s`.
+- deployables → `ok …/bachsFlows 143.709s`, `ok …/goCommerce 18.343s`.
 - gateway `npx vitest run` → `Test Files 34 passed (34) Tests 1690 passed (1690)`.
 - `gofmt -l` clean (generated excluded); `go vet ./...` clean.
 **Rollback:**
@@ -729,7 +729,7 @@ Every code change made while fixing `docs/audit/frontend-backend-audit.md` is lo
    - Tests: `escrow.walletChargebacksAfterRefunds_integration_test.go` (partial 100 000 then lost → buyer −100 000, seller −kept share, receivable 0, `refunded` 300 000, duplicate notice moves nothing; full wallet refund then lost → buyer −200 000 once; held-path recovered then duplicate → nothing). Before: `receivable 300000` and `receivable 200000, buyer 200000 -> 200000`.
 **Verified (real output):**
 - `go test -race -count=1 ./...` in `modules/escrow` → `ok nantty/modules/escrow 66.900s`, `ok …/escrows/models 1.013s`.
-- deployables `go test -race -count=1 ./flutterwaveFlows/ ./goCommerce/` → `ok …/flutterwaveFlows 143.709s`, `ok …/goCommerce 18.343s`.
+- deployables `go test -race -count=1 ./bachsFlows/ ./goCommerce/` → `ok …/bachsFlows 143.709s`, `ok …/goCommerce 18.343s`.
 - `gofmt -l` clean; `go vet ./...` clean.
 **Rollback:** revert each hunk independently. The dust rule, transitions and deadline need no data migration. Rows held before this change keep `AutoReleaseAt = NULL` until delivered; to backfill, run `UPDATE escrows SET auto_release_at = created_at + interval '30 days' WHERE status = 'held' AND auto_release_at IS NULL` (owner call, not run).
 **Remaining in ZM-015:**

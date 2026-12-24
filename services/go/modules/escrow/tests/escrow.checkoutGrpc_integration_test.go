@@ -66,7 +66,7 @@ func TestCommerceRegistersPayablesRecordsDeliveryAndConfirmsReceiptOverGrpc(t *t
 		t.Fatalf("confirm receipt: %+v %v", released, err)
 	}
 	harness.RunMoneyWorkers()
-	if got := harness.Flutterwave.WalletBalance(harness.WalletRef(sellerForOrder("grpc-order")), "NGN"); got != 388_400 {
+	if got := harness.Bachs.WalletBalance(harness.WalletRef(sellerForOrder("grpc-order")), "NGN"); got != 388_400 {
 		t.Fatalf("confirmed receipt must move the seller's share to the seller's wallet: %d", got)
 	}
 	if view := harness.Call(http.MethodGet, "/api/v1/orders/"+orderId+"/escrow", harness.Tokens.UserAccessToken(buyer), "", nil); view.Body["stage"] != "released_to_seller" {

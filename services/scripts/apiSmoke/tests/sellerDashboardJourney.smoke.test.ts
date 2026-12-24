@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { stepUpUser, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, uniqueSuffix, waitFor } from "../src/apiClient.util.js";
 import { addToCart, adjustStock, bankAccountNumberFor, checkout, createBuyerWithAddress, createStoreWithProduct, onboardPayoutAccount, psql, shipAndDeliver, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readWallet, settleCardPaymentsFor } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readWallet, settleCardPaymentsFor } from "../src/fakeBachs.util.js";
 import { expectClearError, expectLedgerBalancedSince } from "../src/journeyChecks.util.js";
 
 describe("seller dashboard journey: product → stock → order → fulfil → payout view, on the free plan", () => {

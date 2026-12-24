@@ -31,6 +31,14 @@ func lateChargeReference(intentReference, chargeId string) string {
 	return intentReference + "-late-" + hex.EncodeToString(digest[:6])
 }
 
+func providerChargeReference(intent *ent.PaymentIntent) string {
+	var metadata map[string]string
+	if json.Unmarshal(intent.Metadata, &metadata) == nil && metadata["lateChargeOf"] != "" {
+		return metadata["lateChargeOf"]
+	}
+	return intent.Reference
+}
+
 func (gateway *PaymentGateway) refundLateChargeOnClosedIntent(ctx context.Context, intent *ent.PaymentIntent, chargeId string) (models.PaymentIntentView, error) {
 	unchanged := ConvertPaymentIntentToView(intent)
 	if chargeId == "" || chargeId == intent.ProviderTransactionID || (intent.Status != paymentintent.StatusSucceeded && intent.Status != paymentintent.StatusFailed) {
@@ -40,7 +48,7 @@ func (gateway *PaymentGateway) refundLateChargeOnClosedIntent(ctx context.Contex
 	if err != nil {
 		return unchanged, err
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderChargeId: chargeId})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderChargeId: chargeId, ProviderCheckoutId: intent.ProviderCheckoutID})
 	if err != nil {
 		return unchanged, convertProviderError(err)
 	}
@@ -130,7 +138,7 @@ func (gateway *PaymentGateway) refuseWalletWhenTheCheckoutWasAlreadyPaid(ctx con
 	if err != nil {
 		return nil
 	}
-	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference})
+	verification, err := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: intent.Reference, ProviderCheckoutId: intent.ProviderCheckoutID})
 	if err != nil || verification.Outcome != interfaces.OutcomeSucceeded {
 		return nil
 	}

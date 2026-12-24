@@ -6,8 +6,8 @@ export const homeQuestions: readonly QuestionAndAnswer[] = [
     question: "What is Nantty?",
     answer:
       isPrelaunchMode
-        ? "Nantty is a social marketplace we’re building for Nigeria. The product is designed to bring seller and creator content, product discovery and protected checkout together; it is not open to the public yet."
-        : "Nantty is a social marketplace bringing seller and creator content, product discovery and protected checkout together in supported markets.",
+        ? "Nantty is a digital commerce platform being built to make buying and selling online safer, easier and more accountable. It brings discovery, communication and transaction tools together, and is not open to the public yet."
+        : "Nantty is a digital commerce platform designed to make buying and selling online safer, easier and more accountable, bringing discovery, communication and transaction tools together.",
   },
   {
     question: "How does escrow protect me?",
@@ -39,7 +39,9 @@ export const homeQuestions: readonly QuestionAndAnswer[] = [
   {
     question: "What do the blue, gold and black badges mean?",
     answer:
-      "Badge colors distinguish approved personal accounts (Blue), businesses and brands (Gold), and official government accounts (Black). Verification is separate from payment, and a badge appears only after the relevant review is complete.",
+      isPrelaunchMode
+        ? "The planned badges distinguish reviewed personal accounts (Blue), businesses and brands (Gold), and official government accounts (Black). Verification is separate from payment and is not a guarantee."
+        : "Badge colors distinguish approved personal accounts (Blue), businesses and brands (Gold), and official government accounts (Black). Verification is separate from payment, and a badge is not a guarantee.",
   },
   {
     question: "Can creators earn on Nantty?",

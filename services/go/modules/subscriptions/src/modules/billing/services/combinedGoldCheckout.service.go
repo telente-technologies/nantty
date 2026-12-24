@@ -183,7 +183,7 @@ func (billing Billing) StartCombinedGoldCheckout(ctx context.Context, combined C
 	if err != nil {
 		return CheckoutView{}, err
 	}
-	view := CheckoutView{SubscriptionId: subscriptionId.String(), Provider: "flutterwave", Price: money(pricing.Price.AmountMinor, currency), Discount: pricing.Price,
+	view := CheckoutView{SubscriptionId: subscriptionId.String(), Provider: billing.Container.Payments.Container.Settings.DefaultProvider, Price: money(pricing.Price.AmountMinor, currency), Discount: pricing.Price,
 		BillingNote: webBillingNote(pricing.Regional), Offer: checkoutOfferSummaryOf(pricing.Offer, pricing.Price, currency), LineItems: firstCharge.LineItems}
 	if intentId == uuid.Nil {
 		view.Activated = true

@@ -29,7 +29,7 @@
 | --- | --- | --- | --- | --- |
 | API Gateway | `services/typescript/gateway` | Fastify + Node.js | Edge routing, JWT/JWKS/denylist verification, rate limits, probe detection, HMAC identity signing | Public ALB/CloudFront ingress (`https://api.nantty.com`) |
 | `goIdentity` | `services/go/modules/{auth,users}` | Go (`net/http` + Ent) | Auth, sessions, MFA/Passkeys, Developer SSO, Developer Orgs, profiles, Smile ID KYC, Black Gov | Gateway proxy + `/internal/*` |
-| `goMoney` | `services/go/modules/{ledger,payments,wallet,subscriptions,escrow}` | Go (`net/http` + Ent) | Double-entry ledger, Flutterwave/Apple/Google payments, payouts, plans/Black/Combined Gold, escrow | Gateway proxy + raw webhooks + `/internal/*` |
+| `goMoney` | `services/go/modules/{ledger,payments,wallet,subscriptions,escrow}` | Go (`net/http` + Ent) | Double-entry ledger, Bachs/Apple/Google payments, payouts, plans/Black/Combined Gold, escrow | Gateway proxy + raw webhooks + `/internal/*` |
 | `goCommerce` | `services/go/modules/{catalog,orders}` | Go (`net/http` + Ent) | Stores, products, stock reservations, cart, checkout, shipping, returns, seller ops | Gateway proxy + `/internal/*` |
 | `goAds` | `services/go/modules/ads` | Go (`net/http` + Ent) | Ad accounts, campaigns, delivery, signed click redirects (`/api/v1/ads/r/{token}`), budgets | Gateway proxy + `/internal/*` |
 | `goLive` | `services/go/modules/live` | Go (`net/http` + Ent) | Lives, LiveKit tokens, battles, gifts, overlays, widget tokens | Gateway proxy + LiveKit webhooks + `/internal/*` |
@@ -55,7 +55,7 @@
    - Services **must not** trust raw `x-nantty-account-id` without verifying the Gateway HMAC signature or JWT directly, and `/internal/*` routes require `X-Internal-Token` (constant-time comparison).
 3. **Payment, Escrow, Wallet & Subscription Invariants**:
    - All server-authoritative pricing (`checkout.service.go`, `blackGovernmentCheckout.service.go`, `storePurchases.service.go`).
-   - Flutterwave (`Verif-Hash` / `flutterwave-signature` SHA-256 constant-time), Apple JWS (OID + Apple Root CA chain + ES256), Google Play (constant-time push token / RS256 OIDC JWT), Smile ID (HMAC-SHA256 + timestamp freshness + subject binding).
+   - Bachs (`Verif-Hash` / `bachs-signature` SHA-256 constant-time), Apple JWS (OID + Apple Root CA chain + ES256), Google Play (constant-time push token / RS256 OIDC JWT), Smile ID (HMAC-SHA256 + timestamp freshness + subject binding).
    - **Black Government Separation**: USD 300/mo (NG) / USD 500/mo (other), monthly only, zero discounts, manually approved institutional verification required at checkout, reactivation, retry, **and payment settlement**; card removal immediately auto-pauses entitlement; payment cannot restore revoked verification.
 4. **SSRF & Outbound Network Boundaries**:
    - Both `social/safeHttpFetcher.integration.ts` and `sandbox/webhookSecurity.ts` resolve DNS pre-request, reject non-public/unspecified/loopback/link-local/CGNAT/NAT64/6to4/Teredo/ULA/IPv4-mapped ranges, pin TCP `lookup` to the validated IP, cap payload/response bytes, and disable unvalidated redirects.

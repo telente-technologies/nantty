@@ -113,7 +113,7 @@ Do not apply persistence migrations or alter active price records until the migr
 - **Resolved 2026-11-16:** Black Government is USD 300/month for Nigeria and USD 500/month internationally. Authorized monetization administrators may change future regional prices through audited effective-dated versions; existing subscriber terms and price history are not rewritten.
 - Confirm bundle discount meaning and stacking with annual reduction.
 - Confirm ad-load interpretation, priority-support SLA, and Gold Premium seller entitlement reconciliation.
-- Approve Black annual eligibility (default off) and confirm Flutterwave USD recurring capability with account-specific evidence.
+- Approve Black annual eligibility (default off) and confirm Bachs USD recurring capability with account-specific evidence.
 - Verify store rates and supported price points in Nantty’s actual developer accounts and storefronts.
 - Run migration rehearsal, legacy entitlement reconciliation, all-plan/currency/provider tests, concurrency tests, receipt/webhook tests, and rollback rehearsal.
 

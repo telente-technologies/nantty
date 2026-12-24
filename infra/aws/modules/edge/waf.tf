@@ -87,83 +87,6 @@ resource "aws_wafv2_web_acl" "this" {
   }
 
   rule {
-    name     = "flutterwave-webhook-requires-hash"
-    priority = 4
-    action {
-      block {}
-    }
-    statement {
-      and_statement {
-        statement {
-          byte_match_statement {
-            search_string         = "/webhooks/flutterwave"
-            positional_constraint = "STARTS_WITH"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
-            }
-          }
-        }
-        statement {
-          size_constraint_statement {
-            comparison_operator = "LT"
-            size                = 16
-            field_to_match {
-              single_header {
-                name = "verif-hash"
-              }
-            }
-            text_transformation {
-              priority = 0
-              type     = "NONE"
-            }
-          }
-        }
-      }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "flutterwave-webhook-requires-hash"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  rule {
-    name     = "rate-limit-flutterwave-webhooks"
-    priority = 5
-    action {
-      block {}
-    }
-    statement {
-      rate_based_statement {
-        limit              = var.flutterwave_webhook_rate_limit_per_five_minutes
-        aggregate_key_type = "IP"
-        scope_down_statement {
-          byte_match_statement {
-            search_string         = "/webhooks/flutterwave"
-            positional_constraint = "STARTS_WITH"
-            field_to_match {
-              uri_path {}
-            }
-            text_transformation {
-              priority = 0
-              type     = "LOWERCASE"
-            }
-          }
-        }
-      }
-    }
-    visibility_config {
-      cloudwatch_metrics_enabled = true
-      metric_name                = "rate-limit-flutterwave-webhooks"
-      sampled_requests_enabled   = true
-    }
-  }
-
-  rule {
     name     = "smile-id-webhook-source-allowlist"
     priority = 6
     action {
@@ -233,6 +156,83 @@ resource "aws_wafv2_web_acl" "this" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "smile-id-webhook-source-allowlist"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "bachs-webhook-requires-signature"
+    priority = 7
+    action {
+      block {}
+    }
+    statement {
+      and_statement {
+        statement {
+          byte_match_statement {
+            search_string         = "/webhooks/bachs"
+            positional_constraint = "STARTS_WITH"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+        statement {
+          size_constraint_statement {
+            comparison_operator = "LT"
+            size                = 10
+            field_to_match {
+              single_header {
+                name = "x-bachs-timestamp"
+              }
+            }
+            text_transformation {
+              priority = 0
+              type     = "NONE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "bachs-webhook-requires-signature"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "rate-limit-bachs-webhooks"
+    priority = 8
+    action {
+      block {}
+    }
+    statement {
+      rate_based_statement {
+        limit              = var.bachs_webhook_rate_limit_per_five_minutes
+        aggregate_key_type = "IP"
+        scope_down_statement {
+          byte_match_statement {
+            search_string         = "/webhooks/bachs"
+            positional_constraint = "STARTS_WITH"
+            field_to_match {
+              uri_path {}
+            }
+            text_transformation {
+              priority = 0
+              type     = "LOWERCASE"
+            }
+          }
+        }
+      }
+    }
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "rate-limit-bachs-webhooks"
       sampled_requests_enabled   = true
     }
   }
@@ -308,7 +308,7 @@ resource "aws_wafv2_web_acl_logging_configuration" "this" {
     }
   }
   dynamic "redacted_fields" {
-    for_each = toset(["verif-hash", "cookie", "x-step-up-token"])
+    for_each = toset(["x-bachs-signature", "x-bachs-signature-v2", "cookie", "x-step-up-token"])
     content {
       single_header {
         name = redacted_fields.value
