@@ -143,6 +143,6 @@ type CoinConversionQuoteDto struct {
 	Cash          MoneyDto `json:"cash"`
 	MinimumPayout MoneyDto `json:"minimumPayout"`
 	ConversionFee MoneyDto `json:"conversionFee"`
-	Held MoneyDto `json:"held"`
-	NetPayable MoneyDto `json:"netPayable"`
+	Held          MoneyDto `json:"held"`
+	NetPayable    MoneyDto `json:"netPayable"`
 }

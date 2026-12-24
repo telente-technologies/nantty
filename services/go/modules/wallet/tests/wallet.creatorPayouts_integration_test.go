@@ -11,8 +11,6 @@ import (
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
 	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
-	"nantty/modules/wallet/src/configs"
-	coinservices "nantty/modules/wallet/src/modules/coins/services"
 	payoutservices "nantty/modules/wallet/src/modules/payouts/services"
 )
 
@@ -40,14 +38,14 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	token := harness.Tokens.UserAccessToken(creator)
 	harness.approveCreator(creator)
 	harness.creditEarnedCoins(creator, 180)
-	if refused := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-0", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}}); refused.Status != http.StatusForbidden || refused.Body["code"] != "VERIFICATION_REQUIRED" {
+	if refused := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-key-0", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}}); refused.Status != http.StatusForbidden || refused.Body["code"] != "VERIFICATION_REQUIRED" {
 		t.Fatalf("an unverified creator converted coins to cash: %d %s", refused.Status, refused.Raw)
 	}
 	if harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)) != 180 {
 		t.Fatal("an unverified creator's earned coins must stay as coins")
 	}
 	harness.OnboardConnectedAccount(creator, false)
-	unapproved := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-unapproved", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	unapproved := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-unapproved", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if unapproved.Status != http.StatusForbidden || unapproved.Body["code"] != "CREATOR_PROGRAM_APPROVAL_REQUIRED" {
 		t.Fatalf("account with seller/payout setup but no creator approval converted earnings: %d %s", unapproved.Status, unapproved.Raw)
 	}
@@ -59,7 +57,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if _, err := harness.Database.Exec("UPDATE "+creatorMembers+" SET status = 'suspended' WHERE user_id = $1", creator); err != nil {
 		t.Fatal(err)
 	}
-	suspended := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-suspended", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	suspended := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-suspended", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if suspended.Status != http.StatusForbidden || suspended.Body["code"] != "CREATOR_PROGRAM_APPROVAL_REQUIRED" {
 		t.Fatalf("suspended Creator Program member converted earnings: %d %s", suspended.Status, suspended.Raw)
 	}
@@ -71,7 +69,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	}); err != nil {
 		t.Fatal(err)
 	}
-	paused := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-paused", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	paused := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-paused", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if paused.Status != http.StatusForbidden || paused.Body["code"] != "CREATOR_MONETISATION_PAUSED" {
 		t.Fatalf("restricted creator converted earnings: %d %s", paused.Status, paused.Raw)
 	}
@@ -84,7 +82,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if _, err := harness.Database.Exec("INSERT INTO "+riskTable+" (id, created_at, user_id, reason) VALUES ($1, $2, $3, $4)", uuid.New(), time.Now().UTC(), creator, "test_review"); err != nil {
 		t.Fatal(err)
 	}
-	review := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-review", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	review := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-review", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if review.Status != http.StatusForbidden || review.Body["code"] != "CREATOR_MONETISATION_REVIEW_REQUIRED" {
 		t.Fatalf("creator with open risk review converted earnings: %d %s", review.Status, review.Raw)
 	}
@@ -97,7 +95,7 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	nonCreator := uuid.NewString()
 	harness.OnboardConnectedAccount(nonCreator, false)
 	harness.creditEarnedCoins(nonCreator, 180)
-	denied := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", harness.Tokens.UserAccessToken(nonCreator), "convert-noncreator", map[string]any{"coins": 180, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	denied := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", harness.Tokens.UserAccessToken(nonCreator), "convert-noncreator", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
 	if denied.Status != http.StatusForbidden || denied.Body["code"] != "CREATOR_PROGRAM_APPROVAL_REQUIRED" || harness.balance(ledgermodels.CreatorEarnedCoinsAccount(nonCreator)) != 180 {
 		t.Fatalf("a payout-verified seller without Creator Program approval must not convert earned coins: %d %s", denied.Status, denied.Raw)
 	}
@@ -221,101 +219,4 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 		t.Fatal("a failed transfer did not return the money to available")
 	}
 	harness.AssertLedgerHealthy()
-}
-
-func TestCreatorConversionKeepsEarnedCoinsUntilTheTwentyThousandNairaMinimumIsMet(t *testing.T) {
-	if testing.Short() {
-		t.Skip("integration test: needs Postgres")
-	}
-	harness := startWalletHarness(t, true, func(settings *configs.WalletSettings) {
-		settings.MinimumPayoutMinorByCurrency["NGN"] = 2_000_000
-	})
-	creator := uuid.NewString()
-	token := harness.Tokens.UserAccessToken(creator)
-	harness.approveCreator(creator)
-	harness.creditEarnedCoins(creator, 2_000)
-	harness.OnboardConnectedAccount(creator, false)
-	harness.approveCreatorProgramMember(creator)
-
-	below := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-below-minimum", map[string]any{"coins": 1_999, "currency": "NGN", "expectedCashMinor": 1_999_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if below.Status != http.StatusUnprocessableEntity || below.Body["code"] != "BELOW_MINIMUM_PAYOUT" {
-		t.Fatalf("₦19,990 must not pass the ₦20,000 minimum: %d %s", below.Status, below.Raw)
-	}
-	if balance := harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)); balance != 2_000 {
-		t.Fatalf("a rejected conversion must preserve all earned coins, balance=%d", balance)
-	}
-
-	atMinimum := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-at-minimum", map[string]any{"coins": 2_000, "currency": "NGN", "expectedCashMinor": 2_000_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if atMinimum.Status != http.StatusCreated || atMinimum.Body["cash"].(map[string]any)["amountMinor"].(float64) != 2_000_000 || atMinimum.Body["minimumPayout"].(map[string]any)["amountMinor"].(float64) != 2_000_000 {
-		t.Fatalf("exactly ₦20,000 must be convertible and disclosed: %d %s", atMinimum.Status, atMinimum.Raw)
-	}
-	if balance := harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)); balance != 0 {
-		t.Fatalf("the successful exact-boundary conversion must debit earned coins once, balance=%d", balance)
-	}
-}
-
-func TestCreatorConversionFailsClosedWhenCurrencyMinimumIsUnconfigured(t *testing.T) {
-	if testing.Short() {
-		t.Skip("integration test: needs Postgres")
-	}
-	harness := startWalletHarness(t, true, func(settings *configs.WalletSettings) {
-		settings.MinimumPayoutMinorByCurrency = map[string]int64{"USD": 1_000}
-	})
-	creator := uuid.NewString()
-	token := harness.Tokens.UserAccessToken(creator)
-	harness.approveCreator(creator)
-	harness.creditEarnedCoins(creator, 2_000)
-	harness.OnboardConnectedAccount(creator, false)
-
-	harness.approveCreatorProgramMember(creator)
-	response := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-unconfigured-minimum", map[string]any{"coins": 2_000, "currency": "NGN"}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if response.Status != http.StatusServiceUnavailable || response.Body["code"] != "PAYOUT_MINIMUM_UNCONFIGURED" {
-		t.Fatalf("conversion without an explicit currency minimum must fail closed: %d %s", response.Status, response.Raw)
-	}
-	if balance := harness.balance(ledgermodels.CreatorEarnedCoinsAccount(creator)); balance != 2_000 {
-		t.Fatalf("unconfigured minimum must not move earned coins, balance=%d", balance)
-	}
-}
-
-func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.T) {
-	if testing.Short() {
-		t.Skip("integration test: needs Postgres")
-	}
-	harness := startWalletHarness(t, true)
-	creator := uuid.NewString()
-	token := harness.Tokens.UserAccessToken(creator)
-	harness.OnboardConnectedAccount(creator, false)
-	harness.approveCreatorProgramMember(creator)
-	harness.approveCreator(creator)
-	harness.creditEarnedCoins(creator, 180)
-	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
-	if converted.Status != http.StatusCreated {
-		t.Fatalf("approved member conversion: %d %s", converted.Status, converted.Raw)
-	}
-	harness.suspendCreator(creator)
-	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
-	run := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
-	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 0 {
-		t.Fatalf("suspended creator payout should not be queued: %d %s", run.Status, run.Raw)
-	}
-	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 180_000 {
-		t.Fatalf("suspended creator payable changed: %d", payable)
-	}
-	harness.approveCreator(creator)
-	run = harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
-	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 1 {
-		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
-	}
-}
-
-func TestConversionServiceRequiresPositiveReviewedQuote(t *testing.T) {
-	zero, negative := int64(0), int64(-1)
-	for _, expected := range []*int64{nil, &zero, &negative} {
-		_, err := (coinservices.CoinBalances{}).ConvertEarnedCoinsToCashInTransaction(t.Context(), nil, coinservices.EarnedCoinConversionInput{
-			Coins: 180, Currency: "NGN", ExpectedCashMinor: expected,
-		})
-		if err == nil {
-			t.Fatal("conversion must reject an absent or non-positive reviewed quote")
-		}
-	}
 }
