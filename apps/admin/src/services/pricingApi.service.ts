@@ -14,7 +14,7 @@ export function fetchCoinPackPriceTable(signal?: AbortSignal): Promise<{ data: C
   return sendAdminApiRequest("/admin/coins/price-table", { signal });
 }
 
-export function saveCoinPackPriceRow(row: CoinPackPriceRow, reason: string): Promise<CoinPackPriceRow> {
+export function saveCoinPackPriceRow(row: CoinPackPriceRow, reason: string, createOnly = false): Promise<CoinPackPriceRow> {
   const { id, ...body } = row;
-  return sendAdminApiRequest(`/admin/coins/price-table/${encodeURIComponent(id)}`, { method: "PUT", body: { ...body, reason } });
+  return sendAdminApiRequest(`/admin/coins/price-table/${encodeURIComponent(id)}`, { method: "PUT", body: { ...body, reason, ...(createOnly ? { createOnly: true } : {}) } });
 }

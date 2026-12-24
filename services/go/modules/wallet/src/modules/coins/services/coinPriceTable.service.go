@@ -75,11 +75,7 @@ func (catalog CoinCatalog) UpsertCoinPriceRow(ctx context.Context, row dtos.Coin
 	if err != nil {
 		return dtos.CoinPackagePriceRowDto{}, ErrCoinPriceRowInvalid
 	}
-	err = catalog.Container.Client(catalog.Container.Resources.Database).CoinPackage.Create().
-		SetID(row.Id).SetName(row.Name).SetClientPlatform(platform).SetPurchaseChannel(purchaseChannelForPlatform(platform)).
-		SetCoins(row.Coins).SetBonusCoins(row.BonusCoins).SetPrices(prices).SetStoreProductID(row.StoreProductId).SetActive(row.Active).SetSortOrder(row.SortOrder).
-		OnConflictColumns(coinpackage.FieldID).UpdateName().UpdateClientPlatform().UpdatePurchaseChannel().UpdateCoins().UpdateBonusCoins().
-		UpdatePrices().UpdateStoreProductID().UpdateActive().UpdateSortOrder().UpdateUpdatedAt().Exec(ctx)
+	err = catalog.saveCoinPriceRow(ctx, row, platform, prices)
 	return row, err
 }
 

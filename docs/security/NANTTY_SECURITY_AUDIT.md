@@ -53,3 +53,7 @@ All master deliverables are maintained under `docs/security/`:
 - `AUTHORIZATION_TEST_MATRIX.md`, `API_SECURITY_MATRIX.md`, `IDENTITY_ROLE_MATRIX.md`, `SYSTEM_ASSESSMENT_INVENTORY.md`
 - `MOBILE_SECURITY_ASSESSMENT.md`, `PAYMENT_SECURITY_ASSESSMENT.md`, `SANDBOX_ISOLATION_TESTS.md`, `WEBHOOK_SECURITY_ASSESSMENT.md`, `INFRASTRUCTURE_SECURITY.md`
 - `SECURITY_REGRESSION_TESTS.md`, `SECURITY_VERIFICATION_EVIDENCE.md`, `INCIDENT_RESPONSE_PLAYBOOK.md`, `SECURITY_RELEASE_GATE.md`, `SECURITY_IMPLEMENTATION_STATUS.md`
+
+## Store coin product binding — PR #207
+
+The admin write path serializes product binding changes, rejects duplicate product IDs per platform and prevents changing an existing store product’s coin amount. Receipt lookup rejects ambiguous matches. These controls require current-head CI and deployment verification.

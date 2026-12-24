@@ -149,3 +149,7 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 - Desktop Studio has browser-camera and OBS/encoder hosting controls, now gated by current Creator Program status; the social Web `/create/live` page is an eligibility handoff, not the desktop streaming surface. Backend tests and Studio type/contracts are in progress. Desktop browser-camera/OBS end-to-end runtime verification is still outstanding; do not treat compilation as proof of a live broadcast.
 - Live route integration tests require the configured local PostgreSQL test database; it was unavailable/auth failed during the prior run. The current creator-only route tests must be rerun against the isolated DB before promoting the requirement to VERIFIED.
 - Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.
+
+## Store coin product activation — PR #207
+
+Storefront prices and product availability require App Store Connect / Play Console configuration and authorized store testing. No live store verification has been performed for this change.
