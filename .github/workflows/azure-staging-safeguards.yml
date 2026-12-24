@@ -1,0 +1,21 @@
+name: Azure staging safeguards
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/azure-*.py"
+      - ".github/scripts/tests/test_azure_*.py"
+      - ".github/workflows/azure-*.yml"
+      - "infra/azure/**"
+
+permissions:
+  contents: read
+
+jobs:
+  safeguards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test staging safeguards
+        run: python3 -m unittest discover -s .github/scripts/tests -p 'test_azure_*.py'

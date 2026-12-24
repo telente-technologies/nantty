@@ -34,12 +34,14 @@ jobs:
           BACKEND_TARGETS: ${{ vars.BACKEND_TARGETS }}
           RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
           SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+          MONEY_MIGRATION_RUN_ID: ${{ vars.MONEY_MIGRATION_RUN_ID }}
         run: |
           set -euo pipefail
           test -n "$RESOURCE_GROUP"
           test -n "$SUBSCRIPTION_ID"
           python3 .github/scripts/azure-backend-staging.py validate
-          echo "digest=$(printf '%s\n%s\n%s' "$BACKEND_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "digest=$(printf '%s\n%s\n%s\n%s\n%s' "$BACKEND_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" "$AZURE_LOCATION" "$MONEY_MIGRATION_RUN_ID" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: validate
@@ -58,6 +60,8 @@ jobs:
       BACKEND_TARGETS: ${{ vars.BACKEND_TARGETS }}
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      MONEY_MIGRATION_RUN_ID: ${{ vars.MONEY_MIGRATION_RUN_ID }}
       EXPECTED_DIGEST: ${{ needs.validate.outputs.digest }}
       PAID_AUTHORIZATION: ${{ inputs.paid_authorization }}
       SCHEMA_AUTHORIZATION: ${{ inputs.schema_authorization }}
@@ -72,7 +76,7 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/environments/azure-backend-staging-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
           test "$PAID_AUTHORIZATION" = authorize-paid-staging
           test "$SCHEMA_AUTHORIZATION" = schema-compatible
-          actual=$(printf '%s\n%s\n%s' "$BACKEND_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" | sha256sum | cut -d' ' -f1)
+          actual=$(printf '%s\n%s\n%s\n%s\n%s' "$BACKEND_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" "$AZURE_LOCATION" "$MONEY_MIGRATION_RUN_ID" | sha256sum | cut -d' ' -f1)
           test "$actual" = "$EXPECTED_DIGEST"
           python3 .github/scripts/azure-backend-staging.py validate
       - name: Verify published images
