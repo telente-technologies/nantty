@@ -42,7 +42,9 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: azure-release-plan
-          path: release-plan.json
+          path: |
+            release-plan.json
+            release-coverage.json
           if-no-files-found: error
           retention-days: 30
 

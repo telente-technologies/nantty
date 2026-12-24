@@ -45,6 +45,15 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Database changes"):
                 release.check_schema("b" * 40, SHA)
 
+    def test_coverage_identifies_missing_and_separately_deployed_targets(self):
+        report = release.coverage({"webapp": {}}, {"go-money": {}, "go-identity": {}})
+        self.assertEqual(report["web"]["configured"], ["webapp"])
+        self.assertIn("admin", report["web"]["missing"])
+        self.assertNotIn("webapp", report["web"]["missing"])
+        self.assertIn("go-commerce", report["backend"]["missing"])
+        self.assertEqual(report["backend"]["separate_migration_and_deployment"], ["go-money"])
+        self.assertIn("desktop distribution", report["outside_release"])
+
     def test_configuration_digest_binds_scope_and_build_configuration(self):
         scope = {"group": "nantty-stg-apps"}
         original = release.config_digest({}, {}, {"key": "value"}, scope)
