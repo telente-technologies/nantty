@@ -15,7 +15,7 @@
     "@nantty/design-tokens": "workspace:*",
     "@nantty/web-kit": "workspace:*",
     "@phosphor-icons/react": "2.1.10",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.9",
     "@types/dom-mediacapture-transform": "0.1.12",
     "livekit-client": "2.26.3",
     "next": "^16.5.1",
