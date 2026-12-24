@@ -50,7 +50,7 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 	}
 	body := map[string]any{
 		"contact_email": owner.Email, "country": firstNonEmptyString(strings.ToUpper(owner.Country), "NG"), "entity_type": "individual", "dashboard": "none",
-		"capabilities": map[string]any{"payouts": map[string]any{"requested": true}, "transfers": map[string]any{"requested": true}, "virtual_accounts": map[string]any{"requested": true}},
+		"capabilities": map[string]any{"payouts": map[string]any{"requested": true}, "platform_transfers": map[string]any{"requested": true}, "ngn_virtual_accounts": map[string]any{"requested": true}},
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)
@@ -161,9 +161,9 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 			continue
 		}
 		payouts = capability.Status
-		for _, detail := range capability.StatusDetails {
-			if detail.Resolution == "no_resolution" {
-				verification.Status = interfaces.AccountVerificationRejected
+		if payouts == "rejected" {
+			verification.Status = interfaces.AccountVerificationRejected
+			for _, detail := range capability.StatusDetails {
 				if detail.Message != nil && verification.Reason == "" {
 					verification.Reason = truncate(*detail.Message, 300)
 				}
