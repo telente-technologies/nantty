@@ -30,12 +30,8 @@ func (handler Handler) openCardCheckout(ctx context.Context, command Command, ch
 	if err != nil {
 		return "", err
 	}
-	provider := started.Provider
-	if provider == "" {
-		provider = "bachs"
-	}
 	err = deployed.Client.AdTopUp.Create().SetAccountID(boost.AccountID).SetMoneyTopUpID(started.TopUpId).SetReference(started.Reference).SetAmountMinor(change.AdditionalMinor).
-		SetCurrency(change.Currency).SetProvider(provider).SetAuthorizationURL(started.CheckoutUrl).SetRequestedByUserID(change.UserID).
+		SetCurrency(change.Currency).SetProvider(started.Provider).SetAuthorizationURL(started.CheckoutUrl).SetRequestedByUserID(change.UserID).
 		OnConflictColumns(adtopup.FieldMoneyTopUpID).DoNothing().Exec(ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", err
