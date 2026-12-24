@@ -1,0 +1,59 @@
+name: Publish staging frontend
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Staging frontend
+        required: true
+        type: choice
+        options: [admin, ads, developer, sandbox, seller, studio, web, webapp]
+      authorization:
+        description: Enter publish-staging to publish
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-staging-publish-${{ inputs.app }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.authorization == 'publish-staging'
+    runs-on: ubuntu-latest
+    environment: frontend-staging-publish
+    permissions:
+      contents: read
+      packages: write
+      deployments: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify staging protection and configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_BUILD_CONFIG: ${{ vars.PUBLIC_BUILD_CONFIG }}
+          APP: ${{ inputs.app }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/frontend-staging-publish" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+          python3 -c 'import json,os,runpy; m=runpy.run_path("containers/frontend/publish.py"); m["build_args"](json.loads(os.environ["PUBLIC_BUILD_CONFIG"]), os.environ["APP"])'
+      - name: Authenticate to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish
+        env:
+          APP: ${{ inputs.app }}
+          PUBLIC_BUILD_CONFIG: ${{ vars.PUBLIC_BUILD_CONFIG }}
+        run: python3 containers/frontend/publish.py
+      - name: Upload verified image provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frontend-provenance-${{ inputs.app }}
+          path: image-provenance.json
+          if-no-files-found: error
+          retention-days: 30
