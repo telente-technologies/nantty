@@ -1,0 +1,125 @@
+name: Frontend containers
+on:
+  pull_request:
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "containers/frontend/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/frontend-container.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "packages/**"
+      - "containers/frontend/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/frontend-container.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: frontend-container-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      apps: ${{ steps.select.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - id: select
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node <<'NODE'
+          const { execFileSync } = require("node:child_process");
+          const apps = ["admin", "ads", "developer", "sandbox", "seller", "studio", "web", "webapp"];
+          const files = process.env.BASE
+            ? execFileSync("git", ["diff", "--name-only", process.env.BASE, "HEAD"], { encoding: "utf8" }).split("\n").filter(Boolean)
+            : [];
+          const shared = !process.env.BASE || files.some(file => !file.startsWith("apps/"));
+          const selected = shared ? apps : apps.filter(app => files.some(file => file.startsWith("apps/" + app + "/")));
+          require("node:fs").appendFileSync(process.env.GITHUB_OUTPUT, "apps=" + JSON.stringify(selected) + "\n");
+          NODE
+  smoke:
+    needs: plan
+    if: needs.plan.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Check runtime contract
+        run: node --test containers/frontend/*.test.cjs
+      - name: Build production image
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$APP" == developer || "$APP" == sandbox ]]; then
+            args+=(--build-arg "NEXT_PUBLIC_SITE_URL=https://${APP}.example.test")
+            args+=(--build-arg "NEXT_PUBLIC_NANTTY_WEB_URL=https://web.example.test")
+            if [[ "$APP" == developer ]]; then
+              args+=(--build-arg "NEXT_PUBLIC_DOCS_SITE_URL=https://docs.example.test")
+              args+=(--build-arg "NEXT_PUBLIC_SANDBOX_PORTAL_URL=https://sandbox.example.test")
+            else
+              args+=(--build-arg "NEXT_PUBLIC_DEVELOPER_PORTAL_URL=https://developer.example.test")
+            fi
+          fi
+          if [[ "$APP" == studio ]]; then
+            args+=(--build-arg "STUDIO_API_URL=https://api.example.test")
+            args+=(--build-arg "STUDIO_REALTIME_URL=wss://realtime.example.test/ws")
+            args+=(--build-arg "STUDIO_LIVEKIT_URL=wss://livekit.example.test")
+            args+=(--build-arg "STUDIO_WHIP_CONNECT_ORIGINS=https://livekit.example.test")
+          fi
+          docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" "${args[@]}" -t "nantty-frontend:$APP" .
+      - name: Smoke standalone server
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -euo pipefail
+          env_args=()
+          if [[ "$APP" == admin ]]; then
+            # Isolated smoke container only. Production requires a restricted allowlist.
+            env_args+=(-e ADMIN_IP_ALLOWLIST=0.0.0.0/0)
+            env_args+=(-e ADMIN_SESSION_SECRET=ci-only-standalone-smoke-secret-32-characters)
+            env_args+=(-e ADMIN_API_URL=http://127.0.0.1:8080 -e ADMIN_ORIGIN=http://127.0.0.1:3000)
+          fi
+          if [[ "$APP" == seller ]]; then
+            env_args+=(-e SELLER_API_URL=http://127.0.0.1:8080)
+            env_args+=(-e SELLER_SESSION_SECRET=ci-only-standalone-smoke-secret-32-characters)
+            env_args+=(-e DASHBOARD_ORIGIN=http://127.0.0.1:3000)
+          fi
+          id=$(docker run -d --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:3000:3000 "${env_args[@]}" "nantty-frontend:$APP")
+          cleanup() {
+            docker logs "$id"
+            docker rm -f "$id" >/dev/null
+          }
+          trap cleanup EXIT
+          route=/
+          if [ "$APP" = admin ] || [ "$APP" = webapp ]; then route=/login; fi
+          ready=false
+          for attempt in {1..60}; do
+            status=$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$route" || true)
+            if [[ "$status" =~ ^(2[0-9][0-9]|3[0-9][0-9])$ ]]; then
+              ready=true
+              break
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' "$id")" != true ]; then exit 1; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then echo "Route $route did not become ready"; exit 1; fi
+          docker exec "$id" node -e 'const fs = require("node:fs"); if (process.getuid() === 0) process.exit(1); try { fs.accessSync("/app/runtime.cjs", fs.constants.W_OK); process.exit(1); } catch (error) { if (error.code !== "EACCES") throw error; }' 
+          asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(file.split("/").map(encodeURIComponent).join("/"));')
+          curl --fail --silent --show-error --max-time 10 -o /dev/null "http://127.0.0.1:3000/_next/static/$asset"
