@@ -130,10 +130,22 @@ def deploy(targets, group, suffix):
         raise
 
 
+def verify_published_images(targets):
+    # The hosted runner must already be authenticated to GHCR.
+    for target in targets.values():
+        image = target["image"]
+        if not image.startswith("ghcr.io/"):
+            raise ValueError("Staging publishing requires a GHCR image")
+        subprocess.run(["docker", "manifest", "inspect", image], check=True,
+                       stdout=subprocess.DEVNULL)
+
+
 def main():
     targets = configuration(os.environ["WEB_TARGETS"])
     if sys.argv[1] == "validate":
         print("Validated targets: " + ", ".join(sorted(targets)))
+    elif sys.argv[1] == "verify-images":
+        verify_published_images(targets)
     elif sys.argv[1] == "deploy":
         if os.environ.get("PAID_AUTHORIZATION") != "authorize-paid-staging":
             raise ValueError("Explicit paid-resource authorization required")

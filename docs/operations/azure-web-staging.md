@@ -11,10 +11,10 @@ Configure GitHub environments `azure-web-staging-plan` and `azure-web-staging-ap
 `WEB_TARGETS` is a JSON object keyed by supported app name (admin, ads, developer, sandbox, seller, studio, web, webapp). Names must match the checked-in [target manifest](../../infra/azure/web-staging/targets.json). Select the apps to deploy and replace the example image and hostname with approved values.
 
 ```json
-{"web":{"name":"nantty-stg-web","image":"registry.example/web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","health_url":"https://web.example/"}}
+{"web":{"name":"nantty-stg-web","image":"ghcr.io/example/nantty-web@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","health_url":"https://web.example/"}}
 ```
 
-Use the public staging origin with /login for admin and webapp and / for the other apps. Health checks require a successful HTTPS response without redirects. Confirm build-time public origins and application dependencies before authorization. The image must already exist and be independently verified.
+Use the public staging origin with /login for admin and webapp and / for the other apps. Health checks require a successful HTTPS response without redirects. Confirm build-time public origins and application dependencies before authorization. The image must already exist and be independently verified. PR #205 provides standalone builds and smoke checks only. Its smoke workflow does not publish images. Before dispatch, an independently authorized publishing pipeline must build the corrected #205 standalone contract with staging public origins, publish each image to GHCR, and provide the immutable digest. Configure package access for the repository Actions token and the Container Apps pull identity. The apply job authenticates to GHCR and inspects every digest before Azure login or any app update. Missing, inaccessible or non-GHCR images fail the job. This workflow does not publish images or establish their provenance; verify the publishing run and source SHA before approval.
 
 ## Operation and recovery
 

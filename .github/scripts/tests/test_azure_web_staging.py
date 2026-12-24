@@ -65,3 +65,14 @@ class ConfigurationTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 staging.deploy({"web": target()}, "staging", "r123")
             self.assertEqual(command.call_count, 1)
+
+    def test_unpublished_image_fails_preflight(self):
+        item = target()
+        item["image"] = "ghcr.io/example/web@sha256:" + "a" * 64
+        with patch.object(staging.subprocess, "run", side_effect=RuntimeError("missing")):
+            with self.assertRaises(RuntimeError):
+                staging.verify_published_images({"web": item})
+
+    def test_other_registries_fail_preflight(self):
+        with self.assertRaises(ValueError):
+            staging.verify_published_images({"web": target()})

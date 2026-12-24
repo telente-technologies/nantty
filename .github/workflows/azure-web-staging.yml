@@ -44,6 +44,7 @@ jobs:
       contents: read
       id-token: write
       deployments: read
+      packages: read
     env:
       GH_TOKEN: ${{ github.token }}
       WEB_TARGETS: ${{ vars.WEB_TARGETS }}
@@ -63,6 +64,12 @@ jobs:
           actual=$(printf '%s\n%s\n%s' "$WEB_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" | sha256sum | cut -d' ' -f1)
           test "$actual" = "$EXPECTED_DIGEST"
           python3 .github/scripts/azure-web-staging.py validate
+      - name: Authenticate to GHCR and verify published images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/scripts/azure-web-staging.py verify-images
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
