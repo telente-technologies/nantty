@@ -5,6 +5,7 @@ on:
       - ".github/scripts/azure-staging-release.py"
       - ".github/scripts/azure-web-staging.py"
       - ".github/scripts/tests/test_azure_staging_release.py"
+      - ".github/scripts/tests/test_azure_web_staging.py"
       - ".github/workflows/azure-staging-release*.yml"
       - ".github/workflows/azure-release-safeguards.yml"
 
@@ -19,3 +20,4 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_release.py
+      - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_web_staging.py
