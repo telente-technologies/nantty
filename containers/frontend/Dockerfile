@@ -5,6 +5,8 @@ RUN npm install --global pnpm@11.24.0
 ARG APP
 ENV NEXT_TELEMETRY_DISABLED=1 NANTTY_NEXT_STANDALONE=1
 COPY . .
+# Filtered installs omit patches owned by other workspaces.
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN case "$APP" in admin|ads|developer|sandbox|seller|studio|web|webapp) ;; *) exit 1 ;; esac \
     && pnpm install --frozen-lockfile --filter "{./apps/$APP}..."
 ARG NEXT_PUBLIC_SITE_URL
