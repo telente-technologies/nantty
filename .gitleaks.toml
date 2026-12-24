@@ -27,3 +27,12 @@ regexes = ['''"NanttyRatchetv1"''']
 description = "Default guest login of the throwaway RabbitMQ CI service container"
 regexTarget = "match"
 regexes = ['''-u guest:guest''']
+
+
+[[allowlists]]
+description = "Azure Container Apps registry secret name references a Key Vault secret"
+targetRules = ["hashicorp-tf-password"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''^infra/azure/apps-staging/main\.tf$''']
+regexes = ['''^\s*password_secret_name\s*=\s*"registry-token"\s*$''']
