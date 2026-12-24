@@ -76,9 +76,9 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 		capabilities["ngn_virtual_accounts"] = map[string]any{"requested": true}
 	}
 	body := map[string]any{
-        "contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
-        "capabilities": capabilities,
-        "responsibilities": map[string]any{"fees": map[string]string{"collector": "platform"}, "losses": map[string]string{"collector": "platform"}},
+		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
+		"capabilities":     capabilities,
+		"responsibilities": map[string]any{"fees": map[string]string{"collector": "platform"}, "losses": map[string]string{"collector": "platform"}},
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)
