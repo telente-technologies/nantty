@@ -1,5 +1,16 @@
 # Nantty requirements and evidence matrix
 
+## Azure staging handoff
+
+| Requirement | Status | Evidence and remaining work |
+|---|---|---|
+| Azure application and backend staging targets | IMPLEMENTED_UNVERIFIED | Stacked PRs #228, #230 and #232 define image publication, deployment and create-only Container Apps bootstrap. Hosted checks and live provisioning remain pending. |
+| Azure money schema compatibility | IMPLEMENTED_UNVERIFIED | PR #231 adds a protected manual migration job and image-bound receipt. A real staging database, reviewed migration and successful receipt are required. |
+| Azure staging DNS and TLS | IMPLEMENTED_UNVERIFIED | PR #233 adds create-only Cloudflare records and managed certificate binding. Live DNS, certificate and HTTPS checks remain pending. |
+| Azure release automation | IMPLEMENTED_UNVERIFIED | PR #234 adds main-push publication and protected release handoff. Automatic deployment excludes money and blocks detected schema changes. Live OIDC, environment and staging smoke evidence remain pending. |
+| Full ecosystem staging | PARTIAL | No full Azure deployment is verified. Email runtime, desktop distribution, private service journeys, external dependencies and cloud recovery still require separate evidence. AWS status below remains independently applicable. |
+
+
 ## Livestream policy update — 2026-11-28
 
 | Requirement | Status | Current evidence / remaining boundary |

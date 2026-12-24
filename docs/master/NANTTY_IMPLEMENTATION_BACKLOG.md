@@ -1,5 +1,13 @@
 # Nantty implementation backlog
 
+## Azure staging handoff
+
+- Review the stacked staging PRs #228, #230, #231, #232, #233 and #234 in dependency order. Check current-head GitHub Actions before merging. Rebase or retarget remaining branches after squash merges.
+- Configure independently protected Azure GitHub environments, scoped OIDC identities, state storage, Key Vault references and Cloudflare zone credentials. Obtain explicit resource-cost approval before bootstrap.
+- Provision the staging dependencies and validate database migration recovery. Run the protected bootstrap, money migration, DNS/TLS and release workflows in the documented order.
+- Verify real private-service journeys, email delivery, desktop distribution and rollback. Keep full staging unverified until evidence exists. See [release operations](../operations/azure-staging-release.md).
+
+
 ## Current coin/refund evidence correction — 2026-12-19
 
 - Rechecked `main` at `1df1c4ec298f426a7d94172676715cad4e317c92`. PR #79 (coin provenance/reversal) merged as `319c229aa166e6e98971679a0165b87399631746`; PR #83 (native StoreKit/Play Billing with account binding) merged as `68eea11cd4267adb5232d852a6422f737e3d625f`; PR #84 (creator standing/payout gates) merged as `211222c907847c62e9570391f8604ed9dacd743c`; PR #86 (NGN 20,000 conversion minimum) merged as `283694faa05421d3eaf7af0e954508fe36231790`.

@@ -1,5 +1,10 @@
 # Nantty blockers and verification gaps
 
+## Azure staging evidence pending
+
+The Azure workflow and Terraform changes in stacked PRs #228–#234 are implemented but unverified. Their hosted checks were queued at the latest inspection. No Azure resources, DNS records or certificates were created by this work. The selected Azure subscription, region, protected environments, OIDC identities, state backend, Key Vault references and Cloudflare credentials need configuration and live verification. Resource creation requires explicit cost approval. Money migrations require an existing scoped manual job and reviewed database recovery plan. Other schema changes, private-service journeys, email runtime and desktop distribution remain separate tasks. See [Azure bootstrap](../operations/azure-apps-bootstrap.md), [domains](../operations/azure-staging-domains.md) and [release](../operations/azure-staging-release.md).
+
+
 ## Current coin/store blocker state — verified against `main` at `1df1c4ec` on 2026-12-19
 
 - PR #79 (provenance-aware reversal) and PR #83 (native store purchase/account binding) are merged; their prior open/conflict and pending-CI entries below are historical snapshots, not current blockers.
