@@ -85,7 +85,7 @@ jobs:
             args+=(--build-arg "STUDIO_LIVEKIT_URL=wss://livekit.example.test")
             args+=(--build-arg "STUDIO_WHIP_CONNECT_ORIGINS=https://livekit.example.test")
           fi
-          docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" "${args[@]}" -t "nantty-frontend:$APP" .
+          docker build --build-arg "NANTTY_SOURCE_SHA=$GITHUB_SHA" -f containers/frontend/Dockerfile --build-arg "APP=$APP" "${args[@]}" -t "nantty-frontend:$APP" .
       - name: Smoke standalone server
         env:
           APP: ${{ matrix.app }}
@@ -123,5 +123,6 @@ jobs:
           done
           if [ "$ready" != true ]; then echo "Route $route did not become ready"; exit 1; fi
           docker exec "$id" node -e 'const fs = require("node:fs"); if (process.getuid() === 0) process.exit(1); try { fs.accessSync("/app/runtime.cjs", fs.constants.W_OK); process.exit(1); } catch (error) { if (error.code !== "EACCES") throw error; }' 
+          docker exec -e EXPECTED_SHA="$GITHUB_SHA" "$id" node -e 'fetch("http://127.0.0.1:3000/api/staging-health").then(r => r.json()).then(b => { if (b.status !== "ok" || b.app !== process.env.APP_NAME || b.source_sha !== process.env.EXPECTED_SHA) process.exit(1); }).catch(() => process.exit(1));'
           asset=$(docker exec "$id" node -e 'const fs = require("node:fs"); const root = "apps/" + process.env.APP_NAME + "/.next/static"; const file = fs.readdirSync(root, {recursive: true}).find(p => p.endsWith(".js") && fs.statSync(root + "/" + p).isFile()); if (!file) process.exit(1); process.stdout.write(file.split("/").map(encodeURIComponent).join("/"));')
           curl --fail --silent --show-error --max-time 10 -o /dev/null "http://127.0.0.1:3000/_next/static/$asset"

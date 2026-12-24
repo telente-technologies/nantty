@@ -61,7 +61,7 @@ def main():
     image = f"ghcr.io/telente-technologies/nantty-{app}"
     subprocess.run(["docker", "buildx", "build", "--push", "--metadata-file", "image-metadata.json",
                     "--tag", f"{image}:{sha}", "--file", "containers/frontend/Dockerfile",
-                    "--build-arg", f"APP={app}", *args, "."], check=True)
+                    "--build-arg", f"APP={app}", "--build-arg", f"NANTTY_SOURCE_SHA={sha}", *args, "."], check=True)
     with open("image-metadata.json") as metadata:
         digest = json.load(metadata)["containerimage.digest"]
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):

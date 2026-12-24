@@ -38,7 +38,8 @@ RUN node containers/frontend/public-origins.cjs "$APP" \
 
 FROM node:26.13.0-bookworm-slim AS runtime
 ARG APP
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 APP_NAME=$APP
+ARG NANTTY_SOURCE_SHA=unknown
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 APP_NAME=$APP NANTTY_SOURCE_SHA=$NANTTY_SOURCE_SHA
 WORKDIR /app
 COPY --from=build /repo/apps/${APP}/.next/standalone ./
 COPY --from=build /repo/apps/${APP}/.next/static ./apps/${APP}/.next/static

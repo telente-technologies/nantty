@@ -9,7 +9,7 @@ test("supported apps resolve inside the standalone tree", () => {
   assert.equal(new Set(apps).size, 8);
   for (const app of apps) {
     assert.equal(serverPath(app), path.join(__dirname, "apps", app, "server.js"));
-    assert.equal(healthPath(app), ["admin", "webapp"].includes(app) ? "/login" : "/");
+    assert.equal(healthPath(app), "/api/staging-health");
   }
 });
 

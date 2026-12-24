@@ -40,5 +40,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!bff|_next/static|_next/image|favicon\\.ico|robots\\.txt).*)"],
+  matcher: ["/((?!api/staging-health(?:/|$)|bff|_next/static|_next/image|favicon\\.ico|robots\\.txt).*)"],
 };
