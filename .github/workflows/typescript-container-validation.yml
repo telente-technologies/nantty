@@ -1,0 +1,34 @@
+name: TypeScript container validation
+on:
+  pull_request:
+    paths:
+      - "services/typescript/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "package.json"
+      - "patches/**"
+      - ".dockerignore"
+      - ".github/workflows/typescript-container-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: typescript-containers-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, social, notifications, media, search, support]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build service image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: docker build --file "services/typescript/$SERVICE/Dockerfile" --tag "nantty-ci/$SERVICE:$GITHUB_SHA" .
