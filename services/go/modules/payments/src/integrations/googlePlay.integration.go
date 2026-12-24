@@ -79,7 +79,7 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 		PurchaseState               *int   `json:"purchaseState"`
 		OrderId                     string `json:"orderId"`
 		PurchaseTimeMillis          string `json:"purchaseTimeMillis"`
-		Quantity                    *int64  `json:"quantity"`
+		Quantity                    *int64 `json:"quantity"`
 		RefundableQuantity          *int64 `json:"refundableQuantity"`
 		PurchaseType                *int   `json:"purchaseType"`
 		ObfuscatedExternalAccountId string `json:"obfuscatedExternalAccountId"`
@@ -117,7 +117,7 @@ func (verifier *GooglePlayVerifier) ReconcileRefundQuantity(ctx context.Context,
 	var purchase struct {
 		PurchaseState      *int   `json:"purchaseState"`
 		OrderId            string `json:"orderId"`
-		Quantity           *int64  `json:"quantity"`
+		Quantity           *int64 `json:"quantity"`
 		RefundableQuantity *int64 `json:"refundableQuantity"`
 	}
 	path := "/purchases/products/" + url.PathEscape(productId) + "/tokens/" + url.PathEscape(purchaseToken)
