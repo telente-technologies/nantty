@@ -23,3 +23,19 @@ describe("group message history visibility", () => {
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.not.objectContaining({ senderId: expect.anything() }) }));
   });
 });
+
+describe("group reconnect history", () => {
+  it("continues past 100 visible messages while excluding blocked senders in every batch", async () => {
+    const first = Array.from({ length: 100 }, (_, index) => ({ id: String(index + 1).padStart(3, "0"), senderId: "other" }));
+    const last = [{ id: "101", senderId: "other" }];
+    const findMany = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(last);
+    const db = { message: { findMany } } as unknown as Db;
+    const rows = await messageRepository.listAfter(db, "group", new Date(), "000", ["blocked", "blocker"]);
+    expect(rows).toHaveLength(101);
+    expect(findMany).toHaveBeenCalledTimes(2);
+    for (const [query] of findMany.mock.calls as unknown as [{ where: { senderId: unknown } }][]) {
+      expect(query.where.senderId).toEqual({ notIn: ["blocked", "blocker"] });
+    }
+    expect(findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: { gt: "100" } }) }));
+  });
+});
