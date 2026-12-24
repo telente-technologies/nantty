@@ -281,7 +281,7 @@ func bachsPayoutFeeMinor(currency string, amountMinor int64) int64 {
 		if amountMinor%100 != 0 {
 			fee++
 		}
-		return min(max(fee, 100), 1_500), nil
+		return min(max(fee, 100), 1_500)
 	}
 	return (amountMinor/1_000)*3 + ((amountMinor%1_000)*3+999)/1_000
 }
