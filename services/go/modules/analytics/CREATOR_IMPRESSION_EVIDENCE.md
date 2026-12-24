@@ -19,3 +19,24 @@ POST /api/v1/internal/analytics/creator-follower-fraud requires ANALYTICS_FOLLOW
 GET /api/v1/internal/analytics/creator-followers/{creatorId} uses the Analytics internal token. The response includes manifest and per-relationship evidence IDs. Real followers count fraud-approved relationships in the complete inventory. Verified followers are the approved subset with an affirmative identity verification decision. Missing verification or fraud decisions, a missing or withdrawn manifest, and a stale manifest leave both counts null. Verification uses the independently authenticated viewer-verification ledger. Counts must be recomputed after revocation.
 
 These endpoints accept evidence from configured authorities. No Social manifest publisher or fraud authority is connected by this change. The Social source must supply a complete consistent inventory with durable relationship IDs and monotonic revisions. The fraud authority must independently decide each relationship. Until those sources and verification are connected, eligibility remains unknown. The aggregate is not a full Users eligibility snapshot.
+
+### Staff follower fraud review
+
+GET /api/v1/admin/analytics/creator-followers/{creatorId} and POST
+/api/v1/admin/analytics/creator-followers/{creatorId}/reviews require a verified
+staff token and the applications:creators permission. The GET returns the current
+manifest ID and relationship evidence rows. The POST accepts evidenceId (a new
+UUID for each decision), manifestId, relationshipId, followerId, approved (an
+explicit boolean), and reason. Staff must independently assess fraud signals
+before setting approved=true. Accepted follows and verified profiles provide
+no fraud clearance. Use approved=false to reject or revoke clearance.
+
+The authenticated staff identity, reason and manifest ID are stored with the
+immutable decision. The current active manifest must be at most 24 hours old
+and contain the exact relationship and follower. Replays must match the original
+decision and reviewer. Revisions are allocated under a database lock. Missing,
+withdrawn or stale manifests and conflicting replays return 409. Evidence
+storage failures fail closed. Verification remains independently required for
+verifiedFollowers. No automated fraud classifier is implied by this workflow.
+
+Recording or revoking a follower review requires an active staff session with `applications:creators` and step-up authentication.

@@ -51,6 +51,7 @@ func TestAnalyticsPostgresMigrationIngestSummaryAndRetention(t *testing.T) {
 	t.Cleanup(func() { _ = database.Close() })
 
 	checkCreatorEvidencePostgres(t, ctx, &store.PostgresStore{Database: database})
+	checkFollowerReviewProducer(t, ctx, &store.PostgresStore{Database: database})
 	checkCreatorFollowersPostgres(t, ctx, &store.PostgresStore{Database: database})
 
 	now := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
