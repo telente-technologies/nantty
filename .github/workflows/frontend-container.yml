@@ -77,6 +77,12 @@ jobs:
               args+=(--build-arg "NEXT_PUBLIC_DEVELOPER_PORTAL_URL=https://developer.example.test")
             fi
           fi
+          if [[ "$APP" == studio ]]; then
+            args+=(--build-arg "STUDIO_API_URL=https://api.example.test")
+            args+=(--build-arg "STUDIO_REALTIME_URL=wss://realtime.example.test/ws")
+            args+=(--build-arg "STUDIO_LIVEKIT_URL=wss://livekit.example.test")
+            args+=(--build-arg "STUDIO_WHIP_CONNECT_ORIGINS=https://livekit.example.test")
+          fi
           docker build -f containers/frontend/Dockerfile --build-arg "APP=$APP" "${args[@]}" -t "nantty-frontend:$APP" .
       - name: Smoke standalone server
         env:
