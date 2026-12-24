@@ -19,11 +19,11 @@ func MountRoutes(mux *http.ServeMux, controller controllers.AnalyticsController,
 	mux.Handle("POST /api/v1/internal/analytics/events", requireInternal(http.HandlerFunc(controller.IngestInternalEvents)))
 
 	if staffVerifier != nil {
-		requireReview := jwtauth.RequireVerifiedAccessToken(staffVerifier)(staffGuard.RequireStaff("applications:creators", false))
-		mux.Handle("GET /api/v1/admin/analytics/creator-followers/{creatorId}", requireReview(http.HandlerFunc(controller.FollowerAggregate)))
-		requireReviewWrite := jwtauth.RequireVerifiedAccessToken(staffVerifier)(staffGuard.RequireStaff("applications:creators", true))
-		mux.Handle("POST /api/v1/admin/analytics/creator-followers/{creatorId}/reviews", requireReviewWrite(http.HandlerFunc(controller.ReviewCreatorFollower)))
 		requireStaff := jwtauth.RequireVerifiedAccessToken(staffVerifier)
+		requireReview := staffGuard.RequireStaff("applications:creators", false)
+		mux.Handle("GET /api/v1/admin/analytics/creator-followers/{creatorId}", requireStaff(requireReview(http.HandlerFunc(controller.FollowerAggregate))))
+		requireReviewWrite := staffGuard.RequireStaff("applications:creators", true)
+		mux.Handle("POST /api/v1/admin/analytics/creator-followers/{creatorId}/reviews", requireStaff(requireReviewWrite(http.HandlerFunc(controller.ReviewCreatorFollower))))
 		requireMetrics := staffGuard.RequireStaff("metrics:read", false)
 		mux.Handle("GET /api/v1/admin/analytics/overview", requireStaff(requireMetrics(http.HandlerFunc(controller.PlatformOverview))))
 	}
