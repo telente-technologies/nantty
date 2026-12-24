@@ -105,9 +105,9 @@ func (module *Module) MountRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/v1/internal/analytics/fraud-clearance", httpserver.RequireInternalToken(distinct(module.FraudClearanceToken))(http.HandlerFunc(module.Controller.RecordFraudClearance)))
 	mux.Handle("POST /api/v1/internal/analytics/creator-follower-manifests", httpserver.RequireInternalToken(distinct(module.FollowerManifestToken))(http.HandlerFunc(module.Controller.RecordFollowerManifest)))
 	mux.Handle("POST /api/v1/internal/analytics/creator-follower-fraud", httpserver.RequireInternalToken(distinct(module.FollowerFraudToken))(http.HandlerFunc(module.Controller.RecordFollowerFraud)))
-	mux.Handle("GET /api/v1/internal/analytics/creator-followers/{creatorId}", httpserver.RequireInternalToken(module.InternalToken)(http.HandlerFunc(module.Controller.FollowerAggregate)))
-	mux.Handle("GET /api/v1/internal/analytics/creator-impressions/{creatorId}", httpserver.RequireInternalToken(module.InternalToken)(http.HandlerFunc(module.Controller.CreatorImpressionAggregate)))
-	routes.MountRoutes(mux, module.Controller, module.Verifier, module.StaffVerifier, module.StaffGuard, module.InternalToken)
+	mux.Handle("GET /api/v1/internal/analytics/creator-followers/{creatorId}", httpserver.RequireInternalToken(distinct(module.InternalToken))(http.HandlerFunc(module.Controller.FollowerAggregate)))
+	mux.Handle("GET /api/v1/internal/analytics/creator-impressions/{creatorId}", httpserver.RequireInternalToken(distinct(module.InternalToken))(http.HandlerFunc(module.Controller.CreatorImpressionAggregate)))
+	routes.MountRoutes(mux, module.Controller, module.Verifier, module.StaffVerifier, module.StaffGuard, distinct(module.InternalToken))
 }
 
 func (module *Module) RunBackgroundWorkersUntilContextDone(ctx context.Context) error {
