@@ -87,8 +87,12 @@ func (program CreatorProgram) EnrollApprovedCreatorInDefaultTier(ctx context.Con
 		return nil
 	}
 	return databases.RunInMoneyTransaction(ctx, program.Container.Resources.Database, func(ctx context.Context, tx *sql.Tx) error {
+		approved, err := program.approvedPersonalProfile(ctx, tx, userId)
+		if err != nil || !approved {
+			return err
+		}
 		now := program.Container.Now().UTC()
-		err := program.Container.Client(tx).CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).
+		err = program.Container.Client(tx).CreatorProgramMember.Create().SetUserID(userId).SetTierID(program.Container.Settings.DefaultTierId).
 			SetStatus(creatorprogrammember.StatusApproved).SetCreatedAt(now).
 			OnConflictColumns(creatorprogrammember.FieldUserID).DoNothing().Exec(ctx)
 		if errors.Is(err, sql.ErrNoRows) {

@@ -71,7 +71,9 @@ func startCreatorsHarness(t *testing.T) *creatorsHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = connection.Close() })
-	return &creatorsHarness{t: t, database: database, ledger: ledgerservices.NewLedgerInSchema(ledgerSchema), module: module, client: moneyv1.NewLiveMoneyServiceClient(connection)}
+	harness := &creatorsHarness{t: t, database: database, ledger: ledgerservices.NewLedgerInSchema(ledgerSchema), module: module, client: moneyv1.NewLiveMoneyServiceClient(connection)}
+	configureCreatorApprovalFixture(t, database, harness)
+	return harness
 }
 
 func (harness *creatorsHarness) authorized() context.Context {
@@ -79,6 +81,7 @@ func (harness *creatorsHarness) authorized() context.Context {
 }
 
 func (harness *creatorsHarness) makeCreator(userId, tier string) {
+	harness.approvePersonalProfile(userId)
 	if _, err := harness.module.Program.SetCreatorProgramMembership(context.Background(), programservices.MembershipChange{StaffId: "staff", UserId: userId, TierId: tier, Status: "approved"}); err != nil {
 		harness.t.Fatal(err)
 	}

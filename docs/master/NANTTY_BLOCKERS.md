@@ -149,3 +149,11 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 - Desktop Studio has browser-camera and OBS/encoder hosting controls, now gated by current Creator Program status; the social Web `/create/live` page is an eligibility handoff, not the desktop streaming surface. Backend tests and Studio type/contracts are in progress. Desktop browser-camera/OBS end-to-end runtime verification is still outstanding; do not treat compilation as proof of a live broadcast.
 - Live route integration tests require the configured local PostgreSQL test database; it was unavailable/auth failed during the prior run. The current creator-only route tests must be rerun against the isolated DB before promoting the requirement to VERIFIED.
 - Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.
+
+### Creator eligibility evidence
+
+Snapshot ingestion and evaluation require fresh trusted metrics and standing. The snapshot producer and its verified event attribution still require end-to-end verification; keep eligibility unavailable when those sources are absent. Current-head CI and provider/data evidence remain outstanding.
+
+### Creator risk evidence
+
+The trusted moderation producer must publish complete `moderation_creator_standing_v2` snapshots including explicit fraud, risk and content assessments. Legacy standing snapshots cannot authorize eligibility. Producer integration and current-head GitHub CI remain unverified.

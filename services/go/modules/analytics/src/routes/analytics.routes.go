@@ -20,6 +20,10 @@ func MountRoutes(mux *http.ServeMux, controller controllers.AnalyticsController,
 
 	if staffVerifier != nil {
 		requireStaff := jwtauth.RequireVerifiedAccessToken(staffVerifier)
+		requireReview := staffGuard.RequireStaff("applications:creators", false)
+		mux.Handle("GET /api/v1/admin/analytics/creator-followers/{creatorId}", requireStaff(requireReview(http.HandlerFunc(controller.FollowerAggregate))))
+		requireReviewWrite := staffGuard.RequireStaff("applications:creators", true)
+		mux.Handle("POST /api/v1/admin/analytics/creator-followers/{creatorId}/reviews", requireStaff(requireReviewWrite(http.HandlerFunc(controller.ReviewCreatorFollower))))
 		requireMetrics := staffGuard.RequireStaff("metrics:read", false)
 		mux.Handle("GET /api/v1/admin/analytics/overview", requireStaff(requireMetrics(http.HandlerFunc(controller.PlatformOverview))))
 	}

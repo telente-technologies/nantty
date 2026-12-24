@@ -48,7 +48,7 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 			}
 			harness.putSignals(profileId, signals)
 			eligibility := harness.expect("GET", "/api/v1/creators/eligibility", token, nil, http.StatusOK)
-			if eligibility["decision"] != testCase.wantDecision || len(eligibility["requirements"].([]any)) != 7 {
+			if eligibility["decision"] != testCase.wantDecision || len(eligibility["requirements"].([]any)) != 8 {
 				t.Fatalf("unexpected eligibility %v", eligibility)
 			}
 			if testCase.wantStatus == "unavailable" {
@@ -81,6 +81,26 @@ func TestCreatorProgramDecisionsFollowTheAdminThresholds(t *testing.T) {
 	}
 }
 
+func TestCreatorMetricsRejectIncompleteAndInconsistentSnapshots(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	_, token := harness.newAccount("creator.invalid-metrics", "Creator Invalid Metrics")
+	profileId := harness.profileIdOf(token)
+	path := "/api/v1/internal/profiles/" + profileId + "/signals"
+	headers := []string{"X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Metrics-Token", strings.Repeat("c", 32)}
+	for _, input := range []map[string]any{
+		{"realFollowers": 10},
+		{"originalPostsLast60Days": 10},
+		{"realFollowers": 10, "verifiedFollowers": 11, "qualifyingImpressionsLast30Days": 100, "originalPostsLast60Days": 10, "creatorMetricsSnapshotId": uuid.NewString(), "creatorMetricsAsOf": time.Now().UTC().Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1"},
+	} {
+		harness.expect("PUT", path, "", input, http.StatusUnauthorized, "X-Internal-Token", strings.Repeat("u", 32))
+		harness.expect("PUT", path, "", input, http.StatusUnprocessableEntity, headers...)
+	}
+	var count int
+	if err := harness.module.Container().Database.QueryRowContext(context.Background(), "SELECT count(*) FROM creator_eligibility_metric_snapshots WHERE profile_id = $1", mustParseUuid(profileId)).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("invalid snapshots must not persist: count=%d err=%v", count, err)
+	}
+}
+
 func TestCreatorMetricsSnapshotsAreTrustedIdempotentAndMonotonic(t *testing.T) {
 	harness := startUsersModuleAgainstFreshSchema(t)
 	_, token := harness.newAccount("creator.metrics", "Creator Metrics")
@@ -109,7 +129,7 @@ func TestCreatorMetricsReplayDoesNotSkipNewPolicyStanding(t *testing.T) {
 	metricsAt := time.Now().UTC().Add(-time.Minute)
 	standingAt := time.Now().UTC()
 	metricId, standingId := uuid.NewString(), uuid.NewString()
-	input := map[string]any{"realFollowers": 12_000, "verifiedFollowers": 700, "qualifyingImpressionsLast30Days": 120_000, "originalPostsLast60Days": 12, "creatorMetricsSnapshotId": metricId, "creatorMetricsAsOf": metricsAt.Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1", "daysSinceLastViolation": 180, "creatorStandingSnapshotId": standingId, "creatorStandingSource": "moderation_creator_standing_v1", "creatorStandingAsOf": standingAt.Format(time.RFC3339Nano)}
+	input := map[string]any{"realFollowers": 12_000, "verifiedFollowers": 700, "qualifyingImpressionsLast30Days": 120_000, "originalPostsLast60Days": 12, "creatorMetricsSnapshotId": metricId, "creatorMetricsAsOf": metricsAt.Format(time.RFC3339Nano), "source": "analytics_creator_eligibility_v1", "daysSinceLastViolation": 180, "creatorStandingSnapshotId": standingId, "creatorStandingSource": "moderation_creator_standing_v2", "fraudScore": 0, "riskScore": 0, "borderlineContent": false, "creatorStandingAsOf": standingAt.Format(time.RFC3339Nano)}
 	headers := []string{"X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Metrics-Token", strings.Repeat("c", 32), "X-Creator-Standing-Token", strings.Repeat("s", 32)}
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusNoContent, headers...)
 	harness.expect("PUT", "/api/v1/internal/profiles/"+profileId+"/signals", "", input, http.StatusNoContent, headers...)
@@ -191,7 +211,7 @@ func TestCreatorApplicationNeedsInputAndAdminReviewQueueDecides(t *testing.T) {
 	denied, _ := harness.staff("admin", "users:read")
 	harness.expect("GET", "/api/v1/admin/applications/creators", denied, nil, http.StatusForbidden)
 	queue := harness.expect("GET", "/api/v1/admin/applications/creators", reviewer, nil, http.StatusOK)["data"].([]any)
-	if len(queue) != 1 || queue[0].(map[string]any)["status"] != "PENDING" || len(queue[0].(map[string]any)["eligibility"].([]any)) != 7 {
+	if len(queue) != 1 || queue[0].(map[string]any)["status"] != "PENDING" || len(queue[0].(map[string]any)["eligibility"].([]any)) != 8 {
 		t.Fatalf("the review queue shows the checklist: %v", queue)
 	}
 	id := queue[0].(map[string]any)["id"].(string)
@@ -226,5 +246,37 @@ func TestEligibleCreatorCanApplyWithoutPayoutAccountAndIsHeldForManualReview(t *
 	}
 	if detail["decisionNote"] != "Your application will be reviewed by our team. You can add a payout account later; earnings remain in your creator balance until one is available." {
 		t.Fatalf("application should explain the payout requirement is deferred: %v", detail)
+	}
+}
+
+func TestCreatorReviewRechecksCurrentAge(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	accountID, token := harness.newAccount("review.age", "Review Age")
+	profileID := harness.profileIdOf(token)
+	harness.putCreatorMetrics(profileID, 12000, 700, 120000)
+	harness.putSignals(profileID, map[string]any{"daysSinceLastViolation": 400, "fraudScore": 55})
+	application := harness.expect("POST", "/api/v1/creators/applications", token, map[string]any{"contentCategories": []string{"tech"}, "payoutAccountId": "pa_1", "acceptedCreatorTermsVersion": "1"}, http.StatusCreated, "Idempotency-Key", "creator-review-age-0001")
+	if application["status"] != "pending" {
+		t.Fatalf("expected pending review: %v", application)
+	}
+	birthday := time.Now().UTC().AddDate(-17, 0, 0)
+	harness.accounts.SetAccountBirthday(mustParseUuid(accountID), &birthday)
+	reviewer, stepUp := harness.staff("admin", "applications:creators")
+	harness.expect("POST", "/api/v1/admin/applications/creators/"+application["id"].(string)+"/approve", reviewer, map[string]string{"reason": "reviewed applicant"}, http.StatusForbidden, stepUp...)
+	me := harness.expect("GET", "/api/v1/users/me", token, nil, http.StatusOK)
+	if me["isCreator"] == true {
+		t.Fatalf("approval must not grant creator status: %v", me)
+	}
+}
+
+func TestCreatorRiskSignalsRequireStandingCredential(t *testing.T) {
+	harness := startUsersModuleAgainstFreshSchema(t)
+	_, token := harness.newAccount("creator.risk.auth", "Creator Risk Auth")
+	path := "/api/v1/internal/profiles/" + harness.profileIdOf(token) + "/signals"
+	for _, input := range []map[string]any{
+		{"fraudScore": 0}, {"riskScore": 0}, {"idVerified": true}, {"borderlineContent": false},
+	} {
+		harness.expect("PUT", path, "", input, http.StatusUnauthorized, "X-Internal-Token", strings.Repeat("u", 32))
+		harness.expect("PUT", path, "", input, http.StatusNoContent, "X-Internal-Token", strings.Repeat("u", 32), "X-Creator-Standing-Token", strings.Repeat("s", 32))
 	}
 }

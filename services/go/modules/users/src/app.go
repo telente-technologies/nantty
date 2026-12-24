@@ -28,6 +28,7 @@ import (
 	"nantty/modules/users/src/modules/checkmarks"
 	contactprivacy "nantty/modules/users/src/modules/contactPrivacy"
 	creatorprogram "nantty/modules/users/src/modules/creatorProgram"
+	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
 	creatorstatus "nantty/modules/users/src/modules/creatorStatus"
 	identityverification "nantty/modules/users/src/modules/identityVerification"
 	"nantty/modules/users/src/modules/legal"
@@ -173,7 +174,7 @@ func (module *Module) RunBackgroundWorkersUntilContextDone(ctx context.Context) 
 	})
 	return platformevents.RelayOutboxEventsUntilContextDone(ctx, platformevents.OutboxRelayOptions{
 		Store:     events.EntOutboxStore{Client: module.container.Client, Now: time.Now, Logger: module.container.Logger},
-		Publisher: module.publisher,
+		Publisher: creatorservices.NewCreatorRolePublisher(c, module.publisher),
 		Logger:    module.container.Logger,
 	})
 }

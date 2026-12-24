@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/lestrrat-go/jwx/v3/jwk"
 
+	analytics "nantty/modules/analytics/src"
 	"nantty/modules/analytics/src/controllers"
 	"nantty/modules/analytics/src/routes"
 	"nantty/modules/analytics/src/services"
@@ -165,5 +166,25 @@ func TestAnalyticsRoutesEnforceAuthStoreBoundaryAndInternalIngest(t *testing.T) 
 	ctrl.SellerSummary(ownStoreRec, httptest.NewRequest(http.MethodGet, "/api/v1/analytics/seller/summary?storeId="+ownedStoreId.String(), nil).WithContext(ctx))
 	if ownStoreRec.Code != http.StatusOK {
 		t.Fatalf("expected 200 for owned store read, got %d (%s)", ownStoreRec.Code, ownStoreRec.Body.String())
+	}
+}
+
+func TestAnalyticsRejectsReusedAuthorityTokens(t *testing.T) {
+	const token = "shared-analytics-token-for-regression-test"
+	module := analytics.Module{InternalToken: token, CreatorImpressionToken: token}
+	mux := http.NewServeMux()
+	module.MountRoutes(mux)
+
+	for _, path := range []string{
+		"/api/v1/internal/analytics/events",
+		"/api/v1/internal/analytics/creator-impressions",
+	} {
+		request := httptest.NewRequest(http.MethodPost, path, nil)
+		request.Header.Set("X-Internal-Token", token)
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s accepted a reused authority token: %d", path, response.Code)
+		}
 	}
 }

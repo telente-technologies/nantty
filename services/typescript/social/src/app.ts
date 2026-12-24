@@ -48,6 +48,7 @@ import { startScheduledPostPublisher } from "./jobs/publishScheduledPosts.job.js
 import { startContentEventConsumer } from "./jobs/contentEvents.job.js";
 import { createRabbitMqMessageConsumerFactory } from "./integrations/rabbitMqMessageConsumerFactory.integration.js";
 import { startOutboxRelay } from "./jobs/outboxRelay.job.js";
+import { startFollowerManifestJob } from "./jobs/followerManifest.job.js";
 import { registerRoutes } from "./routes/index.js";
 import type { HandlerContext } from "./types/handlerContext.type.js";
 import { json } from "./utils/http.util.js";
@@ -105,6 +106,7 @@ export async function createSocialApp(config: SocialConfig, internalToken: strin
       if (config.jobsEnabled) {
         const publisher = createDomainEventPublisher(config, logger);
         stoppers.push(startOutboxRelay({ database, publisher, clock: systemClock, logger, intervalMs: config.outboxPollIntervalMs }));
+        stoppers.push(startFollowerManifestJob(database, logger));
         stoppers.push(() => void (publisher as { close?: () => Promise<void> }).close?.());
         stoppers.push(startChatMediaExpiryJob(context, logger, config.mediaExpiryIntervalMs));
         stoppers.push(startStreakExpiryReminderJob(context, logger, config.streakReminderIntervalMs));
