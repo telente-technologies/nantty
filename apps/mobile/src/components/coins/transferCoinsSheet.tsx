@@ -245,6 +245,9 @@ export function TransferCoinsSheet({ visible, recipient, onClose }: TransferCoin
                 {describeCoinError(transfer.error)}
               </Text>
             ) : null}
+            <Text size={12} lineHeight={16.8} color={colors.textMuted}>
+              Coin transfers are final once confirmed. Check the recipient and amount before sending.
+            </Text>
             <Button
               title={retryingUncertainTransfer ? "Retry same transfer" : isConfirming ? `Confirm: send ${formatCoinAmount(coins)}` : "Review transfer"}
               disabled={intentReadFailed || (retryingUncertainTransfer

@@ -3,6 +3,7 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"testing"
@@ -27,12 +28,38 @@ func TestCoinTransferFeeAndCashValuesFollowTheAdminRevenueSetting(t *testing.T) 
 
 	revenue = `not json`
 	quote, err := transfers.QuoteTransfer(ctx, 100)
-	if err != nil || quote.FeeCoins != 2 || quote.FeePercent != 2 || walletContainer.CoinCashValuesMinor(ctx)["NGN"] != 1000 {
-		t.Fatalf("unreadable setting must fall back to the environment, got %+v %v", quote, err)
+	if err == nil {
+		t.Fatalf("unreadable fee setting must block transfers, got %+v", quote)
+	}
+	if walletContainer.CoinCashValuesMinor(ctx)["NGN"] != 1000 {
+		t.Fatal("cash value fallback changed unexpectedly")
 	}
 	revenue = `{"coinTransferFeeBasisPoints":1000,"coinUnitValues":[{"amountMinor":1500,"currency":"NGN"}]}`
 	quote, err = transfers.QuoteTransfer(ctx, 100)
 	if err != nil || quote.FeeCoins != 10 || quote.FeePercent != 10 || walletContainer.CoinCashValuesMinor(ctx)["NGN"] != 1500 {
 		t.Fatalf("a changed setting must take effect, got %+v %v", quote, err)
+	}
+}
+
+func TestCoinTransferFeeFailsClosedOnSettingsFailureOrInvalidRate(t *testing.T) {
+	for _, test := range []struct {
+		name string
+		raw  string
+		err  error
+	}{
+		{"unavailable", "", errors.New("settings unavailable")},
+		{"negative", `{"coinTransferFeeBasisPoints":-1}`, nil},
+		{"excessive", `{"coinTransferFeeBasisPoints":10000}`, nil},
+		{"null settings", "null", nil},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			platform := loaders.NewPlatformSettingsSourceFromFetcher(func(context.Context, string) (json.RawMessage, error) {
+				return json.RawMessage(test.raw), test.err
+			}, 0, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			wallet := &container.Container{Resources: loaders.MoneyModuleResources{Platform: platform}, Settings: configs.WalletSettings{CoinTransferFeeBps: 200}}
+			if _, err := (services.CoinTransfers{Container: wallet}).QuoteTransfer(context.Background(), 100); err == nil {
+				t.Fatal("unverified fee must not produce a quote")
+			}
+		})
 	}
 }

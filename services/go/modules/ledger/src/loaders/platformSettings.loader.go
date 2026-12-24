@@ -86,3 +86,17 @@ func (source *PlatformSettingsSource) fetchValue(ctx context.Context, key string
 	}
 	return cachedPlatformSetting{value: value, found: true, fetchedAt: source.now()}, nil
 }
+
+func (source *PlatformSettingsSource) ReadValueStrict(ctx context.Context, key string) (json.RawMessage, bool, error) {
+	if source == nil || source.fetch == nil {
+		return nil, false, errors.New("platform settings source unavailable")
+	}
+	value, err := source.fetchValue(ctx, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	return value.value, true, nil
+}

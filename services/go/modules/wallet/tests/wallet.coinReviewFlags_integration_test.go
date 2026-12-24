@@ -70,12 +70,15 @@ func TestOnlyFlaggedCoinTransactionsEnterTheReviewQueueWithTheRulesThatFlaggedTh
 		t.Fatal(err)
 	}
 	token := harness.Tokens.UserAccessToken(sender)
-	clean := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-clean-transfer", map[string]any{"recipientUserId": cleanRecipient, "coins": 4})
-	risky := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-risky-transfer", map[string]any{"recipientUserId": flaggedRecipient, "coins": 4})
+	clean := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-clean-transfer", map[string]any{"recipientUserId": cleanRecipient, "coins": 4, "expectedFeeBasisPoints": 200})
+	risky := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-risky-transfer", map[string]any{"recipientUserId": flaggedRecipient, "coins": 4, "expectedFeeBasisPoints": 200})
 	for attempt := range 9 {
-		harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, fmt.Sprintf("flag-burst-transfer-%02d", attempt), map[string]any{"recipientUserId": cleanRecipient, "coins": 4})
+		harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, fmt.Sprintf("flag-burst-transfer-%02d", attempt), map[string]any{"recipientUserId": cleanRecipient, "coins": 4, "expectedFeeBasisPoints": 200})
 	}
-	burst := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-burst-transfer-last", map[string]any{"recipientUserId": cleanRecipient, "coins": 4})
+	burst := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "flag-burst-transfer-last", map[string]any{"recipientUserId": cleanRecipient, "coins": 4, "expectedFeeBasisPoints": 200})
+	if clean.Status != http.StatusCreated || risky.Status != http.StatusCreated || burst.Status != http.StatusCreated {
+		t.Fatalf("transfers: clean=%d %s risky=%d %s burst=%d %s", clean.Status, clean.Raw, risky.Status, risky.Raw, burst.Status, burst.Raw)
+	}
 	byId := map[string]map[string]any{}
 	for _, row := range harness.staffCoinRows(reviewer.AccessToken, "kind=transfer&search="+sender) {
 		byId[row["id"].(string)] = row
