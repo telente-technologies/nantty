@@ -1,0 +1,94 @@
+name: Azure staging domains
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/azure-staging-domains.py"
+      - ".github/scripts/tests/test_azure_staging_domains.py"
+      - ".github/workflows/azure-staging-domains.yml"
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: Optional authorize-staging-dns-tls to create records and bind certificates
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-staging-domains-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_domains.py
+
+  plan:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: azure-domains-plan
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      digest: ${{ steps.plan.outputs.digest }}
+    env:
+      DOMAIN_TARGETS: ${{ vars.DOMAIN_TARGETS }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      CLOUDFLARE_DNS_TOKEN: ${{ secrets.CLOUDFLARE_DNS_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - id: plan
+        run: python3 .github/scripts/azure-staging-domains.py plan
+
+  apply:
+    needs: plan
+    if: github.ref == 'refs/heads/main' && inputs.authorization == 'authorize-staging-dns-tls'
+    runs-on: ubuntu-latest
+    environment: azure-domains-apply
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+    env:
+      DOMAIN_TARGETS: ${{ vars.DOMAIN_TARGETS }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      CLOUDFLARE_ZONE_ID: ${{ vars.CLOUDFLARE_ZONE_ID }}
+      CLOUDFLARE_DNS_TOKEN: ${{ secrets.CLOUDFLARE_DNS_TOKEN }}
+      DOMAIN_AUTHORIZATION: ${{ inputs.authorization }}
+      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Require independent approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-domains-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Create missing staging records and bind managed certificates
+        run: python3 .github/scripts/azure-staging-domains.py apply
