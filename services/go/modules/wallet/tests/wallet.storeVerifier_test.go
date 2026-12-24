@@ -42,6 +42,7 @@ func (verifier fakeStoreVerifier) VerifyPurchaseReceipt(_ context.Context, recei
 	if quantity > 0 {
 		price *= quantity
 	}
+	verifier.accountTokens.Store("verified-apple:"+receipt.TransactionId, receipt)
 	return interfaces.VerifiedStorePurchase{StoreTransactionId: receipt.TransactionId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId, Quantity: quantity, PriceMinor: price, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
 }
 
@@ -51,6 +52,12 @@ func (verifier fakeStoreVerifier) VerifySignedRefundNotification(_ context.Conte
 	}
 	if parts := strings.Split(string(rawBody), "|"); len(parts) == 3 && parts[0] == "apple" {
 		return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: parts[1], OriginalTransactionId: parts[2], ProductId: "com.nantty.app.coins.tier3", Environment: "sandbox"}, nil
+	}
+	if verifier.store == "apple_iap" {
+		if value, ok := verifier.accountTokens.Load("verified-apple:" + string(rawBody)); ok {
+			receipt := value.(interfaces.StoreReceipt)
+			return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: receipt.TransactionId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId, Environment: "sandbox"}, nil
+		}
 	}
 	parts := strings.SplitN(string(rawBody), "|", 3)
 	notificationID := "notification-" + string(rawBody)
