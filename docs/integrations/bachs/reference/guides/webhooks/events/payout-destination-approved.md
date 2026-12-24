@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > Occurs when a payout destination becomes usable.
 
-Sent when a payout destination is approved and can receive money. That covers one the system approved the moment it was registered, one approved by a reviewer, and one approved again after an edit. A destination that is still waiting for review sends nothing.
+Sent when a payout destination is saved and can receive money. Every destination is approved the moment it is saved, so this arrives when one is added, and again when its bank details, wallet or phone number change.
 
 Like other events on an account, a platform on `event_source` `connect` receives it for the accounts it owns, and the account itself receives it on `account`. See [Connect events](https://docs.bachs.io/guides/webhooks/overview.md#connect-events).
 

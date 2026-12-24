@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -22,6 +30,10 @@ Sent when a checkout session finishes successfully: payment, setup, and subscrip
 > [!NOTE]
 >
 > `data.customer_details` is additive. If you already branch on `data.customer === null`, that behavior is unchanged: a checkout with no customer record behind it still sends `customer: null`, exactly as before. What's new is that a checkout with no customer record behind it, such as a payment link with a fixed price or one created with `customer_creation: if_required`, now carries the buyer's identity on `customer_details`, where before it sent nothing at all.
+
+## Your metadata comes back
+
+`data.metadata` holds the `metadata` you set when you created the checkout session, so you can match the event to your own order. It comes back on every kind of checkout, including a direct charge on a connected account made with `X-Account-Id`. On that event the top-level `account` is the connected account.
 
 ```json Event theme={"dark"}
 {
@@ -186,7 +198,7 @@ Where the customer would have been redirected had they canceled.
 
 **data.metadata** `object`
 
-Public metadata stored on the checkout.
+The `metadata` you set when you created the checkout, including on a direct charge on a connected account.
 
 **data.completed\_at** `string`
 

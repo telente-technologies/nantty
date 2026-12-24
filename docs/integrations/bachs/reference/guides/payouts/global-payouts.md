@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -80,10 +88,22 @@ Send `phone_number` with the country code, for example `233240000000` for Ghana.
 
 * Payouts to Nigerian bank accounts in NGN can use your available NGN balance.
 * International bank and mobile money routes use your available USD balance. Your NGN balance cannot fund these routes.
+* USDT and USDC payouts use your USD balance, or a stablecoin balance if you hold one, one for one: USD 99.00 sends 99 USDT, plus the USD 1.00 fee. An NGN balance cannot fund them.
 * For a payout in a different currency from its source balance, get a quote before creating the payout.
 * Keep enough available funds for the payout and its fee.
 
 [How payouts work](https://docs.bachs.io/guides/payouts/how-payouts-work.md#amounts-conversion-and-fees) explains what each amount and fee means. The currency a destination receives is separate from the [currencies you can hold as balances](https://docs.bachs.io/for-you/supported-currencies.md#balance-currencies).
+
+## Smallest payout
+
+Each balance has a smallest payout. It is the amount you send, before the fee. The fee is added on top, so your available balance must cover both.
+
+| Paid from | Smallest payout | Fee on the smallest payout | You need available |
+| - | - | - | - |
+| NGN balance | NGN 100 | NGN 50 | NGN 150 |
+| USD balance, any route | \$1.20 | \$1.00 | \$2.20 |
+
+On a USD payout the fee is 1% of what leaves your balance, but never less than $1.00. On a $1.20 payout 1% is about $0.02, so the fee is $1.00, and $1.20 + $1.00 = \$2.20 leaves your balance. A payout below the smallest amount is refused with `AMOUNT_BELOW_MINIMUM`. Mobile money also has each network's own limits, in the [table above](#mobile-money-networks). Every fee is on [Fees](https://docs.bachs.io/for-you/fees.md).
 
 ## Prepare your destination details
 
@@ -100,7 +120,7 @@ Send `phone_number` with the country code, for example `233240000000` for Ghana.
 
 Use [List Banks](https://docs.bachs.io/api-reference/reference/list-banks.md) for supported local bank codes. The US bank address is the bank branch's address, not your personal address; prepare its street address, city, state, postal code and country.
 
-On the dashboard, choose the destination type and follow the country or asset/network fields shown in the form. You can save a destination during the payout flow or in **Settings → Payout Destinations and Currencies**.
+On the dashboard, choose the destination type and follow the country or asset/network fields shown in the form. You can save a destination during the payout flow or in **Settings → Payout destinations and currencies**.
 
 Through the API, send `type` explicitly to distinguish a bank account, mobile money wallet or crypto wallet. Select `scheme` for USD and CAD bank destinations. The [destination object](https://docs.bachs.io/api-reference/payout-destinations/object.md) describes the API fields.
 

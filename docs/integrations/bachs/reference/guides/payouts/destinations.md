@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -17,7 +25,7 @@ A payout destination is a bank account, mobile money wallet or crypto wallet you
 
 ## Where you manage them
 
-On the dashboard, open **Settings → Payout Destinations and Currencies**. Each saved destination shows its type, its currency and its review badge, with **Set as default**, **Edit** and **Delete** beside it. **Add destination** opens the form. You can also add one in the middle of a payout, from **Select destination**.
+On the dashboard, open **Settings → Payout destinations and currencies**. Each saved destination shows its type, its currency and its review badge, with **Set as default**, **Edit** and **Delete** beside it. **Add destination** opens the form. You can also add one in the middle of a payout, from **Select destination**.
 
 Through the API, destinations have their own endpoints: create, list, retrieve, update and delete. Your key needs `payouts:write` to change them and `payouts:read` to read them.
 
@@ -43,21 +51,21 @@ curl -X POST https://sandbox-api.bachs.io/v1/payouts/destinations \
 
 Store the `id` it returns (`pd_...`); payouts name the destination by it. For a Nigerian bank, the bank resolves the account holder's name into `account_name`: check it matches the account you meant.
 
-## Wait for approval
+## Check it is usable
 
-Bank accounts in every currency and mobile money wallets are approved the moment you save them. In live mode, a crypto wallet for an account based in Nigeria waits for review. In sandbox, every destination is approved at once.
+Every destination, bank account, mobile money wallet or crypto wallet, is approved the moment you save it, in live mode and in the sandbox. Each crypto payout's wallet is still screened before we send it.
 
 Its `status` tells you where it stands:
 
 | `status` | What it means | What to do |
 | - | - | - |
-| `pending_review` | Waiting for review. Not usable yet. | Wait, and check again before you pay out. |
+| `pending_review` | Not usable yet. New destinations no longer start here. | Retrieve it again; contact support if it stays. |
 | `approved` | Cleared for payouts. | Pay out to it. |
-| `rejected` | Permanently unusable. `status_reason` says why. | Save a new destination with corrected details. |
+| `rejected` | Refused by our team before reviews ended. Permanently unusable. `status_reason` says why. | Save a new destination with corrected details. |
 
 Before each payout, read `is_usable` rather than `status`. It is `true` only while the destination is approved and has not been deactivated. On the dashboard, look for the **Approved** badge.
 
-Don't poll. Subscribe to [`payout_destination.approved`](https://docs.bachs.io/guides/webhooks/events/payout-destination-approved) and [`payout_destination.rejected`](https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected). We send one when a destination becomes usable or is refused, including an approval we give the moment you save it. A destination that is still waiting for review sends nothing. A `pending_review` destination carries a plain reason in `status_reason`, and a rejected one carries the reviewer's note when there is one.
+Don't poll. Subscribe to [`payout_destination.approved`](https://docs.bachs.io/guides/webhooks/events/payout-destination-approved) and [`payout_destination.rejected`](https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected). `payout_destination.approved` arrives when you save a destination, because it is approved at once. A rejected one carries the reviewer's note in `status_reason` when there is one.
 
 ## Choose a default
 
@@ -74,16 +82,13 @@ curl -X PATCH https://sandbox-api.bachs.io/v1/payouts/destinations/pd_example_ng
 
 ## Change a destination
 
-What you change decides whether the destination stays usable:
+To change the bank account you are paid to, add the new account in **Settings → Payout destinations and currencies**, then click **Set as default** on it. Bank accounts are approved the moment you save them, so automatic payouts use the new one from their next run. Delete the old one once nothing should pay out to it.
 
-* **Renaming it or changing the default** is always safe. Neither touches its approval.
-* **Changing where the money lands**, such as the account number, bank code, wallet, network or phone number, checks it again as if it were new, because the approval it held was for the old details. If the new details are the kind that wait for review, or the destination was rejected, it goes back to `pending_review`. Until it is approved again, you can't pay out to it, and an `is_default` sent in the same request is ignored.
-
-To move to a different bank account, it is usually simpler to save a new destination, wait for its approval, then switch the default.
+You can also edit a saved destination. Renaming it, changing the default, or changing where the money lands, such as the account number, bank code, wallet, network or phone number, is saved and usable at once. A destination our team rejected before stays unusable.
 
 ## Remove a destination
 
-Delete a destination from settings or with the API once nothing should pay out to it. If it is the default for a currency with automatic payouts, save and approve the replacement and make it the default first. A schedule with no usable default can't pay out that currency.
+Delete a destination from settings or with the API once nothing should pay out to it. If it is the default for a currency with automatic payouts, save the replacement and make it the default first. A schedule with no usable default can't pay out that currency.
 
 ## Connected accounts
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -95,7 +103,7 @@ Returns `capabilities`, `requirements`, `responsibilities`, `dashboard`, `dashbo
 
 | Name | Lets the account |
 | - | - |
-| `usd_card_payments` | Take Visa and Mastercard payments charged in USD |
+| `usd_card_payments` | Take Visa and Mastercard payments charged in USD, GBP, EUR, CAD or AUD |
 | `ngn_card_payments` | Take Nigerian cards charged in NGN |
 | `ngn_bank_transfer_payments` | Take payments by bank transfer in NGN |
 | `mobile_money_payments` | Take mobile money payments |
@@ -120,14 +128,14 @@ Returns `capabilities`, `requirements`, `responsibilities`, `dashboard`, `dashbo
 | - | - |
 | `active` | On. The account can use it. Gate features on this and nothing else. |
 | `pending` | Nothing is owed. We are checking what was given, or deciding. |
-| `restricted` | Off. The account owes something, or it is paused or under review. |
+| `restricted` | Off. The account owes something, or it is paused or under review. The dashboard shows it as **Inactive**. |
 | `unsupported` | Not offered to this account: its country, or our team decided it is not available to this business. The account is not rejected. |
 | `rejected` | The account was rejected. Every capability on it reads `rejected`. |
 | `unrequested` | Not asked for. |
 
 ### status\_details
 
-A list of `{code, resolution}`, `null` when the capability is active. Branch on `resolution`.
+A list of `{code, resolution, message}`, `null` when the capability is active. Branch on `resolution`. `message` is a sentence you can show your user.
 
 | `resolution` | Do |
 | - | - |
@@ -137,13 +145,13 @@ A list of `{code, resolution}`, `null` when the capability is active. Branch on 
 
 | `status` | `code` | `resolution` | Meaning |
 | - | - | - | - |
-| `restricted` | `requirements_past_due` | `provide_info` | Details are owed, or a deadline passed. |
-| `restricted` | `restricted_other` | `no_resolution` | Under review by our team, stopped by our card partner, payouts paused (which also stops `platform_transfers`), or the account is closed. |
-| `pending` | `requirements_pending_verification` | `no_resolution` | Being checked, or waiting for a decision. |
+| `restricted` | `requirements_past_due` | `provide_info` | Details are owed, or a deadline passed. After a deadline it stays off until our team switches it back on, even once the details are in. On `usd_card_payments`, the second ID or an answer to our card partner, which `requirements` does not list. |
+| `restricted` | `restricted_other` | `no_resolution` | Stopped by our card partner, or the account is closed. |
+| `pending` | `requirements_pending_verification` | `no_resolution` | Being checked, waiting for a decision, or held by our team to review the account (payouts held this way also stop `platform_transfers`). |
 | `unsupported` | `unsupported_country` | `no_resolution` | Not offered in the account's country. |
 | `unsupported` | `unsupported_business` | `no_resolution` | Our team decided it is not available to this business. |
-| `rejected` | `rejected_fraud`, `rejected_terms_of_service`, `rejected_listed`, `rejected_other` | `contact_support` | The account was rejected, by us or by you. When you reject it, the code follows the `reason` you sent. |
-| `rejected` | `rejected_platform_other` | `no_resolution` | The account stopped because its platform was paused. |
+| `rejected` | `rejected_fraud`, `rejected_terms_of_service`, `rejected_listed`, `rejected_other` | `contact_support` | We rejected or suspended the account. |
+| `rejected` | `rejected_platform_other` | `no_resolution` | You rejected the account, or your platform was stopped. |
 
 ### How each capability goes on
 
@@ -151,20 +159,24 @@ A list of `{code, resolution}`, `null` when the capability is active. Branch on 
 | - | - | - |
 | `payouts`, on an account that only receives money from you | At once | No |
 | `ngn_virtual_accounts`, on an account that only receives money from you | The person's name and BVN agree with the bank's records | No |
-| `payouts`, `platform_transfers`, `ngn_virtual_accounts`, on an account that takes payments or that Bachs covers | Everything owed is in and accepted | No |
+| `platform_transfers`, on an account that only receives money from you | At once, when you open the account | No |
+| `payouts`, `ngn_virtual_accounts`, on an account that takes payments or that Bachs covers | Everything owed is in and accepted | No |
+| `platform_transfers`, on an account that takes payments or that Bachs covers | `payouts` goes on. It is never active while `payouts` is not | No |
 | `ngn_card_payments`, `ngn_bank_transfer_payments`, `mobile_money_payments`, `crypto_payments` | Everything owed is in and accepted | Yes |
 | `usd_card_payments` | Our team approves it, the account gives a second ID document, and our card partner approves it | Yes |
 
 On `usd_card_payments`, the status reads `pending` (`requirements_pending_verification`) while we check, while it waits for our approval and while it is with our card partner, and `restricted` (`requirements_past_due`) while the second ID or an answer to our card partner is owed. If our card partner refuses it, it reads `restricted` with `restricted_other`.
 
-A detail falling due on an active capability does not switch it off until that detail's deadline passes. In sandbox, every capability is `active` at once.
+**An account that only receives money from you** (`payouts`, with or without `platform_transfers`) has both active as soon as it is created, before it has a bank. It needs no onboarding link, and one is refused with `400 ONBOARDING_LINK_IS_FOR_SELLERS`. Give it a bank by sending `payout_destination` in `fields`, where you collect, or by sending your user a [`payout_destination` link](#account-links).
+
+A detail falling due on an active way of taking payments does not switch it off until its deadline, 14 days after our team asks for it. `payouts` and `platform_transfers` never get a deadline. In sandbox, every capability is `active` at once.
 
 ## Responsibilities
 
 | Key | Values | Answers |
 | - | - | - |
 | `losses.collector` | `platform` or `bachs` | Who pays when a lost dispute takes the balance below zero |
-| `fees.collector` | `bachs` (default) or `platform` | Who pays our fee on the account's own sales: `bachs` takes it from the sale, `platform` from your balance |
+| `fees.collector` | `bachs` (default) or `platform` | Who pays our fees on the account's own sales and its payouts: `bachs` takes them from the account, `platform` from your balance |
 | `requirements.collector` | `bachs` or `platform`, worked out, never sent | Who asks the account for its details |
 
 **Defaults.** `fees.collector` defaults to `bachs`. `losses.collector` defaults to `platform`, except on an account with `dashboard: "full"` that takes payments and leaves `fees.collector` as `bachs`: that one defaults to `bachs`.
@@ -183,11 +195,11 @@ Worked out on every read, from the capabilities asked for against what has been 
 | - | - |
 | `currently_due` | Needed now: never given, or turned down. |
 | `eventually_due` | Needed later, or only once our team asks. Blocks nothing. |
-| `past_due` | Owed by a capability that is already on, after its deadline. The capability goes back to `restricted`. |
+| `past_due` | Owed by a capability that is already on, after its deadline. The capability goes back to `restricted` within the hour, and stays off until our team switches it on. |
 | `pending_verification` | Given, and being checked or waiting on a person. Sending it again does nothing. |
 | `errors` | Turned-down fields: `requirement`, `field` (the same), `code`, and a `reason` you can show the person. |
 | `current_deadline` | The soonest deadline, or `null`. |
-| `entries` | One per outstanding field: `field`, `status`, `restricts_capabilities`, `errors`, `resolution` (`api` when it is yours to send, `review` when it is with us) and `deadline`. |
+| `entries` | One per outstanding field: `field`, `status`, `restricts_capabilities` and `errors`. |
 | `issues` | The same turned-down fields, for the dashboard. Platforms read `errors`. |
 
 Field keys name what they are about: `business_profile.*` and `company.*` are the account, `persons.per_3a91c0d7.*` is one person.
@@ -200,9 +212,10 @@ Field keys name what they are about: `business_profile.*` and `company.*` are th
 | - | - |
 | The business | `business_profile.url`, `.product_description`, `.product_category`, and `tos_acceptance.date` |
 | A company, as well | `company.registered_name`, `.registration_number`, `.structure`, `.address.line1`, `.city`, `.state`, and the documents its structure has: `company.documents.registration`, `.memart`, `.constitution`, `.status_report` |
-| The representative, and each owner with 5% or more | `first_name`, `last_name`, `dob`, `address.line1`, `.city`, `.state`, and `identity_check`. In Nigeria, `bvn`, and `nin`, typed during the identity check |
+| The representative | `first_name`, `last_name`, `dob`, `address.line1`, `.city`, `.state`, and `identity_check`. In Nigeria, `bvn`, and `nin`, typed during the identity check |
+| Each owner with 5% or more | `first_name`, `last_name` and `identity_check`. In Nigeria, `nin`, typed during the identity check |
 
-Every business names at least one owner with 5% or more. `proof_of_address` is `eventually_due` and blocks nothing until our team asks.
+`business_profile.url` and `.product_description` answer the same question, so either one is enough. Where you collect, `tos_acceptance.date` is not owed. Every business names at least one owner with 5% or more. `proof_of_address` is `eventually_due` and blocks nothing until our team asks. A BVN whose name does not agree with the register waits for our team: see [The BVN](https://docs.bachs.io/connect/requirements.md#the-bvn).
 
 **An account that only receives money from you:**
 
@@ -238,9 +251,7 @@ Asking such an account for a way of taking payments makes it owe the full list. 
 | `mobile_money` | `phone_number`, `mobile_provider` |
 | `crypto_wallet` | `asset`, `wallet_address` |
 
-Send `currency` with them. The bank or provider must be in the account's country; read banks from `GET /v1/reference/banks?country=NG` and check one with `POST /v1/misc/bank-accounts/resolve` (in sandbox, account `0000000000`, bank code `033`; 20 calls a minute). Banks needing international routing (GBP, EUR, USD, CAD) are added with `POST /v1/payouts/destinations`.
-
-**The bank must be in the account's own name.** We compare the bank's name with the person's name, or the company's registered name, ignoring words like Limited, Ltd and Nig. A full match is saved; a partial match is saved and checked by our team; no words in common is refused with `account_name_mismatch`. Only Nigerian banks return a name, and the check does not run in sandbox.
+Send `currency` with them. The bank or provider must be in the account's country; read banks from `GET /v1/reference/banks?country=NG` and check one with `POST /v1/misc/bank-accounts/resolve` (20 calls a minute; in sandbox, use [these test accounts](https://docs.bachs.io/connect/testing.md#bank-accounts-you-can-look-up-in-sandbox)). Banks needing international routing (GBP, EUR, USD, CAD) are added with `POST /v1/payouts/destinations`.
 
 | `code` | Meaning |
 | - | - |
@@ -250,7 +261,6 @@ Send `currency` with them. The bank or provider must be in the account's country
 | `bank_code_unknown` | Not a bank in the account's country. |
 | `mobile_provider_unknown` | Not a provider in the account's country. |
 | `asset_not_supported` | Not a crypto asset we pay out. |
-| `account_name_mismatch` | The bank's name shares no words with the account's name. |
 | `required` | A sub-field is missing. The write succeeds; the destination stays outstanding. |
 | `invalid` | Any other shape problem. |
 
@@ -299,10 +309,10 @@ Where you collect, each person who must verify gets their own link. It can be se
 
 | Call | Does |
 | - | - |
-| `POST .../persons/{person_id}/identity_link` | Returns `{person_id, link}`. The same link until it is replaced or the person is verified |
-| `POST .../persons/{person_id}/identity_link/rotate` | A new link. The old one stops working |
-| `POST .../persons/{person_id}/identity_link/email` | We email it to the person. Returns `emailed` and `emailed_at`; `false` in sandbox |
-| `GET /v1/accounts/{account_id}/identity_check` | Where the representative's check stands. `POST` returns the link, and opens a new check only after a declined one |
+| [`POST .../persons/{person_id}/identity_link`](https://docs.bachs.io/api-reference/identity-checks/get-a-persons-identity-link) | Returns `{person_id, link}`. The same link until it is replaced or the person is verified |
+| [`POST .../persons/{person_id}/identity_link/rotate`](https://docs.bachs.io/api-reference/identity-checks/replace-a-persons-identity-link) | A new link. The old one stops working |
+| [`POST .../persons/{person_id}/identity_link/email`](https://docs.bachs.io/api-reference/identity-checks/email-a-person-their-identity-link) | We email it to the person. Returns `emailed` and `emailed_at`; `false` in sandbox |
+| [`GET /v1/accounts/{account_id}/identity_check`](https://docs.bachs.io/api-reference/identity-checks/get-the-representatives-identity-check) | Where the representative's check stands. [`POST`](https://docs.bachs.io/api-reference/identity-checks/start-the-representatives-identity-check) returns the link, and opens a new check only after a declined one |
 
 | `identity_check.status` | Meaning |
 | - | - |
@@ -342,7 +352,7 @@ Where you cover losses, the switches start `false` and you turn each on. Where B
 
 When our team needs something that is not a requirement, it asks in a request for information. There is no webhook for a new one: read the list when you read the account.
 
-`GET /v1/accounts/{account_id}/rfis` · scope `connected_accounts:read`
+[`GET /v1/accounts/{account_id}/rfis`](https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information) · scope `connected_accounts:read`
 
 | Field | Values |
 | - | - |
@@ -352,7 +362,7 @@ When our team needs something that is not a requirement, it asks in a request fo
 | `questions[].status` | `requested`, `answered` (final) or `closed` |
 | `questions[].accepts` | `text`, `document` or `both` |
 
-Answer with `POST /v1/accounts/{account_id}/rfis/{rfi_id}/answers` · scope `connected_accounts:write`, a list of `{question_id, text}` or `{question_id, file_ids}`. Upload files first with `POST /v1/files` and `X-Account-Id`. Nothing is held while a request is open.
+Answer with [`POST /v1/accounts/{account_id}/rfis/{rfi_id}/answers`](https://docs.bachs.io/api-reference/requests-for-information/answer-a-request-for-information) · scope `connected_accounts:write`, a list of `{question_id, text}` or `{question_id, file_ids}`. Upload files first with `POST /v1/files` and `X-Account-Id`. Nothing is held while a request is open.
 
 ## Webhooks
 
@@ -367,7 +377,7 @@ Your endpoint needs `event_source` set to `connect` or `all` to receive these. O
 
 ## Reject or close
 
-* **Reject:** `POST /v1/accounts/{account_id}/reject` with `reason` set to `fraud`, `terms_of_service` or `other`. Every capability reads `rejected`. Rejecting an account already rejected returns `409`. The business cannot appeal your rejection.
+* **Reject:** [`POST /v1/accounts/{account_id}/reject`](https://docs.bachs.io/api-reference/accounts/reject-an-account) with `reason` set to `fraud`, `terms_of_service` or `other`. Every capability reads `rejected`. Rejecting an account already rejected returns `409`. The business cannot appeal your rejection.
 * **Close:** `GET /v1/accounts/{account_id}/closure-check`, then `DELETE /v1/accounts/{account_id}` with optional `confirm_name` and `reason`. See [Remove a connected account](https://docs.bachs.io/connect/guides/remove-an-account.md).
 
 

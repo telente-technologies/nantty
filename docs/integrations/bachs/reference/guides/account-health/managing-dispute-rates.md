@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -23,7 +31,7 @@ Check your rate on the [Payment health](https://docs.bachs.io/guides/account-hea
 
 This is the quickest way to bring your rate down.
 
-* **Act on dispute warnings now.** A warning you resolve never becomes a dispute, so it never counts toward your rate. See [Warning disputes](https://docs.bachs.io/guides/disputes/overview.md#warning-disputes).
+* **Act on dispute warnings now.** A warning you resolve never becomes a dispute, so it never counts toward your rate. See [Inquiries and early warnings](https://docs.bachs.io/guides/disputes/overview.md#inquiries-and-early-warnings).
 * **Refund when the customer is right.** A high dispute rate with a low refund rate means customers are going to their bank instead of to you. Usually that is because getting a refund felt slow or impossible. See [Refunds](https://docs.bachs.io/guides/refunds.md).
 * **Keep enough balance to refund at once.**
 

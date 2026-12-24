@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -12,6 +20,22 @@
 # Product updates
 
 > New features and improvements to Bachs.
+
+**Week of Dec 14, 2026**
+
+## Cards in GBP, EUR, CAD and AUD
+
+International cards now take GBP, EUR, CAD and AUD as well as USD. On a checkout priced in USD with Adaptive Pricing on, your customer can pay by card in any of the four. Your price is converted into their currency, and you are paid in USD. The card fee is 5% + 0.40, in the currency your customer pays in.
+
+You can also price a product in GBP, EUR, CAD or AUD. Your customer then pays in that currency, by card.
+
+[Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud)
+
+## Pay with OPay has its own switch
+
+Pay with OPay now has its own switch in **Settings > Checkouts**. You can turn it off and keep NGN bank transfer on.
+
+[Pay with OPay](https://docs.bachs.io/guides/payments/payment-method-support.md#currency-support)
 
 **Week of Nov 16, 2026**
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -21,11 +29,11 @@ Your customer chooses one of these methods at checkout.
 
 > [card] Card
 >
-> Visa, Mastercard, and all major networks. Priced in USD or NGN.
+> Visa, Mastercard, and all major networks. Paid in USD, GBP, EUR, CAD, AUD or NGN.
 
 > [card] Bank transfer
 >
-> Direct bank transfer in NGN.
+> Direct bank transfer in NGN, or Pay with OPay from an OPay account.
 
 > [card] Mobile money
 >
@@ -45,7 +53,12 @@ Funds collected through Bachs are held in your Bachs balance. You initiate withd
 
 > [!NOTE]
 >
-> **Your first withdrawal takes a little longer.** The first payout from an account is held for a one-time review before it is sent, so it can take a few minutes longer to complete than the ones after it. This happens once per account: once a payout has completed, later withdrawals, including to a new destination, go through without the extra wait. It applies to any account you set up to hold and move its own money, whether you created it through the API or in the dashboard.
+> **Your first large dollar payout is checked by our team.** If your first payout comes from your USD balance and is more than $300, our team checks it once before it is sent. We can't promise how long the check takes. A first payout from your NGN balance, or of $300 or less, is not held.
+>
+> * Once one payout has completed, later payouts are not held for this check, including to a new destination.
+> * While a payout waits for this check, any new payout you ask for waits with it, whatever its size.
+> * If your first payout fails or is turned down, your next one is checked again.
+> * A [connected account](https://docs.bachs.io/connect/payouts.md) for a person who went live on the identity check alone has its first payout checked whatever its size or currency.
 
 ### Fiat withdrawals
 
@@ -66,27 +79,7 @@ Crypto withdrawals are sent to your configured wallet address. You set up your p
 
 ## For marketplaces built on Bachs
 
-If you are building a marketplace or platform, Bachs supports connected accounts. Your sub-merchants collect payments under your platform, with their own balances, payout destinations, and requirements managed through the Bachs API.
-
-**1. Onboard your sub-merchants**
-
-Create connected accounts for each of your sub-merchants via the Organizations API. Each account is isolated with its own balance and settings.
-
-**2. Collect requirements from your sub-merchants**
-
-Use the Requirements API to initiate identity verification for each connected account. Bachs handles the hosted biometric verification flow and notifies you of the result.
-
-**3. Collect payments on their behalf**
-
-Payments made through your platform are routed to the appropriate connected account balance.
-
-**4. Sub-merchants withdraw independently**
-
-Each connected account manages its own withdrawals to its own payout destination. You retain platform-level visibility through the Organizations API.
-
-> [!NOTE]
->
-> A connected account completes its requirements before it can process live payments. See [Onboarding](https://docs.bachs.io/connect/onboarding.md) for the full flow.
+If you collect money that belongs partly to other businesses, such as sellers on a marketplace, use Connect. You open a Bachs account for each of them, pay them their share, and choose when they are paid out. See [Connect](https://docs.bachs.io/connect/overview.md) and [Choose your Connect setup](https://docs.bachs.io/connect/choose-your-integration.md).
 
 ***
 

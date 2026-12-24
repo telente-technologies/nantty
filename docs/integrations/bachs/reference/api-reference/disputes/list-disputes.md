@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -223,20 +239,62 @@ components:
           description: ISO 4217 currency code for the disputed amount.
         status:
           type: string
-          description: Current dispute status.
+          description: >-
+            A flat USD 15.00 dispute fee, converted to the settlement currency
+            at the day's rate with no markup, is charged once when the dispute
+            is recorded, except when the customer's bank refunded the customer
+            itself. When a dispute opens, the disputed amount is held in your
+            balance or taken from it. `needs_response`: submit evidence before
+            `response_deadline_at`. `under_review`: evidence submitted. `won`:
+            the disputed amount comes back; terminal. `lost`: the disputed
+            amount goes to the customer; terminal. `closed`: ended without a
+            ruling; any held amount is released after review; terminal.
+            `prevented`: the customer's bank refunded the customer before any
+            ruling; no fee, and not counted toward your dispute rate; terminal.
           enum:
             - needs_response
             - under_review
             - won
             - lost
             - closed
+            - prevented
         is_response_editable:
           type: boolean
           description: Whether evidence can still be updated and submitted.
         reason:
           type: string
           nullable: true
-          description: Dispute reason code reported by the payment network.
+          description: >-
+            Why the customer disputed the payment. A reason the network sends
+            that is not on this list becomes `other`.
+          enum:
+            - fraudulent
+            - unrecognized
+            - declined_authorization
+            - product_not_received
+            - product_unacceptable
+            - subscription_canceled
+            - credit_not_processed
+            - duplicate
+            - processing_error
+            - documentation_request
+            - bank_cannot_process
+            - other
+        reason_description:
+          type: string
+          nullable: true
+          description: >-
+            The card network's own name for the claim, with the network and its
+            reason code. Null when the code is missing or unknown.
+        inquiry:
+          type: boolean
+          description: >-
+            True when the customer's bank is only asking questions so far. An
+            inquiry can become a full dispute.
+        network_reason_code:
+          type: string
+          nullable: true
+          description: The reason code the card network sent.
         response_deadline_at:
           type: string
           format: date-time

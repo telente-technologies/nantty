@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -36,12 +44,14 @@ For example, you can set a price of GH₵150, collect GH₵150 from the customer
 
 | Code | Currency | Code | Currency |
 | - | - | - | - |
-| USD | United States Dollar | TZS | Tanzanian Shilling |
-| NGN | Nigerian Naira | UGX | Ugandan Shilling |
-| GHS | Ghanaian Cedi | XAF | Central African CFA |
-| KES | Kenyan Shilling | XOF | West African CFA |
-| MWK | Malawian Kwacha | ZMW | Zambian Kwacha |
-| RWF | Rwandan Franc | | |
+| USD | United States Dollar | RWF | Rwandan Franc |
+| NGN | Nigerian Naira | TZS | Tanzanian Shilling |
+| GBP | British Pound | UGX | Ugandan Shilling |
+| EUR | Euro | XAF | Central African CFA |
+| CAD | Canadian Dollar | XOF | West African CFA |
+| AUD | Australian Dollar | ZMW | Zambian Kwacha |
+| GHS | Ghanaian Cedi | KES | Kenyan Shilling |
+| MWK | Malawian Kwacha | | |
 
 Any of these can be a product's primary currency, a `pricing.currency` on a raw amount, or a `currency_options` entry. Crypto asset codes such as `USDT_TRC20` are not currencies you price in; they are how a customer can choose to pay. See [Local pricing](https://docs.bachs.io/guides/products/local-pricing.md) for setting several prices on one product.
 
@@ -139,9 +149,29 @@ Bachs converts the GHS amount to your USD or NGN balance currency at settlement.
 
 For example, say you price a product at ₦15,000 and turn on Adaptive Pricing. If checkout offers a payment method in `GHS`, the customer can pay the Cedi equivalent. If you set a [fixed GHS price](https://docs.bachs.io/guides/products/local-pricing.md), checkout uses that price when the customer pays in GHS.
 
-## Pin the currency with `billing_currency`
+A price in `GBP`, `EUR`, `CAD` or `AUD` is one of the "any other" currencies. The customer pays in that currency, and only by card, because card is the only method that takes them.
+
+## Card payments in GBP, EUR, CAD and AUD
+
+A card can pay in `GBP`, `EUR`, `CAD` or `AUD` as well as `USD`. On a checkout priced in `USD`, the customer sees these currencies only when Adaptive Pricing is on. With it off, they pay in `USD`.
+
+**The customer's price.** Your `USD` price is converted into the customer's currency, and you are paid your `USD` price in `USD`.
+
+If you set your own price in that currency with a [currency option](https://docs.bachs.io/guides/products/local-pricing.md), the customer pays your price instead. Nothing is converted.
+
+**Our fee.** The card fee is worked out on what the customer pays, in their currency. See [Fees](https://docs.bachs.io/for-you/fees.md#international-card-payments). If your customers pay the processing fee, it is added to their total. If you pay it, it comes out of what you are paid.
+
+**What does not convert.** Only a `USD` price is converted into these four currencies. A checkout priced in `NGN` is never converted into them: the customer can pay in one only at a price you set for it with a currency option. A checkout priced in `GBP`, `EUR`, `CAD` or `AUD` is paid in that currency only.
+
+**Who has them.** If you had International Cards on, the four currencies were switched on for you on 14 December 2026. A new account gets them by default.
+
+**Turning them off.** The four currencies come with international cards. Turn **International Cards** off in **Settings > Checkouts** and none of the five card currencies is offered. To limit one checkout to a single card currency, see [Limit a corridor to some currencies](https://docs.bachs.io/guides/checkout/checkout-sessions.md#limit-a-corridor-to-some-currencies).
+
+## Choose the starting currency with `billing_currency`
 
 Set `billing_currency` to choose the currency checkout opens in. Choose the primary price currency or a currency with an eligible price option.
+
+It does not lock the checkout. The customer can still switch to any other currency the checkout offers, on hosted checkout and in Elements. To take one currency only, see [Take one currency only](#take-one-currency-only).
 
 ```bash theme={"dark"}
 curl https://sandbox-api.bachs.io/v1/checkout-sessions \
@@ -160,6 +190,23 @@ Two conditions must both hold, and each has its own error:
 2. **A payment method on the checkout must be able to charge it.** Otherwise the request fails with `BILLING_CURRENCY_HAS_NO_PAYMENT_METHOD`, and the message lists the currencies that can be charged.
 
 The second condition is the one that catches people out on subscriptions. A monthly product can carry a `GHS` price, but subscriptions are card only and no card corridor charges Cedi, so `billing_currency: "GHS"` on a subscription checkout is refused. Requesting a currency nothing can collect fails at creation rather than producing a checkout the customer cannot complete.
+
+## Take one currency only
+
+To make one checkout take a single currency, list only the payment methods that charge it in `payment_method_types`. This checkout takes naira and nothing else:
+
+```json theme={"dark"}
+{
+  "pricing": { "currency": "NGN", "amount": "15000.00" },
+  "payment_method_types": ["NGN_CARD", "NGN_BANK_TRANSFER", "NGN_OPAY"]
+}
+```
+
+`USD_CARD` takes five currencies, so name the one you want with `payment_method_options` instead. See [Limit a corridor to some currencies](https://docs.bachs.io/guides/checkout/checkout-sessions.md#limit-a-corridor-to-some-currencies).
+
+Leave `CRYPTO` out too, because a customer can pay with crypto whatever the price currency.
+
+To do this for every checkout on your account, turn Adaptive Pricing off. Customers then pay in the currency you priced in. Crypto is still offered if your account takes it.
 
 ## What lands in your balance
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -216,7 +224,7 @@ You don't need `collection.failed`. It is sent when one payment attempt fails, b
 
 > [accordion] The buyer pays less than the price
 >
-> A card always charges the full amount. A bank transfer can arrive short. The checkout then does not complete, so no fulfilment event is sent and the order stays unpaid. You can [refund](https://docs.bachs.io/guides/refunds.md) the amount received. For crypto, a short payment sends [`collection.underpaid`](https://docs.bachs.io/guides/webhooks/events/collection-underpaid), and the buyer can send the rest.
+> A card always charges the full amount. A bank transfer for less than the price is refused and the money goes back to the buyer. The checkout does not complete, no fulfilment event is sent and the order stays unpaid. The buyer needs to pay the full price in one transfer. For crypto, a short payment sends [`collection.underpaid`](https://docs.bachs.io/guides/webhooks/events/collection-underpaid), and the buyer can send the rest.
 
 > [accordion] Someone tries to pay less than your minimum
 >
@@ -224,7 +232,7 @@ You don't need `collection.failed`. It is sent when one payment attempt fails, b
 
 > [accordion] A buyer wants a refund
 >
-> Refund the payment with [Issue a refund](https://docs.bachs.io/guides/refunds.md), using the `charge_id` from `collection.succeeded` or from the checkout's `charge`. A payment can carry one refund, so decide on a partial refund before you send it. Revoke the download when the refund is paid.
+> Refund the payment with [Issue a refund](https://docs.bachs.io/guides/refunds.md), using the `charge_id` from `collection.succeeded` or from the checkout's `charge`. A USD card payment can take several partial refunds, but most other payments take one, so decide on a partial refund before you send it. Revoke the download when the refund is paid.
 
 > [accordion] The request to create the checkout times out
 >

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -150,7 +158,7 @@ An order on hold keeps its stock and is never cancelled automatically.
 
 To refund an order, open it in **WooCommerce → Orders** and click **Refund**.
 
-* **One refund per payment.** Bachs allows a single refund on each payment. Once a payment has been refunded, in full or in part, you can't refund it again.
+* **One refund or several, depending on the payment.** A USD card payment can take several partial refunds, one at a time, up to the amount paid. Most other payments, such as NGN cards, take a single refund: once refunded, in full or in part, they can't be refunded again. See [One refund or several](https://docs.bachs.io/guides/refunds.md#one-refund-or-several).
 * **Full refunds** always work from WooCommerce.
 * **Partial refunds** work from WooCommerce only when the payment settled in the same currency as the order. If it settled in a different currency, for example an NGN order that settled in USD, the plugin blocks the partial refund and asks you to make it from your Bachs dashboard, so the wrong amount is not refunded.
 

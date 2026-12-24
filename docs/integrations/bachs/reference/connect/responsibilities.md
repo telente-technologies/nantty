@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -11,9 +19,9 @@
 
 # Who is responsible for negative balances
 
-> When a lost dispute takes more than your user has, their balance goes negative and someone pays the difference: you, or Bachs. You choose once, when you open the account, and the choice decides what else you control.
+> When a refund or a lost dispute takes more than your user has, their balance goes negative and someone pays the difference: you, or Bachs. You choose once, when you open the account, and the choice decides what else you control.
 
-A **negative balance** happens when a lost dispute takes more than your user has in their balance. Someone is responsible for paying it: **you, or Bachs**. You choose when you open the account.
+A **negative balance** happens when a refund or a lost dispute takes more than your user has in their balance. Someone is responsible for paying it: **you, or Bachs**. You choose when you open the account.
 
 *Diagram: A lost dispute of 20,000 naira when your user's balance holds 5,000 naira. The balance pays what it can, and 15,000 naira is missing. If you are responsible, you pay the 15,000 naira at once. If Bachs is responsible, Bachs carries it and your user's later sales pay it back.*
 
@@ -31,14 +39,14 @@ Most of what differs between setups follows from this one choice: who checks you
 
 **You are responsible, and you manage their risk** (Ledger, and every Ojà trader).
 
-* When a lost dispute takes your user's balance below zero, we take the missing amount from your balance **at once**. Your user is back at zero, and you see the payment as a transfer from you to them.
+* When a refund, a lost dispute or a dispute fee takes your user's balance below zero, we take the missing amount from your balance **at once**. Your user is back at zero, and you see the payment as a transfer from you to them. If Chioma on Ledger holds ₦5,000 and loses a ₦20,000 dispute, we move ₦15,000 from Ledger's balance to hers.
 * If the loss is later undone, for example the card network returns the disputed money, it comes back to you the same way, as far as your user's balance allows.
 * We do not pay you back from your user's later sales. You control their money, so you can take it back yourself with a transfer.
 * Bachs bills your platform for the fee on their sales, and you can run your own onboarding through the API.
 
 **Bachs is responsible, and Bachs manages their risk** (Shopwise).
 
-* When a lost dispute takes your user's balance below zero, it stays below zero, and their next sales fill the gap. You are not charged.
+* When a refund, a lost dispute or a dispute fee takes your user's balance below zero, it stays below zero, and their next sales fill the gap. You are not charged. The same ₦20,000 dispute leaves a Shopwise store with ₦5,000 at minus ₦15,000 until its next sales cover it.
 * We check your user through Bachs-hosted onboarding, and Bachs bills your user for its fee directly.
 * You can take back only what you sent them. The rest is their own money.
 
@@ -58,7 +66,7 @@ An account that only receives money from you, like Bisi's on Ojà, always has yo
 ## In the API
 
 * `responsibilities.losses.collector` is `platform` (you) or `bachs`, set on `POST /v1/accounts`.
-* `responsibilities.fees.collector` says who pays our fee. With `platform` losses it must be `platform` too.
+* `responsibilities.fees.collector` says who pays our fees: the processing fee on the account's own sales and its payout fees. With `platform` losses you cannot set `bachs`: set `platform`, or leave it out.
 * A missing amount you pay shows as a transfer with `kind: "negative_balance"`, with a `transfer.created` webhook.
 
 Every value each setup sends is on [Setups, field by field](https://docs.bachs.io/connect/reference/setups.md), and every combination we refuse is on [Connect errors](https://docs.bachs.io/connect/reference/errors.md#responsibilities).

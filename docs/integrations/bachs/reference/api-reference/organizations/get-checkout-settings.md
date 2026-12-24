@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -146,8 +162,8 @@ paths:
                     description: >-
                       The methods a customer can pay with at checkout, keyed by
                       exact corridor (`USD_CARD`, `NGN_CARD`,
-                      `NGN_BANK_TRANSFER`, `MOMO_GHS`..`MOMO_ZMW`, `CRYPTO`) --
-                      see [payment method
+                      `NGN_BANK_TRANSFER`, `NGN_OPAY`, `MOMO_GHS`..`MOMO_ZMW`,
+                      `CRYPTO`) -- see [payment method
                       support](/guides/payments/payment-method-support). Each
                       entry carries an `enabled` flag; `CRYPTO` alone
                       additionally carries a `currencies` map (per-asset

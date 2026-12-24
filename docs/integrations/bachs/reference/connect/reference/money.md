@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -28,6 +36,22 @@ A charge is made by a checkout, `POST /v1/checkout-sessions`. How you send it de
 | Capability for the payment method | On the account | On your platform | On your platform |
 
 A request with both `X-Account-Id` and `transfer_data` is refused with `400 CONTRADICTORY_CHARGE_TYPE`. `transfer_data` takes `destination` and `amount` and nothing else; an unknown key is `VALIDATION_ERROR`. A direct charge's events come from the account, so your endpoint needs `event_source` set to `connect` or `all`.
+
+### Charge an amount without a product
+
+You do not need a product or a `product_cart`, on a direct charge or any other. Send the amount in `pricing`:
+
+```json theme={"dark"}
+{
+  "pricing": { "currency": "NGN", "amount": "5000.00" }
+}
+```
+
+A checkout takes exactly one of `pricing`, `product_cart` or `product_collection_id`. There is no top-level `amount` or `currency`: one sent there is not read, and the request is refused with "Provide exactly one pricing source". `X-Account-Id` changes whose sale it is, not the shape of the request.
+
+### Metadata on a direct charge
+
+The `metadata` you set when you create the checkout comes back in `data.metadata` on the `checkout.completed` webhook. This holds on a direct charge too, made with `X-Account-Id`. The event's top-level `account` is the connected account, and your platform's endpoint receives it on `event_source` `connect` or `all`.
 
 ## Fees
 
@@ -79,7 +103,7 @@ On a destination charge, our fee is taken from your balance as its own line, aft
 
 The list covers the currencies the account holds (always USD) and any currency with activity. A currency with neither is absent, not zero. To show what an account is owed, add all three parts.
 
-A transfer or payout never takes a balance below zero. A lost dispute or dispute fee can. While any currency is below zero, every transfer and payout for that party is refused with `ORGANIZATION_IN_DEBT`, in every currency, until it is back to zero.
+A transfer or payout never takes a balance below zero. A lost dispute or dispute fee can, and so can a refund, up to a limit. See [Refunds and disputes](#refunds-and-disputes) below. While any currency is below zero, every transfer and payout for that party is refused with `ORGANIZATION_IN_DEBT`, in every currency, until it is back to zero.
 
 ## Transfers
 
@@ -128,9 +152,11 @@ The response adds `id` (`tr_…`), `source`, `status` (`paid` once recorded on b
 
 **Schedules.** `POST /v1/balance_settings` with `X-Account-Id` sets `schedule_by_currency`, for example `{"NGN": {"interval": "daily", "anchor_hour_utc": 16}}`. `interval` `instant` pays out as each amount lands.
 
-**Fees.** A naira payout to a Nigerian bank is ₦50. A dollar bank payout is 1%, at least $1.00 and at most $15.00. See [Fees](https://docs.bachs.io/for-you/fees.md#bank-transfer).
+**Fees.** A naira payout to a Nigerian bank is ₦50. A dollar bank payout is 1%, at least $1.00 and at most $15.00. The fee is added on top of `amount`, so a ₦5,000 payout has a `total_debited` of ₦5,050. A scheduled payout takes the fee out of what it sends instead: ₦9,000 of collections sends ₦8,950. The account's balance pays the fee, unless `responsibilities.fees.collector` is `platform`: then your balance pays it, and a scheduled payout sends the account's money whole. Every rate is on [Fees](https://docs.bachs.io/for-you/fees.md).
 
-**First payout review.** An account's first payout is held for a one-time review when it is funded from USD and is more than \$300, or when the account is an individual who went live on the identity check alone. While one is held, later payouts wait too. An account that only receives money from you is never held, and sandbox never holds.
+**Smallest payout.** ₦100 from a naira balance and \$1.20 from a dollar balance, before the fee (`AMOUNT_BELOW_MINIMUM`).
+
+**First payout review.** An account's first payout is held for a one-time review when it is funded from USD and is more than \$300, or when the account is an individual who went live on the identity check alone. We can't promise how long the review takes. While one is held, later payouts wait too. If the first payout fails or is turned down, the next one is reviewed again. An account that only receives money from you is never held, and sandbox never holds.
 
 **Abroad.** A payout to mobile money or a bank outside Nigeria needs `payouts.international` on (`INTERNATIONAL_PAYOUTS_NOT_ENABLED`) and a name, email and address on file (`PAYOUT_RECIPIENT_INCOMPLETE`). The account's `contact_email` counts as its email.
 
@@ -142,13 +168,12 @@ The response adds `id` (`tr_…`), `source`, `status` (`paid` once recorded on b
 | Destination | Your platform |
 | Charge, then transfers | Your platform |
 
-* The debit draws on `available_balance`, then `pending_balance`.
-* A refund that cannot be covered is refused with `400 INSUFFICIENT_BALANCE`, "Insufficient balance to refund", and nothing moves. A disputed charge cannot be refunded (`409 CHARGE_DISPUTED`).
+* A refund debits `available_balance` in the settlement currency. It may take it below zero by up to what the account's unsettled payments will pay it, plus money held for open disputes, in that currency. Past that it is refused with `400 INSUFFICIENT_BALANCE`, "Insufficient balance to refund", and nothing moves. A disputed charge cannot be refunded (`409 CHARGE_DISPUTED`).
 * A lost dispute is never refused, and can take the balance below zero. So can the dispute fee, which is taken when a dispute opens, win or lose.
-* While a dispute is open, the disputed amount is held out of `available_balance`. A won dispute releases it.
+* When a dispute opens, the disputed amount is set aside out of `available_balance`, or taken from it, depending on the card route. A won dispute gives it back.
 * Nothing else is returned: not your platform fee, not our processing fee, not a share already transferred.
 * To refund a direct charge, send `X-Account-Id`. A person on a dashboard with `refunds` switched on can refund there.
-* The party who was paid is emailed about a dispute. You receive `dispute.created` and `dispute.updated` on an endpoint with `event_source` `connect` or `all`, and can work disputes with `X-Account-Id`. See [List Disputes](https://docs.bachs.io/api-reference/disputes/list-disputes.md).
+* We do not email a connected account about its disputes. The account's own endpoints receive dispute events on `event_source` `account` or `all`. You receive `dispute.created`, `dispute.updated`, `dispute.won` and `dispute.lost` on an endpoint with `event_source` `connect` or `all`, and can work disputes with `X-Account-Id`. See [List Disputes](https://docs.bachs.io/api-reference/disputes/list-disputes.md).
 
 Who pays when the balance goes below zero is in [Responsibilities](https://docs.bachs.io/connect/reference/fields.md#responsibilities).
 

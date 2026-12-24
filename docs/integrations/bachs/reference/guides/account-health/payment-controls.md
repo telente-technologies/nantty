@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -34,7 +42,7 @@ Controls also protect your money. Holding some of it now means a dispute later d
 | Control | What it does |
 | - | - |
 | **Reserve** | Holds part of each card payment for a set number of days, to cover future disputes and refunds. See [Reserves](https://docs.bachs.io/guides/account-health/reserves.md). |
-| **Automatic refund of dispute warnings** | A dispute warning under a set amount is refunded automatically. A refunded warning never becomes a dispute, so it never counts toward your dispute rate. See [Warning disputes](https://docs.bachs.io/guides/disputes/overview.md#warning-disputes). |
+| **Automatic refund of dispute warnings** | A dispute warning under a set amount is refunded automatically. A refunded warning never becomes a dispute, so it never counts toward your dispute rate. See [Inquiries and early warnings](https://docs.bachs.io/guides/disputes/overview.md#inquiries-and-early-warnings). |
 | **High-risk processing fee** | An extra fee on card payments while controls are on. |
 | **Payout delay** | Adds days before money from your payments is available to pay out. |
 

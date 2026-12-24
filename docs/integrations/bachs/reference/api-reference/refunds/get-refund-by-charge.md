@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -156,18 +172,21 @@ components:
         refund_id:
           type: string
           description: Pass this to retrieve the refund later.
-          example: rfnd_4b9c2e7a1d35a0f81c62
+          example: rfnd_4bK9c2Ea7d1Q5xZp
         charge_id:
           type: string
           description: >-
-            The charge whose funds are being returned. A charge carries at most
-            one refund that did not fail, so this value appears on one refund at
-            a time.
+            The charge whose funds are being returned. A USD card payment can
+            carry several refunds. Most other payments carry one refund that did
+            not fail.
           example: ch_9f4c1d2e7b6a4f8e9c0d1a2b3c4d5e6f
         reference:
           type: string
-          description: The reference you supplied on creation.
+          description: >-
+            The reference you supplied on creation. Null for a refund made
+            outside Bachs.
           example: refund_9876
+          nullable: true
         status:
           type: string
           enum:
@@ -177,11 +196,12 @@ components:
           description: >-
             Where the refund has reached. `processing`: the return has been
             accepted and your balance is already reserved, but the outcome is
-            not yet known. `success`: the funds have reached the customer; this
-            is final and cannot be reversed. `failed`: the return did not go
-            through and the reserved balance has been released. This is final
-            for this refund, but it moved no money, so the payment becomes
-            refundable again and you can create a new refund for it.
+            not yet known. `success`: the route that collected the payment has
+            sent the money back to the customer. This is final. The customer's
+            bank then takes its own time to show it. `failed`: the return did
+            not go through and the reserved balance has been released. This is
+            final for this refund, but it moved no money, so you can create a
+            new refund for the payment.
           example: processing
         requested_amount:
           type: string
@@ -199,9 +219,17 @@ components:
         refund_fee_amount:
           type: string
           description: >-
-            Fee charged for this refund, in the charge's settlement currency.
-            "0" if no fee applies.
+            Only a crypto refund carries one: the network fee for sending the
+            crypto back, in the charge's settlement currency. "0" for every
+            other refund.
           example: '0.00'
+        currency:
+          type: string
+          nullable: true
+          description: >-
+            The payment's settlement currency. All amounts on the refund are in
+            it.
+          example: USD
         fee_bearer:
           type: string
           enum:

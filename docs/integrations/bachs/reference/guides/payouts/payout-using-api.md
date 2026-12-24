@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -41,7 +49,7 @@ Either way, the account must meet the [payout requirements](https://docs.bachs.i
 >
 > *Image: The Add payout destination panel: destination type, name, bank country, bank and account number, with Cancel and Add destination.*
 >
-> Bank accounts and mobile money wallets are approved at once. A crypto wallet for an account based in Nigeria waits for review first. Wait until it shows as approved, then send the payout. You can also add, edit and set a default destination in **Settings → Payout Destinations and Currencies**.
+> Bank accounts, mobile money wallets and crypto wallets are approved the moment you save them. You can also add, edit and set a default destination in **Settings → Payout destinations and currencies**.
 >
 > *Image: The Payout destinations card in settings: two saved NGN bank accounts, both approved, one the default, with Set as default, Edit and Delete.*
 >
@@ -136,7 +144,7 @@ Either way, the account must meet the [payout requirements](https://docs.bachs.i
 >
 > ## 2. Check that the destination is usable
 >
-> Read `is_usable` before sending a payout. If it is `false`, retrieve the destination and resolve its review or account requirements:
+> Read `is_usable` before sending a payout. If it is `false`, retrieve the destination to see why, from its `status` and `status_reason`:
 >
 > ```bash theme={"dark"}
 > curl https://sandbox-api.bachs.io/v1/payouts/destinations/pd_example \
@@ -242,7 +250,7 @@ Either way, the account must meet the [payout requirements](https://docs.bachs.i
 >
 > Reuse its saved ID for another payout, with a new idempotency key. You can save several of your own destinations and choose any usable one.
 >
-> To switch bank accounts, create another destination. Changing routing details on an existing destination checks it again as if it were new, and can send it back to review. See [Update Payout Destination](https://docs.bachs.io/api-reference/payouts/update-payout-destination.md) for renaming a destination or making it the default.
+> To switch bank accounts, create another destination. You can also change the routing details on an existing one; it stays usable. See [Update Payout Destination](https://docs.bachs.io/api-reference/payouts/update-payout-destination.md) for renaming a destination or making it the default.
 >
 > ## Common problems
 >

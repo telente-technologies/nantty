@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -124,14 +132,14 @@ Each refusal keeps control of the money and the loss in the same hands. A full B
 | 400 | `VALIDATION_ERROR` | Both `platform_fee` and `transfer_data.amount`, an unknown key in `transfer_data`, or `platform_fee` inside it. | Send one term, at the top level. |
 | 400 | `PAYMENT_METHOD_NOT_ENABLED` | The customer chose a way of paying whose capability is not active on whoever owns the sale. It can arrive on the hosted page, not on your call. | Ask for the capability and wait for it to be active. |
 | 400 | `PLATFORM_FEE_UNFUNDED` | You pay the account's fees and your balance cannot fund a payout fee. | Add money to your balance. |
-| 400 | `INSUFFICIENT_BALANCE` | A transfer, payout or refund larger than the available balance. A refund's message is `Insufficient balance to refund`. | Wait for settlement, or add money, then retry. |
+| 400 | `INSUFFICIENT_BALANCE` | A transfer or payout larger than the available balance, or a refund larger than the available balance plus what unsettled payments will pay and money held for disputes. A refund's message is `Insufficient balance to refund`. | Wait for settlement, or add money, then retry. |
 | 400 | `ORGANIZATION_IN_DEBT` | The party sending money has a balance below zero in some currency. | Wait until that currency is back to zero. |
 | 400 | `BAD_REQUEST` | A transfer without your platform on exactly one side, or a `kind` filter that is not `payout`, `manual` or `negative_balance`. | Transfer through your platform. |
 | 403 | `FORBIDDEN` | The account's `platform_transfers` or `payouts` is not active, your platform cannot use Connect on a transfer out, or the key lacks the scope. | Read the capability's `status_details`. |
 | 403 | `PAYOUTS_PAUSED` | Payouts are paused on the account, so transfers are too. | Contact us. |
 | 403 | `TRANSFER_BEYOND_WHAT_WAS_SENT` | Taking back more than you sent to an account Bachs covers. | Take back at most what you sent. |
 | 404 | `NOT_FOUND` | A transfer `destination` that is not one of your accounts. | Check the id. |
-| 409 | `CHARGE_DISPUTED` | A refund of a charge with an open dispute. | Answer the dispute instead. |
+| 409 | `CHARGE_DISPUTED` | A refund of a charge with a dispute that was not won. | Answer the dispute instead. |
 | 400 | `DESTINATION_NOT_FOUND`, `QUOTE_REQUIRED`, `QUOTE_EXPIRED`, `PAYOUT_CURRENCY_NOT_ENABLED` | A payout with no such destination, a currency change without a quote, an old quote, or a route switched off for the account. | See [Create a payout](https://docs.bachs.io/guides/payouts/payout-using-api.md). |
 | 400 | `INTERNATIONAL_PAYOUTS_NOT_ENABLED` | A payout to mobile money or a bank outside Nigeria without `payouts.international`. | Turn it on. See [Capabilities](https://docs.bachs.io/connect/reference/fields.md#capabilities). |
 | 400 | `PAYOUT_RECIPIENT_INCOMPLETE` | A payout abroad for an account missing its name, email or address. `detail` names what is missing. | Add them, then retry. |

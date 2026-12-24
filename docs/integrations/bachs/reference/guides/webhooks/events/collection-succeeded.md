@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > Occurs when a payment is successfully collected, including a virtual account deposit.
 
-Sent when a charge reaches a successful state. For a checkout payment, use `data.checkout_id` or your supplied `data.reference` to find the order before fulfilling it or granting access. A [virtual account deposit](https://docs.bachs.io/guides/virtual-accounts/overview.md) has no checkout or order reference; reconcile the sender and amount against your records before marking any order paid. Deduplicate deliveries using the event `id`.
+Sent when a payment succeeds: this is the event to fulfil an order on. It fires for every successful payment, whether it came through a checkout, a payment link, a charge you created through the API, or a virtual account deposit. A checkout payment also sends [`checkout.completed`](https://docs.bachs.io/guides/webhooks/events/checkout-completed). For a checkout payment, use `data.checkout_id` or your supplied `data.reference` to find the order before fulfilling it or granting access. A [virtual account deposit](https://docs.bachs.io/guides/virtual-accounts/overview.md) has no checkout or order reference; reconcile the sender and amount against your records before marking any order paid. Deduplicate deliveries using the event `id`.
 
 > [!NOTE]
 >

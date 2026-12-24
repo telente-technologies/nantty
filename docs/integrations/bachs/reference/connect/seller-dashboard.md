@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -41,7 +49,7 @@ In every case, your users cannot sell outside your platform. They cannot make pa
 
 * **Who is responsible for negative balances.** The full Bachs dashboard is your user's own, so only Bachs can be responsible for it. If you open an account with the full Bachs dashboard and leave this out, Bachs is responsible. Asking to be responsible yourself is refused.
 * **What your user may change.** On the Express dashboard, you choose whether your user may change their payout timing, pay out by hand, change their bank or refund payments. These are controls over the money, so whoever is responsible for the account holds them. If you are, they start off and you switch each one on. If Bachs is, they are all on, and you cannot switch them off.
-* **Who asks for details.** If your user logs in to Bachs, they go through Bachs-hosted onboarding. See [Onboarding](https://docs.bachs.io/connect/onboarding.md).
+* **Who asks for details.** If your user logs in to Bachs, they go through Bachs-hosted onboarding. A user with no dashboard can still be verified: you collect their details, or send them a Bachs-hosted onboarding link, which needs no login. See [Onboarding](https://docs.bachs.io/connect/onboarding.md).
 * **The choice is for life.** An account opened one way must not be treated as if it had been opened another, so the dashboard cannot change later. A different choice means a new account.
 
 Your user has two emails on their account: a contact email, which you set, and a login email, which is theirs. Changing the contact email never moves their login, so you can never log in as them.

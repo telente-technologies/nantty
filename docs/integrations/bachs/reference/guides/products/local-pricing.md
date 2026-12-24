@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -102,14 +110,18 @@ You can set currency options in any of these:
 
 | Code | Currency | Code | Currency |
 | - | - | - | - |
-| USD | United States Dollar | TZS | Tanzanian Shilling |
-| NGN | Nigerian Naira | UGX | Ugandan Shilling |
-| GHS | Ghanaian Cedi | XAF | Central African CFA |
-| KES | Kenyan Shilling | XOF | West African CFA |
-| MWK | Malawian Kwacha | ZMW | Zambian Kwacha |
-| RWF | Rwandan Franc | | |
+| USD | United States Dollar | RWF | Rwandan Franc |
+| NGN | Nigerian Naira | TZS | Tanzanian Shilling |
+| GBP | British Pound | UGX | Ugandan Shilling |
+| EUR | Euro | XAF | Central African CFA |
+| CAD | Canadian Dollar | XOF | West African CFA |
+| AUD | Australian Dollar | ZMW | Zambian Kwacha |
+| GHS | Ghanaian Cedi | KES | Kenyan Shilling |
+| MWK | Malawian Kwacha | | |
 
 Your primary currency can be any of these too. It cannot also be a currency option on the same product.
+
+GBP, EUR, CAD and AUD are paid by card only. On a USD product, a GBP, EUR, CAD or AUD option you set is the price the customer pays in that currency. Without one, we convert your USD price. See [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud).
 
 ## Custom and free products
 

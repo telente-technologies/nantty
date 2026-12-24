@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -65,7 +73,7 @@ The account's id. Matches `organization_id`.
 
 **data.outstanding** `string[]`
 
-The field keys still being asked for, for example `company.registration_number` or `persons.per_3a91c0d7.identity_check`. An empty array means nothing is left for the account to provide. It does not mean a capability is live. Fields that are only `eventually_due`, such as a new ask on an account that is already live, are listed here too.
+The field keys still being asked for, for example `company.registration_number`, `persons.per_3a91c0d7.identity_check`, or `information_request.qst_8Hn2kQ4p` for a question our team asked. An empty array means nothing is left for the account to provide. It does not mean a capability is live. Fields that are only `eventually_due`, such as a new ask on an account that is already live, are listed here too.
 
 **data.dashboard** `string`
 
@@ -82,6 +90,8 @@ The account's access mode: `none`, `express` or `full`. A platform not yet moved
 ## When it fires
 
 `account.updated` fires when the account's requirement state changes: the account submits one or more fields, a field passes or fails its check, or a new field is asked for, for example after you ask for another capability. Each of these recomputes `outstanding` and emits the event with the new list.
+
+It also fires when our team asks the account a question, when the question is answered (by you, by your user on an account link, or in their dashboard), and when we withdraw it. The question's key, `information_request.<question id>`, is in `outstanding` while it is open. See [Our questions in the requirements](https://docs.bachs.io/connect/requirements.md#our-questions-in-the-requirements).
 
 It does not fire on its own when a capability's status changes with no requirement change behind it, and it does not fire on a schedule. A capability moving to `active` or `restricted` is reported on `capability.updated`, not here.
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -160,7 +168,9 @@ The rest of the flow is identical: you get a `checkout_url`, redirect the custom
 
 ### Pricing intent
 
-Set `pricing.currency` to `USD` and Bachs converts to the customer's local currency at the prevailing FX rate, letting them pay in any currency you support. Set it to any other supported fiat currency instead and the customer pays in that currency only.
+With Adaptive Pricing on, a price in `USD` or `NGN` can be paid in another currency your payment methods take. Your price is converted into the customer's currency. An `NGN` price is not converted into `GBP`, `EUR`, `CAD` or `AUD`; see [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud).
+
+A price in any other currency is paid in that currency. So is every price when Adaptive Pricing is off. Crypto is the one exception: if your account takes crypto, it is offered whatever the price currency.
 
 Add `currency_options` to lock in exact amounts for specific currencies instead of relying on the live FX rate. Bachs uses the override when the customer selects that currency, and falls back to FX for any currency not listed. Keys must be fiat currency codes you support, and cannot include `currency` itself.
 
@@ -318,7 +328,7 @@ The response then has `subtotal`, the price before the discount, and a `discount
 | `pricing` | Per cart item. Overrides that product's price for this checkout (`fixed` or `custom`), in its primary currency. Leaves the catalog price untouched. |
 | `success_url` | Where the customer lands after paying. `?checkout_id=` is appended. Must be a public `http` or `https` address: `localhost` and private network addresses are refused, in the sandbox too. |
 | `cancel_url` | Where the customer is sent if they cancel or abandon. |
-| `billing_currency` | Locks the session to a currency and selects the matching price row. The checkout must already be priced in it, and a payment method must be able to charge it. See [Charge in any currency](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#pin-the-currency-with-billing_currency). |
+| `billing_currency` | Sets the currency checkout opens in. The customer can still switch to another currency the checkout offers. The checkout must already be priced in it, and a payment method must be able to charge it. See [Charge in any currency](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#choose-the-starting-currency-with-billing_currency). |
 | `payment_method_types` | Restricts which payment methods appear. See [Restrict payment methods](#restrict-payment-methods). |
 | `reference` | Your own order or charge ID. Unique per organization for good, including checkouts that expired. Max 128 chars. |
 | `customer_creation` | `if_required` (default) or `always`. Whether a buyer who identifies themselves on the hosted page becomes a customer record. See [Whether a guest becomes a customer](#whether-a-guest-becomes-a-customer-customer-creation). |
@@ -329,7 +339,7 @@ The response then has `subtotal`, the price before the discount, and a `discount
 
 By default a checkout offers every payment method your account is enabled for. Pass `payment_method_types` to show less than that.
 
-Each entry is an exact payment-method **corridor**, not a payment type. Card, bank transfer, and mobile money are each split into one corridor per currency: `USD_CARD` and `NGN_CARD` are separate corridors, as is each of the nine mobile money corridors. You restrict to a currency by choosing which corridors to list, not by filtering a shared `card` entry. A corridor you leave out is not offered at all.
+Each entry is an exact payment-method **corridor**, not a payment type. Card, bank transfer, and mobile money are split into corridors: `USD_CARD` and `NGN_CARD` are separate corridors, as is each of the nine mobile money corridors. You restrict to a currency by choosing which corridors to list, not by filtering a shared `card` entry. A corridor you leave out is not offered at all. To narrow `USD_CARD` to some of its currencies, see [Limit a corridor to some currencies](#limit-a-corridor-to-some-currencies).
 
 ```bash theme={"dark"}
 curl https://sandbox-api.bachs.io/v1/checkout-sessions \
@@ -352,9 +362,10 @@ A restriction only ever narrows. It cannot offer a corridor your account is not 
 
 | Corridor | Method | Currency |
 | - | - | - |
-| `USD_CARD` | Card | USD |
+| `USD_CARD` | International card | USD, GBP, EUR, CAD, AUD |
 | `NGN_CARD` | Card | NGN |
 | `NGN_BANK_TRANSFER` | Bank transfer | NGN |
+| `NGN_OPAY` | Pay with OPay | NGN |
 | `MOMO_GHS` | Mobile money | GHS |
 | `MOMO_KES` | Mobile money | KES |
 | `MOMO_TZS` | Mobile money | TZS |
@@ -375,6 +386,22 @@ Do not guess which corridors your account can accept. [Supported payment methods
 > Restricting only ever removes options. It cannot add a corridor or a currency your account is not already enabled for, and it cannot bring back something another rule has already ruled out. If you restrict a checkout to a corridor your account is not enabled for, that corridor stays absent and the request still succeeds.
 >
 > If the restriction leaves nothing payable, the request fails with `400` rather than creating a checkout the customer cannot complete.
+
+### Limit a corridor to some currencies
+
+`USD_CARD` takes five currencies. To offer a card in only some of them, send `payment_method_options` instead of `payment_method_types`. Each key is a corridor, and `currencies` lists the currencies to offer in it.
+
+```json theme={"dark"}
+{
+  "payment_method_options": {
+    "USD_CARD": { "currencies": ["GBP"] }
+  }
+}
+```
+
+That checkout offers a card in GBP and nothing else. A corridor you leave out is not offered, the same as with `payment_method_types`. A corridor sent as `{}` is offered in all its currencies. Send one of the two fields, not both.
+
+GBP on a checkout priced in USD also needs Adaptive Pricing on. See [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud).
 
 Naming a currency the corridor cannot process is rejected with `422`, as is an empty `currencies` array. To turn a corridor off, leave its key out rather than passing an empty list.
 

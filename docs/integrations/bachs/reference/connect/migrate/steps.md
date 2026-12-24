@@ -1,4 +1,9 @@
 ---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
 ---
 
 > ## Documentation Index
@@ -118,6 +123,30 @@ Ask us to switch your sandbox platform to the new Connect and run the checklist 
 * [ ] Your webhook handler accepts both old and new capability names in `capability.updated`.
 * [ ] Rejecting a test account makes every capability read `status: "rejected"`, with the `status_details` code that matches the `reason` you sent, such as `rejected_fraud`.
 * [ ] Transfers, payouts and payout destinations work as before.
+
+***
+
+## Questions platforms ask while moving
+
+### Does a payout-only account need an onboarding link?
+
+No. Create the account with `payouts`, or `payouts` and `platform_transfers`, and both are active as soon as it is created. It owes nothing, and an onboarding link for it is refused with `400 ONBOARDING_LINK_IS_FOR_SELLERS`. See [Capabilities](https://docs.bachs.io/connect/capabilities.md#what-changes-it).
+
+### How does a payout-only account get its bank?
+
+Two ways. Send your user a payout destination link, `POST /v1/accounts/{account_id}/account-links` with `type: "payout_destination"`: one Bachs page where they add their bank and nothing else. Or, where you collect, send `payout_destination` in `fields` on `POST /v1/accounts/{account_id}`. A bank can be used as soon as it is saved. See [Who chooses the bank](https://docs.bachs.io/connect/payouts.md#who-chooses-the-bank).
+
+### Can a direct charge send a plain amount and currency?
+
+Yes, inside `pricing`: `"pricing": { "currency": "NGN", "amount": "5000.00" }`. You need no product or `product_cart`. There is no top-level `amount` or `currency`. See [Charge an amount without a product](https://docs.bachs.io/connect/reference/money.md#charge-an-amount-without-a-product).
+
+### Does checkout metadata come back in checkout.completed on a direct charge?
+
+Yes. The `metadata` you set on the checkout session comes back in `data.metadata`, and the event's `account` is the connected account. See [Metadata on a direct charge](https://docs.bachs.io/connect/reference/money.md#metadata-on-a-direct-charge).
+
+### Is event\_source all enough to receive connected accounts' events?
+
+Yes, if the endpoint is created on your platform, without `X-Account-Id`, and its `event_types` lists every event you want. See [Connect events](https://docs.bachs.io/guides/webhooks/overview.md#connect-events).
 
 
 This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

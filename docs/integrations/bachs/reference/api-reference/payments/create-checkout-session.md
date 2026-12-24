@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -168,8 +184,9 @@ components:
           type: string
           nullable: true
           description: >-
-            Optional checkout billing currency. If omitted, defaults to product
-            pricing currency.
+            The currency checkout opens in. The customer can still switch to
+            another currency the checkout offers. If omitted, defaults to the
+            product pricing currency.
           example: USD
         payment_method_types:
           type: array
@@ -178,11 +195,12 @@ components:
             Restricts the checkout to specific payment methods. Values are exact
             payment-method corridors, not payment types: `USD_CARD` and
             `NGN_CARD` are separate corridors, as is each of the nine mobile
-            money corridors. Valid values: `USD_CARD` (US card, USD), `NGN_CARD`
-            (Nigerian card, NGN), `NGN_BANK_TRANSFER` (Nigerian bank transfer,
-            NGN), `MOMO_GHS` (Ghana mobile money), `MOMO_KES` (Kenya mobile
-            money), `MOMO_TZS` (Tanzania mobile money), `MOMO_UGX` (Uganda
-            mobile money), `MOMO_XAF` (Central Africa CFA mobile money),
+            money corridors. Valid values: `USD_CARD` (international card: USD,
+            GBP, EUR, CAD, AUD), `NGN_CARD` (Nigerian card, NGN),
+            `NGN_BANK_TRANSFER` (Nigerian bank transfer, NGN), `NGN_OPAY` (Pay
+            with OPay, NGN), `MOMO_GHS` (Ghana mobile money), `MOMO_KES` (Kenya
+            mobile money), `MOMO_TZS` (Tanzania mobile money), `MOMO_UGX`
+            (Uganda mobile money), `MOMO_XAF` (Central Africa CFA mobile money),
             `MOMO_XOF` (West Africa CFA mobile money), `MOMO_RWF` (Rwanda mobile
             money), `MOMO_MWK` (Malawi mobile money), `MOMO_ZMW` (Zambia mobile
             money), and `CRYPTO` (all supported crypto assets). A corridor you

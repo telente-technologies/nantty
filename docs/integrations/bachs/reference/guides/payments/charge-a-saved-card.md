@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -283,7 +291,7 @@ Most charges come back `processing` and settle a few seconds later. Some come ba
 
 ## Retrying a failed charge
 
-A failed charge is final. To try again, create a new charge with a new `Idempotency-Key`.
+A failed charge is final. To try again, create a new charge with a new `Idempotency-Key` and a new `reference`. A reference names one charge, so sending the failed charge's reference again is refused with `DUPLICATE_REFERENCE`.
 
 Before you retry, consider why it failed. A card refused for insufficient funds may work in three days; a card refused because it expired will never work, and the customer has to save a new one. Send them to a new checkout that saves a card to replace it.
 
@@ -348,13 +356,16 @@ These are refusals at the request itself, before any card is charged. They are t
 | `NO_SAVED_PAYMENT_METHOD` | The customer has no saved card. | Send them to a checkout that saves one. A customer who has paid you before has not necessarily saved a card. |
 | `SAVED_PAYMENT_METHOD_NOT_FOUND` | The `payment_method` you named does not belong to this customer. | Check the `pm_` id. Cards are scoped to one customer, so another customer's card reads as missing. |
 | `PAYMENT_METHOD_UNUSABLE` | The saved card has expired or been removed. | Ask the customer to save a new card. |
+| `DUPLICATE_REFERENCE` | Another charge already has this `reference`. Nothing was charged. | Each charge needs its own reference. If you are retrying a request whose answer you lost, look up the first charge instead. |
 | `PAYMENT_METHOD_NOT_ENABLED` | Your account cannot take card payments in this currency. | Check which currencies your account can collect in. See [Supported payment methods](https://docs.bachs.io/guides/payments/payment-method-support.md). |
 | `CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD` | The checkout offers no card, so nothing could be saved. | Cards are the only method that can be charged again. See [Why a checkout cannot save a card](#why-a-checkout-cannot-save-a-card). |
 | `NOT_FOUND` | No customer with that id. | Customer ids start with `cust_`. |
 
 > [!WARNING]
 >
-> If the request fails with a network error or a `5xx`, do not assume nothing happened. The charge may have gone through. Retry with the same `Idempotency-Key`, which returns the original charge instead of creating a second one.
+> If the request fails with a network error or a `5xx`, do not assume nothing happened. The charge may have gone through. Only successful responses are saved against an `Idempotency-Key`, so a retry after a `5xx` runs the request again.
+>
+> Look the charge up first with [`GET /v1/payments`](https://docs.bachs.io/api-reference/payments/list-payments)`?search=` and your `reference`. If it is there, use it. If it is not, send the same request again, with the same `Idempotency-Key` and `reference`.
 
 ## Next steps
 

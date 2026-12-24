@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -15,6 +23,18 @@
 
 Webhooks let Bachs push event notifications to your server the moment something happens: when a payment completes, a withdrawal fails, or a charge is disputed. You configure an endpoint URL and choose which events to subscribe to. We handle the delivery.
 
+## Which event to listen for
+
+| You want to know | Listen for |
+| - | - |
+| A payment succeeded | [`collection.succeeded`](https://docs.bachs.io/guides/webhooks/events/collection-succeeded). It is sent for every successful payment: a checkout, a payment link, a charge you created through the API, or a virtual account deposit. Fulfil the order on this event. |
+| A payment failed or expired | [`collection.failed`](https://docs.bachs.io/guides/webhooks/events/collection-failed) |
+| A customer finished a checkout | [`checkout.completed`](https://docs.bachs.io/guides/webhooks/events/checkout-completed). It is also sent for a free checkout that collected no money, so check `data.payment_status` before you treat it as paid. |
+| A payout arrived | [`payout.paid`](https://docs.bachs.io/guides/webhooks/events/payout-paid) |
+| A payout failed | [`payout.failed`](https://docs.bachs.io/guides/webhooks/events/payout-failed). The amount and the fee are already back in the balance. |
+
+To try these before you go live, see [Test webhooks in the sandbox](https://docs.bachs.io/integrate/sandbox.md#test-webhooks).
+
 ***
 
 ## Prerequisites
@@ -24,7 +44,7 @@ Webhooks let Bachs push event notifications to your server the moment something 
 
 > [!TIP]
 >
-> Still building and have nothing deployed? [Test webhooks locally](https://docs.bachs.io/developer-portal/local-testing.md) forwards live events to a port on your machine, so you can write and debug your handler before you have a public URL.
+> Still building and have nothing deployed? [Test webhooks locally](https://docs.bachs.io/developer-portal/local-testing.md) forwards sandbox events to a port on your machine, so you can write and debug your handler before you have a public URL.
 
 ***
 
@@ -73,7 +93,8 @@ Choose the events you want to receive. You can subscribe to payment events, with
 | **Balances** | `balance_alert.triggered` |
 | **Payout destinations** | `payout_destination.approved`, `payout_destination.rejected` |
 | **Refunds** | `refund.created`, `refund.paid`, `refund.failed` |
-| **Disputes** | `dispute.created`, `dispute.updated` |
+| **Disputes** | `dispute.created`, `dispute.updated`, `dispute.won`, `dispute.lost`, `dispute.alert.created` |
+| **Resolution cases** | `resolution_case.created`, `resolution_case.updated`, `resolution_case.closed` |
 | **Conversions** | `conversion.completed`, `conversion.failed` |
 | **Customers** | `customer.created`, `customer.updated` |
 
@@ -423,6 +444,11 @@ If you run a [Connect](https://docs.bachs.io/connect/overview.md) platform, an e
 >
 > An endpoint created without setting `event_source` receives nothing about your connected accounts. Set it explicitly when you want Connect events.
 
+So `event_source: "all"` is enough to hear from every connected account, with two conditions:
+
+* **Create the endpoint on your platform,** without `X-Account-Id`. An endpoint made with `X-Account-Id` belongs to that connected account and hears only its events.
+* **List every event you want in `event_types`.** `event_source` decides whose events reach the endpoint. `event_types` decides which ones.
+
 An event happens on one account, its origin. The origin's own endpoints receive it on `account` or `all`, and the origin's parent receives it on `connect` or `all`. Delivery walks up one level and no further, so an event never reaches a sibling account.
 
 On an event from a connected account, `organization_id` is that connected account rather than your platform, and a top-level `account` field carries the same id. Read the account from the payload rather than assuming the event belongs to the account you authenticated as.
@@ -457,10 +483,15 @@ Every event has its own page with the payload shape and a field reference. Brows
 * **Balances**: `balance_alert.triggered`
 * **Payout destinations**: `payout_destination.approved`, `payout_destination.rejected`
 * **Refunds**: `refund.created`, `refund.paid`, `refund.failed`
-* **Disputes**: `dispute.created`, `dispute.updated`
+* **Disputes**: `dispute.created`, `dispute.updated`, `dispute.won`, `dispute.lost`, `dispute.alert.created`
+* **Resolution cases**: `resolution_case.created`, `resolution_case.updated`, `resolution_case.closed`
 * **Conversions**: `conversion.completed`, `conversion.failed`
 * **Customers**: `customer.created`, `customer.updated`
-* **Connect**: `account.updated`, `account.tasks_requested`, `capability.updated`, `transfer.created`
+* **Connect**: `account.updated`, `capability.updated`, `transfer.created`
+
+> [!NOTE]
+>
+> `account.tasks_requested` is no longer sent. Questions from our team are now requests for information: read them at [`GET /v1/accounts/{account_id}/rfis`](https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information), and watch [`account.updated`](https://docs.bachs.io/guides/webhooks/events/account-updated) for changes to what an account owes. An endpoint that still lists `account.tasks_requested` keeps working, and the name is dropped the next time the endpoint is saved.
 
 To re-deliver a past event, see [Replay webhook events](https://docs.bachs.io/guides/webhooks/replay-events.md).
 

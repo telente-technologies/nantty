@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -15,7 +23,9 @@
 
 ## Get started
 
-A payout moves money from your Bachs balance to a bank account or wallet that belongs to you. Save the destination once, then pay out from the dashboard, from your own code, or on a schedule that sends settled collections for you. Before anything moves, you see what arrives, the fee and the total debit.
+A payout moves money from your Bachs balance to a bank account or wallet that belongs to you. To withdraw, open **Balances** on the dashboard, click **Withdraw**, enter the amount and pick your bank account or wallet. You can also pay out from your own code, or on a schedule that sends settled collections for you. Before anything moves, you see what arrives, the fee and the total debit.
+
+A payout from an NGN balance to a Nigerian bank costs NGN 50. A payout from a USD balance to a bank, a Nigerian one included, costs 1% of what leaves your balance, at least USD 1.00 and at most USD 15.00. The fee is added on top of the amount you send, and a scheduled payout takes it out of what it sends instead. [Every payout fee, with examples](https://docs.bachs.io/guides/payouts/how-payouts-work.md#amounts-conversion-and-fees).
 
 [Create your first payout →](https://docs.bachs.io/guides/payouts/payout-using-api.md)
 
@@ -57,7 +67,7 @@ Read the launch story: [Introducing Global Payouts on Bachs](https://bachs.io/bl
 
 > [card] [How payouts work](https://docs.bachs.io/guides/payouts/how-payouts-work.md)
 >
-> Destinations, quotes, statuses, and what to do when a request times out.
+> Fees, how long a payout takes, and what happens to the money when one fails.
 
 ## Currencies and fees
 
@@ -65,7 +75,7 @@ Read the launch story: [Introducing Global Payouts on Bachs](https://bachs.io/bl
 >
 > Where you can pay out, by currency, method and mobile money network.
 
-> [card] [Withdrawal fees](https://docs.bachs.io/for-you/fees.md#withdrawal-fees)
+> [card] [Payout fees](https://docs.bachs.io/for-you/fees.md#withdrawal-fees)
 >
 > What a payout costs, by the currency you pay out from and the method.
 

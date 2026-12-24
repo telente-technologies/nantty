@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -16,6 +24,7 @@
 Payment methods accept certain currencies and work with certain products. Check that the methods you need cover your customers before you build.
 
 * [Currency support](#currency-support)
+* [Smallest payment](#smallest-payment)
 * [Product support](#product-support)
 * [Why a checkout has no payment method](#why-a-checkout-has-no-payment-method)
 * [How methods are named](#how-methods-are-named)
@@ -30,9 +39,10 @@ Each row below is one corridor. A corridor name is the value you send in `paymen
 
 | Payment method | Corridor | Currency | Type |
 | - | - | - | - |
-| Card | `USD_CARD` | `USD` | Fiat |
+| Card | `USD_CARD` | `USD`, `GBP`, `EUR`, `CAD`, `AUD` | Fiat |
 | Card | `NGN_CARD` | `NGN` | Fiat |
 | Bank transfer | `NGN_BANK_TRANSFER` | `NGN` | Fiat |
+| Pay with OPay | `NGN_OPAY` | `NGN` | Fiat |
 | Mobile money | `MOMO_GHS` | `GHS` | Fiat |
 | Mobile money | `MOMO_KES` | `KES` | Fiat |
 | Mobile money | `MOMO_TZS` | `TZS` | Fiat |
@@ -42,11 +52,27 @@ Each row below is one corridor. A corridor name is the value you send in `paymen
 | Mobile money | `MOMO_RWF` | `RWF` | Fiat |
 | Mobile money | `MOMO_MWK` | `MWK` | Fiat |
 | Mobile money | `MOMO_ZMW` | `ZMW` | Fiat |
-| Crypto | `CRYPTO` | `BNB_BEP20`, `ETH_ETH`, `SOL_SOL`, `USDC_BEP20`, `USDT_BEP20`, `USDT_ERC20`, `USDT_SOL`, `USDT_TRC20` | Crypto |
+| Crypto | `CRYPTO` | `BNB_BEP20`, `CELO_CELO`, `ETH_BASE`, `ETH_ETH`, `SOL_SOL`, `USDC_BASE`, `USDC_BEP20`, `USDC_CELO`, `USDC_ERC20`, `USDC_SOL`, `USDT_BEP20`, `USDT_CELO`, `USDT_ERC20`, `USDT_SOL`, `USDT_TRC20` | Crypto |
+
+`USD_CARD` is the international card. It takes `GBP`, `EUR`, `CAD` and `AUD` as well as `USD`, and the money reaches your balance as described in [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud).
 
 A crypto code names the asset and the network together. The same asset on a different network is a different value, and sending to the wrong network loses the funds.
 
-Amounts below a currency's minimum are not offered. A method can be enabled and still not appear on a small checkout for that reason.
+**Pay with OPay** sends the customer to OPay's own page to approve the payment from their OPay account, then brings them back. It accepts NGN only, and it uses the same account approval as NGN bank transfer. An OPay payment cannot be refunded. It has its own switch, **Pay with OPay**, in **Settings > Checkouts**. Turn it off there and NGN bank transfer stays on.
+
+## Smallest payment
+
+A checkout priced below a method's smallest payment does not offer that method. A method can be enabled and still not appear on a small checkout for that reason.
+
+| Method | Smallest payment |
+| - | - |
+| NGN bank transfer | NGN 100 |
+| NGN card | NGN 100 |
+| Pay with OPay | NGN 200 |
+| USD card | \$1.00 |
+| Crypto | \$0.10, in any coin. The price is measured in USD. |
+
+For example, a NGN 150 checkout can offer NGN bank transfer and NGN card, but not Pay with OPay.
 
 ## Product support
 
@@ -55,6 +81,7 @@ Amounts below a currency's minimum are not offered. A method can be enabled and 
 | Card (`USD`) | ✓ Supported | ✓ Supported | ✓ Supported | ✓ Supported | ✓ Supported |
 | Card (`NGN`) | ✓ Supported | Unsupported | While paying only | Unsupported | ✓ Supported |
 | Bank transfer | ✓ Supported | Unsupported | Unsupported | Unsupported | ✓ Supported |
+| Pay with OPay | ✓ Supported | Unsupported | Unsupported | Unsupported | ✓ Supported |
 | Mobile money | ✓ Supported | Unsupported | Unsupported | Unsupported | ✓ Supported |
 | Crypto | ✓ Supported | Unsupported | Unsupported | Unsupported | ✓ Supported |
 
@@ -97,12 +124,12 @@ A corridor name is the same wherever it appears, with one exception. The value y
 { "payment_method_types": ["USD_CARD"] }
 ```
 
-That offers `USD_CARD` and drops `NGN_CARD`. A card charge reports `payment_method` as `CARD`, not `USD_CARD` or `NGN_CARD`. Read the charge's currency to tell which card corridor collected it. Bank transfer, mobile money, and crypto have no such exception: the corridor name you restrict with is the value you get back.
+That offers `USD_CARD` and drops `NGN_CARD`. A card charge reports `payment_method` as `CARD`, not `USD_CARD` or `NGN_CARD`. Read the charge's currency to tell which card corridor collected it: `NGN` is `NGN_CARD`, and `USD`, `GBP`, `EUR`, `CAD` or `AUD` is `USD_CARD`. Bank transfer, Pay with OPay, mobile money, and crypto have no such exception: the corridor name you restrict with is the value you get back.
 
-| Where it appears | Card | Bank transfer | Mobile money | Crypto |
-| - | - | - | - | - |
-| `payment_method_types` value (request) | `USD_CARD` / `NGN_CARD` | `NGN_BANK_TRANSFER` | `MOMO_GHS` … `MOMO_ZMW` | `CRYPTO` |
-| `payment_method` (response) | `CARD` | `NGN_BANK_TRANSFER` | `MOMO_GHS` … `MOMO_ZMW` | `CRYPTO` |
+| Where it appears | Card | Bank transfer | Pay with OPay | Mobile money | Crypto |
+| - | - | - | - | - | - |
+| `payment_method_types` value (request) | `USD_CARD` / `NGN_CARD` | `NGN_BANK_TRANSFER` | `NGN_OPAY` | `MOMO_GHS` … `MOMO_ZMW` | `CRYPTO` |
+| `payment_method` (response) | `CARD` | `NGN_BANK_TRANSFER` | `NGN_OPAY` | `MOMO_GHS` … `MOMO_ZMW` | `CRYPTO` |
 
 ## Related
 

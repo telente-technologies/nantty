@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -194,7 +202,7 @@ curl -X POST https://sandbox-api.bachs.io/v1/accounts/acct_8Hn2VqR5tLw3XcPe \
 | `tos_acceptance` | When and from where she accepted, in your form | You may accept our terms for her, because you collect. Both `date` and `ip` are required, or we cannot show she agreed. |
 | `persons[].id` | `per_7c21e5a0` | Names Chioma, so the details join her and do not make a new person. |
 | `persons[].bvn` | Her BVN | A Nigerian representative's BVN is checked against her name. It is never sent back. |
-| `payout_destination` | Her own bank account | Where she is paid. It is not on the list of what she owes, but a payout needs it. It must be in her name, or it is refused with `account_name_mismatch`. You may send it because you are responsible for her and she never logs in. |
+| `payout_destination` | Her own bank account | Where she is paid. It is not on the list of what she owes, but a payout needs it. You may send it because you are responsible for her and she never logs in. |
 
 A key we do not know is refused with `400 INVALID_REQUIREMENT_FIELD`, one entry per key. A detail that fails its check, such as a BVN whose name does not match, comes back in `requirements.errors` with a `reason` you can show her, and is due again.
 
@@ -214,7 +222,7 @@ curl -X POST https://sandbox-api.bachs.io/v1/accounts/acct_8Hn2VqR5tLw3XcPe/pers
 }
 ```
 
-Show it in Ledger, or send it to her by email or message: unlike an onboarding link, it lets only this one person do only her own check. The link stays the same until she is verified. To have us email it, call `.../identity_link/email`; to replace it, call `.../identity_link/rotate`.
+Show it in Ledger, or send it to her by email or message: unlike an onboarding link, it lets only this one person do only her own check. The link stays the same until she is verified. To have us email it, call [`.../identity_link/email`](https://docs.bachs.io/api-reference/identity-checks/email-a-person-their-identity-link); to replace it, call [`.../identity_link/rotate`](https://docs.bachs.io/api-reference/identity-checks/replace-a-persons-identity-link).
 
 For a company, every owner with 5% or more of the business does the same, each with their own link. Add them with `POST /v1/accounts/{account_id}/persons`.
 
@@ -248,7 +256,7 @@ Turn on payments in Ledger only when `capability.updated` says so:
 >
 > For now this event names capabilities as they were called before: `bank_transfer` here is `ngn_bank_transfer_payments`. Accept both names. See [Account fields](https://docs.bachs.io/connect/reference/fields.md#capabilities).
 
-Our team sometimes asks a question that is not a requirement, such as what a client bought. Read them at `GET /v1/accounts/{account_id}/rfis` when you read the account. Nothing is held while one is open. See [Requests for information](https://docs.bachs.io/connect/reference/fields.md#requests-for-information).
+Our team sometimes asks a question that is not a requirement, such as what a client bought. Read them at [`GET /v1/accounts/{account_id}/rfis`](https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information) when you read the account. Nothing is held while one is open. See [Requests for information](https://docs.bachs.io/connect/reference/fields.md#requests-for-information).
 
 **6. Take her client's payment**
 
@@ -295,7 +303,7 @@ curl -X POST https://sandbox-api.bachs.io/v1/checkout-sessions \
 | `customer.email` | The client's email | Where the receipt goes. |
 | `success_url`, `cancel_url` | Pages in Ledger | Where the client lands after paying, or giving up. |
 
-Our fee for a naira bank transfer at checkout is 1.5%, ₦750 here. Because `fees.collector` is `platform`, it comes out of **your** balance when the payment settles, not out of Chioma's ₦50,000. If your balance cannot pay it, it comes out of her payment instead, without a warning. Keep your balance funded.
+Our fee for a naira bank transfer at checkout is 1.5%, never more than ₦2,000 a payment: ₦750 here. Because `fees.collector` is `platform`, it comes out of **your** balance when the payment settles, not out of Chioma's ₦50,000. If your balance cannot pay it, it comes out of her payment instead, without a warning. Keep your balance funded.
 
 Send the client to `checkout_url`. When they have paid, you receive [`checkout.completed`](https://docs.bachs.io/guides/webhooks/events/checkout-completed) with `account` set to Chioma's account and `data.payment_status` set to `paid`.
 
