@@ -100,30 +100,17 @@ func (money CreatorMoney) SendTip(ctx context.Context, request TipRequest) (TipR
 	if utf8.RuneCountInString(request.Note) > MaximumTipNoteRunes {
 		return TipReceipt{}, httpserver.NewApiError(http.StatusBadRequest, "VALIDATION_FAILED", "note must be at most 280 characters")
 	}
-	creatorId, err := money.ResolveTipCreator(ctx, request)
-	if err != nil {
-		return TipReceipt{}, err
-	}
-	if creatorId == request.SenderId {
-		return TipReceipt{}, ErrCannotTipSelf
-	}
-	blocked, err := money.Container.Directory.BlockedEitherWay(ctx, request.SenderId, creatorId)
-	if err != nil {
-		return TipReceipt{}, err
-	}
-	if blocked {
-		return TipReceipt{}, ErrTipBlocked
-	}
 	requestHash := TipRequestFingerprint(request)
 	var receipt TipReceipt
-	err = databases.RunInMoneyTransaction(ctx, money.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-		receipt, err = money.sendTipInTransaction(ctx, transaction, request, creatorId, requestHash)
+	err := databases.RunInMoneyTransaction(ctx, money.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		var err error
+		receipt, err = money.sendTipInTransaction(ctx, transaction, request, requestHash)
 		return err
 	})
 	return receipt, err
 }
 
-func (money CreatorMoney) sendTipInTransaction(ctx context.Context, transaction *sql.Tx, request TipRequest, creatorId, requestHash string) (TipReceipt, error) {
+func (money CreatorMoney) sendTipInTransaction(ctx context.Context, transaction *sql.Tx, request TipRequest, requestHash string) (TipReceipt, error) {
 	client := money.Container.Client(transaction)
 	if _, err := client.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "tip:"+request.SenderId+":"+request.IdempotencyKey); err != nil {
 		return TipReceipt{}, err
@@ -139,6 +126,20 @@ func (money CreatorMoney) sendTipInTransaction(ctx context.Context, transaction 
 	}
 	if !ent.IsNotFound(err) {
 		return TipReceipt{}, err
+	}
+	creatorId, err := money.ResolveTipCreator(ctx, request)
+	if err != nil {
+		return TipReceipt{}, err
+	}
+	if creatorId == request.SenderId {
+		return TipReceipt{}, ErrCannotTipSelf
+	}
+	blocked, err := money.Container.Directory.BlockedEitherWay(ctx, request.SenderId, creatorId)
+	if err != nil {
+		return TipReceipt{}, err
+	}
+	if blocked {
+		return TipReceipt{}, ErrTipBlocked
 	}
 	if request.TargetType == "live" {
 		if err := money.lockAndValidateLiveCoinSupport(ctx, transaction, request.TargetId, creatorId); err != nil {

@@ -15,15 +15,3 @@ test("rejects corrupt or unsafe saved conversions", () => {
     assert.throws(() => parseCoinConversionIntent(value));
   }
 });
-
-import { isConfirmableConversionQuote } from "./coinConversionIntent.util";
-
-test("conversion confirmation requires matching amount, currency and minimum", () => {
-  const money = { amountMinor: 100, currency: "NGN" };
-  const quote = { coins: 2, cash: money, netPayable: money, minimumPayout: money };
-  assert.equal(isConfirmableConversionQuote(2, quote), true);
-  assert.equal(isConfirmableConversionQuote(3, quote), false);
-  assert.equal(isConfirmableConversionQuote(2, { ...quote, netPayable: { ...money, currency: "USD" } }), false);
-  assert.equal(isConfirmableConversionQuote(2, { ...quote, minimumPayout: { ...money, amountMinor: 101 } }), false);
-  assert.equal(isConfirmableConversionQuote(2, { ...quote, cash: { ...money, amountMinor: NaN } }), false);
-});

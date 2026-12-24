@@ -8,7 +8,7 @@ import { usePaymentPoll } from "@/components/actions/paymentPoll.hook";
 import { PaymentReturnStatus } from "@/components/actions/paymentReturnStatus";
 import { coinPurchaseReturnPathStorageKey } from "@/components/live/coinPurchaseDialog";
 import { useAuthStore } from "@/store/auth.store";
-import { canDiscardPurchase, purchaseIntentStorageKey } from "@/utils/purchaseIntent.util";
+import { clearConfirmedCoinPurchaseIntents, migrateLegacyCoinPurchaseIntent } from "@/utils/coinPurchaseIntent.util";
 import { coinsService } from "@/services/webActions.service";
 import { readSafeRelativeRedirectPath } from "@/utils/safeRedirectPath.util";
 
@@ -29,21 +29,20 @@ function CoinPurchaseReturn() {
   useEffect(() => setReturnPath(readStoredReturnPath()), []);
   const confirmation = usePaymentPoll({
     queryKey: ["coins", "purchase", userId, reference],
-    enabled: Boolean(userId && reference),
+    enabled: Boolean(userId) && reference.length > 0,
     fetch: () => coinsService.confirmCoinPurchase(reference),
     readOutcome: (result) => (result.status === "pending" ? "pending" : result.status),
   });
   const state = confirmation.state;
   useEffect(() => {
-    const verifiedStatus = confirmation.data?.status;
-    if (!userId || (verifiedStatus !== "succeeded" && verifiedStatus !== "failed")) return;
-    const key = purchaseIntentStorageKey(userId);
+    if (!userId || (confirmation.data?.status !== "succeeded" && confirmation.data?.status !== "failed")) return;
     try {
-      if (canDiscardPurchase(sessionStorage.getItem(key), reference, verifiedStatus)) sessionStorage.removeItem(key);
+      migrateLegacyCoinPurchaseIntent(sessionStorage, userId);
+      clearConfirmedCoinPurchaseIntents(sessionStorage, userId, reference);
     } catch {
       // Preserve the saved request if recovery storage cannot be read.
     }
-    if (verifiedStatus !== "succeeded") return;
+    if (confirmation.data?.status !== "succeeded") return;
     void queryClient.invalidateQueries({ queryKey: ["coins", "balance", userId] });
     void queryClient.invalidateQueries({ queryKey: ["coins", "activity", userId] });
   }, [confirmation.data?.status, queryClient, userId, reference]);
