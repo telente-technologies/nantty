@@ -1,4 +1,5 @@
 import { readGatewayIdentitySecretsFromEnvironment } from "../middlewares/gatewayIdentity.middleware.js";
+import { validAzureEmailEndpoint } from "../integrations/azureEmail.integration.js";
 import type { PushProviderMode } from "../interfaces/pushSender.interface.js";
 
 export interface NotificationsConfig {
@@ -28,7 +29,8 @@ export interface NotificationsConfig {
   readonly digestSource: { readonly baseUrl: string; readonly internalToken: string } | null;
   readonly pushProvider: PushProviderMode;
   readonly fcm?: { readonly projectId: string; readonly clientEmail: string; readonly privateKey: string };
-  readonly emailProvider?: "ses" | "log";
+  readonly emailProvider?: "ses" | "log" | "azure";
+  readonly azureEmail?: { readonly endpoint: string; readonly clientId: string };
 }
 
 const emailAddressPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -55,7 +57,13 @@ export function loadNotificationsConfigFromEnvironment(): NotificationsConfig {
   const authIssuer = readRequired("AUTH_TOKEN_ISSUER", problems);
   const messageBus = readOrDefault("EVENT_BUS", "rabbitmq") === "sqs" ? "sqs" : "rabbitmq";
   const emailProviderValue = readOrDefault("EMAIL_PROVIDER", "ses");
-  if (emailProviderValue !== "ses" && emailProviderValue !== "log") problems.push("EMAIL_PROVIDER must be either 'ses' or 'log'");
+  if (!["ses", "log", "azure"].includes(emailProviderValue)) problems.push("EMAIL_PROVIDER must be one of 'ses', 'azure', or 'log'");
+  const azureEndpoint = process.env["AZURE_EMAIL_ENDPOINT"]?.trim() ?? "";
+  const azureClientId = process.env["AZURE_EMAIL_IDENTITY_CLIENT_ID"]?.trim() ?? "";
+  if (emailProviderValue === "azure" && (!validAzureEmailEndpoint(azureEndpoint)
+      || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(azureClientId))) {
+    problems.push("AZURE_EMAIL_ENDPOINT and AZURE_EMAIL_IDENTITY_CLIENT_ID are required for Azure email");
+  }
   const pushProviderValue = readOrDefault("PUSH_PROVIDER", "log");
   if (!["log", "expo", "fcm", "multi"].includes(pushProviderValue)) problems.push("PUSH_PROVIDER must be one of 'log', 'expo', 'fcm', or 'multi'");
   const fcmProjectId = process.env["FCM_PROJECT_ID"]?.trim() ?? "";
@@ -77,7 +85,9 @@ export function loadNotificationsConfigFromEnvironment(): NotificationsConfig {
       ? { domainEvents: readOrDefault("NOTIFICATIONS_DOMAIN_EVENTS_QUEUE", "notifications-domain-events"), jobs: readOrDefault("NOTIFICATIONS_JOBS_QUEUE", "jobs-email"), sesFeedback: readOrDefault("SQS_SES_FEEDBACK_QUEUE_URL", "") }
       : { domainEvents: readRequired("SQS_DOMAIN_EVENTS_QUEUE_URL", problems), jobs: readRequired("SQS_JOBS_QUEUE_URL", problems), sesFeedback: readOrDefault("SQS_SES_FEEDBACK_QUEUE_URL", "") },
     consumersEnabled: readOrDefault("CONSUMERS_ENABLED", "true") === "true",
-    email: { fromAddress: readRequired("SES_FROM_ADDRESS", problems), configurationSet: readRequired("SES_CONFIGURATION_SET", problems) },
+    email: emailProviderValue === "azure"
+      ? { fromAddress: readRequired("EMAIL_FROM_ADDRESS", problems), configurationSet: "" }
+      : { fromAddress: readRequired("SES_FROM_ADDRESS", problems), configurationSet: readRequired("SES_CONFIGURATION_SET", problems) },
     identity: { baseUrl: readRequired("IDENTITY_INTERNAL_URL", problems), internalToken: readRequired("IDENTITY_INTERNAL_TOKEN", problems) },
     auth: { jwksUrl: readRequired("AUTH_JWKS_URL", problems), issuer: authIssuer, staffIssuer: readOrDefault("STAFF_TOKEN_ISSUER", authIssuer), audience: readOrDefault("AUTH_TOKEN_AUDIENCE", "nantty-api") },
     unsubscribeSigningSecret: readRequired("UNSUBSCRIBE_SIGNING_SECRET", problems),
@@ -100,8 +110,10 @@ export function loadNotificationsConfigFromEnvironment(): NotificationsConfig {
     digestSource: process.env["SOCIAL_INTERNAL_URL"]?.trim() ? { baseUrl: process.env["SOCIAL_INTERNAL_URL"].trim(), internalToken: process.env["SOCIAL_INTERNAL_TOKEN"]?.trim() ?? "" } : null,
     pushProvider: ["log", "expo", "fcm", "multi"].includes(pushProviderValue) ? pushProviderValue as PushProviderMode : "log",
     ...(fcmEnabled && fcmConfigured ? { fcm: { projectId: fcmProjectId, clientEmail: fcmClientEmail, privateKey: fcmPrivateKey } } : {}),
-    emailProvider: emailProviderValue === "log" ? "log" : "ses",
+    emailProvider: emailProviderValue === "log" ? "log" : emailProviderValue === "azure" ? "azure" : "ses",
+    ...(emailProviderValue === "azure" ? { azureEmail: { endpoint: azureEndpoint, clientId: azureClientId } } : {}),
   };
+  if (emailProviderValue === "azure" && !emailAddressPattern.test(config.email.fromAddress)) problems.push("EMAIL_FROM_ADDRESS must be a valid email address");
   if (config.emailProvider === "log" && process.env["NODE_ENV"] === "production") problems.push("EMAIL_PROVIDER=log is for local development only");
   if (!Number.isInteger(config.port) || config.port <= 0) problems.push("PORT must be a positive integer");
   if (config.unsubscribeSigningSecret.length > 0 && config.unsubscribeSigningSecret.length < 32) problems.push("UNSUBSCRIBE_SIGNING_SECRET must be at least 32 characters");

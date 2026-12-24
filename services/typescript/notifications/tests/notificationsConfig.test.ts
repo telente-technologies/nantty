@@ -33,9 +33,22 @@ describe("notifications email provider configuration", () => {
     expect(loadNotificationsConfigFromEnvironment().emailProvider).toBe("log");
   });
 
+  it("requires a trusted endpoint, identity and sender for Azure", () => {
+    stubConfiguration("azure");
+    vi.stubEnv("AZURE_EMAIL_ENDPOINT", "https://mail.communication.azure.com");
+    vi.stubEnv("AZURE_EMAIL_IDENTITY_CLIENT_ID", "12345678-1234-1234-1234-123456789abc");
+    vi.stubEnv("EMAIL_FROM_ADDRESS", "no-reply@example.test");
+    expect(loadNotificationsConfigFromEnvironment().emailProvider).toBe("azure");
+    vi.stubEnv("AZURE_EMAIL_ENDPOINT", "https://communication.azure.com.attacker.test");
+    expect(() => loadNotificationsConfigFromEnvironment()).toThrow(/AZURE_EMAIL_ENDPOINT/);
+    vi.stubEnv("AZURE_EMAIL_ENDPOINT", "https://mail.communication.azure.com");
+    vi.stubEnv("EMAIL_FROM_ADDRESS", "invalid");
+    expect(() => loadNotificationsConfigFromEnvironment()).toThrow(/EMAIL_FROM_ADDRESS/);
+  });
+
   it("fails closed for an unknown provider instead of silently selecting SES", () => {
     stubConfiguration("ses-mock");
-    expect(() => loadNotificationsConfigFromEnvironment()).toThrow(/EMAIL_PROVIDER must be either 'ses' or 'log'/);
+    expect(() => loadNotificationsConfigFromEnvironment()).toThrow(/EMAIL_PROVIDER must be one of/);
   });
 });
 
