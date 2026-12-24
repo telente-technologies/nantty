@@ -15,7 +15,7 @@ SUBSCRIPTION = "12345678-1234-1234-1234-123456789abc"
 
 def target():
     return {"name": "nantty-stg-web", "image": "registry.example/web@sha256:" + "a" * 64,
-            "health_url": "https://web.example/", "publish_run_id": 123}
+            "health_url": "https://web.example/api/staging-health", "publish_run_id": 123, "source_sha": "b" * 40}
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -42,7 +42,7 @@ class ConfigurationTests(unittest.TestCase):
             if args[:2] == ("containerapp", "show"):
                 return {"id": f"/subscriptions/{SUBSCRIPTION}/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web", "properties": {
                     "template": {"containers": [{"probes": [{"type": "Readiness",
-                        "httpGet": {"path": "/", "port": 3000}}]}]},
+                        "httpGet": {"path": "/api/staging-health", "port": 3000}}]}]},
                     "configuration": {"activeRevisionsMode": "Multiple",
                     "ingress": {"fqdn": "web.example", "targetPort": 3000,
                                 "traffic": [{"weight": 100, "revisionName": "old"}]}}}}
@@ -60,7 +60,7 @@ class ConfigurationTests(unittest.TestCase):
     def test_rejects_automatic_traffic(self):
         current = {"id": f"/subscriptions/{SUBSCRIPTION}/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web", "properties": {
             "template": {"containers": [{"probes": [{"type": "Readiness",
-                "httpGet": {"path": "/", "port": 3000}}]}]},
+                "httpGet": {"path": "/api/staging-health", "port": 3000}}]}]},
             "configuration": {"activeRevisionsMode": "Multiple",
                 "ingress": {"fqdn": "web.example", "targetPort": 3000,
                             "traffic": [{"weight": 100, "latestRevision": True}]}}}}
@@ -124,10 +124,34 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(command.call_count, 1)
 
     def test_all_targets_are_preflighted_before_updates(self):
-        first = (["--name", "nantty-stg-web"], "old", "new", target())
+        first = (["--name", "nantty-stg-web"], "old", "new", "web", target())
         with patch.object(staging, "prepare_target", side_effect=[first, ValueError("second target unavailable")]) as prepare:
             with patch.object(staging, "az") as command:
                 with self.assertRaises(ValueError):
                     staging.deploy({"web": target(), "webapp": target()}, "staging", SUBSCRIPTION, "r123")
                 self.assertEqual(prepare.call_count, 2)
                 command.assert_not_called()
+
+    def test_rejects_mismatched_source_sha(self):
+        item = target()
+        item["image"] = "ghcr.io/telente-technologies/nantty-web@sha256:" + "a" * 64
+        run = {"id": 123, "event": "workflow_dispatch", "head_branch": "main",
+               "status": "completed", "conclusion": "success", "head_sha": "c" * 40,
+               "repository": {"full_name": staging.REPOSITORY},
+               "head_repository": {"full_name": staging.REPOSITORY},
+               "path": staging.PUBLISH_WORKFLOW}
+        manifest = {"app": "web", "source_sha": "c" * 40, "image": item["image"]}
+        with self.assertRaises(ValueError):
+            staging.validate_provenance("web", item, run, manifest)
+
+    def test_health_rejects_an_old_build(self):
+        from unittest.mock import MagicMock
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.status = 200
+        response.read.return_value = json.dumps({"status": "ok", "app": "web", "source_sha": "c" * 40}).encode()
+        opener = MagicMock()
+        opener.open.return_value = response
+        with patch.object(staging.urllib.request, "build_opener", return_value=opener), patch.object(staging.time, "sleep"):
+            with self.assertRaises(RuntimeError):
+                staging.healthy("https://web.example/api/staging-health", "web", "b" * 40)

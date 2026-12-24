@@ -24,8 +24,10 @@ def configuration(raw):
         raise ValueError("Expected a nonempty map of supported frontend apps")
     names = set()
     for app, target in targets.items():
-        if set(target) != {"name", "image", "health_url", "publish_run_id"}:
-            raise ValueError("Each target requires name, image, health_url and publish_run_id")
+        if set(target) != {"name", "image", "health_url", "publish_run_id", "source_sha"}:
+            raise ValueError("Each target requires name, image, health_url, publish_run_id and source_sha")
+        if not re.fullmatch(r"[0-9a-f]{40}", target["source_sha"]):
+            raise ValueError("A full source SHA is required")
         if type(target["publish_run_id"]) is not int or target["publish_run_id"] <= 0:
             raise ValueError("A positive publishing workflow run ID is required")
         if not NAME.fullmatch(target["name"]) or target["name"] in names:
@@ -49,8 +51,7 @@ def az(*args):
     return json.loads(result.stdout) if result.stdout.strip() else None
 
 
-def healthy(url):
-    # Do not follow redirects to another origin.
+def healthy(url, app=None, source_sha=None):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None
@@ -58,13 +59,18 @@ def healthy(url):
     opener = urllib.request.build_opener(NoRedirect)
     for _ in range(30):
         try:
-            with opener.open(url, timeout=5) as response:
-                if 200 <= response.status < 300:
+            request = urllib.request.Request(url + "?probe=" + str(time.time_ns()),
+                                             headers={"Cache-Control": "no-cache"})
+            with opener.open(request, timeout=5) as response:
+                body = json.loads(response.read(4096))
+                if (response.status == 200 and body.get("status") == "ok"
+                        and (app is None or body.get("app") == app)
+                        and (source_sha is None or body.get("source_sha") == source_sha)):
                     return
         except (OSError, ValueError):
             pass
         time.sleep(10)
-    raise RuntimeError("Health check failed")
+    raise RuntimeError("Health check failed or returned a different build")
 
 
 def prepare_target(app, target, group, subscription, suffix):
@@ -88,7 +94,7 @@ def prepare_target(app, target, group, subscription, suffix):
         raise ValueError("Exactly one application container is required")
     path = urllib.parse.urlsplit(target["health_url"]).path
     if not any(probe.get("type") == "Readiness" and
-               probe.get("httpGet", {}).get("path") == path and
+               probe.get("httpGet", {}).get("path") in {path, SPECS[app]["readiness_path"]} and
                probe.get("httpGet", {}).get("port") == SPECS[app]["port"]
                for probe in containers[0].get("probes", [])):
         raise ValueError("Matching HTTP readiness probe required")
@@ -101,7 +107,16 @@ def prepare_target(app, target, group, subscription, suffix):
     existing = az("containerapp", "revision", "list", *common)
     if any(item["name"] == revision for item in existing):
         raise ValueError("Revision already exists")
-    return common, previous, revision, target
+    return common, previous, revision, app, target
+
+
+def wait_revision(common, revision):
+    for _ in range(60):
+        rev = az("containerapp", "revision", "show", *common, "--revision", revision)
+        if rev["properties"].get("healthState") == "Healthy":
+            return
+        time.sleep(10)
+    raise RuntimeError("Revision did not become healthy")
 
 
 def deploy(targets, group, subscription, suffix):
@@ -113,30 +128,22 @@ def deploy(targets, group, subscription, suffix):
              for app, target in sorted(targets.items())]
     changes = []
     try:
-        for common, previous, revision, target in plans:
+        for common, previous, revision, app, target in plans:
             # Record rollback before update so partial failures are covered.
             changes.append((common, previous, target["health_url"]))
             az("containerapp", "update", *common, "--image", target["image"],
                "--revision-suffix", suffix)
-            ready = False
-            for _ in range(60):
-                rev = az("containerapp", "revision", "show", *common, "--revision", revision)
-                if rev["properties"].get("healthState") == "Healthy":
-                    ready = True
-                    break
-                time.sleep(10)
-            if not ready:
-                raise RuntimeError("New revision did not become healthy")
+            wait_revision(common, revision)
             az("containerapp", "ingress", "traffic", "set", *common,
                "--revision-weight", revision + "=100")
-            healthy(target["health_url"])
+            healthy(target["health_url"], app, target["source_sha"])
     except Exception:
         failures = []
         for common, previous, url in reversed(changes):
             try:
                 az("containerapp", "ingress", "traffic", "set", *common,
                    "--revision-weight", previous + "=100")
-                healthy(url)
+                wait_revision(common, previous)
             except Exception:
                 failures.append(previous)
         if failures:
@@ -157,7 +164,7 @@ def validate_provenance(app, target, run, manifest):
             or (run.get("path") or "").split("@", 1)[0] != PUBLISH_WORKFLOW):
         raise ValueError("Image must come from a successful main staging publication")
     sha = run.get("head_sha", "")
-    if (not re.fullmatch(r"[0-9a-f]{40}", sha) or manifest != {
+    if (not re.fullmatch(r"[0-9a-f]{40}", sha) or target["source_sha"] != sha or manifest != {
             "app": app, "source_sha": sha, "image": target["image"]}):
         raise ValueError("Published image provenance does not match the target")
 
