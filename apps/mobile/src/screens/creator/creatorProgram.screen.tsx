@@ -17,6 +17,7 @@ import { ErrorState } from "@/components/ui/errorState";
 import { ListSkeleton } from "@/components/ui/listSkeleton";
 import { spacing } from "@/constants/spacing.constant";
 import { typeScale } from "@/constants/typography.constant";
+import { formatCreatorDataAsOf } from "@/utils/creatorEligibility.util";
 
 const BENEFITS = [
   { title: "Go live", body: "Approved Creator Program members can host live conversations, pin products and chat with their audience." },
@@ -66,7 +67,6 @@ export function CreatorProgramScreen({ navigation }: MainScreenProps<"CreatorPro
           ))}
         </View>
 
-        {!approved ? (
           <View style={styles.card}>
             <Text size={typeScale.base} weight={600} lineHeight={19.2}>Eligibility</Text>
             {eligibility.data ? <CreatorDecisionBanner decision={eligibility.data.decision} note={eligibility.data.decisionNote} /> : null}
@@ -74,7 +74,7 @@ export function CreatorProgramScreen({ navigation }: MainScreenProps<"CreatorPro
               <>
                 <EligibilityChecklist requirements={eligibility.data.requirements} />
                 <Text size={12} lineHeight={16} color={eligibility.data.metricsAvailable && eligibility.data.standingAvailable ? colors.textMuted : colors.cautionStrongText}>
-                  {eligibility.data.metricsAvailable && eligibility.data.standingAvailable ? `Creator metrics updated ${eligibility.data.metricsAsOf ?? "recently"}.` : "Trusted creator metrics or policy-standing data is not available yet; an application cannot be evaluated until both snapshots are supplied."}
+                  {eligibility.data.metricsAvailable && eligibility.data.standingAvailable ? `Creator metrics updated ${formatCreatorDataAsOf(eligibility.data.metricsAsOf) ?? "recently"}.` : "Trusted creator metrics or policy-standing data is not available yet; an application cannot be evaluated until both snapshots are supplied."}
                 </Text>
               </>
             ) : eligibility.isError ? (
@@ -83,7 +83,6 @@ export function CreatorProgramScreen({ navigation }: MainScreenProps<"CreatorPro
               <ListSkeleton rows={3} />
             )}
           </View>
-        ) : null}
 
         {revenueRules.data ? <RevenueRulesCard rules={revenueRules.data} /> : null}
       </ScrollView>

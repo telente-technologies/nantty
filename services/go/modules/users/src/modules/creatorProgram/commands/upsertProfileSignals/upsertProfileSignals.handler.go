@@ -102,6 +102,8 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 				create.SetCreatorRealFollowers(*command.Input.RealFollowers).SetVerifiedFollowers(*command.Input.VerifiedFollowers).SetQualifyingImpressionsLast30Days(*command.Input.QualifyingImpressions30d).SetCreatorOriginalPostsLast60Days(*command.Input.OriginalPostsLast60Days).SetCreatorMetricsSource(command.Input.Source).SetCreatorMetricsAsOf(*command.Input.CreatorMetricsAsOf).SetCreatorMetricsSnapshotID(metricsSnapshotID)
 			}
 			if standingProvided {
+				create.SetFraudScore(*command.Input.FraudScore).SetRiskScore(*command.Input.RiskScore).SetBorderlineContent(*command.Input.BorderlineContent)
+				create.SetIDVerified(command.Input.IdVerified != nil && *command.Input.IdVerified)
 				create.SetCreatorDaysSinceLastViolation(*command.Input.DaysSinceLastViolation).SetCreatorStandingAvailable(true).SetCreatorStandingSource(command.Input.CreatorStandingSource).SetCreatorStandingAsOf(*command.Input.CreatorStandingAsOf).SetCreatorStandingSnapshotID(standingSnapshotID)
 			}
 			err = create.Exec(ctx)
@@ -125,7 +127,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_STALE", "Creator policy standing snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorStandingAsOf.Equal(*existing.CreatorStandingAsOf) {
-					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && *existing.CreatorStandingSnapshotID == standingSnapshotID && (command.Input.IdVerified == nil || existing.IDVerified == *command.Input.IdVerified)
+					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && *existing.CreatorStandingSnapshotID == standingSnapshotID && existing.IDVerified == (command.Input.IdVerified != nil && *command.Input.IdVerified)
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_CONFLICT", "Creator policy standing snapshots must be newer than the current snapshot")
 					}
@@ -138,6 +140,8 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 				update.SetCreatorRealFollowers(*command.Input.RealFollowers).SetVerifiedFollowers(*command.Input.VerifiedFollowers).SetQualifyingImpressionsLast30Days(*command.Input.QualifyingImpressions30d).SetCreatorOriginalPostsLast60Days(*command.Input.OriginalPostsLast60Days).SetCreatorMetricsSource(command.Input.Source).SetCreatorMetricsAsOf(*command.Input.CreatorMetricsAsOf).SetCreatorMetricsSnapshotID(metricsSnapshotID)
 			}
 			if applyStanding {
+				update.SetFraudScore(*command.Input.FraudScore).SetRiskScore(*command.Input.RiskScore).SetBorderlineContent(*command.Input.BorderlineContent)
+				update.SetIDVerified(command.Input.IdVerified != nil && *command.Input.IdVerified)
 				update.SetCreatorDaysSinceLastViolation(*command.Input.DaysSinceLastViolation).SetCreatorStandingAvailable(true).SetCreatorStandingSource(command.Input.CreatorStandingSource).SetCreatorStandingAsOf(*command.Input.CreatorStandingAsOf).SetCreatorStandingSnapshotID(standingSnapshotID)
 			}
 			err = update.Exec(ctx)
@@ -221,11 +225,6 @@ func applyToCreate(builder *ent.ProfileSignalCreate, command Command) {
 	input := command.Input
 	setIf(input.RealFollowers, builder.SetRealFollowers)
 	setIf(input.OriginalPostsLast60Days, builder.SetOriginalPostsLast60Days)
-	setIf(input.DaysSinceLastViolation, builder.SetDaysSinceLastViolation)
-	setIf(input.FraudScore, builder.SetFraudScore)
-	setIf(input.RiskScore, builder.SetRiskScore)
-	setIf(input.IdVerified, builder.SetIDVerified)
-	setIf(input.BorderlineContent, builder.SetBorderlineContent)
 	setIf(input.CompletedOrders, builder.SetCompletedOrders)
 	setIf(input.SuccessRatePercent, builder.SetSuccessRatePercent)
 	setIf(input.HasActiveStoreOrBrandPage, builder.SetHasActiveStoreOrBrandPage)
@@ -239,11 +238,6 @@ func applyToUpdate(builder *ent.ProfileSignalUpdateOne, command Command) {
 	input := command.Input
 	setIf(input.RealFollowers, builder.SetRealFollowers)
 	setIf(input.OriginalPostsLast60Days, builder.SetOriginalPostsLast60Days)
-	setIf(input.DaysSinceLastViolation, builder.SetDaysSinceLastViolation)
-	setIf(input.FraudScore, builder.SetFraudScore)
-	setIf(input.RiskScore, builder.SetRiskScore)
-	setIf(input.IdVerified, builder.SetIDVerified)
-	setIf(input.BorderlineContent, builder.SetBorderlineContent)
 	setIf(input.CompletedOrders, builder.SetCompletedOrders)
 	setIf(input.SuccessRatePercent, builder.SetSuccessRatePercent)
 	setIf(input.HasActiveStoreOrBrandPage, builder.SetHasActiveStoreOrBrandPage)
