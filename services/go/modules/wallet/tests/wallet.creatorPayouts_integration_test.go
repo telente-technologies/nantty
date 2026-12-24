@@ -177,6 +177,9 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 0 || harness.balance(ledgermodels.WalletAvailableAccount(creator, "NGN")) != 180_000 {
 		t.Fatalf("creator share not made withdrawable: %v", harness.NonZeroBalances())
 	}
+	if repeat := harness.wallet.Payouts.Creators.TransferCreatorEarningsToConnectedAccounts(context.Background(), "after-completion"); repeat.Transferred != 0 {
+		t.Fatalf("completed earnings must not be queued again: %+v", repeat)
+	}
 	account := harness.Call(http.MethodPost, "/api/v1/wallets/me/payout-accounts", token, "", map[string]any{"bankCode": "058", "accountNumber": "0123454821"}, harness.stepUp(token))
 	if account.Status != http.StatusCreated || account.Body["accountName"] != "TEMITOPE ADEYEMI" {
 		t.Fatalf("payout account: %d %s", account.Status, account.Raw)
@@ -219,4 +222,35 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 		t.Fatal("a failed transfer did not return the money to available")
 	}
 	harness.AssertLedgerHealthy()
+}
+
+func TestScheduledCreatorPayoutSkipsSuspendedMemberUntilReapproved(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test: needs Postgres")
+	}
+	harness := startWalletHarness(t, true)
+	creator := uuid.NewString()
+	token := harness.Tokens.UserAccessToken(creator)
+	harness.OnboardConnectedAccount(creator, false)
+	harness.approveCreatorProgramMember(creator)
+	harness.approveCreator(creator)
+	harness.creditEarnedCoins(creator, 180)
+	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", token, "convert-before-suspension", map[string]any{"coins": 180, "currency": "NGN", "expectedCashMinor": 180_000}, http.Header{"CloudFront-Viewer-Country": {"NG"}})
+	if converted.Status != http.StatusCreated {
+		t.Fatalf("approved member conversion: %d %s", converted.Status, converted.Raw)
+	}
+	harness.suspendCreator(creator)
+	staff := harness.Tokens.StaffTokens(uuid.NewString(), "money.withdrawals.process")
+	run := harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
+	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 0 {
+		t.Fatalf("suspended creator payout should not be queued: %d %s", run.Status, run.Raw)
+	}
+	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 180_000 {
+		t.Fatalf("suspended creator payable changed: %d", payable)
+	}
+	harness.approveCreator(creator)
+	run = harness.Call(http.MethodPost, "/api/v1/admin/payouts/run", staff.AccessToken, "", nil, staff.StepUp())
+	if run.Status != http.StatusOK || run.Body["creatorTransfers"].(float64) != 1 {
+		t.Fatalf("reapproved creator payout should be queued: %d %s", run.Status, run.Raw)
+	}
 }

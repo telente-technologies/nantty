@@ -8,13 +8,14 @@ import (
 )
 
 const (
-	CreatorRequirementsKey = "creator.requirements"
-	MonetizationPolicyKey  = "monetization.policy"
-	GiftShareTiersKey      = "gift.shareTiers"
-	EscrowPolicyKey        = "escrow.policy"
-	RegionalPricingKey     = regionpricing.SettingKey
-	AppStoreFeesKey        = regionpricing.StoreFeesSettingKey
-	maximumCreatorShareBps = 7000
+	CreatorPayoutScheduleKey = "creator.payoutSchedule"
+	CreatorRequirementsKey   = "creator.requirements"
+	MonetizationPolicyKey    = "monetization.policy"
+	GiftShareTiersKey        = "gift.shareTiers"
+	EscrowPolicyKey          = "escrow.policy"
+	RegionalPricingKey       = regionpricing.SettingKey
+	AppStoreFeesKey          = regionpricing.StoreFeesSettingKey
+	maximumCreatorShareBps   = 7000
 )
 
 type SettingDefinition struct {
@@ -27,7 +28,8 @@ type SettingDefinition struct {
 }
 
 var PlatformSettingDefinitions = map[string]SettingDefinition{
-	CreatorRequirementsKey: {Validate: validateProjectedCreatorRequirements, DefaultValue: defaultCreatorRequirements(), Public: true, WritePermission: "config:rules", Projection: &SettingProjection{SourceKey: CreatorThresholdsKey, Project: projectCreatorRequirements, Merge: mergeCreatorRequirements}},
+	CreatorPayoutScheduleKey: {Validate: validateCreatorPayoutSchedule, Public: true, WritePermission: "config:revenue", DefaultValue: CreatorPayoutSchedule{MinimumNGNMinor: 2_000_000}},
+	CreatorRequirementsKey:   {Validate: validateProjectedCreatorRequirements, DefaultValue: defaultCreatorRequirements(), Public: true, WritePermission: "config:rules", Projection: &SettingProjection{SourceKey: CreatorThresholdsKey, Project: projectCreatorRequirements, Merge: mergeCreatorRequirements}},
 	MonetizationPolicyKey: {Validate: validateMonetizationPolicy, WritePermission: "config:revenue", DefaultValue: MonetizationPolicy{Rows: []MonetizationRow{
 		{Id: "original", Label: "Original content", MultiplierBps: 10000, Active: true},
 		{Id: "ai_generated", Label: "AI-generated content", MultiplierBps: 3000, Active: true},
