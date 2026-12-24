@@ -56,6 +56,19 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(report["backend"]["separate_migration_and_deployment"], ["go-money"])
         self.assertIn("desktop distribution", report["outside_release"])
 
+    def test_resource_must_use_approved_container_environment(self):
+        scope = {"group": "nantty-stg-apps", "subscription": "sub", "location": "swedencentral",
+                 "dependencies": {"container_environment": "/approved/environment"}}
+        target = {"web": {"webapp": {"name": "nantty-stg-webapp"}}, "backend": {}}
+        resource = {"id": "/subscriptions/sub/resourceGroups/nantty-stg-apps/providers/Microsoft.App/containerApps/nantty-stg-webapp",
+                    "location": "Sweden Central", "tags": {"environment": "staging"},
+                    "properties": {"environmentId": "/approved/environment"}}
+        with patch.object(release.web, "az", return_value=resource):
+            release.check_resources(target, scope)
+        resource["properties"]["environmentId"] = "/other/environment"
+        with patch.object(release.web, "az", return_value=resource), self.assertRaises(ValueError):
+            release.check_resources(target, scope)
+
     def test_configuration_digest_binds_scope_and_build_configuration(self):
         scope = {"group": "nantty-stg-apps"}
         original = release.config_digest({}, {}, {"key": "value"}, scope)

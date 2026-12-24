@@ -166,7 +166,8 @@ def check_resources(targets, scope):
             if ((resource.get("id") or "").lower() != expected.lower()
                     or (resource.get("location") or "").lower().replace(" ", "") != scope["location"]
                     or (resource.get("tags") or {}).get("environment") != "staging"
-                    or ((resource.get("properties") or {}).get("managedEnvironmentId") or "").lower()
+                    or ((resource.get("properties") or {}).get("environmentId")
+                        or (resource.get("properties") or {}).get("managedEnvironmentId") or "").lower()
                        != scope["dependencies"]["container_environment"].lower()):
                 raise ValueError("Resource is outside the approved staging scope")
 
