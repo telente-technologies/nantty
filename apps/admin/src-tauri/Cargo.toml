@@ -12,6 +12,7 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2", features = ["image-png"] }
 
 [features]
+staging-hosted = []
 custom-protocol = ["tauri/custom-protocol"]
 
 [patch.crates-io]

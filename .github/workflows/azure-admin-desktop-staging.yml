@@ -1,0 +1,115 @@
+name: Azure admin desktop staging
+on:
+  pull_request:
+    paths:
+      - "apps/admin/src-tauri/**"
+      - ".github/workflows/azure-admin-desktop-staging.yml"
+      - "vendor/glib-0.18.5/**"
+  workflow_dispatch:
+    inputs:
+      authorization:
+        description: Enter publish-private-staging-desktop
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y build-essential libayatana-appindicator3-dev libgtk-3-dev libssl-dev librsvg2-dev libwebkit2gtk-4.1-dev libxdo-dev
+          rustup toolchain install stable --profile minimal
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+      - name: Install pinned package manager
+        run: npm install --global pnpm@11.24.0
+      - name: Install admin build tools
+        run: pnpm install --frozen-lockfile --filter @nantty/admin...
+      - name: Test staging navigation
+        working-directory: apps/admin/src-tauri
+        run: cargo test --locked --features staging-hosted
+      - name: Build staging Debian package
+        run: pnpm --dir apps/admin exec tauri build --features staging-hosted --config src-tauri/tauri.staging.conf.json --bundles deb
+      - name: Prepare private package and checksum
+        run: |
+          set -euo pipefail
+          mapfile -t packages < <(find apps/admin/src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' -type f)
+          test "${#packages[@]}" -eq 1
+          mkdir -p desktop-release
+          cp "${packages[0]}" desktop-release/nantty-admin-staging.deb
+          cd desktop-release
+          sha256sum nantty-admin-staging.deb > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: admin-linux-staging
+          path: desktop-release/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.authorization == 'publish-private-staging-desktop'
+    runs-on: ubuntu-latest
+    environment: azure-desktop-apply
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      STORAGE_ACCOUNT: ${{ vars.DESKTOP_STORAGE_ACCOUNT }}
+      CONTAINER: ${{ vars.DESKTOP_STORAGE_CONTAINER }}
+    steps:
+      - name: Require protected staging approval
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-desktop-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+          [[ "$RESOURCE_GROUP" =~ ^nantty-stg-[A-Za-z0-9_.()-]+$ ]]
+          [[ "$SUBSCRIPTION_ID" =~ ^[0-9a-fA-F]{8}-([0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$ ]]
+          [[ "$AZURE_LOCATION" =~ ^[a-z][a-z0-9]+$ ]]
+          [[ "$STORAGE_ACCOUNT" =~ ^[a-z0-9]{3,24}$ ]]
+          [[ "$CONTAINER" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]]
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: admin-linux-staging
+          path: desktop-release
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Verify private staging storage and upload
+        run: |
+          set -euo pipefail
+          id=$(az storage account show --subscription "$SUBSCRIPTION_ID" --resource-group "$RESOURCE_GROUP" --name "$STORAGE_ACCOUNT" --output json)
+          expected="/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.Storage/storageAccounts/$STORAGE_ACCOUNT"
+          jq -e --arg id "$expected" --arg location "$AZURE_LOCATION" '(.id | ascii_downcase) == ($id | ascii_downcase) and .location == $location and .tags.environment == "staging" and .allowBlobPublicAccess == false' <<< "$id" >/dev/null
+          access=$(az storage container show --account-name "$STORAGE_ACCOUNT" --name "$CONTAINER" --auth-mode login --output json)
+          jq -e '.properties.publicAccess == null or .properties.publicAccess == "off"' <<< "$access" >/dev/null
+          cd desktop-release
+          sha256sum --check SHA256SUMS
+          for file in nantty-admin-staging.deb SHA256SUMS; do
+            az storage blob upload --account-name "$STORAGE_ACCOUNT" --container-name "$CONTAINER" --name "$GITHUB_SHA/$file" --file "$file" --auth-mode login --overwrite false --output none
+          done
+          mkdir verification
+          for file in nantty-admin-staging.deb SHA256SUMS; do
+            az storage blob download --account-name "$STORAGE_ACCOUNT" --container-name "$CONTAINER" --name "$GITHUB_SHA/$file" --file "verification/$file" --auth-mode login --output none
+          done
+          cmp SHA256SUMS verification/SHA256SUMS
+          cd verification
+          sha256sum --check SHA256SUMS
