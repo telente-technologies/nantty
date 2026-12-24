@@ -18,38 +18,6 @@ func (service *LiveService) IssueMediaToken(ctx context.Context, actor types.Act
 	if err != nil {
 		return types.MediaTokenView{}, err
 	}
-	session, err := service.Client.LiveSession.Get(ctx, liveId)
-	if ent.IsNotFound(err) {
-		return types.MediaTokenView{}, liveerrors.LiveNotFound
-	}
-	if err != nil {
-		return types.MediaTokenView{}, err
-	}
-	if session.State == livesession.StateEnded {
-		return types.MediaTokenView{}, liveerrors.LiveNotActive
-	}
-	if session.HostID != actor.UserId {
-		if err := service.requireLiveAccess(ctx, session, actor.UserId); err != nil {
-			return types.MediaTokenView{}, err
-		}
-		seated, err := service.Client.GuestSlot.Query().Where(
-			guestslot.LiveID(liveId), guestslot.UserID(actor.UserId),
-			guestslot.StateIn(guestslot.State(SlotJoining), guestslot.State(SlotOnStage), guestslot.State(SlotReconnecting)),
-		).Exist(ctx)
-		if err != nil {
-			return types.MediaTokenView{}, err
-		}
-		if !seated {
-			token, err := service.Tokens.IssueParticipantToken(integrations.MediaGrant{
-				Room: session.LivekitRoom, Identity: actor.UserId.String(), Name: participants[actor.UserId].Name,
-				Role: "viewer", TimeToLive: service.Settings.MediaTokenTimeToLive,
-			})
-			if err != nil {
-				return types.MediaTokenView{}, err
-			}
-			return types.MediaTokenView{Url: service.Settings.LiveKitPublicUrl, Token: token, Role: "viewer"}, nil
-		}
-	}
 	var result types.MediaTokenView
 	var room string
 	err = service.RunInTransaction(ctx, func(tx *ent.Tx) error {
