@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -62,6 +70,37 @@ A sandbox payment succeeds by default and finalizes on its own, about a second a
 * **Refunds:** send `simulated_outcome` as `success` or `failed`. See [Issue a refund](https://docs.bachs.io/guides/refunds.md#testing).
 
 Each outcome sends the same webhooks as production, so test your handler against every result before you go live.
+
+## Test payout outcomes
+
+A sandbox payout moves no money. It goes to `processing`, then completes about two minutes later and sends `payout.paid`. To make one fail and send `payout.failed`, pay out to one of these destinations:
+
+| Destination | Result |
+| - | - |
+| Bank account with `bank_code` `999` and `account_number` `0001112223` | Completes |
+| Bank account with `bank_code` `998` and `account_number` `0001112224` | Fails, and the amount and fee go back to your sandbox balance |
+| Crypto wallet `0x1111111111111111111111111111111111111111` | Completes |
+| Crypto wallet `0x2222222222222222222222222222222222222222` | Fails |
+
+Any other destination completes. Mobile money payouts always complete.
+
+## Test webhooks
+
+**1. Add an endpoint in your sandbox account**
+
+Switch to **Sandbox**, then add your endpoint in the developer portal as in [Set up webhooks](https://docs.bachs.io/guides/webhooks/overview.md#setup). It gets its own signing secret, separate from production. No public URL yet? [Forward events to your machine](https://docs.bachs.io/developer-portal/local-testing.md) with `bachs listen`.
+
+**2. Make the events happen**
+
+Run a sandbox payment, refund or payout with the outcomes above. Each one sends exactly the payload production sends, so this is how to test the fields your code reads.
+
+**3. Send a sample event when you only need a delivery**
+
+`bachs trigger payout.paid` sends a sample event, signed and delivered to every sandbox endpoint that subscribes to it. Use it to check delivery and your signature check. Its sample data is not a copy of a real payment or payout, so test the fields you read with a real sandbox payment or payout. See [`bachs trigger`](https://docs.bachs.io/cli/commands#trigger) for the events it supports.
+
+**4. Check what was delivered**
+
+Open the [Events](https://docs.bachs.io/developer-portal/events.md) tab to see each delivery and the response your endpoint returned. Click **Retry** to send one again.
 
 ## Next steps
 

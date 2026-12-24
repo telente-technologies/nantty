@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -23,15 +31,19 @@ A third set matters if you run a platform: the currencies an account can **hold*
 
 ### Card payments
 
-Cards are charged in USD or in NGN. Visa, Mastercard, and all major card networks are supported, along with Apple Pay and Google Pay where available.
+Cards are charged in USD, GBP, EUR, CAD, AUD or NGN. Visa, Mastercard, and all major card networks are supported, along with Apple Pay and Google Pay where available.
 
-A card charge in USD settles to your Bachs balance in USD, whatever country the cardholder is in.
+A card charge in USD settles to your Bachs balance in USD, whatever country the cardholder is in. On a checkout priced in USD, a card charge in GBP, EUR, CAD or AUD settles in USD as well. See [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud) for how the buyer's price is worked out.
 
 ### Fiat
 
 | Currency | Code | Payment Methods |
 | - | - | - |
 | US Dollar | `USD` | Card |
+| British Pound | `GBP` | Card |
+| Euro | `EUR` | Card |
+| Canadian Dollar | `CAD` | Card |
+| Australian Dollar | `AUD` | Card |
 | Nigerian Naira | `NGN` | Card, Bank Transfer |
 | Ghanaian Cedi | `GHS` | Mobile Money |
 | Kenyan Shilling | `KES` | Mobile Money |
@@ -55,14 +67,21 @@ Crypto is collected on the networks listed below. The token and network together
 | Tether | BNB Chain (BEP-20) | `USDT_BEP20` |
 | Tether | Ethereum (ERC-20) | `USDT_ERC20` |
 | Tether | Solana | `USDT_SOL` |
+| Tether | Celo | `USDT_CELO` |
 | USD Coin | BNB Chain (BEP-20) | `USDC_BEP20` |
-| Ethereum | Ethereum | `ETH_ETH` |
+| USD Coin | Ethereum (ERC-20) | `USDC_ERC20` |
+| USD Coin | Solana | `USDC_SOL` |
+| USD Coin | Base | `USDC_BASE` |
+| USD Coin | Celo | `USDC_CELO` |
+| Ether | Ethereum | `ETH_ETH` |
+| Ether | Base | `ETH_BASE` |
 | Solana | Solana | `SOL_SOL` |
 | BNB | BNB Chain (BEP-20) | `BNB_BEP20` |
+| Celo | Celo | `CELO_CELO` |
 
 > [!NOTE]
 >
-> To fetch the live list of supported collection currencies, call `GET /v1/currencies/supported`. The response is grouped by `fiat` and `crypto`.
+> To fetch the live list of crypto codes a checkout accepts, call [`GET /v1/payment-methods`](https://docs.bachs.io/api-reference/payments/list-payment-methods) and read the `currencies` of the `CRYPTO` method. `GET /v1/currencies/supported` returns every currency we know, grouped by `fiat` and `crypto`. Its `crypto` group also lists assets a checkout does not accept, such as `BTC_BTC`, so do not use it to decide what to offer.
 
 ***
 

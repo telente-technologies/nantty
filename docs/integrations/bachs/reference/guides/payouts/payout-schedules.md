@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -33,7 +41,7 @@ Schedules pay out **settled customer collections**, rather than sweeping every c
 
 If a scheduled payout fails, its original collections become eligible again when their claim is released. The returned balance credit is not a new customer collection.
 
-Each run takes whole eligible collections, oldest first, up to the amount your available balance covers. It stops at the first collection it cannot cover. A `minimum_amount` is a floor in the balance currency: if the eligible total is below it, the run pays nothing and waits for a later run. It is not the amount each payout will send.
+Each run takes whole eligible collections, newest first, up to the amount your available balance covers. It stops at the first collection it cannot cover. A payout does not list the collections it covers, so do not use this order to match payments to a payout. A `minimum_amount` is a floor in the balance currency: if the eligible total is below it, the run pays nothing and waits for a later run. It is not the amount each payout will send. Bachs also never sends a payout below NGN 100 or \$1.20, whatever your `minimum_amount`.
 
 ## Choose an interval
 
@@ -66,7 +74,7 @@ If there is no usable default destination, the schedule cannot pay out that curr
 
 By default, `payout_currency` matches the balance currency. For a supported conversion, such as USD to NGN, set `payout_currency` explicitly. Bachs gets the conversion quote when the run happens, so the rate is not locked when you save the schedule. NGN to USD is not a supported schedule conversion.
 
-Fees follow the same rules as other payouts. Keep enough available balance to cover the debit and fee; see [How payouts work](https://docs.bachs.io/guides/payouts/how-payouts-work.md#amounts-conversion-and-fees).
+A scheduled payout costs the same fee as a payout you start yourself, but the fee is taken from the collections it sends, not added on top. For example, a run with NGN 9,000 of eligible collections pays out to a Nigerian bank: the fee is NGN 50, NGN 8,950 reaches the bank, and NGN 9,000 leaves your balance. If what is left after the fee is below NGN 100 or \$1.20, the run sends nothing and waits for more to settle. Every fee is on [Fees](https://docs.bachs.io/for-you/fees.md).
 
 ## Set up automatic payouts
 
@@ -140,6 +148,8 @@ Fees follow the same rules as other payouts. Keep enough available balance to co
 An automatic payout can include the connected account's settled direct charges and its share of [destination charges](https://docs.bachs.io/connect/guides/marketplace.md). Set the schedule for the balance currency the seller receives. For example, if the seller's share settles in USD, set up automatic payouts on their USD balance.
 
 The connected account needs an active `payouts` capability and an approved default destination for the payout currency.
+
+If your platform pays the account's fees (`responsibilities.fees.collector` is `platform`), the payout fee is taken from your balance, and the run pays out the account's collections whole.
 
 * **If you manage the platform**, use the same balance settings endpoints with the connected account's ID in `X-Account-Id`.
 * **If you manage your own payout schedule**, follow the dashboard steps above. If your platform manages it for you, ask them to set the schedule or [enable payout schedule access](https://docs.bachs.io/connect/reference/fields.md#dashboard).

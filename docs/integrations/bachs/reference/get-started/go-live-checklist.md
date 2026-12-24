@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -18,7 +26,7 @@ Your integration works the same way in the sandbox and in production, so going l
 ## Account
 
 * [ ] Your account is verified, so your production keys work. See [Create and verify your account](https://docs.bachs.io/go-live.md).
-* [ ] You have no open tasks on your dashboard. Open tasks can limit accepting payments and withdrawing. See [How reviews and tasks work](https://docs.bachs.io/go-live.md#how-reviews-and-tasks-work).
+* [ ] You have no open requests for information on your dashboard. We may pause payments or payouts on an account that does not answer. See [How the review works](https://docs.bachs.io/go-live.md#how-the-review-works).
 
 ## Keys and environment
 
@@ -70,7 +78,7 @@ If you run a platform with Connect:
 * [ ] Your platform completed registered-business compliance, and `connect` is `active` in production. Sandbox access does not allow production use. See [Take Connect live](https://docs.bachs.io/connect/go-live.md).
 * [ ] Your production keys have only the Connect scopes you use, such as `connected_accounts:write`, `transfers:write` and `payouts:write`. See [Take Connect live](https://docs.bachs.io/connect/go-live.md).
 * [ ] Your production webhook endpoint has `event_source` set to `connect` or `all`. Without it, you receive no events about your accounts. See [Take Connect live](https://docs.bachs.io/connect/go-live.md).
-* [ ] Your integration waits for each capability to become `active` instead of assuming it. In production, a new capability starts `restricted` until a reviewer enables it. See [What does change](https://docs.bachs.io/connect/go-live.md#what-does-change).
+* [ ] Your integration waits for each capability to become `active` instead of assuming it. In production, a new capability starts `restricted` or `pending` until its checks pass, and the ways of taking payments also wait for our team. See [What does change](https://docs.bachs.io/connect/go-live.md#what-does-change).
 * [ ] Every request that acts for a business sends its `X-Account-Id`. See [Acting as an account](https://docs.bachs.io/connect/reference/fields.md#act-as-an-account).
 * [ ] You start transfers when funds settle, not when the charge succeeds. See [Balances](https://docs.bachs.io/connect/balances.md).
 * [ ] You decided when you transfer a seller's share. Once it is transferred and withdrawn, a reversal cannot recover it. See [How money moves](https://docs.bachs.io/connect/money-movement.md).

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -11,11 +19,13 @@
 
 # Connect Bachs to an AI app
 
-> Connect your Bachs account to Claude, ChatGPT, Cursor or another AI app, and ask about your payments, payouts, disputes, compliance and API calls in plain words. Read-only, and you can disconnect it at any time.
+> Connect your Bachs account to Claude, ChatGPT, Cursor or another AI app, ask about your payments, payouts, disputes, compliance and API calls in plain words, and let it make the changes you allow. You can disconnect it at any time.
 
-The Bachs MCP server lets an AI app read your Bachs account. Ask "Which payments failed this week?" or "Why can't I get paid out?", and the app looks up the answer in your account.
+The Bachs MCP server lets an AI app read your Bachs account, and make changes in it if you allow them. Ask "Which payments failed this week?" or "Why can't I get paid out?", and the app looks up the answer in your account. Ask "Make a ₦25,000 checkout for Ada Obi", and it can do that too.
 
-It works with any AI app that supports remote MCP servers (sometimes called connectors), such as Claude, ChatGPT, Cursor and VS Code. It only reads. It cannot take payments, refund, pay out, or change anything in your account.
+It works with any AI app that supports remote MCP servers (sometimes called connectors), such as Claude, ChatGPT, Cursor and VS Code.
+
+The app can only change what you tick when you connect it, and nothing is ticked to start with. It can never refund or withdraw money by itself: it can only ask, and you approve each one on Bachs. See [What the app can change](#what-the-app-can-change).
 
 ## Connector URLs
 
@@ -78,7 +88,9 @@ The app opens the Bachs login. There is no API key to copy or paste.
 
 **3. Allow access**
 
-The Allow page lists what the app will be able to read, in four groups: payments and customers, money movement, account and compliance, and developer. Check it, then choose **Allow**.
+The Allow page lists what the app will be able to read, in four groups: payments and customers, money movement, account and compliance, and developer.
+
+Under **It can also make changes, if you tick them**, tick only the changes you want the app to make. Leave them all unticked for an app that only reads. Then choose **Allow**.
 
 **4. Ask a question**
 
@@ -97,6 +109,57 @@ For example: "What's my balance, and what settles tomorrow?"
 | Platforms | Transfers to connected accounts and platform fees | "Show my latest transfers." |
 | Developers | Webhook endpoints, every event sent and whether it arrived; your own API calls, with the error for any that failed | "Why did my API call fail this morning?" |
 | Bachs docs | Guides and the API reference | "How do I create a checkout session?" |
+
+## What the app can change
+
+Each change is a separate choice on the Allow page. The app gets only the ones you tick.
+
+| Choice on the Allow page | What the app can do | Permission |
+| - | - | - |
+| Create checkout sessions | Make a payment page for one customer and one payment, and give you its link | `payments:write` |
+| Add customers and edit their details | Add a customer, and change their name, phone number, billing address and metadata | `customers:write` |
+| Add, edit and archive products | Add a product, change it, take it off sale and put it back | `products:write` |
+| Cancel subscriptions | Cancel a subscription now, or at the end of the period it is paid for | `subscriptions:write` |
+| Ask to refund payments | Ask for a refund of all or part of a payment. You approve it on Bachs | `refunds:write` |
+| Ask to withdraw to your saved payout accounts | Ask for a withdrawal to a payout account you already added. You approve it on Bachs with a code from your authenticator app | `payouts:write` |
+
+The app cannot:
+
+* **Refund or withdraw by itself.** Bachs refuses those requests from an AI app. See [Refunds and withdrawals need your approval](#refunds-and-withdrawals-need-your-approval).
+* **Change a customer's email.** Customers sign in to the customer portal with a code sent to their email, so a new email would hand their portal to someone else. Change it in the dashboard.
+* **Change a subscription in any other way.** It cannot change a plan, price, seats or trial, or undo a cancellation, because those can charge the customer's saved card with nobody there to agree. Do these in the dashboard.
+* **Add a payout account**, create or edit payment links, or change your account settings, compliance details, API keys or webhooks.
+
+The app is told to show you what it is about to do and wait for your yes before each change.
+
+### Refunds and withdrawals need your approval
+
+When you ask the app for a refund or a withdrawal, nothing moves yet. Bachs makes an approval request, and the app gives you a link to it on Bachs.
+
+**1. Open the link**
+
+The link opens the request on the Bachs dashboard. It shows the payment or payout account, the amount and the currency.
+
+**2. Approve or decline it**
+
+Only a team member who can manage refunds can approve a refund, and only one who can manage payouts can approve a withdrawal. A withdrawal also needs a code from your authenticator app.
+
+**3. Bachs makes the refund or withdrawal**
+
+Bachs does it only after you approve. Ask the app whether it went through.
+
+A request nobody approves expires on its own, and nothing happens:
+
+| Request | Expires after | Most an AI app can ask for in 24 hours |
+| - | - | - |
+| Refund | 30 minutes | 20 |
+| Withdrawal | 15 minutes | 5 |
+
+An AI app can ask for at most NGN 5,000,000, USD 5,000, GHS 50,000 or KES 500,000 in one request. It cannot ask in any other currency. For more, or another currency, refund or withdraw in the dashboard.
+
+> [!WARNING]
+>
+> Only approve a request from a link that opens on the Bachs dashboard, and only one you asked for. If a link does not open on Bachs, do not enter your code. Open the dashboard yourself instead.
 
 ## Dashboard links
 
@@ -124,7 +187,7 @@ The dashboard remembers whether it is in live or sandbox mode, and a link cannot
 
 ## What the app sees
 
-* **Read-only.** Every call only reads. The access the app gets cannot create, change or delete anything.
+* **Reads, plus the changes you tick.** An app you connected without ticking any changes can only read. See [What the app can change](#what-the-app-can-change).
 * **Customer details are shown.** The app sees customer names, emails and phone numbers, so it can find the right payment. The Allow page tells you this before you connect.
 * **Card and bank numbers are hidden.** Card, bank, wallet and mobile money numbers show only their last four digits.
 * **Secrets are never shown.** This includes webhook signing secrets and API keys.

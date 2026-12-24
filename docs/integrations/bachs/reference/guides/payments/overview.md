@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -57,7 +65,7 @@ Not sure which flow fits your product? Start from a use case.
 
 > [card] [Request a capability](https://docs.bachs.io/guides/payments/request-a-capability.md)
 >
-> Turn on a payment method or payouts that your account does not have yet.
+> See which payment methods and payouts are on, and how each one is turned on.
 
 > [card] [Accept bank transfers](https://docs.bachs.io/guides/virtual-accounts/overview.md)
 >

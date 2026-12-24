@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -90,7 +98,7 @@ A capability's `status` keeps the same values: `active`, `pending`, `restricted`
 | `requirements_outstanding` | `requirements_past_due` |
 | `determining_status` | `status: "pending"` with `requirements_pending_verification` |
 | `platform_disabled` | `restricted_other` |
-| `review_requested` | `restricted_other` |
+| `review_requested` | `status: "pending"` with `requirements_pending_verification` |
 | `account_suspended` | `status: "rejected"` with `rejected_other` |
 | `turned_off_by_merchant` | `status: "unrequested"`, no `status_details` |
 | `rejected_incomplete_verification`, `rejected_suspicious_identity`, `rejected_duplicate_account` | `rejected_other` |
@@ -111,6 +119,14 @@ While `payouts` is off, `platform_transfers` reads the same status and code as `
 | `none` | `none` |
 
 You collect an account's details only when you cover its losses and its dashboard is `none`. Read who collects on the account as `responsibilities.requirements.collector` (`platform` or `bachs`). It cannot be set.
+
+***
+
+## Your own account
+
+| Today | New Connect |
+| - | - |
+| `connect_available` on `GET /v1/accounts/me` | Removed. Every registered business on its own account can create connected accounts, with nothing to apply for, so the field only ever said yes. Create connected accounts without checking it. |
 
 ***
 

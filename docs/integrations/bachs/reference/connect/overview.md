@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -14,6 +22,8 @@
 > Connect gives each business or person on your platform their own Bachs account, so you can take payments for them and pay them out.
 
 **Connect** opens a Bachs account for each business or person on your platform. You take payments for them, pay them their share, and send their money to their bank.
+
+Use it when money you collect belongs partly to someone else: sellers on a marketplace, creators or contractors you pay, or businesses that take payments through your software. If you only sell your own products, you do not need it.
 
 *Diagram: A customer pays either your platform or your user's connected account. Your platform and the connected account move money between them with transfers. The connected account is paid out to its own bank.*
 
@@ -70,7 +80,7 @@ Each idea has one page.
 * **An account keeps its setup for life.** We checked it under that setup. A different setup means a new account.
 * **Sandbox switches everything on at once.** Live mode runs the real checks. See [Testing Connect](https://docs.bachs.io/connect/testing.md).
 * **Money moves only once it has settled.** See [Balances](https://docs.bachs.io/connect/balances.md).
-* **Accounts do not nest.** A connected account cannot open accounts of its own, and two accounts cannot pay each other.
+* **Accounts do not nest.** A connected account cannot open accounts of its own, and two accounts cannot pay each other. Money from one user to another goes through your balance. See [Transfers](https://docs.bachs.io/connect/transfers.md#what-changes-it).
 
 
 This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

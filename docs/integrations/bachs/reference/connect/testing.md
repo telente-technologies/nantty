@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -40,9 +48,8 @@ In sandbox, a capability you ask for is `active` straight away, with no checks a
 
 ## Checks that do not run in sandbox
 
-* **The payout account name.** In live mode, the bank's name for a payout account must match the account holder. In sandbox, any name is accepted. Test your error handling for `account_name_mismatch` against the live rules in [Requirements](https://docs.bachs.io/connect/reference/fields.md#payout_destination).
 * **Requirements.** In sandbox, an account owes the same fields it would owe in live mode, so you can build and test your requirements screens and the onboarding link. Its capabilities are still `active` straight away, so it can take payments and pay out before those fields are given. See [What an account owes](https://docs.bachs.io/connect/reference/fields.md#what-an-account-owes).
-* **Identity checks.** No capability waits for a person's identity check in sandbox, because capabilities are on from the start.
+* **Identity and BVN checks.** No capability waits for a person's identity check or a BVN lookup in sandbox, because capabilities are on from the start. In live mode, a BVN whose name does not agree with the register waits for our team. See [The BVN](https://docs.bachs.io/connect/requirements.md#the-bvn).
 * **Our team's review.** Sandbox switches capabilities on at once, so you never see an account wait for review. In live mode, some capabilities do. See [How a capability goes live](https://docs.bachs.io/connect/reference/fields.md#how-each-capability-goes-on).
 
 ***
@@ -56,6 +63,20 @@ Live does not work this way. There, a charge lands in `pending_balance` and move
 > [!WARNING]
 >
 > This is the one place sandbox does not reproduce live timing. Anything your integration does with the gap between `pending_balance` and `available_balance` will not be exercised here: holding a payout until funds clear, showing a customer when money becomes available, retrying a transfer that failed for lack of balance. Build those against what [Balances](https://docs.bachs.io/connect/balances.md) documents.
+
+***
+
+## Bank accounts you can look up in sandbox
+
+These Nigerian accounts always resolve in sandbox, and all return the same holder name, `Test Bank Account - Success`. Use them to test one user with several saved banks, or switching between banks.
+
+| `bank_code` | `account_number` |
+| - | - |
+| `033` | `0000000000` |
+| `058` | `0000000001` |
+| `044` | `0000000002` |
+| `057` | `0000000003` |
+| `011` | `0000000004` |
 
 ***
 

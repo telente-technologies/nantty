@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -98,6 +106,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -238,7 +254,9 @@ components:
           maxLength: 128
           description: >-
             Your own identifier for this charge, returned unchanged on the
-            payment so you can match it to your records.
+            payment so you can match it to your records. It must be unique on
+            your account: a reference another charge already has is refused with
+            `DUPLICATE_REFERENCE`, and nothing is charged.
         metadata:
           type: object
           nullable: true

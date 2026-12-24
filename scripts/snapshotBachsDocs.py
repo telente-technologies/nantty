@@ -50,10 +50,15 @@ def is_template_placeholder(url):
 
 
 class SameOriginRedirects(HTTPRedirectHandler):
+    def __init__(self):
+        super().__init__()
+        self.chain = []
+
     def redirect_request(self, request, fp, code, message, headers, new_url):
         target = documentation_url(request.full_url, new_url)
         if target is None:
             raise HTTPError(new_url, code, "redirect outside documentation origin", headers, fp)
+        self.chain.append({"from": request.full_url, "to": target, "status": code})
         return super().redirect_request(request, fp, code, message, headers, target)
 
 
@@ -74,7 +79,8 @@ def main():
     OUTPUT.mkdir(exist_ok=True)
     bodies = OUTPUT / "bodies"
     bodies.mkdir(exist_ok=True)
-    opener = build_opener(SameOriginRedirects())
+    redirects = SameOriginRedirects()
+    opener = build_opener(redirects)
     queue = deque(SEEDS)
     scheduled = set(SEEDS)
     seen = set()
@@ -91,7 +97,11 @@ def main():
             continue
         seen.add(url)
         try:
-            request = Request(url, headers={"User-Agent": "NanttyDocumentationSnapshot/1.0"})
+            redirects.chain.clear()
+            request = Request(url, headers={
+                "User-Agent": "NanttyDocumentationSnapshot/1.0",
+                "Accept": "text/markdown, text/plain;q=0.9, text/html;q=0.8, */*;q=0.5",
+            })
             with opener.open(request, timeout=30) as response:
                 body = response.read(MAX_RESOURCE_BYTES + 1)
                 content_type = response.headers.get_content_type()
@@ -101,7 +111,12 @@ def main():
             total_bytes += len(body)
             filename = hashlib.sha256(url.encode("utf-8")).hexdigest()
             (bodies / filename).write_bytes(body)
-            resources.append({"url": url, "finalUrl": final_url, "contentType": content_type, "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(), "file": f"bodies/{filename}"})
+            resources.append({
+                "url": url, "finalUrl": final_url, "canonicalUrl": final_url,
+                "redirects": list(redirects.chain), "contentType": content_type,
+                "bytes": len(body), "sha256": hashlib.sha256(body).hexdigest(),
+                "file": f"bodies/{filename}",
+            })
             if content_type in ("text/html", "text/plain", "text/markdown"):
                 text = body.decode("utf-8", errors="replace")
                 links = re.findall(r"\]\(([^)\s]+)", text)

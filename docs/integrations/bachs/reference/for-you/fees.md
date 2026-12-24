@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -11,35 +19,68 @@
 
 # Fees
 
-> A complete breakdown of every fee on Bachs processing, withdrawals, conversions, and more.
+> Every fee on Bachs, with what you keep: processing, withdrawals, refunds and disputes.
 
-Bachs charges only for what you use. There are no setup fees, no monthly costs, and no hidden charges. Every fee is shown upfront in your dashboard before you confirm any action.
+There are no setup fees and no monthly costs. Before you confirm a payout, you see its fee, and every payment shows the fee it was charged.
+
+The rates below are the standard rates. If we agreed a different rate with you, each payment shows the fee you were actually charged.
+
+| What you do | What it costs |
+| - | - |
+| Collect a payment | A processing fee, taken from each payment when it succeeds. It depends on how the customer pays: see [Processing fees](#processing-fees). |
+| Move money between your platform and a connected account | Nothing. A [transfer](https://docs.bachs.io/connect/transfers.md) has no fee. |
+| Pay out to your bank, mobile money or crypto wallet | NGN 50 from an NGN balance. 1% of what leaves a USD balance, at least USD 1.00, and at most USD 15.00 to a bank. See [Withdrawal fees](#withdrawal-fees). |
+| Refund a payment | No Bachs fee. A crypto refund can carry the network fee for sending it back. |
+| Receive a dispute | USD 15.00 a dispute, and USD 29.00 for an early dispute warning. Details are under Refunds and disputes below. |
 
 ***
 
 ## Processing fees
 
-Processing fees are deducted from each payment at the time of collection in the currency they pay in. The rate depends on the payment method your customer uses.
+We take our fee from each payment when it succeeds, in the currency the customer paid in. The rate depends on how the customer paid.
 
 ### NGN payments
 
-| Method | Fee | Notes |
-| - | - | - |
-| Checkout bank transfer | 1.5% capped at NGN 2,000 | Bank transfers started from a checkout |
-| Virtual account deposit | 1% capped at NGN 300 | Deposits into a fixed NGN virtual account |
-| Local Cards | 2% | Nigerian-issued Visa and Mastercard |
+| How the customer pays | Our fee | Example payment | Fee | You keep |
+| - | - | - | - | - |
+| Bank transfer at checkout | 1.5%, never more than NGN 2,000 | NGN 100,000 | NGN 1,500 | NGN 98,500 |
+| | | NGN 500,000 | NGN 2,000 (1.5% would be NGN 7,500) | NGN 498,000 |
+| Pay with OPay | 1.5%, never more than NGN 2,000 | NGN 20,000 | NGN 300 | NGN 19,700 |
+| Virtual account deposit | 1%, never more than NGN 300 | NGN 20,000 | NGN 200 | NGN 19,800 |
+| | | NGN 250,000 | NGN 300 (1% would be NGN 2,500) | NGN 249,700 |
+| Nigerian card (Visa, Mastercard) | 2%, never more than NGN 2,000 | NGN 50,000 | NGN 1,000 | NGN 49,000 |
+| | | NGN 300,000 | NGN 2,000 (2% would be NGN 6,000) | NGN 298,000 |
 
-### Global payments
+**How the cap works.** The fee is a percentage of the payment until it reaches the cap. After that, the fee stays at the cap. It is never the cap plus the percentage.
 
-| Method | Fee | Notes |
-| - | - | - |
-| Cards | 5% + \$0.40 | Visa, Mastercard, and major digital wallets issued in the US |
-| International Cards | +1.5% on top of the base rate | Charged when the card was issued outside the US |
-| 3D Secure | \$0.03 per payment | Charged when a card payment uses 3D Secure |
+* **Bank transfer and OPay:** a payment up to NGN 133,333.33 pays 1.5%. Any payment above that pays NGN 2,000.
+* **Nigerian card:** a payment up to NGN 100,000 pays 2%. Any payment above that pays NGN 2,000.
+* **Virtual account deposit:** a deposit up to NGN 30,000 pays 1%. Any deposit above that pays NGN 300.
+
+The cap is per payment. Two payments of NGN 500,000 by bank transfer pay NGN 2,000 each.
+
+### International card payments
+
+A card can pay in USD, GBP, EUR, CAD or AUD. The fee is the same in each: 5% + 0.40, in the currency the customer pays in.
+
+| How the customer pays | Our fee | Example payment | Fee | You keep |
+| - | - | - | - | - |
+| Card (Visa, Mastercard and major digital wallets) | 5% + \$0.40 | \$100.00 | \$5.40 | \$94.60 |
+| | | \$20.00 | \$1.40 | \$18.60 |
+| Card paying in GBP | 5% + £0.40 | £100.00 | £5.40 | Credited to you in USD |
+
+Two extra card fees can apply on top:
+
+| When | Extra fee |
+| - | - |
+| The card was issued outside the US | 1.5% of the payment |
+| The payment uses 3D Secure | \$0.03 |
+
+On a card paying in GBP, EUR, CAD or AUD, these two can apply as well, in the customer's currency. You pay them, even when your customer pays the processing fee.
 
 Your USD balance can fund supported stablecoin payouts or payouts to your own bank accounts and mobile money wallets in supported currencies. See [Payout currencies and methods](https://docs.bachs.io/guides/payouts/global-payouts.md).
 
-### International cards
+### Cards issued outside the US
 
 A card issued outside the US costs more to process, and you pay that extra amount. It is 1.5% of the payment, charged on top of the base card rate.
 
@@ -51,24 +92,27 @@ The amount is taken out of the payment, together with the processing fee, and yo
 
 A card payment that uses [3D Secure](https://docs.bachs.io/guides/disputes/3d-secure.md) costs \$0.03. This is the check where the buyer confirms the payment with their bank.
 
-You pay this fee even when your customer pays the processing fee. It is taken out of the payment and shown in the fee breakdown on that payment.
+Who pays it follows who pays the processing fee. If you pay the processing fee, the \$0.03 is taken from the payment. If your customer pays the processing fee, the \$0.03 is added to what they pay. Either way it is shown in the fee breakdown on that payment.
 
 ### Mobile money
 
-| Method | Fee | Notes |
-| - | - | - |
-| M-Pesa, MTN MoMo, Airtel Money, and others | 3.5% | Ghana (GHS) and Kenya (KES) |
-| MTN MoMo, Airtel Money, and others | 4.5% | Rwanda (RWF) |
+| Where the customer pays | Our fee | Example payment | Fee | Left after the fee |
+| - | - | - | - | - |
+| Ghana (GHS) and Kenya (KES): M-Pesa, MTN MoMo, Airtel Money and others | 3.5% | GHS 1,000 | GHS 35 | GHS 965 |
+| Rwanda (RWF): MTN MoMo, Airtel Money and others | 4.5% | RWF 20,000 | RWF 900 | RWF 19,100 |
+| Tanzania (TZS), Uganda (UGX), Malawi (MWK), Zambia (ZMW), and the CFA franc countries (XAF, XOF) | 4% | TZS 50,000 | TZS 2,000 | TZS 48,000 |
 
-Mobile money is supported across major African markets and all your payments get converted to your preferred settlement currency without any extra hidden charges.
+There is no cap on mobile money fees.
+
+A mobile money payment settles into your settlement currency.
 
 ### Crypto
 
-| Method | Fee | Notes |
-| - | - | - |
-| USDT / USDC | 1.5% | Supported EVM-compatible networks |
+| What the customer pays with | Our fee | Example payment | Fee | Left after the fee |
+| - | - | - | - | - |
+| USDT, USDC and every other coin we accept, on every network we accept | 1.5% | 100.00 USDT | 1.50 USDT | 98.50 USDT |
 
-Crypto payments settle to your USD balance. From there you can withdraw to a supported stablecoin wallet or fund a fiat withdrawal to your own account in a supported currency.
+The coins and networks are listed in [Supported currencies](https://docs.bachs.io/for-you/supported-currencies.md). Crypto payments settle to your USD balance. From there you can withdraw to a supported stablecoin wallet or fund a fiat withdrawal to your own account in a supported currency.
 
 ***
 
@@ -76,7 +120,11 @@ Crypto payments settle to your USD balance. From there you can withdraw to a sup
 
 Move funds from your Bachs balance to your own bank account, mobile money wallet or supported stablecoin wallet. You can initiate a payout manually or configure [automatic payouts](https://docs.bachs.io/guides/payouts/payout-schedules.md) for eligible settled customer collections.
 
-The fee depends on the **currency you withdraw from** and the payout method.
+When you create a payout, the fee is added **on top** of the amount you send. The amount you choose is the amount that arrives, and your balance pays that amount plus the fee. The fee depends on the **balance you pay out from** and where the money goes.
+
+A [scheduled payout](https://docs.bachs.io/guides/payouts/payout-schedules.md) works the other way round: it pays out your settled money, so the fee comes out of what it sends. With NGN 9,000 settled, NGN 8,950 reaches your bank and NGN 50 pays the fee.
+
+On a [connected account](https://docs.bachs.io/connect/payouts.md#who-pays-the-payout-fee), the account pays its own payout fee, unless its platform took on its fees when it created the account. Then the platform's balance pays the fee.
 
 > [!NOTE]
 >
@@ -84,37 +132,36 @@ The fee depends on the **currency you withdraw from** and the payout method.
 
 ### Bank transfer
 
-| Withdraw from | Fee |
-| - | - |
-| NGN | NGN 50 flat |
-| USD | 1%, minimum \$1.00, capped at \$15.00 |
-| USDT | 1%, minimum 1 USDT |
-| Any other currency | 0.3% |
+| Paid from | Fee | Smallest payout | Example: you send | Fee | Leaves your balance |
+| - | - | - | - | - | - |
+| NGN balance | NGN 50 per payout | NGN 100 | NGN 200,000 | NGN 50 | NGN 200,050 |
+| USD balance | 1% of what leaves your balance, never less than \$1.00 and never more than \$15.00 | \$1.20 | \$50.00 | \$1.00 (1% would be \$0.50) | \$51.00 |
+| | | | \$800.00 | \$8.08 | \$808.08 |
+| | | | \$5,000.00 | \$15.00 (1% would be \$50.00) | \$5,015.00 |
 
-USD balances can be settled directly to your NGN account. The fee for this is 1% capped at \$15.00.
+A USD bank payout costs \$1.00 on any amount up to \$99.00, and \$15.00 on any amount from \$1,485.00. The \$15.00 limit applies to every USD bank payout, whether the bank is in Nigeria or another country.
 
 ### Mobile money
 
-| Withdraw from | Fee |
-| - | - |
-| USD | 1%, minimum \$1.00 |
-| USDT | 1%, minimum 1 USDT |
-| Any other currency | 0.3% |
+| Paid from | Fee | Smallest payout | Example: you send | Fee | Leaves your balance |
+| - | - | - | - | - | - |
+| USD balance | 1% of what leaves your balance, never less than \$1.00. No upper limit | \$1.20 | \$5,000.00 | \$50.51 | \$5,050.51 |
 
 ### Crypto
 
-| Withdraw from | Fee |
-| - | - |
-| USDT / USDC | 1%, minimum 1 |
-| Any other asset | 1%, minimum 1 |
+| Paid from | Fee | Smallest payout | Example: you send | Fee | Leaves your balance |
+| - | - | - | - | - | - |
+| USD balance | 1% of what leaves your balance, never less than \$1.00 | \$1.20 | \$80.00 | \$1.00 (1% would be \$0.80) | \$81.00 |
+
+If your account holds a stablecoin balance: a USDT payout costs 1% of what leaves your balance, never less than 1 USDT, wherever it goes. A USDC payout to a crypto wallet costs 1%, never less than 1 USDC, and a USDC payout to a bank or mobile money costs 0.3%. The smallest payout is 1.20 of that coin. From a balance in any other currency, a payout to a crypto wallet costs 1%, never less than 1 of that currency, and a payout to a bank or mobile money costs 0.3%.
 
 ### How the fee is applied
 
-The fee is charged in the currency you withdraw **from**, and it is added **on top** of the amount you withdraw. The amount you ask for is the amount that arrives, and your balance is debited that amount plus the fee.
+The fee is charged in the currency you pay out **from**.
 
 **1. Fee is calculated**
 
-Either a flat amount or a percentage, priced from the amount that leaves your balance.
+Either a flat amount, or a percentage of what leaves your balance: the amount you send plus the fee. So 1% on a USD 800.00 payout is USD 8.08, because USD 808.08 leaves your balance.
 
 **2. Minimum and cap are applied**
 
@@ -124,14 +171,9 @@ If the calculated fee falls below the minimum for that currency, the minimum is 
 
 The full amount you asked for is converted at the current rate and sent to your destination. Your balance gives up that amount plus the fee.
 
-**Example: NGN 500,000 to a Nigerian bank account**
-A flat NGN 50 fee applies. NGN 500,000 arrives and NGN 500,050 leaves your balance.
+**The smallest payout is measured before the fee.** To send the smallest USD payout, \$1.20, you need \$2.20 available: \$1.20 plus the \$1.00 fee.
 
-**Example: \$80 USD withdrawn as USDT**
-1% of \$80 is \$0.80, which is below the \$1.00 minimum, so \$1.00 is charged. \$80.00 is converted and sent, and \$81.00 leaves your balance.
-
-**Example: \$10,000 USD withdrawn to a bank account**
-1% of \$10,000 would be \$100, but if you choose to settle this to your Nigerian bank account, a cap of \$15.00 is applied. \$10,000 is converted and sent, and \$10,015 leaves your balance.
+**Example: \$10,000 from your USD balance to a bank account.** 1% would be \$100.00. That is above the \$15.00 most a USD bank payout costs, so the fee is \$15.00. \$10,000 is converted if the bank is in another currency and sent, and \$10,015 leaves your balance.
 
 A withdrawal your balance cannot cover, once the fee is added, is rejected before it is submitted.
 
@@ -143,21 +185,9 @@ A withdrawal your balance cannot cover, once the fee is added, is rejected befor
 
 ## When your funds become available
 
-Money you collect is not always available to pay out the moment a payment succeeds. It first settles, which takes from no time for NGN to two days for USD, depending on the currency you collected in. [Understand your balance](https://docs.bachs.io/guides/payouts/balances.md#when-money-becomes-available) has the full timetable.
+Money you collect is not always available to pay out the moment a payment succeeds. It first settles. NGN payments are available at once. A USD card payment is available 2 days later, or up to 4 days when the second day falls on a Saturday or Sunday, because card dates on a weekend move to Monday. [Understand your balance](https://docs.bachs.io/guides/payouts/balances.md#when-money-becomes-available) has the day for each currency.
 
 Once funds are available, they stay in your Bachs balance until you pay them out, yourself or with [automatic payouts](https://docs.bachs.io/guides/payouts/payout-schedules.md).
-
-***
-
-## Currency conversion
-
-Convert between balances only when you need to. Bachs absorbs FX risk so you get a clean, predictable rate.
-
-| Conversion | Fee |
-| - | - |
-| USD → NGN | Competitive FX rate, no hidden markup |
-
-You are never forced to convert. You can hold a USD balance and withdraw as USDT or NGN on demand at the current rate.
 
 ***
 
@@ -169,11 +199,11 @@ You are never forced to convert. You can hold a USD balance and withdraw as USDT
 | Early dispute warning | \$29.00 per payment |
 | Dispute / Chargeback | \$15.00 per dispute |
 
-Bachs does not charge a fee to issue a refund. Where the underlying payment provider charges a reversal cost, that amount is passed through unchanged and shown on the refund record.
+Bachs does not charge a fee to issue a refund. A crypto refund can carry the network fee for sending the crypto back, shown as `refund_fee_amount` on the refund. `fee_bearer` decides whether you or the customer pays it. No other refund carries a fee.
 
 An early dispute warning is sent by the card network before a customer files a chargeback. It gives you a chance to sort the problem out with the customer first. The fee is charged once per payment, even if that payment gets more than one warning.
 
-Dispute fees apply when a customer initiates a chargeback through their card network. If a warned payment goes on to become a full dispute, you pay both fees. Keeping dispute rates low protects your account standing.
+Dispute fees apply when a customer starts a chargeback through their card network. The fee is charged once, when the dispute is recorded, in the payment's settlement currency at the day's rate with no markup. It is not charged when the customer's bank refunded the customer itself. If a warned payment goes on to become a full dispute, you pay both fees. Keeping dispute rates low protects your account standing.
 
 ***
 
@@ -199,13 +229,13 @@ Recover failed or abandoned revenue automatically.
 | Subscription dunning | Free to enable |
 | Successfully recovered revenue | 5% |
 
-There is no upfront cost to enable recovery. The 5% fee only applies to revenue that Bachs successfully recovers if nothing is recovered, you pay nothing.
+There is no upfront cost to enable recovery. The 5% fee only applies to revenue that Bachs successfully recovers. If nothing is recovered, you pay nothing.
 
 ***
 
 ## Fraud & security
 
-Fraud protection is built into every charge on Bachs. There is no percentage fee added for fraud screening. Pricing is transparent and event-based you will never see a line item you did not expect.
+There is no separate fee for fraud screening.
 
 ***
 

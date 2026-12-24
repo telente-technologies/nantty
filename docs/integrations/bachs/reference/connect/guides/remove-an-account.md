@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -114,7 +122,7 @@ to the active account list.
 
 ## Close or reject
 
-Closing is for an account that is done with your platform. If you stop an account because of fraud or a breach of your terms, reject it instead with `POST /v1/accounts/{account_id}/reject`. Every capability then reads `rejected`, so anyone reading the account knows why it stopped. See [Reject an account](https://docs.bachs.io/connect/reference/fields.md#reject-or-close).
+Closing is for an account that is done with your platform. If you stop an account because of fraud or a breach of your terms, reject it instead with [`POST /v1/accounts/{account_id}/reject`](https://docs.bachs.io/api-reference/accounts/reject-an-account). Every capability then reads `rejected`, so anyone reading the account knows why it stopped. See [Reject an account](https://docs.bachs.io/connect/reference/fields.md#reject-or-close).
 
 ## Handle a refusal
 

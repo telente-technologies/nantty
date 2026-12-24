@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > Occurs when a payout fails to be delivered.
 
-Sent when a payout fails. Use it to notify your team and retry or correct the destination.
+Sent when a payout fails. By the time it arrives, the payout's amount is back in the available balance it came from, and the fee is back in the balance that paid it. `data.error` says why it failed and what to do. [When a payout fails](https://docs.bachs.io/guides/payouts/how-payouts-work.md#when-a-payout-fails) lists the reasons.
 
 ```json Event theme={"dark"}
 {
@@ -26,14 +34,15 @@ Sent when a payout fails. Use it to notify your team and retry or correct the de
     "reference": "payout_9876",
     "narration": "Invoice 1042",
     "status": "failed",
-    "amount": "500.00",
+    "amount": "505.05",
     "currency": "USD",
     "from_currency": "USD",
     "to_currency": "NGN",
     "exchange_rate": "1650.00",
     "to_amount": "825000.00",
-    "withdrawal_fee": "2.50",
-    "net_from_amount": "497.50"
+    "withdrawal_fee": "5.05",
+    "net_from_amount": "500.00",
+    "error": "The account number isn't valid for this bank. Check the account number, or pay out to a different account."
   }
 }
 ```
@@ -74,11 +83,11 @@ Payout status, always `failed` on this event.
 
 **data.amount** `string`
 
-The payout amount in `data.currency`.
+Everything the payout took, fee included, in `data.currency`. The same figure as `total_debited` on the [payout object](https://docs.bachs.io/api-reference/payouts/object.md). A USD 500.00 payout with a USD 5.05 fee shows `505.05`.
 
 **data.currency** `string`
 
-The source currency, as an ISO 4217 code.
+The currency of the balance the payout came from.
 
 **data.from\_currency** `string | null`
 
@@ -94,15 +103,19 @@ The FX rate applied, when a conversion occurred.
 
 **data.to\_amount** `string | null`
 
-The amount delivered in `data.to_currency`.
+What the destination receives, in `data.to_currency`.
+
+**data.error** `string`
+
+Why the payout failed, in plain words, with what to do next. Usually the same text as `failure_reason` on the [payout object](https://docs.bachs.io/api-reference/payouts/object.md). `We couldn't send this payout.` when no reason was recorded.
 
 **data.withdrawal\_fee** `string | null`
 
-The payout fee, when applicable.
+The payout fee, in `data.currency`. When a platform pays a connected account's fees, `amount` still includes this fee, but the platform's balance paid it, not the account's.
 
 **data.net\_from\_amount** `string | null`
 
-The net amount debited after fees.
+The amount sent, before the fee, in `data.currency`. On a converted payout, this is what was converted into `data.to_amount`.
 
 
 This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

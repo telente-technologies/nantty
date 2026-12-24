@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -44,7 +52,7 @@ Ojà acts for Bisi's account with its own API key. There is no key per account.
 
 A business is run by people, and Bachs needs to know who they are.
 
-* **The representative** acts for the business. They verify their identity.
+* **The representative** acts for the business. They verify their identity and give their date of birth and home address. On a Nigerian account that takes payments, that Bachs covers, or that wants a naira account number, they also give their own [BVN](https://docs.bachs.io/connect/requirements.md#the-bvn).
 * **Each owner with 5% or more** verifies their identity too. Every business names at least one.
 * **Directors** are named, and are not asked for an ID.
 

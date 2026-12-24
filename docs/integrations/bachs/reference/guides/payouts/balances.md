@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -17,7 +25,7 @@ Every payment you collect lands in your Bachs balance, in one of the currencies 
 
 ## Available and pending
 
-Each currency you hold has two amounts:
+Each currency you hold has three amounts:
 
 * **Available** is settled money you can pay out now, or use for a payout fee.
 * **Pending** is money you have collected that is still settling.
@@ -27,9 +35,17 @@ On the dashboard, open **Balances**. Each currency's card shows **Available now*
 
 *Image: The USD balance card on the dashboard: the balance, Available now and Incoming amounts, Automatic withdrawals not set up, and a Statements link.*
 
+### Why your total is more than you can pay out
+
+The large figure on each currency's card is the total: available, incoming and reserve added together. Only **Available now** can be paid out. For example, NGN 60,000 available, NGN 25,000 incoming and NGN 5,000 in reserve show a total of NGN 90,000, and you can pay out NGN 60,000 of it, the payout fee included.
+
+The figure beside the **Balance** heading is every currency converted to USD at the rate a payout would use today. It is an estimate that moves with the rate, and you cannot pay it out as one amount: each currency is paid out on its own.
+
+When a customer disputes a payment, the disputed amount leaves your available balance, and comes back only if you win. See [Handle disputes](https://docs.bachs.io/guides/disputes/overview.md#what-happens-to-the-money).
+
 ## Which currencies you hold
 
-Your account always holds **USD**, and can also hold **NGN** once it is enabled in **Settings → Payout Destinations and Currencies**. A payment in any other currency is converted into one you hold as it settles, at the rate quoted on the charge.
+Your account always holds **USD**, and can also hold **NGN** once it is enabled in **Settings → Payout destinations and currencies**. A payment in any other currency is converted into one you hold as it settles, at the rate quoted on the charge.
 
 Holding a currency decides what you settle in, not what you can charge in. See [Balance currencies](https://docs.bachs.io/for-you/supported-currencies.md#balance-currencies).
 
@@ -44,11 +60,37 @@ How long a payment stays pending depends on the currency you collected it in:
 | GHS, KES, ZAR, UGX, TZS, ZMW, XAF, XOF, RWF | 1 day after the payment |
 | Any other currency | 1 day after the payment |
 
-Settled payments move into your available balance once a day, at **09:00 UTC** on their scheduled day. The wait counts calendar days from the day the payment landed, so a payment collected at any hour on Monday with a one-day wait becomes available at 09:00 UTC on Tuesday.
+Settled payments move into your available balance once a day, at **09:00 UTC** (10:00 in Lagos) on their scheduled day. The wait counts calendar days, weekends included, from the day the payment succeeded. The hour does not matter: a payment at any time on Monday with a one-day wait becomes available at 09:00 UTC on Tuesday.
+
+The day is the UTC day. A payment at 00:30 on Tuesday in Lagos is 23:30 UTC on Monday, so it counts as a Monday payment.
 
 > [!NOTE]
 >
-> A card payment that would become available on a Saturday or Sunday moves to the following Monday, because banks do not settle at weekends. Other payment methods keep their date.
+> A card payment that would become available on a Saturday or Sunday moves to the following Monday, because banks do not settle at weekends. Other payment methods keep their date. No date moves for a public holiday.
+
+### Examples
+
+| Payment | Succeeded | Available |
+| - | - | - |
+| NGN bank transfer | Monday 7 Dec, 15:00 UTC | At once, Monday 7 Dec, 15:00 UTC |
+| KES mobile money | Monday 7 Dec, 23:30 UTC | Tuesday 8 Dec, 09:00 UTC. One day after Monday. |
+| USD card | Monday 7 Dec, 14:00 UTC | Wednesday 9 Dec, 09:00 UTC. Two days after Monday. |
+| USD card | Monday 7 Dec, 23:30 UTC | Wednesday 9 Dec, 09:00 UTC, 33 and a half hours later. One made 31 minutes later, at 00:01 UTC on Tuesday, waits until Thursday 10 Dec. |
+| USD card | Thursday 10 Dec, 10:00 UTC | Monday 14 Dec, 09:00 UTC. Two days after Thursday is Saturday 12 Dec, which moves to Monday. |
+| USD card | Friday 11 Dec, 10:00 UTC | Monday 14 Dec, 09:00 UTC. Two days after Friday is Sunday 13 Dec, which moves to Monday. |
+| KES mobile money | Friday 11 Dec, 18:00 UTC | Saturday 12 Dec, 09:00 UTC. Only card dates move at weekends. |
+
+So a USD card payment waits at most four days: from Thursday to Monday.
+
+### Available is not paid out
+
+Three different times apply to the same money. Each has its own page.
+
+1. **Available:** when a payment joins your available balance. This section covers it.
+2. **Payout starts:** when Bachs sends the money. You decide this, by hand or with [automatic payouts](https://docs.bachs.io/guides/payouts/payout-schedules.md). A schedule never makes money available sooner. It only pays out what is already available.
+3. **Arrives:** when your bank or wallet shows the money. That depends on the bank or network. See [Accepted is not completed](https://docs.bachs.io/guides/payouts/how-payouts-work.md#accepted-is-not-completed).
+
+For example, a USD card payment on Monday 7 Dec is available at 09:00 UTC on Wednesday 9 Dec. With a daily schedule at 10:00 UTC, the payout starts at 10:00 UTC that Wednesday. When it reaches the bank depends on the bank.
 
 ## Read your balance from the API
 

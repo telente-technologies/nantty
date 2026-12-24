@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -17,7 +25,7 @@
 >
 > Moving from the old Connect API? See [Moving to the new Connect](https://docs.bachs.io/connect/migrate/overview.md). The old API stops on 22 December 2026.
 
-A **virtual account** is a permanent NGN bank account number that belongs to your account, or to a connected account you manage. Anyone can send money to it from any Nigerian bank, at any time, and each deposit becomes a payment in your Bachs balance.
+A **virtual account** is a permanent NGN bank account number that belongs to your account, or to a connected account you manage. Anyone can send money to it from any Nigerian bank, at any time, and each deposit becomes a payment in the NGN balance of the account that owns the number.
 
 In this guide you'll get your number, share it, test your integration, and match each deposit to the customer who sent it. By the end you'll have a working way to take repeat bank transfers without a checkout.
 
@@ -35,7 +43,9 @@ A virtual account is one number for your whole business. It is the right tool wh
 | Best for | Retainers, rent, school fees, wallet top-ups, regular clients | One-off orders and invoices |
 | Fee | 1%, capped at NGN 300 | 1.5%, capped at NGN 2,000 |
 
-You get **one virtual account per account, per currency**. There is no number per customer. If you need a separate number for each seller or client, give each one a [connected account](https://docs.bachs.io/connect/overview.md) and issue the number there. NGN is the only currency available today.
+The cap is the most one payment can cost. On NGN 20,000, a virtual account deposit costs NGN 200 and a bank-transfer checkout NGN 300. On NGN 250,000, the deposit costs NGN 300 (1% would be NGN 2,500) and the checkout NGN 2,000 (1.5% would be NGN 3,750).
+
+You get **one virtual account per account, per currency**, and it lasts as long as the account: it does not expire and is not replaced. There is no number per customer. If you need a separate number for each seller or client, give each one a [connected account](https://docs.bachs.io/connect/overview.md) and issue the number there. NGN is the only currency available today.
 
 ***
 
@@ -43,11 +53,11 @@ You get **one virtual account per account, per currency**. There is no number pe
 
 ### Before you start
 
-To turn on the virtual accounts capability (`ngn_virtual_accounts` on a connected account), the account needs a representative with a first name, a last name and a BVN. A Nigerian bank issues a naira number only to a named person with a matching BVN. In live mode, Bachs requests the capability for every Nigerian account automatically.
+Only an account in Nigeria can have one. To turn on the virtual accounts capability (`ngn_virtual_accounts` on a connected account), the account needs a representative with a first name, a last name and a BVN. A Nigerian bank issues a naira number only to a named person with a matching BVN. In live mode, Bachs asks for the capability for your own account automatically if it is in Nigeria. For a connected account, ask for it yourself.
 
-A connected account under your platform gets it as soon as the BVN matches. An account that also takes payments, or whose losses Bachs covers, owes the full check first, because its holder can move money.
+A connected account you answer for gets it as soon as the BVN matches. An account that also takes payments, or whose losses Bachs covers, owes the full check first, because its holder can move money.
 
-Once the BVN is in, Bachs checks it and the representative's name against the national BVN register. This usually takes a few minutes. If the name does not match, or the BVN is not found, the field comes back as due with a reason you can show.
+Once the BVN is in, Bachs looks it up in the national BVN register and compares the representative's name. If the register does not hold the number, the BVN comes back as due with a reason you can show. If the name does not match, it waits for our team, who accept it or turn it down with a reason. See [The BVN](https://docs.bachs.io/connect/requirements.md#the-bvn).
 
 When the capability turns on, Bachs emails the account's contact email. If the account asked for virtual accounts itself, Bachs also creates the number then and the email includes it. Either way, you can create or read it yourself, as shown below.
 
@@ -197,7 +207,7 @@ Give your customers the **account number**, **bank name** and **account name** t
 
 ## Test your integration in sandbox
 
-A sandbox number looks real but **can never receive money**. It starts with `90` and its `bank_name` is always **Sandbox Test Bank**. Its `bank_code` is still a real code: the one you sent, or the bank we picked. There is no way to simulate a deposit into it today.
+A sandbox number looks real but **can never receive money**. It starts with `90` and its `bank_name` is the bank's name followed by `(test)`, such as **Nombank MFB (test)**. Its `bank_code` is still a real code: the one you sent, or the bank we picked. There is no way to simulate a deposit into it today.
 
 In sandbox you can test:
 
@@ -265,6 +275,7 @@ When a deposit arrives, you get [`collection.succeeded`](https://docs.bachs.io/g
 
 * **Fields can be `null`.** Every sender field is always present, but the sending bank can leave any of them out. `narration` in particular is often blank. Code for `null` on each one.
 * **Deduplicate on the event `id`.** A redelivered event has the same `id`.
+* **The money goes to the account that owns the number.** A deposit into a connected account's number lands in that connected account's NGN balance, not your platform's. Move it on with a [transfer](https://docs.bachs.io/connect/transfers.md) or a payout.
 * **The money is available immediately.** NGN deposits move to your available balance as soon as they are confirmed, unless the deposit is over your limit (see [Large deposits are held for review](#what-can-go-wrong)).
 * **The fee comes off first.** Each deposit costs 1% of the amount, capped at NGN 300, so a NGN 250,000 deposit settles NGN 249,700. See [Fees](https://docs.bachs.io/for-you/fees.md).
 
@@ -366,9 +377,15 @@ curl "https://sandbox-api.bachs.io/v1/payments?limit=100" \
 >
 > See [Virtual account errors](https://docs.bachs.io/api-reference/error-reference.md#virtual-accounts) for every code.
 
+> [accordion] Deposits arrive while payouts or transfers are off
+>
+> A number keeps receiving money whatever the account's other capabilities say. A bank transfer cannot be stopped before it arrives, so a deposit is credited to the account's balance even while its payouts or transfers are restricted. The money then stays in that balance until payouts or transfers are active again. See [When an active capability goes back to restricted](https://docs.bachs.io/connect/capabilities.md#when-an-active-capability-goes-back-to-restricted).
+
 > [accordion] A number shows as inactive
 >
 > A number can be marked `inactive`. It then no longer appears when you read it, but money sent to it is still received and credited. If you see this, contact [support](mailto:support@bachs.io) before you give out a different number.
+>
+> The one exception is a closed account. Its numbers are marked `inactive` when it closes, and a deposit into one afterwards is not credited. We send it back to the sender.
 
 ***
 

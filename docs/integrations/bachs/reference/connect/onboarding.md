@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -16,6 +24,15 @@
 **Onboarding** is how your user gives the details their account owes. They do it through **Bachs-hosted onboarding**, a Bachs page you send them to, or through **your own onboarding through the API**, in your product. You do not choose: it follows from how the account was opened.
 
 *Diagram: Which page your user sees. An account that takes payments, where Bachs collects its details, goes through Bachs-hosted onboarding. An account that takes payments, where you collect, goes through your own onboarding through the API, with a Bachs identity check. An account that only receives money from you gets one Bachs page to add a bank.*
+
+| | Bachs-hosted onboarding | Your own onboarding through the API |
+| - | - | - |
+| Used when | Bachs is responsible for your user's negative balances, or your user logs in to a Bachs dashboard | You are responsible, and your user never logs in to Bachs |
+| Who asks for the details | Bachs, on a page you send your user to | You, in your product, and you send them with `POST /v1/accounts/{account_id}` |
+| What your user does on a Bachs page | Everything: details, identity check, our terms, their bank | Only their identity check, from a link you give them |
+| `responsibilities.requirements.collector` | `bachs` | `platform` |
+
+**Your users never need a Bachs login to be verified.** The link you make opens our page for that one account, with no sign-in. A dashboard, if you give one, is for seeing their money afterwards. Where you allow it, a user who already has a Bachs login may sign in to reuse their details, but does not have to.
 
 ***
 
@@ -55,7 +72,7 @@ Either way, Bachs decides what is owed and checks it.
 
 * `POST /v1/accounts/{account_id}/account-links` makes a link. `type` is `onboarding` for the full page, `update` to fix details, or `payout_destination` for the bank page.
 * `responsibilities.requirements.collector` on the account says who asks: `bachs` or `platform`.
-* `POST /v1/accounts/{account_id}/persons/{person_id}/identity_link` gives one person their identity link, where you ask.
+* [`POST /v1/accounts/{account_id}/persons/{person_id}/identity_link`](https://docs.bachs.io/api-reference/identity-checks/get-a-persons-identity-link) gives one person their identity link, where you ask.
 
 Every link type, field and error is on [Account fields](https://docs.bachs.io/connect/reference/fields.md#account-links).
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -17,53 +25,67 @@ To accept payments and withdraw funds on Bachs, your account goes through verifi
 
 You don't have to wait to build. The [sandbox](https://docs.bachs.io/integrate/sandbox.md) mirrors production closely; once you're verified, going live means swapping your API keys.
 
-*Image: The Compliance tab of account settings: business type and business profile complete, business address and verification documents still to do, and the account two of four sections through.*
-
 > [!NOTE]
 >
-> Most reviews finish within 48 hours. Timelines can shift around weekends and holidays, but every submission is worked through to a decision, nothing is left hanging.
+> We can't promise how long a review takes. Every submission is worked through to a decision. See [How long the review takes](#how-long-the-review-takes).
 
 ## What we ask for
 
 Whether you're an individual or a registered business, verification covers three things.
 
-**Your product.** A short description of what you do: your website or a social link, what your product is, the category it fits, and a support email. This is how we confirm your business fits our policy.
+**Your product.** Your website or a social link, or, if you have neither, a description of what you sell. The category it fits, and your acceptance of our terms. This is how we confirm your business fits our policy.
 
-**Your identity.** A quick, hosted identity check through [Smile ID](https://smileidentity.com): a government-issued ID and a selfie to confirm you're real and that you match it. Bachs never stores your documents; Smile returns the result to us. The exact ID types depend on your country.
+**Your identity.** Your name, date of birth and home address, and a hosted identity check: a government-issued ID and a selfie, to confirm you're real and that you match it. The ID types you can use depend on your country. In Nigeria you also give your BVN (Bank Verification Number) and type your NIN (National Identification Number) during the check. The name you give must be the name your BVN is registered to.
 
 **A withdrawal account.** The bank account where your money lands. The name on it must match your verified identity, or your company's registered name if you're a business.
 
-Registered businesses also provide their company registration details and confirm their directors and owners.
+**If you're a registered business**, you also give:
 
-## How reviews and tasks work
+* its registered name, registration number, how it is registered, and its registered address;
+* its certificate of registration and a status report, plus its memorandum and articles, or a constitution for trustees and non-profits. A Nigerian business name has no memorandum, so it is not asked for one;
+* every owner with 5% or more, each of whom does their own identity check, and in Nigeria types their NIN. Only you, as the person who acts for the business, give a BVN. Directors are named and give no ID.
 
-After you submit, our team reviews your details. If anything else is needed, we open a **task** on your dashboard. Tasks are the single, official channel for every request, a missing field, an unreadable document, or a clarification. If it isn't a task, it isn't us.
+We may ask for more later, such as a proof of address or a tax number. Anything new shows in **Settings > Verifications** and in the bar at the top of your dashboard.
 
-**1. Task created**
+## How the review works
 
-We open a task the moment something specific is needed from you.
+After you submit, our team reviews your details. If we need anything else, such as a missing detail, a clearer document or an explanation, we send you a **request for information**. Requests are the only way we ask you for anything. If a request did not come through your dashboard, it is not from us.
 
-**2. You get notified**
+**1. We send a request**
 
-It appears under **Tasks** in your Settings, and we email you a link straight to it.
+We send one as soon as we need something specific from you, and we email you about it.
 
-**3. You respond**
+**2. You see it in your dashboard**
 
-Open the task, provide the information or upload the document, and submit.
+A bar at the top of your dashboard says **Action needed**. Every request is also listed under **Settings > Verifications**, in **Requests for information**.
 
-**4. We review**
+**3. You answer**
 
-We mark it complete, or send it back with a clear reason if more is needed.
+Click **Answer now** on the bar, or **Answer** on the request. Give the information or upload the document, and submit.
 
-Every task moves through the same states, so what you see always matches where it really is: **Action required → In review → Completed**.
+**4. We review your answer**
+
+The request shows **We're reviewing** while we look at it. We close it, or ask again with the reason if we need more.
+
+**Settings > Verifications** also lists the details you still need to add, and the status of each capability, such as USD card payments or payouts. A capability you are waiting for shows **Pending** while we review it.
+
+### How you know you're verified
+
+You're verified for something when its capability shows **Active** in **Settings > Verifications**, and we email you when we switch one on. Our team switches on each capability on your account, so they can come on at different times. You're fully verified when every capability you need shows **Active** and nothing is listed under what you still need to add. See [Request a capability](https://docs.bachs.io/guides/payments/request-a-capability.md) for what each status means.
 
 > [!NOTE]
 >
-> Unresolved tasks can limit certain functions on your account, so it's worth clearing them promptly. Your capabilities, accepting payments and withdrawing, reflect your outstanding tasks and the review outcome.
+> Answer requests promptly. We may pause payments or payouts on an account that does not answer.
+
+### How long the review takes
+
+We can't promise a time. Each capability on your account waits for a person on our compliance team, and a review moves faster when you answer every request quickly. Your BVN is looked up in the national register as soon as you submit it. If the name does not match, it waits for a person. While a capability shows **Pending** and no request is waiting for you, there is nothing for you to do.
+
+Some capabilities are reviewed on their own after your account is approved. USD card payments also need our card partner's approval, which can ask you for another ID. You can take payments with your other methods while you wait.
 
 ## Staying in good standing
 
-To keep the platform trustworthy, we ask a few things of every merchant: keep customer complaints low, respond within 48 hours when we loop you into a support thread, and provide good service. Sustained unresponsiveness can lead to warnings, refunds to affected customers, or offboarding. We also monitor accounts continuously to prevent fraud, which is why a task can appear after you're live, not only during onboarding.
+To keep the platform trustworthy, we ask a few things of every merchant: keep customer complaints low, respond within 48 hours when we loop you into a support thread, and provide good service. Sustained unresponsiveness can lead to warnings, refunds to affected customers, or offboarding. We also monitor accounts continuously to prevent fraud, which is why a request for information can arrive after you're live, not only during onboarding.
 
 Ready? [Start verification](https://app.bachs.io/signup) from your dashboard.
 

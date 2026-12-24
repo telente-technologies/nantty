@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,15 +21,31 @@
 
 > Per-payment-method caps on the maximum amount a customer can pay in a single charge.
 
-Bachs enforces a maximum deposit amount per charge to manage risk. Limits are set per payment method, can be adjusted per account, and apply to every payment collected through your integration, including checkout sessions. [Virtual account deposits](#virtual-account-deposits) work differently, because a bank transfer cannot be refused once it is sent.
+Each payment method has a largest amount it can take in one payment. Limits can be changed per account. [Virtual account deposits](#virtual-account-deposits) work differently, because a bank transfer cannot be refused once it is sent.
 
 ## How limits work
 
-Every payment method has a maximum single payment. When a payment is initiated, Bachs checks the amount against the limit for the method it is collected on before processing. If the amount exceeds the cap, the request is rejected immediately with a `DEPOSIT_LIMIT_EXCEEDED` error, and no charge is attempted.
+Every payment method has a largest single payment it can take. When you create a checkout, each method is checked against the checkout's price.
 
-Some accounts also have an account maximum for a currency. It applies on top of the method limits: a payment has to be within both.
+* **Some methods can take the amount.** The checkout is created without the ones that cannot. The create checkout session response lists the methods that were dropped in `excluded_payment_methods`, and the ones left in `available_payment_methods`. Both are absent when nothing was dropped.
+* **You named the methods, and none of them can take it.** The request fails with `400`, and the message names the method and its limit.
+* **No method can take it.** The request fails with `400`, and the message gives the highest limit available and the method it is on.
 
-For checkout sessions with local pricing, limits are checked independently for each currency in the pricing configuration.
+Each entry in `excluded_payment_methods` looks like this:
+
+```json theme={"dark"}
+{
+  "payment_method": "USD_CARD",
+  "available": false,
+  "reason": "amount_exceeds_method_limit",
+  "limit": "1000",
+  "currency": "USD"
+}
+```
+
+A payment link is refused only when no method can take its amount.
+
+Some accounts also have an account maximum for a currency. It is checked first, on the price and on each currency option, and a checkout over it fails with `DEPOSIT_LIMIT_EXCEEDED`. See [Handling limit errors](#handling-limit-errors).
 
 ## What your limit is
 
@@ -29,19 +53,22 @@ New accounts start with these limits for a single payment:
 
 | Payment method | Corridor | Limit per payment |
 | - | - | - |
-| Card, charged in USD | `USD_CARD` | USD 500 |
+| International card, charged in USD, GBP, EUR, CAD or AUD | `USD_CARD` | USD 1,000 |
 | Card, charged in NGN | `NGN_CARD` | NGN 7,000,000 |
 | Bank transfer | `NGN_BANK_TRANSFER` | NGN 7,000,000 |
+| Pay with OPay | `NGN_OPAY` | NGN 7,000,000 |
 | Mobile money, every currency | `MOMO_GHS` … `MOMO_ZMW` | USD 5,000 equivalent |
 | Crypto | `CRYPTO` | USD 5,000 equivalent |
 
-The USD card limit is the lowest because card issuers cap single authorizations lower than other methods. If a customer needs to pay more than USD 500, offer them another payment method with a higher limit, or [ask us to raise yours](#request-a-limit-increase).
+The USD card limit is the lowest because card issuers cap single authorizations lower than other methods. If a customer needs to pay more than USD 1,000, offer them another payment method with a higher limit, or [ask us to raise yours](#request-a-limit-increase).
+
+The card limit is in USD, whatever currency the card pays in. A checkout priced in another currency is measured in USD. For example, a GBP price is over the limit when it comes to more than USD 1,000.
 
 Mobile money and crypto limits are held in USD and converted at live exchange rates when the payment is made, so the cap in the local currency moves with rates.
 
 Your account may have different figures. Limits are reviewed per account, based on your business type, what you sell, the customers you serve, and your risk profile, and they can change as your account builds history with us. To see the limits that apply to you right now, open **Settings → Business → Account limits** in your dashboard.
 
-Do not hardcode a limit in your integration. When a payment exceeds the cap, the `DEPOSIT_LIMIT_EXCEEDED` error returns `details.max_allowed_amount`, which is the authoritative value for that account at that moment. See [Handling limit errors](#handling-limit-errors).
+Do not hardcode a limit in your integration. Read `limit` and `currency` on each entry in `excluded_payment_methods`, or `details.max_allowed_amount` on a `DEPOSIT_LIMIT_EXCEEDED` error. Both give the limit for that account at that moment.
 
 ## Request a limit increase
 
@@ -59,7 +86,7 @@ This helps us understand your business and review your request. We'll get back t
 
 ## Handling limit errors
 
-When a deposit exceeds the limit, the API returns HTTP `400` with `DEPOSIT_LIMIT_EXCEEDED`:
+When a checkout is over your account maximum for its currency, the API returns HTTP `400` with `DEPOSIT_LIMIT_EXCEEDED`:
 
 ```json theme={"dark"}
 {
@@ -69,8 +96,7 @@ When a deposit exceeds the limit, the API returns HTTP `400` with `DEPOSIT_LIMIT
   "details": {
     "requested_amount": "600.00",
     "max_allowed_amount": "500.00",
-    "currency": "USD",
-    "effective_org_id": "acct_7KpQ2mNv4XbR9dLc"
+    "currency": "USD"
   }
 }
 ```
@@ -83,7 +109,7 @@ The `details` object tells you exactly what was requested and what the cap is, s
 
 ## Connected accounts
 
-If your integration uses connected accounts, limits are resolved against the **effective organization**: typically the connected account itself, since each account carries its own limit. The `effective_org_id` field in the error response tells you which organization's limit was applied.
+A connected account's own limit applies when it has one. When it has none, its platform's limit applies.
 
 ## Virtual account deposits
 

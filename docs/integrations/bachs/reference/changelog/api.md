@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,30 @@
 
 > Changes to the Bachs API: breaking changes, additions, and fixes.
 
+**Week of Dec 14, 2026**
+
+### Added
+
+* **`USD_CARD` takes GBP, EUR, CAD and AUD.** A checkout priced in USD offers them when Adaptive Pricing is on. A card charge in one of them carries that `currency`. The four can also be a price currency or a `currency_options` entry; a checkout priced in one is paid in it by card only. See [Card payments in GBP, EUR, CAD and AUD](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#card-payments-in-gbp-eur-cad-and-aud).
+* **Limit a card to some currencies.** Send `payment_method_options` instead of `payment_method_types`, for example `{"USD_CARD": {"currencies": ["GBP"]}}`, to offer a card in GBP only. See [Limit a corridor to some currencies](https://docs.bachs.io/guides/checkout/checkout-sessions.md#limit-a-corridor-to-some-currencies).
+
+### Fixed
+
+* **`billing_currency` sets the starting currency.** Checkout opens in it, and the customer can switch to any other currency the checkout offers. Hosted checkout and the Payment Element already worked this way. `checkout.currencies` in Elements now lists every currency on offer too, where before it listed only the `billing_currency`. The docs said it locked the checkout. To take one currency only, see [Take one currency only](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#take-one-currency-only).
+* **A repeat `reference` on `POST /v1/charges` is refused before the card is charged.** It now returns `400 DUPLICATE_REFERENCE` and charges nothing. Before, the card was charged first and the request then failed with a `500`, and the payment event had no `reference`. See [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card.md#retrying-a-failed-charge).
+* **Retrying a charge after a `5xx`.** The saved-card guide said a retry with the same `Idempotency-Key` returns the first charge. It does not: only successful responses are saved against a key. Look the charge up by its `reference` before you send the request again. See [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card.md).
+* **Checkout settings docs.** `PUT /v1/accounts/checkout/settings` takes corridor keys in lower case (`usd_card`, not `USD_CARD`), and each entry needs `enabled` and a `currencies` map. Any corridor can take the map, so `{"usd_card": {"enabled": true, "currencies": {"GBP": false}}}` stops offering GBP cards. The docs said upper case, and a map on `CRYPTO` only. See [Update checkout settings](https://docs.bachs.io/api-reference/organizations/update-checkout-settings.md).
+* **Automatic payouts take the newest collections first.** The docs said oldest first. A payout does not list the collections it covers, so do not use the order to match payments to a payout. See [Payout schedules](https://docs.bachs.io/guides/payouts/payout-schedules.md).
+* **Bank transfers for less than the amount due.** They do not send `collection.underpaid`, on hosted checkout or Elements. The transfer is refused and the money goes back to the customer. The Elements guide said to listen for the event, and the event page said you could refund the amount received. See [collection.underpaid](https://docs.bachs.io/guides/webhooks/events/collection-underpaid.md).
+* **Card deposit limit.** The default limit for `USD_CARD` is USD 1,000 a payment, measured in USD whatever currency the card pays in. The docs said USD 500. See [Deposit limits](https://docs.bachs.io/guides/payments/deposit-limits.md).
+* **What happens over a limit.** A checkout session over a method's limit is created without that method, and the response lists it in `excluded_payment_methods`. The request fails only when no method can take the amount, or none of the methods you named can. `DEPOSIT_LIMIT_EXCEEDED` is returned only when a checkout is over an account maximum for its currency, and its `details` carry no `effective_org_id`. The docs said every payment over a method limit was refused. See [How limits work](https://docs.bachs.io/guides/payments/deposit-limits.md#how-limits-work).
+
 **Week of Dec 7, 2026**
+
+### Changed
+
+* **Payout destinations are no longer reviewed.** Every bank account, mobile money wallet and crypto wallet is approved the moment it is saved, and stays usable when you edit its details. `payout_destination.approved` arrives on save, and `payout_destination.rejected` is no longer sent. Each crypto payout's wallet is still screened before it is sent. See [Check it is usable](https://docs.bachs.io/guides/payouts/destinations.md#check-it-is-usable).
+* **The payout account name check is removed.** A payout account is no longer compared with the account holder's name, and `account_name_mismatch` is no longer returned. This entry corrects the docs, which still described it.
 
 ### Added
 
@@ -76,7 +107,7 @@
 
 * **A fingerprint for each card.** `payment_method_details.card.fingerprint` on `GET /v1/payments/{payment_id}` and on `collection.succeeded` names the card itself. The same card gives the same `fingerprint` on every payment to your account, whoever pays with it, so you can spot one card used by many customers and block it. Before this, the closest you had was brand, last four digits and expiry, which many different cards share. Card payments from before this change have it too, wherever we hold a record of the card. See [the payment object](https://docs.bachs.io/api-reference/payments/object.md).
 
-* **Payout destination webhooks.** `payout_destination.approved` and `payout_destination.rejected` tell you when a destination becomes usable or is refused, so you no longer need to poll `is_usable`. Pending and rejected destinations now carry a plain reason in `status_reason`, and a bank account's `bank_name` is filled from our bank list when the bank does not return one. See [Wait for approval](https://docs.bachs.io/guides/payouts/destinations.md#wait-for-approval).
+* **Payout destination webhooks.** `payout_destination.approved` and `payout_destination.rejected` tell you when a destination becomes usable or is refused, so you no longer need to poll `is_usable`. Pending and rejected destinations now carry a plain reason in `status_reason`, and a bank account's `bank_name` is filled from our bank list when the bank does not return one. See [Check it is usable](https://docs.bachs.io/guides/payouts/destinations.md#check-it-is-usable).
 
 * **Give a connected account a dashboard.** Send `dashboard: "light"` on `POST /v1/accounts`, or later on `POST /v1/accounts/{account_id}`, and the person behind the account can log in at connect.bachs.io to see their balance, payments and payouts. No password. `dashboard_features` decides what they may change: payout schedule, manual payouts, payout account and refunds, all off until you turn them on. Before this, nobody behind a connected account could log in. See [Give an account a dashboard](https://docs.bachs.io/connect/seller-dashboard.md).
 

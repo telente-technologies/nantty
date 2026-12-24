@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -192,29 +208,43 @@ components:
           items:
             type: string
             enum:
-              - collection.succeeded
-              - collection.failed
-              - collection.underpaid
+              - account.updated
+              - balance_alert.triggered
+              - capability.updated
               - checkout.completed
               - checkout.expired
-              - payout.created
-              - payout.paid
-              - payout.failed
-              - refund.created
-              - refund.paid
-              - refund.failed
+              - collection.failed
+              - collection.succeeded
+              - collection.underpaid
               - conversion.completed
               - conversion.failed
               - customer.created
-              - customer.updated
-              - dispute.created
-              - dispute.updated
               - customer.subscription.created
-              - customer.subscription.updated
               - customer.subscription.deleted
+              - customer.subscription.updated
+              - customer.updated
+              - dispute.alert.created
+              - dispute.created
+              - dispute.lost
+              - dispute.updated
+              - dispute.won
               - invoice.created
               - invoice.paid
               - invoice.payment_failed
+              - payment_method.saved
+              - payout.created
+              - payout.failed
+              - payout.paid
+              - payout_destination.approved
+              - payout_destination.rejected
+              - refund.created
+              - refund.failed
+              - refund.paid
+              - resolution_case.closed
+              - resolution_case.created
+              - resolution_case.updated
+              - settlement.available
+              - transfer.created
           example:
             - collection.succeeded
             - collection.failed
@@ -295,29 +325,43 @@ components:
           items:
             type: string
             enum:
-              - collection.succeeded
-              - collection.failed
-              - collection.underpaid
+              - account.updated
+              - balance_alert.triggered
+              - capability.updated
               - checkout.completed
               - checkout.expired
-              - payout.created
-              - payout.paid
-              - payout.failed
-              - refund.created
-              - refund.paid
-              - refund.failed
+              - collection.failed
+              - collection.succeeded
+              - collection.underpaid
               - conversion.completed
               - conversion.failed
               - customer.created
-              - customer.updated
-              - dispute.created
-              - dispute.updated
               - customer.subscription.created
-              - customer.subscription.updated
               - customer.subscription.deleted
+              - customer.subscription.updated
+              - customer.updated
+              - dispute.alert.created
+              - dispute.created
+              - dispute.lost
+              - dispute.updated
+              - dispute.won
               - invoice.created
               - invoice.paid
               - invoice.payment_failed
+              - payment_method.saved
+              - payout.created
+              - payout.failed
+              - payout.paid
+              - payout_destination.approved
+              - payout_destination.rejected
+              - refund.created
+              - refund.failed
+              - refund.paid
+              - resolution_case.closed
+              - resolution_case.created
+              - resolution_case.updated
+              - settlement.available
+              - transfer.created
           example:
             - collection.succeeded
             - collection.failed

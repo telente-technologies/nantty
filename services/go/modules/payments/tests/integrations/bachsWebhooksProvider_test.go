@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/interfaces"
 )
 
@@ -22,8 +23,8 @@ func TestBachsWebhookVerificationAndNormalization(t *testing.T) {
 	if charge.Kind != interfaces.WebhookKindCharge || charge.Reference != "chk-ref-1" || charge.ProviderChargeId != "pay_1" || charge.EventKey != "collection.succeeded:evt_1" || charge.AmountMinor != 75_050 {
 		t.Fatalf("unexpected charge notification: %+v", charge)
 	}
-	refund := parse(`{"id":"evt_2","type":"refund.paid","data":{"refund_id":"rfnd_1","charge_id":"pay_1","reference":"refund-1","status":"paid"}}`)
-	if refund.Kind != interfaces.WebhookKindRefund || refund.ProviderObjectId != "rfnd_1" || refund.Status != "processed" || refund.Reference != "" {
+	refund := parse(`{"id":"evt_2","type":"refund.paid","data":{"refund_id":"rfnd_1","charge_id":"pay_1","reference":"refund-1","status":"success"}}`)
+	if refund.Kind != interfaces.WebhookKindRefund || refund.ProviderObjectId != "rfnd_1" || refund.Status != "processed" || refund.Reference != "refund-1" {
 		t.Fatalf("unexpected refund notification: %+v", refund)
 	}
 	payout := parse(`{"id":"evt_3","type":"payout.failed","data":{"withdrawal_id":"pay_4X","reference":"wd-1","status":"failed","amount":"500.00","currency":"NGN"}}`)
@@ -71,6 +72,21 @@ func TestBachsWebhookRejectsForgedStaleAndMalformedDeliveries(t *testing.T) {
 	for _, malformed := range []string{`{`, `{"id":"evt_1","data":{}}`, `{"id":"../evt","type":"collection.succeeded","data":{"charge_id":"pay_1"}}`, `{"id":"evt_1","type":"collection.succeeded","data":{"charge_id":""}}`, `{"id":"evt_1","type":"refund.paid","data":{}}`} {
 		if _, err := provider.VerifyWebhookSignatureAndParse([]byte(malformed), signBachsWebhook([]byte(malformed), bachsTestNow)); !errors.Is(err, interfaces.ErrMalformedWebhookPayload) {
 			t.Fatalf("malformed payload %s: %v", malformed, err)
+		}
+	}
+}
+
+func TestBachsRefundEventsUseDocumentedLifecycle(t *testing.T) {
+	for _, tc := range []struct{ event, status, want string }{
+		{"refund.created", "processing", "pending"},
+		{"refund.paid", "success", "processed"},
+		{"refund.failed", "failed", "failed"},
+		{"refund.created", "success", "pending"},
+	} {
+		body := []byte(`{"id":"evt_1","type":"` + tc.event + `","organization_id":"acct_1","data":{"refund_id":"rfnd_1","charge_id":"ch_1","reference":"refund_1","status":"` + tc.status + `","requested_amount":"10.00","refunded_amount":null}}`)
+		got, err := integrations.ParseBachsWebhook(body)
+		if err != nil || got.Status != tc.want || got.Reference != "refund_1" || got.ProviderChargeId != "ch_1" {
+			t.Fatalf("%s: %+v, %v", tc.event, got, err)
 		}
 	}
 }

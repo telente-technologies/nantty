@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,6 +100,14 @@ tags:
     description: >-
       Create the accounts your platform onboards, request their capabilities,
       walk them through their requirements, and read what they still owe.
+  - name: Requests for information
+    description: >-
+      Read and answer the questions our team asks an account when it needs
+      something that is not a requirement.
+  - name: Identity checks
+    description: >-
+      Get the links people use to do their own identity check, and read where
+      the representative's check stands.
   - name: Transfers
     description: Move funds between your platform and the accounts you own.
   - name: Platform Fees
@@ -135,15 +151,21 @@ paths:
                         additionalProperties:
                           type: boolean
                   description: >-
-                    The corridors to offer at checkout, keyed by exact corridor
-                    (`USD_CARD`, `NGN_CARD`, `NGN_BANK_TRANSFER`,
-                    `MOMO_GHS`..`MOMO_ZMW`, `CRYPTO`) -- see [payment method
-                    support](/guides/payments/payment-method-support). Each
-                    entry you send must carry an `enabled` boolean; `CRYPTO`
-                    additionally accepts a `currencies` map of per-asset
-                    booleans. This replaces the stored configuration wholesale:
+                    The corridors to offer at checkout. On this endpoint each
+                    key is the corridor in lower case: `usd_card`, `ngn_card`,
+                    `ngn_bank_transfer`, `ngn_opay`, `momo_ghs`..`momo_zmw`,
+                    `crypto` (see [payment method
+                    support](/guides/payments/payment-method-support)). An
+                    upper-case key such as `USD_CARD` is refused. Each entry
+                    must carry an `enabled` boolean and a `currencies` map; the
+                    map may be empty. Any corridor can take a `currencies` map:
+                    `usd_card` takes `USD`, `GBP`, `EUR`, `CAD` and `AUD`, and
+                    `crypto` takes asset codes. A currency set to `false` is not
+                    offered. A currency you leave out of the map follows
+                    `enabled`. This replaces the stored configuration wholesale:
                     a corridor you omit resets to its platform default rather
-                    than keeping its current state.
+                    than keeping its current state. The response reports
+                    corridors in upper case.
                 fee_preference:
                   type: string
                   enum:
@@ -167,17 +189,23 @@ paths:
                     - fee_preference
             example:
               enabled_payment_methods:
-                USD_CARD:
+                usd_card:
                   enabled: true
-                NGN_BANK_TRANSFER:
+                  currencies:
+                    GBP: false
+                ngn_bank_transfer:
                   enabled: true
-                MOMO_GHS:
+                  currencies: {}
+                momo_ghs:
                   enabled: true
-                MOMO_XAF:
+                  currencies: {}
+                momo_xaf:
                   enabled: true
-                MOMO_XOF:
+                  currencies: {}
+                momo_xof:
                   enabled: true
-                CRYPTO:
+                  currencies: {}
+                crypto:
                   enabled: false
                   currencies:
                     BNB_BEP20: false

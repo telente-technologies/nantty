@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -32,7 +40,7 @@ flowchart LR
 
 **1. Add the seller**
 
-Each seller gets their own sub account on your platform. They tell us who they are and where to send their money. It only takes a few details, because sellers on your platform receive money but don't take payments themselves.
+Each seller gets their own connected account on your platform. They tell us who they are and where to send their money. It only takes a few details, because sellers on your platform receive money but don't take payments themselves.
 
 **2. The buyer pays you**
 
@@ -62,7 +70,7 @@ Kemi buys a used laptop from Tunde on your platform for ₦250,000. Your commiss
 | Released to Tunde | ₦240,000 |
 | Your platform keeps | ₦8,000 |
 
-If Tunde never ships the laptop, you refund Kemi her full ₦250,000 instead. Bachs's ₦2,000 processing fee is not returned, so your platform covers it. Naira processing fees are capped at ₦2,000 per payment. See [Fees](https://docs.bachs.io/for-you/fees.md) for every rate.
+If Tunde never ships the laptop, you refund Kemi her full ₦250,000 instead. Bachs's ₦2,000 processing fee is not returned, so your platform covers it. The ₦2,000 here is the most a naira bank transfer or Nigerian card payment at checkout can cost: 1.5% of ₦250,000 by bank transfer is ₦3,750, and 2% by card is ₦5,000, so both stop at ₦2,000. A ₦50,000 deal would cost ₦750 by bank transfer or ₦1,000 by card. See [Fees](https://docs.bachs.io/for-you/fees.md) for every rate.
 
 ## Releasing in stages
 
@@ -90,7 +98,7 @@ Some deals are paid in parts, such as a freelance project with three milestones.
 
 > [accordion] The buyer wants a refund after you released the money
 >
-> The refund comes out of your platform's balance, not the seller's. You can take the seller's share back from their sub account, but only while it's still there. Once the seller has withdrawn it, Bachs can't recover it for you. This is why it pays to release only when you're sure.
+> The refund comes out of your platform's balance, not the seller's. You can take the seller's share back from their connected account with a transfer, which is free, but only while it's still there. Once the seller has withdrawn it, Bachs can't recover it for you. This is why it pays to release only when you're sure.
 
 > [accordion] The buyer disputes the payment with their bank
 >
@@ -98,11 +106,11 @@ Some deals are paid in parts, such as a freelance project with three milestones.
 
 > [accordion] The seller hasn't finished signing up
 >
-> You can hold the money for as long as the deal needs. But you can only release it once the seller's sub account is verified, and they can only withdraw once their payout account is approved.
+> You can hold the money for as long as the deal needs. But you can only release it once the seller's connected account can receive transfers, and they can only withdraw once their bank or wallet is added.
 
 ## Before you go live
 
-* [ ] Your Bachs account is verified, and Connect is switched on. See [Become a platform](https://docs.bachs.io/connect/become-a-platform.md).
+* [ ] Your Bachs account is a registered business, approved in live mode. There is nothing to switch on for Connect. See [Become a platform](https://docs.bachs.io/connect/become-a-platform.md).
 * [ ] Automatic payouts are off on your platform's balance.
 * [ ] You keep a record of how much you're holding for open deals.
 * [ ] Your release and refund rules are in your terms with buyers and sellers.
@@ -130,10 +138,8 @@ The quickest way to build this is to copy the prompt below into an AI coding ass
 > Read:
 > https://docs.bachs.io/build/use-cases/escrow.md
 > https://docs.bachs.io/connect/transfers.md
-> https://docs.bachs.io/connect/transfers.md
 > https://docs.bachs.io/connect/balances.md
-> https://docs.bachs.io/connect/refunds.md
-> https://docs.bachs.io/connect/disputes.md
+> https://docs.bachs.io/connect/refunds-and-disputes.md
 > https://docs.bachs.io/connect/payouts.md
 > https://docs.bachs.io/guides/webhooks/overview.md
 > https://docs.bachs.io/guides/idempotency.md
@@ -141,7 +147,7 @@ The quickest way to build this is to copy the prompt below into an AI coding ass
 > Use https://sandbox-api.bachs.io with BACHS_API_KEY on the server. Omit
 > checkout return URLs for local testing; configured redirects must be public.
 >
-> Create and save a sub account for each seller that asks only for payouts, and implement the
+> Create and save a connected account for each seller that asks only for payouts, and implement the
 > documented onboarding path. Create the checkout as our platform with no
 > transfer_data and no X-Account-Id, linked to our deal. Never use
 > transfer_data.destination: it pays the seller automatically at settlement.

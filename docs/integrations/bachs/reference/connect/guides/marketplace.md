@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -84,7 +92,7 @@ The response is trimmed to the parts this guide uses. What each field is for:
 | `responsibilities.losses.collector` | `platform` | You are responsible for this account's negative balances, because the money in it is yours. It is the only value an account like this accepts. |
 | `dashboard` | `none` | The trader sees their earnings in Ojà, not in a Bachs dashboard. |
 
-Leave out `responsibilities.fees.collector`. It decides who pays our fee on payments the account takes itself, and this account takes none. It reads `bachs` when left out.
+Leave out `responsibilities.fees.collector`. It decides who pays our fees on the account: the processing fee on payments it takes itself, and its payout fees. This account takes no payments, so it only decides who pays the ₦50 on each payout. Left out, it reads `bachs`, and the trader's balance pays it.
 
 Save the `id` against the trader in your database. Every later step uses it.
 
@@ -136,7 +144,7 @@ The customer pays Ojà, and the checkout names the trader as the seller. This is
 
 *Diagram: A customer pays Ojà 10,000 naira. The seller gets 9,000 naira. Ojà's commission is 1,000 naira, and the Bachs fee of 150 naira comes out of it, so Ojà keeps 850 naira.*
 
-Our processing fee comes out of your commission, because the sale is yours. ₦150 is the standard fee for a naira bank transfer at checkout, 1.5%. A card payment costs more, so read the fee on each payment instead of assuming it. See [Fees](https://docs.bachs.io/for-you/fees.md).
+Our processing fee comes out of your commission, because the sale is yours. If the customer pays the ₦10,000 by naira bank transfer at checkout, our fee is ₦150: 1.5%, never more than ₦2,000. By Nigerian card it is ₦200: 2%, never more than ₦2,000. Every rate is on [Fees](https://docs.bachs.io/for-you/fees.md). If we agreed a different rate with you, the payment shows it in `fees.amount`.
 
 ```bash cURL theme={"dark"}
 curl -X POST https://sandbox-api.bachs.io/v1/checkout-sessions \
@@ -236,7 +244,7 @@ curl -X POST https://sandbox-api.bachs.io/v1/balance_settings \
 | `interval` | `daily` | One payout a day of everything that settled. `instant` pays out as each share lands. |
 | `anchor_hour_utc` | `16` | 5pm in Lagos. |
 
-The payout goes to the bank the trader added in step 2. A naira payout to a Nigerian bank costs ₦50, taken from the trader's balance on top of the amount sent. You receive [`payout.paid`](https://docs.bachs.io/guides/webhooks/events/payout-paid) when the money reaches the bank. If it fails, you receive [`payout.failed`](https://docs.bachs.io/guides/webhooks/events/payout-failed) and the money goes back to the trader's balance. A trader who only receives money from you is not held for a first-payout review.
+The payout goes to the bank the trader added in step 2. A naira payout to a Nigerian bank costs ₦50. A scheduled payout takes the fee out of what it sends, so the trader's ₦9,000 share sends ₦8,950 to the bank. You receive [`payout.paid`](https://docs.bachs.io/guides/webhooks/events/payout-paid) when the money reaches the bank. If it fails, you receive [`payout.failed`](https://docs.bachs.io/guides/webhooks/events/payout-failed) and the money goes back to the trader's balance. A trader who only receives money from you is not held for a first-payout review.
 
 To pay out on your own timing instead, create a payout as the trader. See [Payouts](https://docs.bachs.io/connect/reference/money.md#payouts).
 

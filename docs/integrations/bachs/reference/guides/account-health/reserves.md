@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -19,7 +27,7 @@ A reserve holds back part of your card payments for a set number of days before 
 
 ## Why reserves exist
 
-When a customer disputes a payment, the disputed amount and the dispute fee come out of your balance. See [Handle disputes](https://docs.bachs.io/guides/disputes/overview.md#financial-impact).
+When a customer disputes a payment, the disputed amount and the dispute fee come out of your balance. See [Handle disputes](https://docs.bachs.io/guides/disputes/overview.md#what-happens-to-the-money).
 
 If your balance might not cover the disputes and refunds that are coming, a reserve holds money back to cover them. If those losses do not happen, the money is released in full and the reserve is lifted.
 

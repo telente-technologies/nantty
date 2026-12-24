@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -21,9 +29,9 @@ Two fees can come out of a sale: **our processing fee**, for taking the payment,
 
 ## Why there are two
 
-Our fee pays for taking the payment. It depends on how the customer paid: 1.5% for a naira bank transfer at checkout, 2% for a Nigerian card, and so on. Rates can also be set per account, so read the fee on each payment instead of working it out. See [Fees](https://docs.bachs.io/for-you/fees.md).
+Our fee pays for taking the payment. It depends on how the customer paid: 1.5% for a naira bank transfer at checkout, never more than ₦2,000; 2% for a Nigerian card, never more than ₦2,000. So a ₦50,000 card payment costs ₦1,000, and a ₦300,000 card payment costs ₦2,000 (2% would be ₦6,000). Every rate is on [Fees](https://docs.bachs.io/for-you/fees.md). If we agreed a different rate with you, each payment shows the fee it was charged in `fees.amount`.
 
-Your fee is yours to set. You choose it for each sale, as an amount, and Bachs moves it to you. It never changes what we charge.
+Your fee is yours to set. You choose it for each sale, as an amount, and Bachs moves it to you. It never changes what we charge. For a percentage, work out the amount yourself: a 10% commission on a ₦10,000 sale is a ₦1,000 fee.
 
 ***
 
@@ -31,7 +39,7 @@ Your fee is yours to set. You choose it for each sale, as an amount, and Bachs m
 
 It follows who the customer paid.
 
-**The customer pays you** (Ojà, destination charges). The sale is yours, so Bachs bills your platform. It comes out of your commission first. On a ₦10,000 sale where the trader gets ₦9,000, our ₦150 comes out of Ojà's ₦1,000, and Ojà keeps ₦850. On the checkout, Ojà states either its commission or the trader's share, and the other is the rest.
+**The customer pays you** (Ojà, destination charges). The sale is yours, so Bachs bills your platform. It comes out of your commission first. On a ₦10,000 sale where the trader gets ₦9,000, our fee comes out of Ojà's ₦1,000. Paid by Nigerian card, our fee is ₦200 and Ojà keeps ₦800. Paid by bank transfer, it is ₦150 and Ojà keeps ₦850. On the checkout, Ojà states either its commission or the trader's share, and the other is the rest.
 
 **The customer pays your user, and Bachs manages their risk** (Shopwise). Bachs bills your user: the sale is the store's, so our fee comes out of the store's payment. A customer pays a store ₦20,000 by card. Our fee is ₦400, Shopwise's fee is ₦600, and the store keeps ₦19,000.
 
@@ -44,9 +52,10 @@ It follows who the customer paid.
 ## What changes it
 
 * **The customer can pay our fee.** A user, or a single checkout, can add our fee on top of the price. Then neither you nor your user pays it.
-* **Refunds return neither fee.** The customer gets back what they paid. Your fee and ours stay where they are, so on a refund the party who was paid gives back more than they kept.
+* **Refunds return neither fee.** The customer gets back what they paid. Your fee and ours stay where they are, so on a refund the party who was paid gives back more than they kept. [One payment, from sale to refund](https://docs.bachs.io/connect/money-movement.md#one-payment-from-sale-to-refund) works it through.
+* **Transfers are free.** Moving money between your balance and a connected account's costs nothing, in either direction. See [Transfers](https://docs.bachs.io/connect/transfers.md).
 * **When your fee arrives.** On your user's sale, your fee reaches your balance when their payment settles, never sooner.
-* **Paying out costs a fee too.** Sending money to a bank has its own fee, taken from the balance that pays out. See [Payouts](https://docs.bachs.io/connect/payouts.md).
+* **Paying out costs a fee too.** A naira payout to a Nigerian bank costs ₦50, on top of the amount sent. A scheduled payout takes it out of what it sends instead. It is taken from the balance that pays out, or from your balance when `responsibilities.fees.collector` is `platform`. See [Payouts](https://docs.bachs.io/connect/payouts.md).
 
 ***
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -11,7 +19,7 @@
 
 # The payout destination object
 
-> A saved bank account, mobile money wallet or crypto wallet belonging to the account holder. Payouts reference its ID; check is_usable before sending. Most destinations are approved at once; changing routing details checks it again.
+> A saved bank account, mobile money wallet or crypto wallet belonging to the account holder. Payouts reference its ID; check is_usable before sending. Every destination is approved the moment it is saved, and stays usable when you change its routing details.
 
 
 

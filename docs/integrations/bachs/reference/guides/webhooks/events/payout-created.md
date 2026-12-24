@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > Occurs when a payout is created and begins processing.
 
-Sent when you initiate a payout. Use it to track the payout from request to settlement.
+Sent when a payout is sent on its way. It does not mean the money has arrived: wait for [`payout.paid`](https://docs.bachs.io/guides/webhooks/events/payout-paid) or [`payout.failed`](https://docs.bachs.io/guides/webhooks/events/payout-failed).
 
 ```json Event theme={"dark"}
 {
@@ -26,14 +34,14 @@ Sent when you initiate a payout. Use it to track the payout from request to sett
     "reference": "payout_9876",
     "narration": "Invoice 1042",
     "status": "pending",
-    "amount": "500.00",
+    "amount": "505.05",
     "currency": "USD",
     "from_currency": "USD",
     "to_currency": "NGN",
     "exchange_rate": "1650.00",
     "to_amount": "825000.00",
-    "withdrawal_fee": "2.50",
-    "net_from_amount": "497.50"
+    "withdrawal_fee": "5.05",
+    "net_from_amount": "500.00"
   }
 }
 ```
@@ -70,15 +78,15 @@ The narration we sent with this payout: the `narration` you sent, or `Bachs Payo
 
 **data.status** `string`
 
-Payout status, `pending` on this event.
+Payout status, `pending` or `processing` on this event.
 
 **data.amount** `string`
 
-The payout amount in `data.currency`.
+Everything the payout took, fee included, in `data.currency`. The same figure as `total_debited` on the [payout object](https://docs.bachs.io/api-reference/payouts/object.md). A USD 500.00 payout with a USD 5.05 fee shows `505.05`.
 
 **data.currency** `string`
 
-The source currency, as an ISO 4217 code.
+The currency of the balance the payout came from.
 
 **data.from\_currency** `string | null`
 
@@ -94,15 +102,15 @@ The FX rate applied, when a conversion occurred.
 
 **data.to\_amount** `string | null`
 
-The amount delivered in `data.to_currency`.
+What the destination receives, in `data.to_currency`.
 
 **data.withdrawal\_fee** `string | null`
 
-The payout fee, when applicable.
+The payout fee, in `data.currency`. When a platform pays a connected account's fees, `amount` still includes this fee, but the platform's balance paid it, not the account's.
 
 **data.net\_from\_amount** `string | null`
 
-The net amount debited after fees.
+The amount sent, before the fee, in `data.currency`. On a converted payout, this is what was converted into `data.to_amount`.
 
 
 This documentation is built and hosted on [Mintlify](https://mintlify.com), a developer documentation platform.

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -61,6 +69,19 @@ Find the record in **Balances → Withdrawals** on the dashboard. Through the AP
 
 ## Amounts, conversion and fees
 
+A payout you create costs a fee **on top** of the amount you send. The amount you choose is what goes out, and your balance pays that amount plus the fee. The fee is charged in the currency of the balance you pay out from:
+
+| Paid from | Sent to | Fee | Example: you send | Leaves your balance |
+| - | - | - | - | - |
+| NGN balance | A Nigerian bank | NGN 50 a payout | NGN 5,000 | NGN 5,050 |
+| USD balance | A bank, in any currency | 1%, at least USD 1.00, at most USD 15.00 | USD 800.00 | USD 808.08 |
+| USD balance | Mobile money | 1%, at least USD 1.00, no upper limit | USD 5,000.00 | USD 5,050.51 |
+| USD balance | A USDT or USDC wallet | 1%, at least USD 1.00 | USD 80.00 | USD 81.00 |
+
+The 1% is of what leaves your balance: the amount you send plus the fee. So USD 800.00 sent costs USD 8.08. A USD bank payout costs USD 1.00 on any amount up to USD 99.00, and USD 15.00 on any amount from USD 1,485.00. [Fees](https://docs.bachs.io/for-you/fees.md#withdrawal-fees) has the rates for a stablecoin balance and the smallest payout for each balance.
+
+A [scheduled payout](https://docs.bachs.io/guides/payouts/payout-schedules.md) works the other way round: the fee comes out of what it sends. On a connected account, the account's own balance pays the fee unless your platform took on its fees; see [Who pays the payout fee](https://docs.bachs.io/connect/payouts.md#who-pays-the-payout-fee).
+
 In the dashboard, check **To receive**, the fee and **Total debited** before you confirm. Through the API, `amount` means something different in each of these two requests:
 
 | Request | What `amount` means |
@@ -70,7 +91,21 @@ In the dashboard, check **To receive**, the fee and **Total debited** before you
 
 With a quote, create the payout with `quote_id` and leave `amount` out. The quote fixes both the source and destination amounts.
 
-As an example, a `5000.00` NGN payout with a `100.00` NGN fee debits `5100.00` NGN. That fee is made up for the example, not a published rate. See [Fees](https://docs.bachs.io/for-you/fees.md#withdrawal-fees), and reconcile each payout against `total_debited` in `source_currency`.
+For example, a `5000.00` NGN payout to a Nigerian bank has a `50.00` NGN fee, so `total_debited` is `5050.00` NGN. Reconcile each payout against `total_debited` in `source_currency`.
+
+A payout from a [schedule](https://docs.bachs.io/guides/payouts/payout-schedules.md) starts from the collections it can send instead, so its `amount` is their total less the fee. NGN 9,000 of collections makes a payout with an `amount` of `8950.00` NGN and a `total_debited` of `9000.00` NGN.
+
+## How long a payout takes
+
+We send a payout to the bank, mobile money network or wallet as soon as you create it. A scheduled payout is sent when its run happens. How long it then takes to arrive depends on the receiving bank, network or wallet, so Bachs does not promise an arrival time.
+
+Three things can hold a payout before we send it:
+
+* **Your first payout.** A first payout of more than USD 300 from a USD balance waits for a one-time check by our team. See [How you get paid](https://docs.bachs.io/for-you/payins-payouts.md#how-you-get-paid).
+* **An unclear answer from the bank.** If we can't be sure whether the money left, the payout goes back to `pending` and the money stays held while our team checks. They then complete it or fail it. This stops a payout from being paid twice.
+* **A crypto wallet that needs a closer look.** Each crypto payout's wallet is screened before we send it. If the screening flags it, the payout waits for our team.
+
+You know it has arrived when its `status` is `completed`. `completed_at` records the time, and we send [`payout.paid`](https://docs.bachs.io/guides/webhooks/events/payout-paid). For a Nigerian bank, `session_id` then holds the NIP session ID the bank uses to trace the transfer. In the sandbox, a payout completes about two minutes after you create it.
 
 ## Accepted is not completed
 
@@ -83,9 +118,34 @@ A payout's `status` is one of these:
 | `pending` | Keep tracking. |
 | `processing` | Keep tracking. |
 | `completed` | Record the payout as completed. |
-| `failed` | Read `failure_reason` and reconcile the returned funds before you decide what to do next. |
+| `failed` | Read `failure_reason`. The money is already back in your balance; see [When a payout fails](#when-a-payout-fails). |
 
 To reconcile a period, use the dashboard's payout history or [List Payouts](https://docs.bachs.io/api-reference/payouts/list-payouts.md). API integrations can also retrieve and list payouts to catch up after a missed webhook.
+
+## When a payout fails
+
+A failed payout gives back everything it took, at the moment it fails. The amount goes back to the available balance it came from, and the fee goes back to the balance that paid it: yours, or your platform's when the platform pays the account's fees. You can pay out again straight away.
+
+For example, an NGN 5,000 payout took NGN 5,050 from your NGN balance. When it fails, the full NGN 5,050 is back in your available NGN balance. A USD payout to a GBP bank account gives back US dollars, because dollars are what left.
+
+You learn about it three ways: the payout's `status` becomes `failed`, with `failure_reason` and the time in `failed_at`; we send [`payout.failed`](https://docs.bachs.io/guides/webhooks/events/payout-failed), whose `error` gives the reason; and we email you, unless you turned off withdrawal emails. Your balance activity shows the money coming back. A scheduled payout's collections can be paid out again by a later run.
+
+`failure_reason` says what went wrong and what to do:
+
+| `failure_reason` begins | What to do |
+| - | - |
+| The recipient's bank account has reached its limit | Ask the recipient to raise their account's limit with their bank, or pay out to a different account. |
+| The account number isn't valid for this bank | Check the account number, or save a new destination. |
+| This bank can't receive instant (RTP) transfers | Change the US bank destination to ACH or Wire, then pay out again. |
+| The address on this account is missing a postal code | Check the address on your account and on the destination, then pay out again. |
+| We can't pay out to this bank right now | Pay out to an account at a different bank. |
+| We can't send this amount by this payout method right now | Try a different amount, or a different kind of destination. |
+| We can't pay out in this currency by this method right now | Pay out to a destination in another currency or by another method. |
+| We couldn't send this payout. The recipient's bank account may have reached its limit | Check the account, then try again later. |
+| We couldn't send this payout, followed by a colon and more detail | Correct what the detail names, then pay out again. |
+| We couldn't send this payout, with no reason given | No reason was recorded. Contact [support](mailto:support@bachs.io) with the payout ID if you can't tell why. |
+
+When our team fails a payout after a review, `failure_reason` carries their message instead.
 
 ## Recover from an uncertain request
 

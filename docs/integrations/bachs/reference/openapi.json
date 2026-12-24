@@ -90,6 +90,14 @@
    "description": "Create the accounts your platform onboards, request their capabilities, walk them through their requirements, and read what they still owe."
   },
   {
+   "name": "Requests for information",
+   "description": "Read and answer the questions our team asks an account when it needs something that is not a requirement."
+  },
+  {
+   "name": "Identity checks",
+   "description": "Get the links people use to do their own identity check, and read where the representative's check stands."
+  },
+  {
    "name": "Transfers",
    "description": "Move funds between your platform and the accounts you own."
   },
@@ -2715,7 +2723,7 @@
              }
             }
            },
-           "description": "The methods a customer can pay with at checkout, keyed by exact corridor (`USD_CARD`, `NGN_CARD`, `NGN_BANK_TRANSFER`, `MOMO_GHS`..`MOMO_ZMW`, `CRYPTO`) -- see [payment method support](/guides/payments/payment-method-support). Each entry carries an `enabled` flag; `CRYPTO` alone additionally carries a `currencies` map (per-asset toggles), since every other corridor already names its one currency in the key itself."
+           "description": "The methods a customer can pay with at checkout, keyed by exact corridor (`USD_CARD`, `NGN_CARD`, `NGN_BANK_TRANSFER`, `NGN_OPAY`, `MOMO_GHS`..`MOMO_ZMW`, `CRYPTO`) -- see [payment method support](/guides/payments/payment-method-support). Each entry carries an `enabled` flag; `CRYPTO` alone additionally carries a `currencies` map (per-asset toggles), since every other corridor already names its one currency in the key itself."
           },
           "fee_preference": {
            "type": "string",
@@ -2871,7 +2879,7 @@
             }
            }
           },
-          "description": "The corridors to offer at checkout, keyed by exact corridor (`USD_CARD`, `NGN_CARD`, `NGN_BANK_TRANSFER`, `MOMO_GHS`..`MOMO_ZMW`, `CRYPTO`) -- see [payment method support](/guides/payments/payment-method-support). Each entry you send must carry an `enabled` boolean; `CRYPTO` additionally accepts a `currencies` map of per-asset booleans. This replaces the stored configuration wholesale: a corridor you omit resets to its platform default rather than keeping its current state."
+          "description": "The corridors to offer at checkout. On this endpoint each key is the corridor in lower case: `usd_card`, `ngn_card`, `ngn_bank_transfer`, `ngn_opay`, `momo_ghs`..`momo_zmw`, `crypto` (see [payment method support](/guides/payments/payment-method-support)). An upper-case key such as `USD_CARD` is refused. Each entry must carry an `enabled` boolean and a `currencies` map; the map may be empty. Any corridor can take a `currencies` map: `usd_card` takes `USD`, `GBP`, `EUR`, `CAD` and `AUD`, and `crypto` takes asset codes. A currency set to `false` is not offered. A currency you leave out of the map follows `enabled`. This replaces the stored configuration wholesale: a corridor you omit resets to its platform default rather than keeping its current state. The response reports corridors in upper case."
          },
          "fee_preference": {
           "type": "string",
@@ -2899,22 +2907,29 @@
        },
        "example": {
         "enabled_payment_methods": {
-         "USD_CARD": {
-          "enabled": true
+         "usd_card": {
+          "enabled": true,
+          "currencies": {
+           "GBP": false
+          }
          },
-         "NGN_BANK_TRANSFER": {
-          "enabled": true
+         "ngn_bank_transfer": {
+          "enabled": true,
+          "currencies": {}
          },
-         "MOMO_GHS": {
-          "enabled": true
+         "momo_ghs": {
+          "enabled": true,
+          "currencies": {}
          },
-         "MOMO_XAF": {
-          "enabled": true
+         "momo_xaf": {
+          "enabled": true,
+          "currencies": {}
          },
-         "MOMO_XOF": {
-          "enabled": true
+         "momo_xof": {
+          "enabled": true,
+          "currencies": {}
          },
-         "CRYPTO": {
+         "crypto": {
           "enabled": false,
           "currencies": {
            "BNB_BEP20": false,
@@ -8128,7 +8143,7 @@
      "Transfers"
     ],
     "summary": "Create a transfer",
-    "description": "Move funds between your platform balance and an account you own. This debits the source balance immediately and cannot be cancelled. Transfers draw on available balance only, move a single currency, and never take a balance below zero. See the [Split payments](/connect/split-payments) guide for the full flow.",
+    "description": "Move funds between your platform balance and an account you own. This debits the source balance immediately and cannot be cancelled. Transfers draw on available balance only, move a single currency, and never take a balance below zero. See [Transfers](/connect/transfers).",
     "operationId": "createTransfer",
     "security": [
      {
@@ -9597,6 +9612,675 @@
     }
    }
   },
+  "/v1/accounts/{account_id}/rfis": {
+   "get": {
+    "tags": [
+     "Requests for information"
+    ],
+    "summary": "List requests for information",
+    "operationId": "listConnectedAccountRfis",
+    "description": "Returns every request for information on the account, newest first, each with its questions. Our team asks in a request when it needs something that is not a requirement, such as what a customer bought. Nothing is held while a request is open. Requires `connected_accounts:read`. See [Requests for information](/connect/reference/fields#requests-for-information).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:read"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The account's requests, newest first. `items` is empty when there are none.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RfiList"
+        },
+        "example": {
+         "items": [
+          {
+           "id": "rfi_4Tz8kQ2mWc7Xp1Lb",
+           "kind": "transaction",
+           "charge_id": "ch_8Lq3vN6tXw2Rp9Kd",
+           "reason": "We review some payments to keep the account safe.",
+           "optional": null,
+           "deadline": null,
+           "state": "waiting_on_merchant",
+           "created_at": "2026-12-08T10:14:02Z",
+           "closed_at": null,
+           "questions": [
+            {
+             "id": "qst_2Wd7pK4nRx9Lc5Ty",
+             "content": "What did the customer buy in this payment?",
+             "reason": null,
+             "accepts": "both",
+             "status": "requested",
+             "answer": {
+              "text": null,
+              "files": []
+             },
+             "input": null
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   }
+  },
+  "/v1/accounts/{account_id}/rfis/{rfi_id}/answers": {
+   "post": {
+    "tags": [
+     "Requests for information"
+    ],
+    "summary": "Answer a request for information",
+    "operationId": "answerConnectedAccountRfi",
+    "description": "Answer one question of the request, or several at once. Each answer is final: a question already answered, or one in a closed request, is refused. Upload each file first with `POST /v1/files` and the `X-Account-Id` header set to the account, then send its ID; a file that is not the account's own is refused, so one account's files never reach another's answer. Once every open question is answered, the request moves to `waiting_on_us`. Answers are saved one at a time, so when one is refused, the answers before it may already be saved: list the requests again before you retry. Returns the request. Requires `connected_accounts:write`. See [Requests for information](/connect/reference/fields#requests-for-information).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     },
+     {
+      "name": "rfi_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The request to answer, prefixed `rfi_`.",
+      "example": "rfi_4Tz8kQ2mWc7Xp1Lb"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RfiAnswersRequest"
+       },
+       "example": {
+        "answers": [
+         {
+          "question_id": "qst_2Wd7pK4nRx9Lc5Ty",
+          "text": "A one-year design course, delivered online.",
+          "file_ids": [
+           "upl_6Hc2nV8qLw3RtZ5y"
+          ]
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The request, with the answers saved.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Rfi"
+        },
+        "example": {
+         "id": "rfi_4Tz8kQ2mWc7Xp1Lb",
+         "kind": "transaction",
+         "charge_id": "ch_8Lq3vN6tXw2Rp9Kd",
+         "reason": "We review some payments to keep the account safe.",
+         "optional": null,
+         "deadline": null,
+         "state": "waiting_on_us",
+         "created_at": "2026-12-08T10:14:02Z",
+         "closed_at": null,
+         "questions": [
+          {
+           "id": "qst_2Wd7pK4nRx9Lc5Ty",
+           "content": "What did the customer buy in this payment?",
+           "reason": null,
+           "accepts": "both",
+           "status": "answered",
+           "answer": {
+            "text": "A one-year design course, delivered online.",
+            "files": [
+             {
+              "id": "upl_6Hc2nV8qLw3RtZ5y",
+              "name": "invoice-1042.pdf"
+             }
+            ]
+           },
+           "input": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The question is already answered or its request is closed (`QUESTION_NOT_OPEN`), or the answer does not fit the question (`ANSWER_NOT_ACCEPTED`): text sent to a question that takes a document, no file for one that needs a file, a file that is not the account's own, or a `selfie` question. `detail` says what to fix.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "This question needs a file.",
+         "error_code": "ANSWER_NOT_ACCEPTED"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "Your account may not act as a platform (`CONNECT_CAPABILITY_NOT_ENABLED`), for example because it was rejected, or it is an individual that must upgrade to a business first (`CONNECT_NEEDS_A_BUSINESS`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Connect is not available for this account. Contact support.",
+         "error_code": "CONNECT_CAPABILITY_NOT_ENABLED"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The account is not one of yours (`NOT_FOUND`), the request is not on the account (`RFI_NOT_FOUND`), or a question is not in this request (`QUESTION_NOT_FOUND`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Request for information not found",
+         "error_code": "RFI_NOT_FOUND"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/ValidationError"
+     }
+    }
+   }
+  },
+  "/v1/accounts/{account_id}/persons/{person_id}/identity_link": {
+   "post": {
+    "tags": [
+     "Identity checks"
+    ],
+    "summary": "Get a person's identity link",
+    "operationId": "createPersonIdentityLink",
+    "description": "Returns the link where one person does their own identity check: a photo of their ID and a selfie, on their own phone. Nobody uploads someone else's ID, because a document can be genuine and belong to someone else; only a live face says whose it is. The link lets that one person do only their own check, so you can send it by email or message, or have us email it. It is the same link every time you ask, until you replace it. Requires `connected_accounts:write`. See [Identity checks](/connect/reference/fields#identity-checks).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     },
+     {
+      "name": "person_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The person on the account, as `GET /v1/accounts/{account_id}/persons` lists them.",
+      "example": "per_7c21e5a0"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The person's link.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityLink"
+        },
+        "example": {
+         "person_id": "per_7c21e5a0",
+         "link": "https://app.bachs.io/verify/Xk2fP9qLw7RtZ5yVc3nB8mHd4sJ6aE1u"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "Your account may not act as a platform (`CONNECT_CAPABILITY_NOT_ENABLED`), for example because it was rejected, or it is an individual that must upgrade to a business first (`CONNECT_NEEDS_A_BUSINESS`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Connect is not available for this account. Contact support.",
+         "error_code": "CONNECT_CAPABILITY_NOT_ENABLED"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The account is not one of yours (`NOT_FOUND`), or the person is not on it (`PERSON_NOT_FOUND`). An account on the old Connect has no identity links and also returns `PERSON_NOT_FOUND`.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Person not found",
+         "error_code": "PERSON_NOT_FOUND"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/accounts/{account_id}/persons/{person_id}/identity_link/rotate": {
+   "post": {
+    "tags": [
+     "Identity checks"
+    ],
+    "summary": "Replace a person's identity link",
+    "operationId": "rotatePersonIdentityLink",
+    "description": "Makes a new link for the person. The old one stops working at once. Use it when a link went to the wrong address or was shared where it should not be. Requires `connected_accounts:write`. See [Identity checks](/connect/reference/fields#identity-checks).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     },
+     {
+      "name": "person_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The person on the account, as `GET /v1/accounts/{account_id}/persons` lists them.",
+      "example": "per_7c21e5a0"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The person's new link.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityLink"
+        },
+        "example": {
+         "person_id": "per_7c21e5a0",
+         "link": "https://app.bachs.io/verify/Pq7mW3xZr9Tk2Lc5Vb8nY4hJ6sD1fG0a"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "Your account may not act as a platform (`CONNECT_CAPABILITY_NOT_ENABLED`), for example because it was rejected, or it is an individual that must upgrade to a business first (`CONNECT_NEEDS_A_BUSINESS`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Connect is not available for this account. Contact support.",
+         "error_code": "CONNECT_CAPABILITY_NOT_ENABLED"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The account is not one of yours (`NOT_FOUND`), or the person is not on it (`PERSON_NOT_FOUND`). An account on the old Connect has no identity links and also returns `PERSON_NOT_FOUND`.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Person not found",
+         "error_code": "PERSON_NOT_FOUND"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/accounts/{account_id}/persons/{person_id}/identity_link/email": {
+   "post": {
+    "tags": [
+     "Identity checks"
+    ],
+    "summary": "Email a person their identity link",
+    "operationId": "emailPersonIdentityLink",
+    "description": "We email the person their link from Bachs, to the email on the person. The email names the account's business. If the person has not done their part, we email the link again after 2 and 5 days; calling this again starts that count over. Nobody whose check is approved or in review is reminded. In sandbox no email is sent: `emailed` is `false`. Requires `connected_accounts:write`. See [Identity checks](/connect/reference/fields#identity-checks).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     },
+     {
+      "name": "person_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The person on the account, as `GET /v1/accounts/{account_id}/persons` lists them.",
+      "example": "per_7c21e5a0"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The email was sent, or skipped in sandbox.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IdentityLinkEmail"
+        },
+        "example": {
+         "person_id": "per_7c21e5a0",
+         "emailed": true,
+         "emailed_at": "2026-12-08T10:20:11Z"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The person has no email address (`PERSON_HAS_NO_EMAIL`). Add one to the person first.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Add this person's email address first.",
+         "error_code": "PERSON_HAS_NO_EMAIL"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "Your account may not act as a platform (`CONNECT_CAPABILITY_NOT_ENABLED`), for example because it was rejected, or it is an individual that must upgrade to a business first (`CONNECT_NEEDS_A_BUSINESS`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Connect is not available for this account. Contact support.",
+         "error_code": "CONNECT_CAPABILITY_NOT_ENABLED"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "The account is not one of yours (`NOT_FOUND`), or the person is not on it (`PERSON_NOT_FOUND`). An account on the old Connect has no identity links and also returns `PERSON_NOT_FOUND`.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Person not found",
+         "error_code": "PERSON_NOT_FOUND"
+        }
+       }
+      }
+     },
+     "502": {
+      "description": "The email could not be sent (`IDENTITY_EMAIL_NOT_SENT`). Copy the link and send it yourself.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "We could not send the email. Copy the link and send it yourself.",
+         "error_code": "IDENTITY_EMAIL_NOT_SENT"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "/v1/accounts/{account_id}/identity_check": {
+   "get": {
+    "tags": [
+     "Identity checks"
+    ],
+    "summary": "Get the representative's identity check",
+    "operationId": "getConnectedIdentityCheck",
+    "description": "Returns where the identity check of the account's representative stands. With no check yet, `status` is `none` and every other field is null. Requires `connected_accounts:read`. See [Identity checks](/connect/reference/fields#identity-checks).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:read"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The representative's check.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectedIdentityCheck"
+        },
+        "example": {
+         "id": "idc_5Rm8tW2qKx7Np3Lz",
+         "person": "per_7c21e5a0",
+         "status": "in_review",
+         "link": null,
+         "note": null,
+         "updated_at": "2026-12-08T10:31:05Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     }
+    }
+   },
+   "post": {
+    "tags": [
+     "Identity checks"
+    ],
+    "summary": "Start the representative's identity check",
+    "operationId": "startConnectedIdentityCheck",
+    "description": "Returns the link to give the account's representative, opening a check when one is needed. Asking again while a check is open, or while our team is checking it, returns that check unchanged with the same link, so a person is never sent two links. A new check opens only when the last one has to be done again. You do not check anyone yourself: the person photographs their ID and takes a selfie on their own phone. Requires `connected_accounts:write`. See [Identity checks](/connect/reference/fields#identity-checks).",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The representative's check, with its link while they have something to do.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ConnectedIdentityCheck"
+        },
+        "example": {
+         "id": "idc_5Rm8tW2qKx7Np3Lz",
+         "person": "per_7c21e5a0",
+         "status": "waiting_on_person",
+         "link": "https://verify.example.com/session/5Rm8tW2qKx7Np3Lz",
+         "note": null,
+         "updated_at": "2026-12-08T10:22:40Z"
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "The account has no representative yet (`NO_REPRESENTATIVE_YET`): add their name and date of birth first, because there is nobody to compare the ID with. Or a check could not be opened right now (`IDENTITY_CHECKS_DOWN`, `IDENTITY_PROVIDER_REFUSED`); nothing was changed, so try again later.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Add your name and date of birth before the identity check",
+         "error_code": "NO_REPRESENTATIVE_YET"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "description": "Your account may not act as a platform (`CONNECT_CAPABILITY_NOT_ENABLED`), for example because it was rejected, or it is an individual that must upgrade to a business first (`CONNECT_NEEDS_A_BUSINESS`).",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Connect is not available for this account. Contact support.",
+         "error_code": "CONNECT_CAPABILITY_NOT_ENABLED"
+        }
+       }
+      }
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "502": {
+      "description": "The identity check service did not answer (`IDENTITY_PROVIDER_UNAVAILABLE`). Nothing was changed. Try again in a minute.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "Nothing was changed. Try again in a minute.",
+         "error_code": "IDENTITY_PROVIDER_UNAVAILABLE"
+        }
+       }
+      }
+     }
+    }
+   }
+  },
   "/v1/misc/bank-accounts/resolve": {
    "post": {
     "tags": [
@@ -10166,6 +10850,148 @@
     }
    }
   },
+  "/v1/accounts/{account_id}/reject": {
+   "post": {
+    "tags": [
+     "Accounts"
+    ],
+    "summary": "Reject an account",
+    "operationId": "rejectConnectedAccount",
+    "description": "Reject one of your accounts, as Stripe's `POST /v1/accounts/{id}/reject`: for fraud or a breach of your terms. Every capability the account asked for then reads `status: \"rejected\"`, so anyone reading the account knows why it stopped. Its open requests for information close, because nothing the business answers changes a rejection. The rejection is recorded as yours, so the business cannot appeal it to us. To end the relationship with no judgement on the business, close the account instead with `DELETE /v1/accounts/{account_id}`. Returns the account. Requires `connected_accounts:write`. See [Remove a connected account](/connect/guides/remove-an-account#close-or-reject).\n\nWebhooks: `capability.updated` for each capability whose status changed, and `account.updated`.",
+    "security": [
+     {
+      "ApiKeyAuth": [
+       "connected_accounts:write"
+      ]
+     }
+    ],
+    "parameters": [
+     {
+      "name": "account_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      },
+      "description": "The account to act on. It must be one of your own accounts; any other ID returns `404` so the response never confirms that an unrelated account exists.",
+      "example": "acct_3Wq8ZfT1yHnJ5sVe"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RejectConnectedAccountRequest"
+       },
+       "example": {
+        "reason": "fraud"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The account, rejected.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OrganizationResponse"
+        },
+        "example": {
+         "id": "acct_3Wq8ZfT1yHnJ5sVe",
+         "name": "Ada Stores",
+         "owner_user_id": "usr_5e0b74c8a213",
+         "parent_organization_id": "acct_7KpQ2mNv4XbR9dLc",
+         "country": "NG",
+         "fee_handling": "account_pays_fee",
+         "enabled_payment_methods": null,
+         "adaptive_pricing": true,
+         "balance_currencies": [
+          "NGN"
+         ],
+         "phone_number": null,
+         "company_name": null,
+         "enabled_capabilities": [],
+         "capabilities": {
+          "payouts": {
+           "status": "rejected",
+           "requested": true,
+           "international": false,
+           "goes_live_automatically": true
+          },
+          "platform_transfers": {
+           "status": "rejected",
+           "requested": true,
+           "goes_live_automatically": true
+          }
+         },
+         "requirements": {
+          "currently_due": [
+           "business_profile.url"
+          ],
+          "eventually_due": [],
+          "past_due": [],
+          "pending_verification": [
+           "company.documents.registration"
+          ],
+          "errors": [
+           {
+            "requirement": "company.documents.memart",
+            "field": "company.documents.memart",
+            "code": "unreadable",
+            "reason": "The document image was too blurry to read."
+           }
+          ],
+          "current_deadline": null
+         },
+         "is_active": true,
+         "created_at": "2026-08-01T09:12:44.000Z",
+         "updated_at": "2026-08-07T11:04:22.518Z",
+         "responsibilities": {
+          "fees": {
+           "collector": "platform"
+          },
+          "losses": {
+           "collector": "platform"
+          },
+          "requirements": {
+           "collector": "bachs"
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "description": "The account is already rejected, by you or by us (`account_already_rejected`). A second rejection would move the rejection date.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Error"
+        },
+        "example": {
+         "detail": "This account is already rejected. Reinstate it first to reject it again.",
+         "error_code": "account_already_rejected"
+        }
+       }
+      }
+     },
+     "422": {
+      "$ref": "#/components/responses/ValidationError"
+     }
+    }
+   }
+  },
   "/connect/oauth/authorize": {
    "get": {
     "tags": [
@@ -10720,13 +11546,13 @@
      "billing_currency": {
       "type": "string",
       "nullable": true,
-      "description": "Optional checkout billing currency. If omitted, defaults to product pricing currency.",
+      "description": "The currency checkout opens in. The customer can still switch to another currency the checkout offers. If omitted, defaults to the product pricing currency.",
       "example": "USD"
      },
      "payment_method_types": {
       "type": "array",
       "nullable": true,
-      "description": "Restricts the checkout to specific payment methods. Values are exact payment-method corridors, not payment types: `USD_CARD` and `NGN_CARD` are separate corridors, as is each of the nine mobile money corridors. Valid values: `USD_CARD` (US card, USD), `NGN_CARD` (Nigerian card, NGN), `NGN_BANK_TRANSFER` (Nigerian bank transfer, NGN), `MOMO_GHS` (Ghana mobile money), `MOMO_KES` (Kenya mobile money), `MOMO_TZS` (Tanzania mobile money), `MOMO_UGX` (Uganda mobile money), `MOMO_XAF` (Central Africa CFA mobile money), `MOMO_XOF` (West Africa CFA mobile money), `MOMO_RWF` (Rwanda mobile money), `MOMO_MWK` (Malawi mobile money), `MOMO_ZMW` (Zambia mobile money), and `CRYPTO` (all supported crypto assets). A corridor you leave out is not offered. Restricting only narrows what the customer sees: it never adds a corridor your account is not already enabled for. If the restriction leaves no payable method, the request is rejected.",
+      "description": "Restricts the checkout to specific payment methods. Values are exact payment-method corridors, not payment types: `USD_CARD` and `NGN_CARD` are separate corridors, as is each of the nine mobile money corridors. Valid values: `USD_CARD` (international card: USD, GBP, EUR, CAD, AUD), `NGN_CARD` (Nigerian card, NGN), `NGN_BANK_TRANSFER` (Nigerian bank transfer, NGN), `NGN_OPAY` (Pay with OPay, NGN), `MOMO_GHS` (Ghana mobile money), `MOMO_KES` (Kenya mobile money), `MOMO_TZS` (Tanzania mobile money), `MOMO_UGX` (Uganda mobile money), `MOMO_XAF` (Central Africa CFA mobile money), `MOMO_XOF` (West Africa CFA mobile money), `MOMO_RWF` (Rwanda mobile money), `MOMO_MWK` (Malawi mobile money), `MOMO_ZMW` (Zambia mobile money), and `CRYPTO` (all supported crypto assets). A corridor you leave out is not offered. Restricting only narrows what the customer sees: it never adds a corridor your account is not already enabled for. If the restriction leaves no payable method, the request is rejected.",
       "items": {
        "type": "string"
       },
@@ -10877,7 +11703,7 @@
      "amount": {
       "type": "string",
       "nullable": true,
-      "description": "Optional partial refund amount in the charge settlement currency. Omit to refund the full remaining refundable balance.",
+      "description": "Optional partial refund amount in the charge settlement currency. Omit to refund the full remaining refundable balance. A crypto refund always returns the whole payment, so omit `amount`. On a payment that takes several refunds, omitting it refunds what is left.",
       "example": "10.00"
      },
      "fee_bearer": {
@@ -10887,7 +11713,7 @@
        "org",
        "customer"
       ],
-      "description": "Who absorbs the refund fee. `org`: the fee is charged to your balance on top of the amount returned. `customer`: the fee is taken out of what the customer receives. Defaults to the fee handling set on your account. Case is ignored.",
+      "description": "Who absorbs the refund fee. Only a crypto refund carries a fee. `org`: the fee is charged to your balance on top of the amount returned. `customer`: the fee is taken out of what the customer receives. Defaults to the fee handling set on your account. Case is ignored.",
       "example": "org"
      },
      "reason": {
@@ -10922,17 +11748,18 @@
      "refund_id": {
       "type": "string",
       "description": "Pass this to retrieve the refund later.",
-      "example": "rfnd_4b9c2e7a1d35a0f81c62"
+      "example": "rfnd_4bK9c2Ea7d1Q5xZp"
      },
      "charge_id": {
       "type": "string",
-      "description": "The charge whose funds are being returned. A charge carries at most one refund that did not fail, so this value appears on one refund at a time.",
+      "description": "The charge whose funds are being returned. A USD card payment can carry several refunds. Most other payments carry one refund that did not fail.",
       "example": "ch_9f4c1d2e7b6a4f8e9c0d1a2b3c4d5e6f"
      },
      "reference": {
       "type": "string",
-      "description": "The reference you supplied on creation.",
-      "example": "refund_9876"
+      "description": "The reference you supplied on creation. Null for a refund made outside Bachs.",
+      "example": "refund_9876",
+      "nullable": true
      },
      "status": {
       "type": "string",
@@ -10941,7 +11768,7 @@
        "success",
        "failed"
       ],
-      "description": "Where the refund has reached. `processing`: the return has been accepted and your balance is already reserved, but the outcome is not yet known. `success`: the funds have reached the customer; this is final and cannot be reversed. `failed`: the return did not go through and the reserved balance has been released. This is final for this refund, but it moved no money, so the payment becomes refundable again and you can create a new refund for it.",
+      "description": "Where the refund has reached. `processing`: the return has been accepted and your balance is already reserved, but the outcome is not yet known. `success`: the route that collected the payment has sent the money back to the customer. This is final. The customer's bank then takes its own time to show it. `failed`: the return did not go through and the reserved balance has been released. This is final for this refund, but it moved no money, so you can create a new refund for the payment.",
       "example": "processing"
      },
      "requested_amount": {
@@ -10957,8 +11784,14 @@
      },
      "refund_fee_amount": {
       "type": "string",
-      "description": "Fee charged for this refund, in the charge's settlement currency. \"0\" if no fee applies.",
+      "description": "Only a crypto refund carries one: the network fee for sending the crypto back, in the charge's settlement currency. \"0\" for every other refund.",
       "example": "0.00"
+     },
+     "currency": {
+      "type": "string",
+      "nullable": true,
+      "description": "The payment's settlement currency. All amounts on the refund are in it.",
+      "example": "USD"
      },
      "fee_bearer": {
       "type": "string",
@@ -12214,7 +13047,7 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/AccountConfigurationOptions"
       },
-      "description": "Left out on the new Connect, where an account has no roles. Returned only to a platform not yet moved, until 17 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
+      "description": "Left out on the new Connect, where an account has no roles. Returned only to a platform not yet moved, until 22 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
       "deprecated": true
      },
      "dashboard": {
@@ -12375,13 +13208,14 @@
      },
      "status": {
       "type": "string",
-      "description": "Current dispute status.",
+      "description": "A flat USD 15.00 dispute fee, converted to the settlement currency at the day's rate with no markup, is charged once when the dispute is recorded, except when the customer's bank refunded the customer itself. When a dispute opens, the disputed amount is held in your balance or taken from it. `needs_response`: submit evidence before `response_deadline_at`. `under_review`: evidence submitted. `won`: the disputed amount comes back; terminal. `lost`: the disputed amount goes to the customer; terminal. `closed`: ended without a ruling; any held amount is released after review; terminal. `prevented`: the customer's bank refunded the customer before any ruling; no fee, and not counted toward your dispute rate; terminal.",
       "enum": [
        "needs_response",
        "under_review",
        "won",
        "lost",
-       "closed"
+       "closed",
+       "prevented"
       ]
      },
      "is_response_editable": {
@@ -12391,7 +13225,35 @@
      "reason": {
       "type": "string",
       "nullable": true,
-      "description": "Dispute reason code reported by the payment network."
+      "description": "Why the customer disputed the payment. A reason the network sends that is not on this list becomes `other`.",
+      "enum": [
+       "fraudulent",
+       "unrecognized",
+       "declined_authorization",
+       "product_not_received",
+       "product_unacceptable",
+       "subscription_canceled",
+       "credit_not_processed",
+       "duplicate",
+       "processing_error",
+       "documentation_request",
+       "bank_cannot_process",
+       "other"
+      ]
+     },
+     "reason_description": {
+      "type": "string",
+      "nullable": true,
+      "description": "The card network's own name for the claim, with the network and its reason code. Null when the code is missing or unknown."
+     },
+     "inquiry": {
+      "type": "boolean",
+      "description": "True when the customer's bank is only asking questions so far. An inquiry can become a full dispute."
+     },
+     "network_reason_code": {
+      "type": "string",
+      "nullable": true,
+      "description": "The reason code the card network sent."
      },
      "response_deadline_at": {
       "type": "string",
@@ -12577,13 +13439,14 @@
      },
      "status": {
       "type": "string",
-      "description": "The current state of the dispute. A flat dispute fee is debited from your balance as soon as the dispute record is created, whichever of these states it starts in, and it is not charged again or refunded at resolution. `needs_response`: the dispute is open against you and you must submit evidence before `response_deadline_at`; no further funds have moved beyond that fee. `under_review`: your evidence has been submitted and the outcome is being decided; no further funds have moved beyond that fee. `won`: the dispute was decided in your favour and you keep the funds, and this state is terminal. `lost`: the dispute was decided against you, and the disputed amount is additionally debited from your balance, and this state is terminal. `closed`: the dispute was closed with no further action available to you, and this state is terminal.",
+      "description": "A flat USD 15.00 dispute fee, converted to the settlement currency at the day's rate with no markup, is charged once when the dispute is recorded, except when the customer's bank refunded the customer itself. When a dispute opens, the disputed amount is held in your balance or taken from it. `needs_response`: submit evidence before `response_deadline_at`. `under_review`: evidence submitted. `won`: the disputed amount comes back; terminal. `lost`: the disputed amount goes to the customer; terminal. `closed`: ended without a ruling; any held amount is released after review; terminal. `prevented`: the customer's bank refunded the customer before any ruling; no fee, and not counted toward your dispute rate; terminal.",
       "enum": [
        "needs_response",
        "under_review",
        "won",
        "lost",
-       "closed"
+       "closed",
+       "prevented"
       ],
       "example": "under_review"
      },
@@ -12594,7 +13457,35 @@
      "reason": {
       "type": "string",
       "nullable": true,
-      "description": "Dispute reason code reported by the payment network."
+      "description": "Why the customer disputed the payment. A reason the network sends that is not on this list becomes `other`.",
+      "enum": [
+       "fraudulent",
+       "unrecognized",
+       "declined_authorization",
+       "product_not_received",
+       "product_unacceptable",
+       "subscription_canceled",
+       "credit_not_processed",
+       "duplicate",
+       "processing_error",
+       "documentation_request",
+       "bank_cannot_process",
+       "other"
+      ]
+     },
+     "reason_description": {
+      "type": "string",
+      "nullable": true,
+      "description": "The card network's own name for the claim, with the network and its reason code. Null when the code is missing or unknown."
+     },
+     "inquiry": {
+      "type": "boolean",
+      "description": "True when the customer's bank is only asking questions so far. An inquiry can become a full dispute."
+     },
+     "network_reason_code": {
+      "type": "string",
+      "nullable": true,
+      "description": "The reason code the card network sent."
      },
      "response_deadline_at": {
       "type": "string",
@@ -15573,29 +16464,43 @@
       "items": {
        "type": "string",
        "enum": [
-        "collection.succeeded",
-        "collection.failed",
-        "collection.underpaid",
+        "account.updated",
+        "balance_alert.triggered",
+        "capability.updated",
         "checkout.completed",
         "checkout.expired",
-        "payout.created",
-        "payout.paid",
-        "payout.failed",
-        "refund.created",
-        "refund.paid",
-        "refund.failed",
+        "collection.failed",
+        "collection.succeeded",
+        "collection.underpaid",
         "conversion.completed",
         "conversion.failed",
         "customer.created",
-        "customer.updated",
-        "dispute.created",
-        "dispute.updated",
         "customer.subscription.created",
-        "customer.subscription.updated",
         "customer.subscription.deleted",
+        "customer.subscription.updated",
+        "customer.updated",
+        "dispute.alert.created",
+        "dispute.created",
+        "dispute.lost",
+        "dispute.updated",
+        "dispute.won",
         "invoice.created",
         "invoice.paid",
-        "invoice.payment_failed"
+        "invoice.payment_failed",
+        "payment_method.saved",
+        "payout.created",
+        "payout.failed",
+        "payout.paid",
+        "payout_destination.approved",
+        "payout_destination.rejected",
+        "refund.created",
+        "refund.failed",
+        "refund.paid",
+        "resolution_case.closed",
+        "resolution_case.created",
+        "resolution_case.updated",
+        "settlement.available",
+        "transfer.created"
        ]
       },
       "example": [
@@ -15656,29 +16561,43 @@
       "items": {
        "type": "string",
        "enum": [
-        "collection.succeeded",
-        "collection.failed",
-        "collection.underpaid",
+        "account.updated",
+        "balance_alert.triggered",
+        "capability.updated",
         "checkout.completed",
         "checkout.expired",
-        "payout.created",
-        "payout.paid",
-        "payout.failed",
-        "refund.created",
-        "refund.paid",
-        "refund.failed",
+        "collection.failed",
+        "collection.succeeded",
+        "collection.underpaid",
         "conversion.completed",
         "conversion.failed",
         "customer.created",
-        "customer.updated",
-        "dispute.created",
-        "dispute.updated",
         "customer.subscription.created",
-        "customer.subscription.updated",
         "customer.subscription.deleted",
+        "customer.subscription.updated",
+        "customer.updated",
+        "dispute.alert.created",
+        "dispute.created",
+        "dispute.lost",
+        "dispute.updated",
+        "dispute.won",
         "invoice.created",
         "invoice.paid",
-        "invoice.payment_failed"
+        "invoice.payment_failed",
+        "payment_method.saved",
+        "payout.created",
+        "payout.failed",
+        "payout.paid",
+        "payout_destination.approved",
+        "payout_destination.rejected",
+        "refund.created",
+        "refund.failed",
+        "refund.paid",
+        "resolution_case.closed",
+        "resolution_case.created",
+        "resolution_case.updated",
+        "settlement.available",
+        "transfer.created"
        ]
       },
       "example": [
@@ -15727,29 +16646,43 @@
       "items": {
        "type": "string",
        "enum": [
-        "collection.succeeded",
-        "collection.failed",
-        "collection.underpaid",
+        "account.updated",
+        "balance_alert.triggered",
+        "capability.updated",
         "checkout.completed",
         "checkout.expired",
-        "payout.created",
-        "payout.paid",
-        "payout.failed",
-        "refund.created",
-        "refund.paid",
-        "refund.failed",
+        "collection.failed",
+        "collection.succeeded",
+        "collection.underpaid",
         "conversion.completed",
         "conversion.failed",
         "customer.created",
-        "customer.updated",
-        "dispute.created",
-        "dispute.updated",
         "customer.subscription.created",
-        "customer.subscription.updated",
         "customer.subscription.deleted",
+        "customer.subscription.updated",
+        "customer.updated",
+        "dispute.alert.created",
+        "dispute.created",
+        "dispute.lost",
+        "dispute.updated",
+        "dispute.won",
         "invoice.created",
         "invoice.paid",
-        "invoice.payment_failed"
+        "invoice.payment_failed",
+        "payment_method.saved",
+        "payout.created",
+        "payout.failed",
+        "payout.paid",
+        "payout_destination.approved",
+        "payout_destination.rejected",
+        "refund.created",
+        "refund.failed",
+        "refund.paid",
+        "resolution_case.closed",
+        "resolution_case.created",
+        "resolution_case.updated",
+        "settlement.available",
+        "transfer.created"
        ]
       },
       "example": [
@@ -15822,29 +16755,43 @@
       "items": {
        "type": "string",
        "enum": [
-        "collection.succeeded",
-        "collection.failed",
-        "collection.underpaid",
+        "account.updated",
+        "balance_alert.triggered",
+        "capability.updated",
         "checkout.completed",
         "checkout.expired",
-        "payout.created",
-        "payout.paid",
-        "payout.failed",
-        "refund.created",
-        "refund.paid",
-        "refund.failed",
+        "collection.failed",
+        "collection.succeeded",
+        "collection.underpaid",
         "conversion.completed",
         "conversion.failed",
         "customer.created",
-        "customer.updated",
-        "dispute.created",
-        "dispute.updated",
         "customer.subscription.created",
-        "customer.subscription.updated",
         "customer.subscription.deleted",
+        "customer.subscription.updated",
+        "customer.updated",
+        "dispute.alert.created",
+        "dispute.created",
+        "dispute.lost",
+        "dispute.updated",
+        "dispute.won",
         "invoice.created",
         "invoice.paid",
-        "invoice.payment_failed"
+        "invoice.payment_failed",
+        "payment_method.saved",
+        "payout.created",
+        "payout.failed",
+        "payout.paid",
+        "payout_destination.approved",
+        "payout_destination.rejected",
+        "refund.created",
+        "refund.failed",
+        "refund.paid",
+        "resolution_case.closed",
+        "resolution_case.created",
+        "resolution_case.updated",
+        "settlement.available",
+        "transfer.created"
        ]
       },
       "example": [
@@ -15937,29 +16884,43 @@
       "items": {
        "type": "string",
        "enum": [
-        "collection.succeeded",
-        "collection.failed",
-        "collection.underpaid",
+        "account.updated",
+        "balance_alert.triggered",
+        "capability.updated",
         "checkout.completed",
         "checkout.expired",
-        "payout.created",
-        "payout.paid",
-        "payout.failed",
-        "refund.created",
-        "refund.paid",
-        "refund.failed",
+        "collection.failed",
+        "collection.succeeded",
+        "collection.underpaid",
         "conversion.completed",
         "conversion.failed",
         "customer.created",
-        "customer.updated",
-        "dispute.created",
-        "dispute.updated",
         "customer.subscription.created",
-        "customer.subscription.updated",
         "customer.subscription.deleted",
+        "customer.subscription.updated",
+        "customer.updated",
+        "dispute.alert.created",
+        "dispute.created",
+        "dispute.lost",
+        "dispute.updated",
+        "dispute.won",
         "invoice.created",
         "invoice.paid",
-        "invoice.payment_failed"
+        "invoice.payment_failed",
+        "payment_method.saved",
+        "payout.created",
+        "payout.failed",
+        "payout.paid",
+        "payout_destination.approved",
+        "payout_destination.rejected",
+        "refund.created",
+        "refund.failed",
+        "refund.paid",
+        "resolution_case.closed",
+        "resolution_case.created",
+        "resolution_case.updated",
+        "settlement.available",
+        "transfer.created"
        ]
       },
       "example": [
@@ -17041,7 +18002,7 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/AccountConfigurationOptions"
       },
-      "description": "Not used on the new Connect. Sending it returns `400 configuration_not_used`; send `capabilities` instead. Accepted only from a platform not yet moved, until the old API stops on 17 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
+      "description": "Not used on the new Connect. Sending it returns `400 configuration_not_used`; send `capabilities` instead. Accepted only from a platform not yet moved, until the old API stops on 22 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
       "minProperties": 1,
       "deprecated": true
      },
@@ -18294,7 +19255,7 @@
       "additionalProperties": {
        "$ref": "#/components/schemas/AccountConfigurationOptions"
       },
-      "description": "Not used on the new Connect. Sending it returns `400 configuration_not_used`; send `capabilities` instead. Accepted only from a platform not yet moved, until the old API stops on 17 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
+      "description": "Not used on the new Connect. Sending it returns `400 configuration_not_used`; send `capabilities` instead. Accepted only from a platform not yet moved, until the old API stops on 22 December 2026. See [Moving to the new Connect](/connect/migrate/overview).",
       "deprecated": true
      },
      "display_name": {
@@ -18625,7 +19586,7 @@
       "type": "string",
       "nullable": true,
       "maxLength": 128,
-      "description": "Your own identifier for this charge, returned unchanged on the payment so you can match it to your records."
+      "description": "Your own identifier for this charge, returned unchanged on the payment so you can match it to your records. It must be unique on your account: a reference another charge already has is refused with `DUPLICATE_REFERENCE`, and nothing is charged."
      },
      "metadata": {
       "type": "object",
@@ -19174,6 +20135,461 @@
        "type": "string"
       },
       "description": "Every permission an app can ask for."
+     }
+    }
+   },
+   "RfiAnswerFile": {
+    "type": "object",
+    "description": "A file given in an answer.",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The upload's ID, prefixed `upl_`.",
+      "example": "upl_6Hc2nV8qLw3RtZ5y"
+     },
+     "name": {
+      "type": "string",
+      "nullable": true,
+      "description": "The file's name when it was uploaded.",
+      "example": "invoice-1042.pdf"
+     }
+    }
+   },
+   "RfiQuestionAnswer": {
+    "type": "object",
+    "description": "What the business answered. Empty until the question is answered.",
+    "properties": {
+     "text": {
+      "type": "string",
+      "nullable": true,
+      "description": "The written answer.",
+      "example": "A one-year design course, delivered online."
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RfiAnswerFile"
+      },
+      "description": "The files given with the answer."
+     }
+    }
+   },
+   "RfiQuestionInput": {
+    "type": "object",
+    "description": "The form a question needs when plain text or a document will not do. Answer it with `fields`.",
+    "required": [
+     "type"
+    ],
+    "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "text",
+       "date",
+       "phone",
+       "select",
+       "address",
+       "files",
+       "text_with_files",
+       "id_document",
+       "review",
+       "selfie"
+      ],
+      "description": "The kind of answer the question takes. A `selfie` question cannot be answered through the API: sending an answer to one returns `400 ANSWER_NOT_ACCEPTED`.",
+      "example": "id_document"
+     },
+     "options": {
+      "type": "array",
+      "nullable": true,
+      "items": {
+       "type": "string"
+      },
+      "description": "The choices, for a `select` question, or the kinds of ID accepted, for an `id_document` question."
+     },
+     "needs": {
+      "type": "string",
+      "nullable": true,
+      "enum": [
+       "back_of",
+       "another_id",
+       null
+      ],
+      "description": "For an `id_document` question: `back_of` asks only for the back of the one kind of ID in `options`; `another_id` asks for any kind in `options`, every page."
+     },
+     "fields": {
+      "type": "array",
+      "nullable": true,
+      "items": {
+       "type": "object"
+      },
+      "description": "For a `review` question: its boxes, each with `id`, `label`, `required` and `min_words`."
+     },
+     "max_files": {
+      "type": "integer",
+      "nullable": true,
+      "description": "For a `review` question: the most files it takes."
+     },
+     "max_links": {
+      "type": "integer",
+      "nullable": true,
+      "description": "For a `review` question: the most links it takes."
+     },
+     "video": {
+      "type": "object",
+      "nullable": true,
+      "description": "For a `review` question: the recording it takes, with `required`, `min_seconds`, `max_seconds`, `max_mb` and `accepts` (content types). Sent as `fields.review.video_file_id`. With one, no box in `fields` needs an answer."
+     },
+     "suspension": {
+      "type": "object",
+      "nullable": true,
+      "description": "For a `review` question: what the review is about, with `suspended_at`, `reason`, `balance` and `appeal_by`. Any of them may be null."
+     },
+     "receipts": {
+      "type": "array",
+      "nullable": true,
+      "items": {
+       "type": "object"
+      },
+      "description": "For a `review` question: recent sales the business may show were delivered, each with `id`, `customer` and `paid_at`. Answered as `fields.review.proofs`: a list of `{receipt_id, explanation, file_ids}`."
+     },
+     "declaration": {
+      "type": "string",
+      "nullable": true,
+      "description": "For a `review` question: the words the business agrees to by sending it."
+     }
+    }
+   },
+   "RfiQuestion": {
+    "type": "object",
+    "description": "One question in a request for information.",
+    "required": [
+     "id",
+     "content",
+     "accepts",
+     "status",
+     "answer"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The question's ID, prefixed `qst_`.",
+      "example": "qst_2Wd7pK4nRx9Lc5Ty"
+     },
+     "content": {
+      "type": "string",
+      "description": "The question itself.",
+      "example": "What did the customer buy in this payment?"
+     },
+     "reason": {
+      "type": "string",
+      "nullable": true,
+      "description": "Why we ask this one, when given.",
+      "example": null
+     },
+     "accepts": {
+      "type": "string",
+      "enum": [
+       "text",
+       "document",
+       "both"
+      ],
+      "description": "What answers it. `text`: a written answer and no files. `document`: at least one file. `both`: text, files, or both.",
+      "example": "both"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "requested",
+       "answered",
+       "closed"
+      ],
+      "description": "`requested`: waiting for an answer. `answered`: final; it cannot be answered again. `closed`: never answered and no longer asked.",
+      "example": "requested"
+     },
+     "answer": {
+      "$ref": "#/components/schemas/RfiQuestionAnswer"
+     },
+     "input": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/RfiQuestionInput"
+       }
+      ],
+      "nullable": true,
+      "description": "Set when the question needs its own form. Null: plain text or a document, as `accepts` says."
+     }
+    }
+   },
+   "Rfi": {
+    "type": "object",
+    "description": "A request for information: questions our team asks a business when it needs something that is not a requirement. Nothing is held while one is open.",
+    "required": [
+     "id",
+     "kind",
+     "reason",
+     "state",
+     "created_at",
+     "questions"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "The request's ID, prefixed `rfi_`.",
+      "example": "rfi_4Tz8kQ2mWc7Xp1Lb"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "onboarding",
+       "transaction"
+      ],
+      "description": "`onboarding`: about the business. `transaction`: about one payment, named in `charge_id`.",
+      "example": "transaction"
+     },
+     "charge_id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The payment a `transaction` request is about. Null for `onboarding`.",
+      "example": "ch_8Lq3vN6tXw2Rp9Kd"
+     },
+     "reason": {
+      "type": "string",
+      "description": "Why we are asking, in words you can show the business.",
+      "example": "We review some payments to keep the account safe."
+     },
+     "optional": {
+      "type": "string",
+      "nullable": true,
+      "description": "Set when nothing waits on this request: the sentence that says so, such as `Optional. Everything else works without it.` Such a request is never shown as owed.",
+      "example": null
+     },
+     "deadline": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "Shown only. Nothing happens when it passes.",
+      "example": null
+     },
+     "state": {
+      "type": "string",
+      "enum": [
+       "waiting_on_merchant",
+       "waiting_on_us",
+       "closed"
+      ],
+      "description": "`waiting_on_merchant`: at least one question is still `requested`. `waiting_on_us`: every open question is answered and our team reads the answers. `closed`: our team closed it, or every question closed. Asking more questions on a request sends it back to `waiting_on_merchant`.",
+      "example": "waiting_on_merchant"
+     },
+     "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the request was opened.",
+      "example": "2026-12-08T10:14:02Z"
+     },
+     "closed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the request closed. Null while it is open.",
+      "example": null
+     },
+     "questions": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RfiQuestion"
+      },
+      "description": "The questions, in the order they were asked."
+     }
+    }
+   },
+   "RfiList": {
+    "type": "object",
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Rfi"
+      },
+      "description": "Every request on the account, newest first."
+     }
+    }
+   },
+   "RfiAnswer": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "question_id"
+    ],
+    "properties": {
+     "question_id": {
+      "type": "string",
+      "maxLength": 64,
+      "description": "The question to answer, prefixed `qst_`. It must be in this request.",
+      "example": "qst_2Wd7pK4nRx9Lc5Ty"
+     },
+     "text": {
+      "type": "string",
+      "maxLength": 4000,
+      "nullable": true,
+      "description": "The written answer.",
+      "example": "A one-year design course, delivered online."
+     },
+     "file_ids": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+       "type": "string"
+      },
+      "description": "Files for the answer, prefixed `upl_`. Upload each first with `POST /v1/files` and the `X-Account-Id` header set to the account: a file that is not the account's own is refused.",
+      "example": [
+       "upl_6Hc2nV8qLw3RtZ5y"
+      ]
+     },
+     "fields": {
+      "type": "object",
+      "nullable": true,
+      "description": "For a question with an `input`: an address by its parts (`line1`, `line2`, `city`, `state`, `postal_code`, `country`), an ID as `{document_type, front_file_id, back_file_id}`, `{value}` for a date, phone or choice, or a review as `{review: {business_description, business_fulfillment, business_remediation, additional_information, evidence_links, video_file_id}, declaration_accepted}`."
+     }
+    }
+   },
+   "RfiAnswersRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "answers"
+    ],
+    "properties": {
+     "answers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/components/schemas/RfiAnswer"
+      },
+      "description": "One answer or several, one per question. Each answer is final."
+     }
+    }
+   },
+   "IdentityLink": {
+    "type": "object",
+    "required": [
+     "person_id",
+     "link"
+    ],
+    "properties": {
+     "person_id": {
+      "type": "string",
+      "description": "The person the link is for.",
+      "example": "per_7c21e5a0"
+     },
+     "link": {
+      "type": "string",
+      "description": "Where the person does their own identity check, on a Bachs page.",
+      "example": "https://app.bachs.io/verify/Xk2fP9qLw7RtZ5yVc3nB8mHd4sJ6aE1u"
+     }
+    }
+   },
+   "IdentityLinkEmail": {
+    "type": "object",
+    "required": [
+     "person_id",
+     "emailed"
+    ],
+    "properties": {
+     "person_id": {
+      "type": "string",
+      "description": "The person emailed.",
+      "example": "per_7c21e5a0"
+     },
+     "emailed": {
+      "type": "boolean",
+      "description": "Whether the email went out. Always `false` in sandbox, where no email is sent.",
+      "example": true
+     },
+     "emailed_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When it was sent. Null in sandbox.",
+      "example": "2026-12-08T10:20:11Z"
+     }
+    }
+   },
+   "ConnectedIdentityCheck": {
+    "type": "object",
+    "description": "The representative's identity check, and the link to give them. The person does the check themselves: a photo of their ID and a selfie, on their own phone.",
+    "required": [
+     "status"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "nullable": true,
+      "description": "The check's ID. Null before one is started.",
+      "example": "idc_5Rm8tW2qKx7Np3Lz"
+     },
+     "person": {
+      "type": "string",
+      "nullable": true,
+      "description": "The person the check is about: the account's representative. Null when the account has none yet.",
+      "example": "per_7c21e5a0"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "none",
+       "waiting_on_person",
+       "in_review",
+       "approved",
+       "declined",
+       "not_finished",
+       "id_expired"
+      ],
+      "description": "`none`: no check yet. `waiting_on_person`: the person has the link and has not finished. `in_review`: our team is checking it. `approved` or `declined`: decided. `not_finished`: the person left, or the link ran out. `id_expired`: the ID has run out. After `declined`, `not_finished` or `id_expired`, ask again for a new link.",
+      "example": "waiting_on_person"
+     },
+     "link": {
+      "type": "string",
+      "nullable": true,
+      "description": "Where to send the person. Present only while they still have something to do there.",
+      "example": "https://verify.example.com/session/5Rm8tW2qKx7Np3Lz"
+     },
+     "note": {
+      "type": "string",
+      "nullable": true,
+      "description": "What to do when the identity requirement is turned down: correct the name or date of birth on the account, or do the check again. An `approved` check can still carry one.",
+      "example": null
+     },
+     "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "nullable": true,
+      "description": "When the check was decided, or else when it started.",
+      "example": "2026-12-08T10:22:40Z"
+     }
+    }
+   },
+   "RejectConnectedAccountRequest": {
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "enum": [
+       "fraud",
+       "terms_of_service",
+       "other"
+      ],
+      "description": "Why you are rejecting the account: `fraud`, `terms_of_service` or `other`, as on Stripe.",
+      "example": "fraud"
      }
     }
    }

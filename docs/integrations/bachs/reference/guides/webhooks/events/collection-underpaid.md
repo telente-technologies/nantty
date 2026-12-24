@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > Occurs when a crypto payment arrives for less than the amount due.
 
-Sent when a crypto payment arrives for less than the charge amount. The customer can send the rest to complete the payment. A bank transfer that arrives short does not send this event: the checkout does not complete, and you can [refund](https://docs.bachs.io/guides/refunds.md) the amount received.
+Sent when a crypto payment arrives for less than the charge amount. The customer can send the rest to complete the payment. A bank transfer for less than the amount due does not send this event. The transfer is refused and the money goes back to the customer, so there is nothing for you to refund. The checkout stays unpaid, and the customer cannot send only the balance: they need to pay the full amount in one transfer.
 
 ```json Event theme={"dark"}
 {

@@ -25,7 +25,7 @@
 - [API keys and authentication](https://docs.bachs.io/authentication): Create a sandbox key in the Developer Portal, send your first authenticated request, and keep keys out of the places they do not belong.
 - [Quickstarts](https://docs.bachs.io/get-started/quickstarts): Every step-by-step guide that takes you from an empty sandbox to a working integration.
 - [Build with AI using the Bachs skill](https://docs.bachs.io/build/ai/skills): Install the Bachs skill once, and your AI coding assistant follows the Bachs rules on every task: payments, subscriptions, marketplaces and pre-launch reviews.
-- [Connect Bachs to an AI app](https://docs.bachs.io/build/ai/mcp): Connect your Bachs account to Claude, ChatGPT, Cursor or another AI app, and ask about your payments, payouts, disputes, compliance and API calls in plain words. Read-only, and you can disconnect it at any time.
+- [Connect Bachs to an AI app](https://docs.bachs.io/build/ai/mcp): Connect your Bachs account to Claude, ChatGPT, Cursor or another AI app, ask about your payments, payouts, disputes, compliance and API calls in plain words, and let it make the changes you allow. You can disconnect it at any time.
 - [Use tested AI prompts](https://docs.bachs.io/build/ai/prompts): Three tested prompts that get a coding assistant to build Bachs one-time payments or subscriptions in your app, or review your integration before go-live. Nothing to install.
 - [Go-live checklist](https://docs.bachs.io/get-started/go-live-checklist): The technical checks to run before you swap your sandbox keys for live keys.
 
@@ -64,6 +64,9 @@
 - [Charge in any currency](https://docs.bachs.io/guides/checkout/any-currency-checkout): Price a product in your customer's currency, collect on a local payment method, and settle to the balance you hold.
 - [Set a one-off price for a checkout](https://docs.bachs.io/guides/checkout/adhoc-pricing): Charge a catalog product at a one-off price for a single checkout, without changing your catalog.
 - [Add an overlay checkout](https://docs.bachs.io/guides/checkout/overlay-checkout): Open the Bachs hosted checkout in a modal on your own site with bachs.js, so customers pay without leaving your page.
+- [Build a custom checkout with Bachs Elements](https://docs.bachs.io/guides/checkout/elements): Embed secure payment fields inside your own checkout page with Bachs Composable Elements.
+- [Accept payments in mobile apps with Bachs Elements](https://docs.bachs.io/guides/checkout/elements-mobile): Embed native Payment Sheets, inline Elements, and PCI-isolated card inputs across iOS, Android, Flutter, and React Native.
+- [Style Bachs Elements (Appearance API)](https://docs.bachs.io/guides/checkout/elements-appearance): Customize themes, variables, CSS rules, and custom fonts across Bachs Composable Elements and the drop-in Payment Element.
 - [Discounts and promo codes](https://docs.bachs.io/guides/payments/discounts): Take a percent or a fixed amount off a checkout, and give buyers codes like LAUNCH20 to type on the checkout page.
 
 ### Plugins
@@ -73,7 +76,7 @@
 ### Payment methods
 
 - [Supported payment methods](https://docs.bachs.io/guides/payments/payment-method-support): Every payment method Bachs supports, the currencies each one accepts, and which products they work with.
-- [Request a capability](https://docs.bachs.io/guides/payments/request-a-capability): See what your account can do, and ask for what is missing.
+- [Request a capability](https://docs.bachs.io/guides/payments/request-a-capability): See what your account can do, how each capability is turned on, and what to do when one is missing.
 - [Accept bank transfers with a virtual account](https://docs.bachs.io/guides/virtual-accounts/overview): Get a permanent NGN bank account number, receive bank transfers into it, and match each deposit to the customer who sent it.
 - [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card): Save a customer's card at checkout, then charge it off-session later with no customer present.
 
@@ -84,8 +87,8 @@
 ### After a payment
 
 - [Payment statuses](https://docs.bachs.io/guides/payments/statuses): Understand payment charge statuses, what each one means, and how substatuses add detail.
-- [Issue a refund](https://docs.bachs.io/guides/refunds): Refund a payment in full or in part, see which payments can be refunded, and know when the money reaches the customer.
-- [Handle disputes](https://docs.bachs.io/guides/disputes/overview): When a customer files a chargeback or payment dispute through their card network or payment provider, we create a dispute record in your account and email the account owner. You have a limited window to submit evidence countering the claim before the deadline passes.
+- [Issue a refund](https://docs.bachs.io/guides/refunds): Refund a payment in full or in part, see which payments can be refunded and how many times, which balance pays, and when the money reaches the customer.
+- [Handle disputes](https://docs.bachs.io/guides/disputes/overview): When a customer disputes a card payment with their bank, we record a dispute, take or hold the amount, charge a USD 15.00 fee and tell you. You have until the deadline to submit evidence.
 - [Ask buyers to confirm card payments with 3D Secure](https://docs.bachs.io/guides/disputes/3d-secure): Ask buyers to confirm international card payments with their bank. Choose how often in All Settings, under Checkouts.
 
 ### Account health
@@ -103,7 +106,7 @@
 
 ### Fees, currencies and limits
 
-- [Fees](https://docs.bachs.io/for-you/fees): A complete breakdown of every fee on Bachs processing, withdrawals, conversions, and more.
+- [Fees](https://docs.bachs.io/for-you/fees): Every fee on Bachs, with what you keep: processing, withdrawals, conversions, refunds and disputes.
 - [Supported currencies](https://docs.bachs.io/for-you/supported-currencies): Currencies accepted for payment collection and available for withdrawals.
 - [Deposit limits](https://docs.bachs.io/guides/payments/deposit-limits): Per-payment-method caps on the maximum amount a customer can pay in a single charge.
 
@@ -175,7 +178,7 @@
 ### How Connect works
 
 - [Connected accounts: an account for each of your users](https://docs.bachs.io/connect/accounts): A connected account is the Bachs account you open for one business or person on your platform. You open it, you act for it, and Bachs knows who is behind it.
-- [Who is responsible for negative balances](https://docs.bachs.io/connect/responsibilities): When a lost dispute takes more than your user has, their balance goes negative and someone pays the difference: you, or Bachs. You choose once, when you open the account, and the choice decides what else you control.
+- [Who is responsible for negative balances](https://docs.bachs.io/connect/responsibilities): When a refund or a lost dispute takes more than your user has, their balance goes negative and someone pays the difference: you, or Bachs. You choose once, when you open the account, and the choice decides what else you control.
 - [Capabilities: what each of your users can do with money](https://docs.bachs.io/connect/capabilities): A capability lets one connected account do one thing with money, such as take naira card payments or be paid out. You ask for each one, and it goes on once its checks pass.
 - [Requirements: what your users give before they can use Bachs](https://docs.bachs.io/connect/requirements): Requirements are the details a connected account gives before a capability goes on. They follow from what the account can do, so a user who does less gives less.
 - [Onboarding: how your users give their details](https://docs.bachs.io/connect/onboarding): Your users give their details either through Bachs-hosted onboarding, or through your own onboarding built on the API. Which one follows from who is responsible for their negative balances and whether they log in to Bachs.
@@ -241,7 +244,7 @@
 ### Webhooks
 
 - [Set up webhooks](https://docs.bachs.io/guides/webhooks/overview): Receive real-time notifications when payment or withdrawal state changes. No polling required.
-- [Test webhooks locally](https://docs.bachs.io/developer-portal/local-testing): Receive live webhook events on your own machine and verify a real signature, before you have anything deployed.
+- [Test webhooks locally](https://docs.bachs.io/developer-portal/local-testing): Receive sandbox webhook events on your own machine and verify a real signature, before you have anything deployed.
 - [Replay webhook events](https://docs.bachs.io/guides/webhooks/replay-events): Create a new outbound delivery attempt for a previously generated webhook event.
 
 #### Events
@@ -256,6 +259,10 @@
 - [collection.succeeded](https://docs.bachs.io/guides/webhooks/events/collection-succeeded): Occurs when a payment is successfully collected, including a virtual account deposit.
 - [collection.failed](https://docs.bachs.io/guides/webhooks/events/collection-failed): Occurs when a payment attempt fails. The checkout stays open, so the customer can try again.
 - [collection.underpaid](https://docs.bachs.io/guides/webhooks/events/collection-underpaid): Occurs when a crypto payment arrives for less than the amount due.
+
+##### Payment methods
+
+- [payment_method.saved](https://docs.bachs.io/guides/webhooks/events/payment-method-saved): Occurs when a customer's card is saved and you can charge it.
 
 ##### Subscriptions
 
@@ -282,18 +289,27 @@
 ##### Payout destinations
 
 - [payout_destination.approved](https://docs.bachs.io/guides/webhooks/events/payout-destination-approved): Occurs when a payout destination becomes usable.
-- [payout_destination.rejected](https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected): Occurs when a payout destination is rejected in review.
+- [payout_destination.rejected](https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected): No longer sent. Payout destinations are not reviewed, so none is rejected.
 
 ##### Refunds
 
 - [refund.created](https://docs.bachs.io/guides/webhooks/events/refund-created): Occurs when a refund is created and begins processing.
-- [refund.paid](https://docs.bachs.io/guides/webhooks/events/refund-paid): Occurs when a refund is successfully delivered to the customer.
-- [refund.failed](https://docs.bachs.io/guides/webhooks/events/refund-failed): Occurs when a refund fails to be delivered.
+- [refund.paid](https://docs.bachs.io/guides/webhooks/events/refund-paid): Occurs when a refund succeeds and the money has left Bachs on its way back to the customer.
+- [refund.failed](https://docs.bachs.io/guides/webhooks/events/refund-failed): Occurs when a refund fails. Nothing moved, and you can try again.
 
 ##### Disputes
 
-- [dispute.created](https://docs.bachs.io/guides/webhooks/events/dispute-created): Occurs when a customer's bank raises a dispute (chargeback) against a charge.
-- [dispute.updated](https://docs.bachs.io/guides/webhooks/events/dispute-updated): Occurs when a dispute's status changes on the network side. Saving or submitting evidence does not send this event.
+- [dispute.created](https://docs.bachs.io/guides/webhooks/events/dispute-created): Occurs when a customer's bank raises a dispute (chargeback) or an inquiry against a card payment.
+- [dispute.updated](https://docs.bachs.io/guides/webhooks/events/dispute-updated): Occurs when a dispute's status changes. Saving or submitting evidence does not send this event.
+- [dispute.won](https://docs.bachs.io/guides/webhooks/events/dispute-won): Occurs when a dispute is decided in your favour.
+- [dispute.lost](https://docs.bachs.io/guides/webhooks/events/dispute-lost): Occurs when a dispute is decided against you.
+- [dispute.alert.created](https://docs.bachs.io/guides/webhooks/events/dispute-alert-created): Occurs when a card network warns that a customer has queried a card payment, before any dispute exists.
+
+##### Resolution cases
+
+- [resolution_case.created](https://docs.bachs.io/guides/webhooks/events/resolution-case-created): Occurs when a customer opens a resolution case about a payment.
+- [resolution_case.updated](https://docs.bachs.io/guides/webhooks/events/resolution-case-updated): Occurs after every step on a resolution case: a message, a refund, a decision or a change of status.
+- [resolution_case.closed](https://docs.bachs.io/guides/webhooks/events/resolution-case-closed): Occurs when a resolution case closes: the customer or you won, the customer withdrew, or the customer went to their bank.
 
 ##### Conversions
 
@@ -309,7 +325,6 @@
 
 - [account.updated](https://docs.bachs.io/guides/webhooks/events/account-updated): Occurs when an account's onboarding state or its access mode changes.
 - [app.deauthorized](https://docs.bachs.io/guides/webhooks/events/app-deauthorized): Occurs when a business's connection to your app ends.
-- [account.tasks_requested](https://docs.bachs.io/guides/webhooks/events/account-tasks-requested): Sent only to platforms on the old Connect API, when an account gets new tasks. Not sent on the new Connect.
 - [capability.updated](https://docs.bachs.io/guides/webhooks/events/capability-updated): Occurs when a capability on an account changes status.
 - [transfer.created](https://docs.bachs.io/guides/webhooks/events/transfer-created): Occurs when a transfer is created between a platform and an account it owns.
 
@@ -380,6 +395,7 @@
 - [GET /v1/accounts/{account_id}/capabilities](https://docs.bachs.io/api-reference/accounts/list-capabilities): List capabilities
 - [GET /v1/accounts/{account_id}/closure-check](https://docs.bachs.io/api-reference/accounts/check-account-closure): Check account closure
 - [DELETE /v1/accounts/{account_id}](https://docs.bachs.io/api-reference/accounts/delete-a-connected-account): Delete a connected account
+- [POST /v1/accounts/{account_id}/reject](https://docs.bachs.io/api-reference/accounts/reject-an-account): Reject an account
 
 ### Bachs Apps
 
@@ -452,7 +468,7 @@
 
 ### Payout Destinations
 
-- [The payout destination object](https://docs.bachs.io/api-reference/payout-destinations/object): A saved bank account, mobile money wallet or crypto wallet belonging to the account holder. Payouts reference its ID; check is_usable before sending. Most destinations are approved at once; changing routing details checks it again.
+- [The payout destination object](https://docs.bachs.io/api-reference/payout-destinations/object): A saved bank account, mobile money wallet or crypto wallet belonging to the account holder. Payouts reference its ID; check is_usable before sending. Every destination is approved the moment it is saved, and stays usable when you change its routing details.
 - [POST /v1/payouts/destinations](https://docs.bachs.io/api-reference/payouts/create-payout-destination): Create Payout Destination
 - [GET /v1/payouts/destinations](https://docs.bachs.io/api-reference/payouts/list-payout-destinations): List Payout Destinations
 - [GET /v1/payouts/destinations/{destination_id}](https://docs.bachs.io/api-reference/payouts/get-payout-destination): Get Payout Destination
@@ -509,6 +525,19 @@
 - [POST /v1/accounts/{account_id}/persons/{person_id}](https://docs.bachs.io/api-reference/persons/update-a-person): Update a person
 - [POST /v1/accounts/{account_id}/persons/{person_id}/documents](https://docs.bachs.io/api-reference/persons/attach-a-document-to-a-person): Attach a document to a person
 - [DELETE /v1/accounts/{account_id}/persons/{person_id}](https://docs.bachs.io/api-reference/persons/remove-a-person): Remove a person
+
+### Requests for information
+
+- [GET /v1/accounts/{account_id}/rfis](https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information): List requests for information
+- [POST /v1/accounts/{account_id}/rfis/{rfi_id}/answers](https://docs.bachs.io/api-reference/requests-for-information/answer-a-request-for-information): Answer a request for information
+
+### Identity checks
+
+- [POST /v1/accounts/{account_id}/persons/{person_id}/identity_link](https://docs.bachs.io/api-reference/identity-checks/get-a-persons-identity-link): Get a person's identity link
+- [POST /v1/accounts/{account_id}/persons/{person_id}/identity_link/rotate](https://docs.bachs.io/api-reference/identity-checks/replace-a-persons-identity-link): Replace a person's identity link
+- [POST /v1/accounts/{account_id}/persons/{person_id}/identity_link/email](https://docs.bachs.io/api-reference/identity-checks/email-a-person-their-identity-link): Email a person their identity link
+- [GET /v1/accounts/{account_id}/identity_check](https://docs.bachs.io/api-reference/identity-checks/get-the-representatives-identity-check): Get the representative's identity check
+- [POST /v1/accounts/{account_id}/identity_check](https://docs.bachs.io/api-reference/identity-checks/start-the-representatives-identity-check): Start the representative's identity check
 
 ### Platform Fees
 

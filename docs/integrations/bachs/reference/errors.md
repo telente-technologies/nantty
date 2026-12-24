@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -85,7 +93,7 @@ Present on limit errors only. Structured context such as `requested_amount` and 
 
 ### Validation errors
 
-A `VALIDATION_ERROR` returns `400`. It can provide only `detail`, or it can also include `errors[]` with field-level messages. Handle both shapes:
+A `VALIDATION_ERROR` returns `400` when the request's shape is wrong, and `422` from some checks on the values. Handle both statuses. It can provide only `detail`, or it can also include `errors[]` with field-level messages. Handle both shapes:
 
 ```json theme={"dark"}
 {
@@ -118,7 +126,7 @@ A `VALIDATION_ERROR` returns `400`. It can provide only `detail`, or it can also
 | `403` | Forbidden. The key lacks permission for this action. |
 | `404` | Not Found. The resource does not exist in your scope. |
 | `409` | Conflict. The request conflicts with the current state, such as a duplicate. |
-| `422` | Unprocessable. The request was well-formed, but a business rule rejected it, for example an unsupported checkout currency. |
+| `422` | Unprocessable. The request was well-formed, but a business rule rejected it, for example an unsupported checkout currency. Some of these carry `error_code` `VALIDATION_ERROR`. |
 | `428` | Precondition Required. A required precondition is missing. |
 | `429` | Too Many Requests. You hit the rate limit. Back off and retry. |
 | `500`, `502`, `503` | Server Errors. Something went wrong on our side. These are rare. |

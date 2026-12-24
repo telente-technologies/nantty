@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -11,9 +19,9 @@
 
 # payout_destination.rejected
 
-> Occurs when a payout destination is rejected in review.
+> No longer sent. Payout destinations are not reviewed, so none is rejected.
 
-Sent when a reviewer rejects a payout destination. A rejected destination never becomes usable, and a withdrawal to it fails with `DESTINATION_REJECTED`.
+No longer sent. Since 7 Dec 2026 nobody reviews payout destinations, so none is rejected. You can still subscribe to it, so existing endpoints keep working. A destination our team rejected before then stays unusable, and a payout to it fails with `DESTINATION_REJECTED`. The example below shows what it carried.
 
 Like other events on an account, a platform on `event_source` `connect` receives it for the accounts it owns, and the account itself receives it on `account`. See [Connect events](https://docs.bachs.io/guides/webhooks/overview.md#connect-events).
 
@@ -95,7 +103,7 @@ No account number, bank detail or wallet address is sent. Fetch the destination 
 
 ## What to do on receipt
 
-Show `data.status_reason` to the account holder and ask them for a different bank account, mobile money number or wallet. Register a new destination. Editing the rejected one sends it back to review rather than approving it.
+Show `data.status_reason` to the account holder and ask them for a different bank account, mobile money number or wallet. Register a new destination. Editing the rejected one does not make it usable.
 
 ## Related
 

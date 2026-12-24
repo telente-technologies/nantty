@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -23,7 +31,7 @@ Whether the person behind a connected account can log in to see their money: `no
 
 ### Account verification
 
-The one-time review your account goes through before you can take real payments and withdraw. It covers your product, your identity and your withdrawal account, and most reviews finish within 48 hours. See [Create and verify your account](https://docs.bachs.io/go-live.md).
+The one-time review your account goes through before you can take real payments and withdraw. It covers your product, your identity and your withdrawal account. We can't promise how long it takes. See [Create and verify your account](https://docs.bachs.io/go-live.md).
 
 ### Acting as an account
 
@@ -41,17 +49,21 @@ A schedule that pays out your settled customer collections to your default payou
 
 ### Balance
 
-The money Bachs holds for you, with one balance for each currency. A new charge first sits in your pending balance, and only your available balance can fund payouts and transfers. A balance cannot go below zero, except after a lost dispute. See [Balances](https://docs.bachs.io/connect/balances.md).
+The money Bachs holds for you, with one balance for each currency. A new charge first sits in your pending balance, and only your available balance can fund payouts and transfers. A balance can go below zero after a lost dispute, a dispute fee, or a refund covered by payments that have not settled yet. See [Balances](https://docs.bachs.io/connect/balances.md).
 
 ### Balance currency
 
 A currency you can hold money in. Today these are USD and NGN, and USD is always held. A payment in any other currency converts into a currency you hold when it reaches your balance. See [Supported currencies](https://docs.bachs.io/for-you/supported-currencies.md#balance-currencies).
 
+### BVN
+
+A Bank Verification Number: the 11-digit number a Nigerian bank gives each person. We ask for the representative's own BVN on a Nigerian account that takes payments, that Bachs covers, or that wants a naira account number, and look it up in the national register to confirm their name. See [The BVN](https://docs.bachs.io/connect/requirements.md#the-bvn).
+
 ## C
 
 ### Capability
 
-Permission for a connected account to do one thing with money, such as `usd_card_payments` or `payouts`. You name each one the account needs; what the account owes follows from them. Only a capability whose `status` is `active` can be used. See [Capabilities](https://docs.bachs.io/connect/capabilities.md).
+Permission for a connected account to do one thing with money, such as `usd_card_payments` or `payouts`. You name each one the account needs; what the account owes follows from them. Only a capability whose `status` is `active` can be used. A capability that is `pending` is being checked, and one that is `restricted` (shown as **Inactive** in the dashboard) is off until something changes. See [Capabilities](https://docs.bachs.io/connect/capabilities.md) and [When an active capability goes back to restricted](https://docs.bachs.io/connect/capabilities.md#when-an-active-capability-goes-back-to-restricted).
 
 ### Charge
 
@@ -129,6 +141,12 @@ The Bachs environment where real money moves, also called production. It uses th
 
 A link you make for a connected account in `express` mode, so the person behind it can open their dashboard from your app. It works once and lasts five minutes. See [Give an account a dashboard](https://docs.bachs.io/connect/reference/fields.md#dashboard).
 
+## N
+
+### NIN
+
+A National Identification Number: the 11-digit number Nigeria gives each person. A person on a Nigerian account types it during their identity check. See [Requirements](https://docs.bachs.io/connect/requirements.md).
+
 ## O
 
 ### Onboarding
@@ -179,11 +197,23 @@ A fixed exchange rate and fixed amounts, valid until its `expires_at` time. You 
 
 ### Refund
 
-Money returned to your customer from a payment you collected, in full or in part. A payment can take one refund, and a `refund.*` webhook tells you the result. See [Issue a refund](https://docs.bachs.io/guides/refunds.md).
+Money returned to your customer from a payment you collected, in full or in part. A USD card payment can take several partial refunds, up to the amount paid. Most other payments take one. A `refund.*` webhook tells you the result. See [Issue a refund](https://docs.bachs.io/guides/refunds.md).
 
 ### Requirement
 
-Information a connected account must provide, and Bachs must accept, before a capability turns on. The capabilities you request decide which requirements apply, so request only what the account needs. See [Requirements](https://docs.bachs.io/connect/requirements.md).
+Information a connected account must provide, and Bachs must accept, before a capability turns on. The capabilities you request decide which requirements apply, so request only what the account needs. A requirement that is due is one the account owes now; one that is past due has passed its deadline. See [Requirements](https://docs.bachs.io/connect/requirements.md).
+
+### Representative
+
+The one person who acts for a business, such as a director or the owner. They give their name, date of birth, home address and an identity check, and in some cases on a Nigerian account their BVN. For an individual, the representative is the person themselves. See [Requirements](https://docs.bachs.io/connect/requirements.md).
+
+### Reserve
+
+Part of a balance held until a set date, to cover disputes on payments already taken. It moves to available on its date. See [Connect balances](https://docs.bachs.io/connect/balances.md).
+
+### Restricted
+
+The API status of a capability that is off and cannot be used. The dashboard shows it as **Inactive**. Its `status_details` say why: details owed, a review, or a decision about the account. See [When an active capability goes back to restricted](https://docs.bachs.io/connect/capabilities.md#when-an-active-capability-goes-back-to-restricted).
 
 ## S
 
@@ -201,7 +231,11 @@ The point at which the money from a charge becomes available to move. A charge f
 
 ### Split payment
 
-One charge that is divided between your platform and one connected account. The customer pays once, and the split happens as the charge settles. It comes in two shapes: a direct charge and a destination charge. See [How money moves](https://docs.bachs.io/connect/money-movement.md).
+A customer's payment that is shared between your platform and your users. It comes in three kinds: a destination charge, separate charges and transfers, and a direct charge. See [Three kinds of charge](https://docs.bachs.io/connect/money-movement.md#three-kinds-of-charge).
+
+### Sweep
+
+A dashboard action that moves all of a connected account's available money in one currency back to your platform. Only a platform that is responsible for the account's negative balances can take it all. See [Transfers](https://docs.bachs.io/connect/transfers.md).
 
 ### Sub account
 

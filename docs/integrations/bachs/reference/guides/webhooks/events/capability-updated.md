@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -17,11 +25,11 @@
 >
 > Moving from the old Connect API? See [Moving to the new Connect](https://docs.bachs.io/connect/migrate/overview.md). The old API stops on 22 December 2026.
 
-Sent when a capability is switched on or off. Use it as the cue to read the account: an account can use a capability once it is `active`, and not before.
+Sent when a capability's status, or the reason for it, changes. Use it to track each account's capabilities, and as the cue to read the account: an account can use a capability once it is `active`, and not before.
 
 > [!WARNING]
 >
-> For now this event carries the old capability names (`card_collection`, `transfers`, `virtual_accounts` and so on) and the status we store, which is only `active` or `restricted`. The account object already uses the new names and Stripe's statuses. Accept both names until we tell you this is fixed, and read `capabilities` on [`GET /v1/accounts/{account_id}`](https://docs.bachs.io/api-reference/accounts/get-an-account) for the full status and its `status_details`. See [Every change](https://docs.bachs.io/connect/migrate/changes.md#capability-names).
+> For now this event carries the old capability names (`card_collection`, `transfers`, `virtual_accounts` and so on). The account object already uses the new names. Accept both names until we tell you this is fixed, and read `capabilities` on [`GET /v1/accounts/{account_id}`](https://docs.bachs.io/api-reference/accounts/get-an-account) for the reason in `status_details`. See [Every change](https://docs.bachs.io/connect/migrate/changes.md#capability-names).
 
 Delivered to endpoints with `event_source` set to `connect` or `all`. The default for a new endpoint is `account`, its own events only, so a platform that never sets `event_source` receives nothing about the accounts it owns. See [Connect events](https://docs.bachs.io/guides/webhooks/overview.md#connect-events).
 
@@ -74,7 +82,7 @@ The capability that changed, under its old name for now: for example `payouts`, 
 
 **data.status** `string`
 
-The status we store: `active` (on, the account can use it) or `restricted` (off). The account object says more: `pending`, `unsupported` and `rejected`, with the reason in `status_details`. Read it there.
+The same status the account object gives: `active` (on, the account can use it), `pending` (nothing owed, being checked or decided), `restricted` (off: something is owed, or it is stopped), `unsupported`, `rejected` or `unrequested`. See [Status](https://docs.bachs.io/connect/reference/fields.md#status).
 
 **data.requested** `boolean`
 
@@ -94,7 +102,9 @@ Only on `payouts`, and left out for every other capability. Whether the account 
 
 ## When it fires
 
-`capability.updated` fires whenever a capability's stored status is written: a capability being requested (which lands it `restricted`, with `requested` now `true`), a capability going live when its checks pass or our team approves it (`active`), our team switching one off, or you withdrawing one (`requested` now `false`). It also fires when international payouts are turned on or off for an account's `payouts`, with the status unchanged. It does not fire when only the account's requirements change with no capability write behind it; that is `account.updated`.
+`capability.updated` fires when a capability's status or reason changes: a capability being requested (`restricted`, with `requested` now `true`), everything owed coming in (`pending`), a capability going live when its checks pass or our team approves it (`active`), our team or a deadline switching one off (`restricted`), the account being rejected (`rejected`), or you withdrawing one (`unrequested`, with `requested` now `false`). It also fires when international payouts are turned on or off for an account's `payouts`, with the status unchanged.
+
+It does not fire when only the account's requirements change; that is `account.updated`. It also does not fire when `platform_transfers` reads as off because `payouts` is off or paused: that is worked out when you read the account. See [When an active capability goes back to restricted](https://docs.bachs.io/connect/capabilities.md#when-an-active-capability-goes-back-to-restricted).
 
 ## What to do on receipt
 

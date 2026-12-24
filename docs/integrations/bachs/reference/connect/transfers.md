@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -13,7 +21,7 @@
 
 > A transfer moves available money between your platform and one of your connected accounts, in either direction. It is how you pay a share, and how you take one back.
 
-A **transfer** moves available money between your platform and one of your connected accounts, in either direction, at once.
+A **transfer** moves available money between your platform and one of your connected accounts, in either direction, at once. It is free: the whole amount arrives, and no fee is taken from either balance.
 
 *Diagram: Ojà sends the trader 9,000 naira with a transfer. Ojà can take 2,000 naira back with a transfer the other way, while the money is still in the trader's balance.*
 
@@ -37,14 +45,25 @@ When an order has one seller, Ojà does not need step 2. Naming the trader on th
 
 ***
 
+## Take money back to your balance
+
+To move money from a connected account to your platform, send a transfer from the account to yourself. It arrives in your available balance at once.
+
+* **In the dashboard,** open **Connect**, then **Accounts**, choose the account, and press **Sweep** beside its balance. It moves all of the account's available money in that currency to you. Money still pending stays with the account.
+* **Through the API,** you choose the amount. See [In the API](#in-the-api) below.
+
+How much you can take depends on who is responsible for the account's negative balances. If you are, you can take any amount it has available. If Bachs is, you can take back only what you sent it, less what you already took back. A store on Shopwise that holds ₦30,000 from its own sales and a ₦5,000 bonus from Shopwise can give back at most ₦5,000. Sweep asks for the whole balance, so on that store it is refused: take back the ₦5,000 through the API instead.
+
+***
+
 ## What changes it
 
-* **Who is responsible for its negative balances.** If you are, you can take back any amount it holds, because its money is yours to answer for. If Bachs is, you can take back only what you sent it: the rest is your user's own money. See [Who is responsible for negative balances](https://docs.bachs.io/connect/responsibilities.md).
+* **Who is responsible for its negative balances.** It decides how much you can take back, as above. If you are responsible, the account's money is yours to answer for. If Bachs is, the rest is your user's own money. See [Who is responsible for negative balances](https://docs.bachs.io/connect/responsibilities.md).
 * **Whether the account can move money yet.** An account that takes payments can send and receive transfers once it can be paid out. An account that only receives money from you can receive transfers from the start. If its payouts are paused, its transfers stop too, so a transfer cannot get round the pause.
 * **One currency.** Both balances must hold the currency. A transfer never converts.
 * **Available money only.** A transfer larger than the available balance is refused. Nothing is lent.
 * **Below zero stops it.** While an account's balance is below zero in any currency, it cannot send transfers.
-* **Accounts do not pay each other.** Money from one user to another goes through your platform, as two transfers.
+* **Accounts do not pay each other.** Your platform is on one side of every transfer, so money from one user to another goes through your balance, as two transfers. The first one follows the limit above: where Bachs is responsible for the paying account, you can move only what you sent it.
 
 > [!WARNING]
 >

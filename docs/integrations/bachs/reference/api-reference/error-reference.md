@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -32,7 +40,7 @@ Errors that can occur on any endpoint.
 | `INSUFFICIENT_BALANCE` | 400 | The `available_balance` will not cover the debit. `detail` states the shortfall, what was required, and what was available. Fund the balance, or wait for a pending charge to settle. |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | A request with the same `Idempotency-Key` is still in flight. Retry after a short delay; the winner's response is replayed once it lands. |
 | `CONFLICT` | 409 | The request conflicts with current state, such as a duplicate. Reconcile and retry. |
-| `VALIDATION_ERROR` | 400 | One or more fields failed validation. Inspect the `errors` array and correct the input. |
+| `VALIDATION_ERROR` | 400 or 422 | One or more fields failed validation. A request whose shape is wrong answers `400`. Some checks on the values answer `422` with the same code, so handle both statuses. Inspect the `errors` array and `detail`, and correct the input. |
 | `VALIDATION_FAILED` | 422 | A business rule rejected a well-formed request. Read `detail` for the rule. |
 | `INVALID_REQUIREMENT_FIELD` | 400 | A field submitted on `POST /v1/accounts/{account_id}` was rejected. Inspect `errors[]` (`field`, `message`, `code`); no field from that submission was saved, though anything else in the same call (contact details, capability requests, profile changes) was applied before the fields were validated. A key we do not ask for comes back with `code: unknown_field`, so a field we ignored never looks like one we took. See [`payout_destination`](https://docs.bachs.io/connect/reference/fields#payout_destination) for its rejection codes. |
 | `TOO_MANY_REQUESTS` | 429 | Rate limit exceeded. Check `Retry-After` or `X-RateLimit-Reset` before retrying. |
@@ -61,9 +69,37 @@ Encountered when initiating or processing payments.
 | `NO_SAVED_PAYMENT_METHOD` | 400 | The customer has no saved card to charge. Save one on a checkout first. See [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card.md). |
 | `SAVED_PAYMENT_METHOD_NOT_FOUND` | 404 | No saved card with that `pm_` id belongs to this customer. Cards are scoped to one customer. |
 | `PAYMENT_METHOD_UNUSABLE` | 400 | The saved card has expired or been removed. Ask the customer to save a new one. |
+| `DUPLICATE_REFERENCE` | 400 | Another charge on your account already has this `reference`, so nothing was charged. Send a new reference, or look up the first charge with [`GET /v1/payments`](https://docs.bachs.io/api-reference/payments/list-payments)`?search=`. See [Charge a saved card](https://docs.bachs.io/guides/payments/charge-a-saved-card.md#retrying-a-failed-charge). |
 | `CHECKOUT_CANNOT_SAVE_PAYMENT_METHOD` | 400 | Saving a card needs a card on the checkout. This one offers no card method, so nothing could be saved. See [Why a checkout cannot save a card](https://docs.bachs.io/guides/payments/charge-a-saved-card.md#why-a-checkout-cannot-save-a-card). |
 | `GATEWAY_UNAVAILABLE` | 500 | Our payment processing infrastructure is temporarily unreachable. Rare. Retry shortly, contact support if it persists. |
 | `PROVIDER_ERROR` | 500 | Our payment processing infrastructure returned an unexpected error. Retry shortly. |
+
+## Refunds
+
+Returned by `POST /v1/refunds`. See [Issue a refund](https://docs.bachs.io/guides/refunds.md#when-a-refund-is-refused) for every message.
+
+| Code | Status | Cause and resolution |
+| - | - | - |
+| `INSUFFICIENT_BALANCE` | 400 | "Insufficient balance to refund". Your available balance in the payment's settlement currency, plus what your unsettled payments will pay you and any money held for open disputes in that currency, cannot cover the refund. Nothing is written, nothing moves, and no webhook is sent. Wait for payments to settle, then create the refund again. See [Which balance pays](https://docs.bachs.io/guides/refunds.md#which-balance-pays). |
+| `REFUND_AMOUNT_NOT_KNOWN_YET` | 400 | The payment converted currencies and has not settled, so the amount to give back is not decided yet. `detail` names the day when it is known, for example "This payment can be refunded from 14 Dec, once it settles.", or says "This payment can be refunded once it has settled." Create the refund again on or after that day. |
+| `BAD_REQUEST` | 400 | The payment cannot be refunded as asked. `detail` says why: its status does not allow a refund, its payment method does not support refunds, the `amount` is zero or more than is left to refund, nothing is left to refund, `refund_address` is missing on a crypto payment, `fee_bearer` is not `org` or `customer`, or refunds are turned off across the platform. |
+| `ACCOUNT_CANNOT_MOVE_MONEY` | 403 | The account, or its platform, cannot move money right now. Contact support. |
+| `NOT_FOUND` | 404 | "Charge not found". No payment with that `charge_id` belongs to this account. Check the ID and the environment. |
+| `CHARGE_DISPUTED` | 409 | The customer has disputed the payment with their bank, and the dispute was not won. The dispute decides whether they get their money back, so a refund is refused. Answer the dispute instead. See [Handle disputes](https://docs.bachs.io/guides/disputes/overview.md). |
+| `CONFLICT` | 409 | The refund clashes with one that already exists. `detail` says which: "A refund already exists for this charge" (the payment takes one refund and has it), "A refund already exists for this charge and is still processing. Try again once it has finished." (wait for `refund.paid` or `refund.failed`), "Refund reference already exists" (send a new `reference`), "This payment has already been refunded" (it was refunded outside this request, so do not refund it again), "Idempotency key already used for a different charge", or "Refund request is being processed. Please retry shortly." (the same `idempotency_key` is still running). |
+| `REFUND_FAILED` | 409 | "Unable to refund this payment at this time." The route that collected the payment refused the refund. The refund is recorded as `failed`, `refund.created` and `refund.failed` are sent, and your balance is released. Try again later. |
+
+## Disputes
+
+Returned by the [dispute endpoints](https://docs.bachs.io/guides/disputes/overview.md).
+
+| Code | Status | Cause and resolution |
+| - | - | - |
+| `NOT_FOUND` | 404 | "Dispute not found". No dispute with that ID belongs to this account. Check the ID, and send `X-Account-Id` for a connected account's dispute. |
+| `VALIDATION_ERROR` | 400 | A document upload was refused. `detail` says why: no file name, an empty file, a file over 10 MB, a type other than PDF, JPEG, PNG or GIF, or a PDF with files embedded in it (print it to a new PDF and upload that). On evidence, an attachment ID that does not exist in your account is refused the same way. |
+| `DISPUTE_NOT_EDITABLE` | 409 | The evidence is locked, because you already submitted it or the dispute is no longer `needs_response`. `detail` is "Dispute is no longer editable" or "Dispute cannot be submitted in current state". Nothing more can be sent. |
+| `DEADLINE_PASSED` | 410 | "Submission deadline has passed". `response_deadline_at` is in the past, so the network no longer accepts evidence. |
+| `PROVIDER_ERROR` | 502 | "Unable to submit dispute evidence to provider at this time." The evidence did not reach the card network. The dispute stays editable and your saved evidence is kept. Submit again before `response_deadline_at`. |
 
 ## Products & Prices
 
@@ -111,7 +147,7 @@ Encountered when creating or processing checkout sessions.
 | `BASE_CURRENCY_NOT_ENABLED` | 422 | The `base_currency` is collectible, but not enabled for your organization. Enable it in your checkout settings first. |
 | `BASE_CURRENCY_NOT_CONVERTIBLE` | 422 | We can collect the `base_currency` but have no rate to settle it into your settlement currency, so the checkout is refused rather than created with money that could not be paid out. |
 | `BILLING_CURRENCY_NOT_AVAILABLE` | 400 | Nothing in the checkout is priced in the requested `billing_currency`. Add a price in that currency, or request one of the currencies named in `detail`. |
-| `BILLING_CURRENCY_HAS_NO_PAYMENT_METHOD` | 400 | The checkout is priced in the requested `billing_currency`, but no payment method it offers can charge it. Request one of the currencies named in `detail`. See [Pin the currency](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#pin-the-currency-with-billing_currency). |
+| `BILLING_CURRENCY_HAS_NO_PAYMENT_METHOD` | 400 | The checkout is priced in the requested `billing_currency`, but no payment method it offers can charge it. Request one of the currencies named in `detail`. See [Choose the starting currency](https://docs.bachs.io/guides/checkout/any-currency-checkout.md#choose-the-starting-currency-with-billing_currency). |
 
 ## Subscriptions Limited Access
 
@@ -151,8 +187,8 @@ Encountered when sending payouts or managing payout destinations.
 | `PAYOUT_RECIPIENT_INCOMPLETE` | 400 | A payout to mobile money or to a bank outside Nigeria needs the account's name, email and address. `detail` names what is missing, for example "This account is missing its address (street, city and country)." Add it to the account and retry. |
 | `INTERNATIONAL_PAYOUTS_NOT_ENABLED` | 400 | A connected account was to be paid out to mobile money or to a bank outside Nigeria, and international payouts are off for it. Its platform requests `payouts` with `international: true` for the account. See [International payouts](https://docs.bachs.io/connect/reference/fields.md#capabilities). |
 | `DESTINATION_NOT_FOUND` | 404 | No destination with that id belongs to this account. Check the id. |
-| `DESTINATION_PENDING_REVIEW` | 400 | The destination has not cleared review, so it cannot receive money yet. Wait for `is_usable` to be `true`. |
-| `DESTINATION_REJECTED` | 400 | The destination was rejected in review and never becomes usable. Register a new one. |
+| `DESTINATION_PENDING_REVIEW` | 400 | The destination is not approved yet. New destinations are approved when saved, so this is rare. Retrieve it and check `is_usable`. |
+| `DESTINATION_REJECTED` | 400 | Our team rejected this destination, and it never becomes usable. Register a new one. |
 | `DESTINATION_TYPE_REQUIRED` | 400 | The currency is served by more than one payout rail, so the type cannot be inferred. Send `type` explicitly. |
 | `CURRENCY_NOT_SUPPORTED` | 400 | The requested payout currency and destination type have no supported rail. See [Supported currencies](https://docs.bachs.io/for-you/supported-currencies.md#withdrawals). |
 | `AMOUNT_REQUIRED` | 400 | A same-currency payout needs an `amount`. |
@@ -163,7 +199,7 @@ Encountered when sending payouts or managing payout destinations.
 | `QUOTE_EXPIRED` | 400 | The quote has lapsed. Quotes are short-lived; create one immediately before the payout. |
 | `QUOTE_DESTINATION_MISMATCH` | 400 | The quote was created for a different currency pair than this destination's. Quote the pair you are paying. |
 | `PAYOUT_DESTINATION_NOT_FOUND` | 404 | No destination with that id belongs to this account. Returned when choosing the destination a payout schedule uses. |
-| `PAYOUT_DESTINATION_NOT_APPROVED` | 400 | Only an approved destination can be a payout schedule's default. Wait for review to clear. |
+| `PAYOUT_DESTINATION_NOT_APPROVED` | 400 | Only an approved destination can be a payout schedule's default. Choose one whose `is_usable` is `true`. |
 | `PAYOUT_DESTINATION_INACTIVE` | 400 | A deleted destination cannot be a payout schedule's default. Register the account again and promote the new one. |
 | `WITHDRAWAL_LIMIT_EXCEEDED` | 400 | The amount exceeds your single-withdrawal limit. `details` has `currency`, `requested_amount` and `max_allowed`, plus `requested_amount_usd` and `max_allowed_usd`. See [Withdrawal limit details](#withdrawal-limit-details). Lower the amount. |
 | `DAILY_WITHDRAWAL_LIMIT_EXCEEDED` | 400 | The amount would exceed your daily cap. `details` has `currency`, `requested_amount`, `max_allowed` and `total_today`, plus `requested_amount_usd`, `max_allowed_usd` and `total_today_usd`. See [Withdrawal limit details](#withdrawal-limit-details). Retry within the cap. |
@@ -264,8 +300,6 @@ Encountered when you create, change or onboard connected accounts. See [Accounts
 | `CONNECTED_ACCOUNT_NOT_ELIGIBLE_FOR_LINK` | 400 | The account is suspended or rejected, so it cannot be sent through onboarding. |
 | `CONNECTED_ACCOUNT_PLATFORM_SUSPENDED` | 403 | Your platform is suspended. Resolve that before making links for its accounts. |
 | `ENDPOINT_REMOVED` | 410 | An endpoint only the old Connect API had (`/tasks`, `/requirements/verifications`, `/compliance/status`). `doc_url` points to [Moving to the new Connect](https://docs.bachs.io/connect/migrate/overview.md). |
-
-A payout account whose name does not match the account holder is refused with `INVALID_REQUIREMENT_FIELD` and code `account_name_mismatch`. See [The `payout_destination` shape](https://docs.bachs.io/connect/reference/fields#payout_destination).
 
 ## Quotes Limited Access
 

@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -211,7 +219,7 @@ curl -X POST https://sandbox-api.bachs.io/v1/checkout-sessions \
 | `customer.email` | The customer's email | Where the receipt goes. |
 | `success_url`, `cancel_url` | Pages in her store | Where the customer lands after paying, or giving up. |
 
-Our fee for a Nigerian card is 2%, ₦400 here, taken from her payment. Read the real fee on each payment instead of working it out: rates can differ per account. See [Fees](https://docs.bachs.io/connect/fees.md).
+Our fee for a Nigerian card is 2%, never more than ₦2,000, so ₦400 here, taken from her payment. Every rate is on [Fees](https://docs.bachs.io/for-you/fees.md), and who pays each fee is on [Connect fees](https://docs.bachs.io/connect/fees.md). If we agreed a different rate with Adunni's account, the payment shows it in `fees.amount`.
 
 Send the customer to `checkout_url`. When they have paid, you receive [`checkout.completed`](https://docs.bachs.io/guides/webhooks/events/checkout-completed) with `account` set to Adunni's account and `data.payment_status` set to `paid`. Your ₦600 reaches your balance when her payment settles; read it at `GET /v1/platform_fees?charge=<charge id>`.
 
@@ -243,7 +251,7 @@ If a lost dispute takes more than she has, her balance goes below zero and her n
 
 You can take back only money you sent her yourself, with a transfer sent with `X-Account-Id` and `destination: "self"`. Taking more is refused with `TRANSFER_BEYOND_WHAT_WAS_SENT`: the rest is her own money. See [Refunds and disputes](https://docs.bachs.io/connect/refunds-and-disputes.md).
 
-A dispute on her sale is emailed to her, not to you. You receive `dispute.created` and `dispute.updated` on your Connect endpoint.
+We do not email her about a dispute on her sale. You receive `dispute.created`, `dispute.updated`, `dispute.won` and `dispute.lost` on an endpoint with `event_source` `connect` or `all`.
 
 **7. Go live**
 

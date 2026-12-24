@@ -1,3 +1,11 @@
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://docs.bachs.io/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://docs.bachs.io/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -87,6 +95,28 @@ A negative balance happens when a refund or a lost dispute takes more than your 
 * **Choose before you open an account.** An account keeps its setup for life, because we checked it under that setup. A different setup means a new account.
 
 Paying people with no sale behind each payment, such as creators, is the first setup. Holding a buyer's money until a deal is done is [Build an escrow platform](https://docs.bachs.io/build/use-cases/escrow.md).
+
+***
+
+## Keep the money on your balance, or on your users'
+
+The two questions above also decide where your customers' money waits. Each place has a cost.
+
+**On your balance** (a marketplace).
+
+* The money is yours until you send it. You decide when each user is paid, and how much.
+* Refunds and disputes come out of your balance, even after you paid the user. You can take their share back only while it is still in their balance.
+* Bachs bills you for its fee, and your own account must be able to take each way of paying you offer.
+* If you send shares later with transfers, your users' money and your own earnings sit in one balance until you do. Keep your own record of what you owe each user, and turn off automatic payouts on that currency, or they send your users' money to your bank with your earnings. A share you name on the checkout moves to the user by itself, so it never waits in your balance.
+
+**On your users' balances** (a platform).
+
+* The money is your user's from the moment the customer pays. Your fee reaches you when their payment settles.
+* Refunds and disputes come out of their balance. When it is short, whoever is responsible for their negative balances pays: you, or Bachs.
+* Each user is checked before they can take payments, because the money is theirs.
+* If you are responsible for them, you can move any of their available money to you. If Bachs is, you can take back only what you sent them.
+
+This page says how Bachs treats the money. Whether your business may hold money for others is a question for your own legal advisers.
 
 ***
 
