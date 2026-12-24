@@ -17,11 +17,17 @@ func TestCoinCatalogSeedPreservesCountryPricesAndRestoresMissingPack(t *testing.
 	table := pgx.Identifier{schema, "coin_packages"}.Sanitize()
 	const custom = `{"NGN":12345,"@NG:NGN":23456}`
 	tag, err := harness.Database.Exec("UPDATE "+table+" SET prices=$1::jsonb, name=$2, bonus_coins=17, active=false, sort_order=99 WHERE id=$3", custom, "Admin price", "web-coins-1")
-	if err != nil || tag.RowsAffected() != 1 {
+	if err != nil {
+		t.Fatal(err)
+	}
+	if affected, err := tag.RowsAffected(); err != nil || affected != 1 {
 		t.Fatalf("update: %v %v", tag, err)
 	}
 	tag, err = harness.Database.Exec("DELETE FROM "+table+" WHERE id=$1", "web-coins-2")
-	if err != nil || tag.RowsAffected() != 1 {
+	if err != nil {
+		t.Fatal(err)
+	}
+	if affected, err := tag.RowsAffected(); err != nil || affected != 1 {
 		t.Fatalf("delete: %v %v", tag, err)
 	}
 	for range 2 {
