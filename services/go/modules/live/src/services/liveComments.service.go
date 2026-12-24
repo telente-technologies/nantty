@@ -136,6 +136,9 @@ func (service *LiveService) insertComment(ctx context.Context, actor types.Actor
 		if session.State != livesession.StateLive {
 			return liveerrors.LiveNotActive
 		}
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fmt.Sprintf("comment:%s:%s", session.ID, actor.UserId)); err != nil {
+			return err
+		}
 		current, err := service.openCommentGate(ctx, actor, session.ID)
 		if err != nil {
 			return err
@@ -149,9 +152,6 @@ func (service *LiveService) insertComment(ctx context.Context, actor types.Actor
 			}
 		}
 		gate = current
-		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", fmt.Sprintf("comment:%s:%s", gate.session.ID, actor.UserId)); err != nil {
-			return err
-		}
 		if err := service.enforceCommentGap(ctx, tx, gate.session.ID, actor.UserId, gate.settings.SlowModeSeconds); err != nil {
 			return err
 		}
