@@ -1,0 +1,70 @@
+name: Regenerate staging dependency lock
+on:
+  push:
+    branches: ["dependabot/npm_and_yarn/react-email/render-2.3.2"]
+    paths:
+      - ".github/workflows/regenerate-email-lock.yml"
+      - "packages/emailTemplates/package.json"
+      - "scripts/checkStorePlistCompatibility.cjs"
+permissions:
+  contents: read
+concurrency:
+  group: email-dependency-lock
+  cancel-in-progress: true
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+      - run: pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: regenerated-lock
+          path: pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: regenerate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: regenerated-lock
+          path: artifact
+      - name: Publish lock to the original commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BASE: ${{ github.sha }}
+        run: |
+          python3 - <<'PYTHON'
+          import base64, json, os, pathlib, subprocess
+          repo, base = os.environ["REPO"], os.environ["BASE"]
+          def api(endpoint, data=None, method=None):
+              args = ["gh", "api", "repos/" + repo + "/" + endpoint]
+              if method: args += ["--method", method]
+              if data is not None: args += ["--input", "-"]
+              return json.loads(subprocess.check_output(args, input=json.dumps(data).encode() if data is not None else None))
+          ref = "heads/dependabot/npm_and_yarn/react-email/render-2.3.2"
+          if api("git/ref/" + ref)["object"]["sha"] != base:
+              raise SystemExit("Branch moved; refusing stale lock")
+          content = pathlib.Path("artifact/pnpm-lock.yaml").read_bytes()
+          if not content or len(content) > 20000000:
+              raise SystemExit("Invalid lock size")
+          blob = api("git/blobs", {"content": base64.b64encode(content).decode(), "encoding": "base64"})["sha"]
+          tree = api("git/commits/" + base)["tree"]["sha"]
+          updated = api("git/trees", {"base_tree": tree, "tree": [{"path": "pnpm-lock.yaml", "mode": "100644", "type": "blob", "sha": blob}]})["sha"]
+          if updated == tree: raise SystemExit(0)
+          commit = api("git/commits", {"message": "Regenerate dependency lock", "tree": updated, "parents": [base]})["sha"]
+          api("git/refs/" + ref, {"sha": commit, "force": False}, "PATCH")
+          PYTHON
