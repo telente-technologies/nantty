@@ -11,11 +11,8 @@ on:
       - "pnpm-workspace.yaml"
       - "infra/azure/backend-staging/**"
       - ".github/scripts/azure-backend-images.py"
-      - ".github/scripts/azure-backend-staging.py"
       - ".github/scripts/azure-web-staging.py"
-      - ".github/scripts/tests/test_azure_backend_staging.py"
       - ".github/workflows/azure-backend-images.yml"
-      - ".github/workflows/azure-backend-staging.yml"
   workflow_dispatch:
     inputs:
       service:

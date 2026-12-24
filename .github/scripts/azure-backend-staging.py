@@ -35,6 +35,46 @@ def verify_images(targets):
         subprocess.run(["docker", "manifest", "inspect", image], check=True, stdout=subprocess.DEVNULL)
 
 
+def migration_run_id(targets):
+    value = os.environ.get("MONEY_MIGRATION_RUN_ID", "")
+    if "go-money" in targets and not re.fullmatch(r"[1-9][0-9]*", value):
+        raise ValueError("A successful protected money migration run is required")
+    return value
+
+
+def validate_money_receipt(target, run, receipt, run_id, group, subscription, location):
+    if (run.get("id") != int(run_id) or run.get("event") != "workflow_dispatch"
+            or run.get("head_branch") != "main" or run.get("status") != "completed"
+            or run.get("conclusion") != "success"
+            or (run.get("repository") or {}).get("full_name") != shared.REPOSITORY
+            or (run.get("head_repository") or {}).get("full_name") != shared.REPOSITORY
+            or (run.get("path") or "").split("@", 1)[0] != ".github/workflows/azure-money-migrations.yml"):
+        raise ValueError("Migration must come from the successful protected main workflow")
+    expected = {"source_sha": target["source_sha"], "image": target["image"],
+                "resource_group": group.lower(), "subscription": subscription.lower(),
+                "location": location.lower(), "job": "nantty-stg-money-migrations"}
+    if (set(receipt) != set(expected) | {"execution"}
+            or any(receipt.get(key) != value for key, value in expected.items())
+            or not re.fullmatch(r"[a-z0-9][a-z0-9-]{1,100}", receipt.get("execution", ""))):
+        raise ValueError("Migration receipt does not match the deployed money image and environment")
+
+
+def verify_money_migration(targets):
+    run_id = migration_run_id(targets)
+    if "go-money" not in targets:
+        return
+    run = json.loads(subprocess.check_output(
+        ["gh", "api", f"repos/{shared.REPOSITORY}/actions/runs/{run_id}"], text=True))
+    with tempfile.TemporaryDirectory() as directory:
+        subprocess.run(["gh", "run", "download", run_id, "-R", shared.REPOSITORY,
+                        "-n", "money-migration-receipt", "-D", directory],
+                       check=True, stdout=subprocess.DEVNULL)
+        receipt = json.loads((Path(directory) / "money-migration-receipt.json").read_text())
+    validate_money_receipt(targets["go-money"], run, receipt, run_id,
+                           os.environ["RESOURCE_GROUP"], os.environ["SUBSCRIPTION_ID"],
+                           os.environ["AZURE_LOCATION"])
+
+
 def verify_revision(common, revision, expected_image):
     shared.wait_revision(common, revision)
     result = shared.az("containerapp", "revision", "show", *common, "--revision", revision)
@@ -87,13 +127,16 @@ def main():
     targets = shared.configuration(os.environ["BACKEND_TARGETS"])
     operation = sys.argv[1]
     if operation == "validate":
+        migration_run_id(targets)
         print("Validated backend targets: " + ", ".join(sorted(targets)))
     elif operation == "verify-images":
         verify_images(targets)
+        verify_money_migration(targets)
     elif operation == "deploy":
         if (os.environ.get("PAID_AUTHORIZATION") != "authorize-paid-staging"
                 or os.environ.get("SCHEMA_AUTHORIZATION") != "schema-compatible"):
             raise ValueError("Explicit staging and schema compatibility authorization required")
+        verify_money_migration(targets)
         deploy(targets, os.environ["RESOURCE_GROUP"], os.environ["SUBSCRIPTION_ID"],
                os.environ["REVISION_SUFFIX"])
     else:

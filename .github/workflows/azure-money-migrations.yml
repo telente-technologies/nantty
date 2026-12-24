@@ -1,0 +1,91 @@
+name: Azure staging money migrations
+on:
+  workflow_dispatch:
+    inputs:
+      paid_authorization:
+        description: Enter authorize-paid-staging
+        required: true
+        type: string
+      migration_authorization:
+        description: Enter migrate-staging-money after reviewing migrations and recovery
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-staging-money-migrations
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && inputs.paid_authorization == 'authorize-paid-staging' && inputs.migration_authorization == 'migrate-staging-money'
+    runs-on: ubuntu-latest
+    environment: azure-money-migrations-plan
+    outputs:
+      digest: ${{ steps.config.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: config
+        env:
+          MONEY_MIGRATION_TARGET: ${{ vars.MONEY_MIGRATION_TARGET }}
+          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/azure-money-migrations.py validate
+          echo "digest=$(printf '%s\n%s\n%s\n%s' "$MONEY_MIGRATION_TARGET" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" "$AZURE_LOCATION" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  migrate:
+    needs: plan
+    if: github.ref == 'refs/heads/main'
+    name: Migrate staging money ${{ needs.plan.outputs.digest }}
+    runs-on: ubuntu-latest
+    environment: azure-money-migrations-apply
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+      packages: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MONEY_MIGRATION_TARGET: ${{ vars.MONEY_MIGRATION_TARGET }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
+      PAID_AUTHORIZATION: ${{ inputs.paid_authorization }}
+      MIGRATION_AUTHORIZATION: ${{ inputs.migration_authorization }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify protection and configuration
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-money-migrations-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+          test "$PAID_AUTHORIZATION" = authorize-paid-staging
+          test "$MIGRATION_AUTHORIZATION" = migrate-staging-money
+          actual=$(printf '%s\n%s\n%s\n%s' "$MONEY_MIGRATION_TARGET" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" "$AZURE_LOCATION" | sha256sum | cut -d' ' -f1)
+          test "$actual" = "$EXPECTED_DIGEST"
+          python3 .github/scripts/azure-money-migrations.py validate
+      - name: Verify registry access
+        run: printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Execute the approved migrator
+        run: python3 .github/scripts/azure-money-migrations.py execute
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: money-migration-receipt
+          path: money-migration-receipt.json
+          if-no-files-found: error
+          retention-days: 30
