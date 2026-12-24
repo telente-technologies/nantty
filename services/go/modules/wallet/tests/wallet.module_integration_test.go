@@ -51,7 +51,7 @@ type walletHarness struct {
 	*paymentstesting.MoneyHarness
 	wallet        *src.Module
 	creatorSchema string
-	walletSchema string
+	walletSchema  string
 	storeTokens   *sync.Map
 }
 
