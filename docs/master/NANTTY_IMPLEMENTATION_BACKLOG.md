@@ -1173,3 +1173,8 @@ Prioritized from the repository baseline and the requested cross-product scope. 
 ### Creator approval binding — verification pending
 
 PR #181 binds staff membership grants and automatic enrollment to an active, approved personal profile. Integration tests cover missing, business, pending and revoked approvals. Run the creators and users GitHub checks on the current head before marking verified. Wallet enforcement is tracked in PR #185.
+
+## Creator Program progress and evidence — PR #210
+
+- [IMPLEMENTED_UNVERIFIED] PR #181 supplies Social manifests, evidence ledgers and auditable staff follower review. PR #210 corrects requirement progress so unavailable measurements do not report current values or remaining counts. Thresholds and approval gates remain server-controlled.
+- [PENDING VERIFICATION] Verify current-head CI, complete trusted metrics and moderation snapshot publication, revocation and stale-source handling, database migrations/grants and signed-in UI behavior. No runtime or test execution performed for this documentation update.
