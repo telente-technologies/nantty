@@ -119,6 +119,23 @@ def wait_revision(common, revision):
     raise RuntimeError("Revision did not become healthy")
 
 
+
+def verify_revision(common, revision, expected_image):
+    wait_revision(common, revision)
+    result = az("containerapp", "revision", "show", *common, "--revision", revision)
+    containers = result["properties"]["template"]["containers"]
+    if len(containers) != 1 or containers[0]["image"] != expected_image:
+        raise ValueError("Azure revision image does not match the approved digest")
+
+
+def verify_traffic(common, revision):
+    result = az("containerapp", "show", *common)
+    traffic = result["properties"]["configuration"]["ingress"]["traffic"]
+    if (len(traffic) != 1 or traffic[0].get("weight") != 100
+            or traffic[0].get("revisionName") != revision or traffic[0].get("latestRevision")):
+        raise ValueError("Azure ingress traffic does not match the expected revision")
+
+
 def deploy(targets, group, subscription, suffix):
     if (not re.fullmatch(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", subscription)
             or not re.fullmatch(r"[A-Za-z0-9_.()-]{1,90}", group)
@@ -133,9 +150,10 @@ def deploy(targets, group, subscription, suffix):
             changes.append((common, previous, target["health_url"]))
             az("containerapp", "update", *common, "--image", target["image"],
                "--revision-suffix", suffix)
-            wait_revision(common, revision)
+            verify_revision(common, revision, target["image"])
             az("containerapp", "ingress", "traffic", "set", *common,
                "--revision-weight", revision + "=100")
+            verify_traffic(common, revision)
             healthy(target["health_url"], app, target["source_sha"])
     except Exception:
         failures = []
@@ -144,6 +162,7 @@ def deploy(targets, group, subscription, suffix):
                 az("containerapp", "ingress", "traffic", "set", *common,
                    "--revision-weight", previous + "=100")
                 wait_revision(common, previous)
+                verify_traffic(common, previous)
             except Exception:
                 failures.append(previous)
         if failures:

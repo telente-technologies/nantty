@@ -36,20 +36,23 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_failure_restores_previous_traffic(self):
         calls = []
+        traffic = ["old"]
 
         def fake_az(*args):
             calls.append(args)
+            if args[:4] == ("containerapp", "ingress", "traffic", "set"):
+                traffic[0] = next(value.split("=")[0] for value in args if value.endswith("=100"))
             if args[:2] == ("containerapp", "show"):
                 return {"id": f"/subscriptions/{SUBSCRIPTION}/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web", "properties": {
                     "template": {"containers": [{"probes": [{"type": "Readiness",
                         "httpGet": {"path": "/api/staging-health", "port": 3000}}]}]},
                     "configuration": {"activeRevisionsMode": "Multiple",
                     "ingress": {"fqdn": "web.example", "targetPort": 3000,
-                                "traffic": [{"weight": 100, "revisionName": "old"}]}}}}
+                                "traffic": [{"weight": 100, "revisionName": traffic[0]}]}}}}
             if args[:3] == ("containerapp", "revision", "list"):
                 return []
             if args[:3] == ("containerapp", "revision", "show"):
-                return {"properties": {"healthState": "Healthy"}}
+                return {"properties": {"healthState": "Healthy", "template": {"containers": [{"image": target()["image"]}]}}}
 
         with patch.object(staging, "az", fake_az), patch.object(
                 staging, "healthy", side_effect=[RuntimeError("unhealthy"), None]):
@@ -155,3 +158,19 @@ class ConfigurationTests(unittest.TestCase):
         with patch.object(staging.urllib.request, "build_opener", return_value=opener), patch.object(staging.time, "sleep"):
             with self.assertRaises(RuntimeError):
                 staging.healthy("https://web.example/api/staging-health", "web", "b" * 40)
+
+class ReleaseVerificationTests(unittest.TestCase):
+    def test_rejects_wrong_revision_image(self):
+        revision = {"properties": {"template": {"containers": [{"image": "wrong"}]}}}
+        with patch.object(staging, "wait_revision"), patch.object(staging, "az", return_value=revision):
+            with self.assertRaisesRegex(ValueError, "revision image"):
+                staging.verify_revision([], "revision", target()["image"])
+
+    def test_rejects_split_or_automatic_traffic(self):
+        for traffic in [[{"weight": 100, "latestRevision": True}],
+                        [{"weight": 50, "revisionName": "revision"}, {"weight": 50, "revisionName": "old"}],
+                        [{"weight": 100, "revisionName": "old"}]]:
+            response = {"properties": {"configuration": {"ingress": {"traffic": traffic}}}}
+            with self.subTest(traffic=traffic), patch.object(staging, "az", return_value=response):
+                with self.assertRaisesRegex(ValueError, "ingress traffic"):
+                    staging.verify_traffic([], "revision")
