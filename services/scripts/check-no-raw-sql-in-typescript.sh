@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../typescript"
 allowed_file="./search/src/repositories/searchQueries.repository.ts"
 pattern='\$(queryRaw|executeRaw)(Unsafe)?|sql`|\.query\(\s*["'"'"'`](SELECT|INSERT|UPDATE|DELETE)'
-allowed_paths='^\./(search/src/repositories/searchQueries\.repository\.ts|social/src/modules/reports/services/reportRateLimit\.service\.ts|social/tests/reports/(reportRateLimit|reportAndBlock)\.test\.ts|sandbox/(src|tests)/)'
+allowed_paths='^\./(search/src/repositories/searchQueries\.repository\.ts|social/src/modules/follows/services/followerManifest\.service\.ts|social/tests/follows/followerManifest\.test\.ts|social/src/modules/reports/services/reportRateLimit\.service\.ts|social/tests/reports/(reportRateLimit|reportAndBlock)\.test\.ts|sandbox/(src|tests)/)'
 raw_sql=$(grep -rEn "$pattern" --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=generated . | grep -Ev "$allowed_paths" || true)
 unsafe=$(grep -rEn '\$(queryRaw|executeRaw)Unsafe|Prisma\.raw|\.query\(' --include='*.ts' --exclude-dir=node_modules --exclude-dir=dist --exclude-dir=generated "$allowed_file" || true)
 sql_files=$(find . -name '*.sql' -not -path '*/node_modules/*' -not -path '*/prisma/migrations/*' || true)

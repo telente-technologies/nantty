@@ -133,9 +133,13 @@ func (controller CreatorProgramController) PutSignals(writer http.ResponseWriter
 // Privileged evidence writers must use credentials independent of the general
 // internal API and of each other.
 func distinctCreatorCredential(token string, others ...string) bool {
-    if token == "" { return false }
-    for _, other := range others {
-        if subtle.ConstantTimeCompare([]byte(token), []byte(other)) == 1 { return false }
-    }
-    return true
+	if token == "" {
+		return false
+	}
+	for _, other := range others {
+		if subtle.ConstantTimeCompare([]byte(token), []byte(other)) == 1 {
+			return false
+		}
+	}
+	return true
 }
