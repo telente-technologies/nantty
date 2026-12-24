@@ -35,6 +35,7 @@ jobs:
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      DEPENDENCY_TARGETS: ${{ vars.DEPENDENCY_TARGETS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -70,6 +71,7 @@ jobs:
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      DEPENDENCY_TARGETS: ${{ vars.DEPENDENCY_TARGETS }}
       EXPECTED_CONFIG_DIGEST: ${{ needs.plan.outputs.digest }}
       APP: ${{ matrix.app }}
       KIND: ${{ matrix.kind }}

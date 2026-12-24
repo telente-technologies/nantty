@@ -8,7 +8,10 @@
 | Azure money schema compatibility | IMPLEMENTED_UNVERIFIED | PR #231 adds a protected manual migration job and image-bound receipt. A real staging database, reviewed migration and successful receipt are required. |
 | Azure staging DNS and TLS | IMPLEMENTED_UNVERIFIED | PR #233 adds create-only Cloudflare records and managed certificate binding. Live DNS, certificate and HTTPS checks remain pending. |
 | Azure release automation | IMPLEMENTED_UNVERIFIED | PR #234 adds main-push publication and protected release handoff. Automatic deployment excludes money and blocks detected schema changes. Live OIDC, environment and staging smoke evidence remain pending. |
-| Full ecosystem staging | PARTIAL | No full Azure deployment is verified. Email runtime, desktop distribution, private service journeys, external dependencies and cloud recovery still require separate evidence. AWS status below remains independently applicable. |
+| Azure release coverage | IMPLEMENTED_UNVERIFIED | PR #237 reports configured and missing targets and supports protected main-branch retries. Configuration coverage does not prove deployment. |
+| Azure admin desktop | IMPLEMENTED_UNVERIFIED | PR #238 prepares a private unsigned Linux staging package and protected Blob publication. Device verification, signing and other platforms remain open. |
+| Azure dependency preflight | IMPLEMENTED_UNVERIFIED | PR #239 checks scoped resource metadata before traffic changes. Connectivity, migrations, backups and service journeys still require live verification. |
+| Full ecosystem staging | PARTIAL | No full Azure deployment is verified. Email delivery, desktop distribution, private service journeys, external dependencies and cloud recovery still require separate evidence. AWS status remains independently applicable. |
 
 
 ## Livestream policy update — 2026-11-28

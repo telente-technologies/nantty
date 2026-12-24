@@ -5,7 +5,8 @@
 - Review the stacked staging PRs #228, #230, #231, #232, #233 and #234 in dependency order. Check current-head GitHub Actions before merging. Rebase or retarget remaining branches after squash merges.
 - Configure independently protected Azure GitHub environments, scoped OIDC identities, state storage, Key Vault references and Cloudflare zone credentials. Obtain explicit resource-cost approval before bootstrap.
 - Provision the staging dependencies and validate database migration recovery. Run the protected bootstrap, money migration, DNS/TLS and release workflows in the documented order.
-- Verify real private-service journeys, email delivery, desktop distribution and rollback. Keep full staging unverified until evidence exists. See [release operations](../operations/azure-staging-release.md).
+- Configure DEPENDENCY_TARGETS and read permissions for the approved staging resources. Run the protected preflight and validate actual service connectivity, migrations and recovery.
+- Verify real private-service journeys, email delivery, desktop distribution and rollback. The [Linux desktop staging path](https://github.com/telente-technologies/nantty/pull/238) requires a private storage container and independent approval. Keep full staging unverified until evidence exists. See [release operations](../operations/azure-staging-release.md).
 
 
 ## Current coin/refund evidence correction — 2026-12-19
