@@ -50,3 +50,10 @@ jobs:
           APP: ${{ inputs.app }}
           PUBLIC_BUILD_CONFIG: ${{ vars.PUBLIC_BUILD_CONFIG }}
         run: python3 containers/frontend/publish.py
+      - name: Upload verified image provenance
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: frontend-provenance-${{ inputs.app }}
+          path: image-provenance.json
+          if-no-files-found: error
+          retention-days: 30

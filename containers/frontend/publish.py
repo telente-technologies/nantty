@@ -57,6 +57,8 @@ def main():
         raise ValueError("Invalid published digest")
     pinned = f"{image}@{digest}"
     subprocess.run(["docker", "buildx", "imagetools", "inspect", pinned], check=True)
+    with open("image-provenance.json", "w") as provenance:
+        json.dump({"app": app, "source_sha": sha, "image": pinned}, provenance, sort_keys=True)
     print(f"Published {image}:{sha}\nVerified {pinned}")
 
 
