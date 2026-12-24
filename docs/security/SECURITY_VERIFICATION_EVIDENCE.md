@@ -1,5 +1,9 @@
 # Nantty Security Verification Evidence
 
+## Current Apple and Google coin refund evidence — PR #216
+
+PR [#216](https://github.com/telente-technologies/nantty/pull/216) builds on [#179](https://github.com/telente-technologies/nantty/pull/179). Status **IMPLEMENTED_UNVERIFIED** pending required GitHub CI on the current head. Apple signed notification and nested transaction verification bind refunds to the stored transaction, original transaction, product and environment. Google reconciles cumulative refunded quantity with the Play API, locks refund state and applies only the new quantity. Wallet reversals preserve source-lot provenance and persisted posting order, record unrecovered shortfalls without negative user balances, and reject overlapping staff reversals after provider chargebacks. Live Apple/Google sandbox events, production credentials, delayed-event recovery and cross-device synchronization remain unverified. Historical posting-order backfill uses legacy timestamps and entry ordering, so corrupted historical order requires separate reconciliation.
+
 ## Creator conversion authorization and payout standing — 2026-11-27
 
 - Added transaction-scoped approved Creator Program membership enforcement for coin-to-cash conversion and the scheduled creator payable-to-wallet movement. The same gate rejects suspended/non-member accounts, active monetisation holds and unresolved wallet risk flags; conversion also requires verified payout account and payout-level verification. Denied conversions preserve the earned-coin balance.
