@@ -78,7 +78,7 @@ class BackendStagingTests(unittest.TestCase):
             with patch.object(staging.shared, "az") as command:
                 with patch.object(staging, "verify_revision", side_effect=RuntimeError("unhealthy")):
                     with patch.object(staging.shared, "wait_revision") as wait:
-                        with patch.object(staging, "verify_traffic") as traffic:
+                        with patch.object(staging, "verify_traffic") as traffic, patch.object(staging, "healthy"):
                             with self.assertRaises(RuntimeError):
                                 staging.deploy({"go-identity": target()}, "staging", SUBSCRIPTION, "r123")
                             self.assertTrue(any("old=100" in call.args for call in command.call_args_list))
