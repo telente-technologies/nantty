@@ -21,7 +21,7 @@ func (service *LiveService) EnsureHostCanGoLive(ctx context.Context, hostId stri
 	if err := service.EnsureCreatorProgramMember(ctx, identifier); err != nil {
 		return err
 	}
-	restricted, err := service.Client.LiveHostRestriction.Query().Where(livehostrestriction.ID(hostId), livehostrestriction.CanGoLive(false)).Exist(ctx)
+	restricted, err := service.Client.LiveHostRestriction.Query().Where(livehostrestriction.ID(identifier.String()), livehostrestriction.CanGoLive(false)).Exist(ctx)
 	if err != nil {
 		return err
 	}
@@ -47,6 +47,11 @@ func (service *LiveService) EnsureCreatorProgramMember(ctx context.Context, user
 }
 
 func (service *LiveService) ApplyHostAccountHealth(ctx context.Context, hostId string, canGoLive bool, occurredAt time.Time) error {
+	identifier, err := canonicalHostID(hostId)
+	if err != nil {
+		return err
+	}
+	hostId = identifier
 	return service.RunInTransaction(ctx, func(tx *ent.Tx) error {
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "live-host-health:"+hostId); err != nil {
 			return err
@@ -79,4 +84,12 @@ func (service *LiveService) HandleAccountHealthChangedMessage(ctx context.Contex
 		return fmt.Errorf("%w: accountHealth.changed account ID is invalid", platformevents.ErrPoisonMessage)
 	}
 	return service.ApplyHostAccountHealth(ctx, data.AccountId, data.CanGoLive, envelope.OccurredAt)
+}
+
+func canonicalHostID(raw string) (string, error) {
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return "", liveerrors.CreatorEligibilityUnavailable
+	}
+	return id.String(), nil
 }
