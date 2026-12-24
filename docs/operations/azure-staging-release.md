@@ -1,0 +1,17 @@
+# Azure staging releases
+
+A main-branch push affecting application, service, shared package or container sources starts [image publication](../../.github/workflows/azure-staging-release.yml). A successful publication triggers [protected staging deployment](../../.github/workflows/azure-staging-release-deploy.yml). The workflow binds published image digests to the exact source commit and configuration. It rejects stale main commits, untrusted runs and changed configuration.
+
+## Setup
+
+Configure `azure-release-plan`, `azure-release-publish` and `azure-release-apply` with identical `WEB_TARGETS`, `BACKEND_TARGETS`, `PUBLIC_BUILD_CONFIG`, `RESOURCE_GROUP`, `AZURE_SUBSCRIPTION_ID` and `AZURE_LOCATION`. Targets use the existing web/backend target schemas and start from previously verified image references. Restrict environments to main. Require independent reviewers with self-review disabled for publish and apply. Publish requires GHCR package write access. Apply requires package and Actions read access, and a scoped Azure OIDC identity configured with `AZURE_CLIENT_ID` and `AZURE_TENANT_ID`.
+
+Publication builds every configured target on hosted runners with at most three builds in parallel. Review runner and registry costs before enabling. Configure actual public frontend build settings in `PUBLIC_BUILD_CONFIG`; never include secrets. The bootstrap, DNS and TLS workflows remain separately approved.
+
+## Safety and recovery
+
+Deployment compares the published configuration with the current environment settings and requires a matching plan digest at apply. It checks staging resource IDs, region, tags, readiness and revision traffic. On failure it attempts to restore and verify prior traffic for all targets. Inspect the workflow logs and Azure revisions if rollback verification fails.
+
+The automatic path excludes `go-money` until its image has a successful protected migration receipt. Deploy it through the [money migration workflow](azure-money-migrations.md) and the manual backend workflow. Changes to migration files, SQL or Prisma schemas block automatic deployment until reviewed and deployed through the manual path. Other schema changes require reviewer inspection. No migrations are run automatically.
+
+A newer main commit invalidates an in-flight release. If that commit did not change a watched source path, use the protected manual deployment path after reviewing the current image and schema. Keep target baselines current after manual releases. Live Azure execution and full product journeys remain unverified until authorized workflows complete.
