@@ -25,40 +25,23 @@ import (
 	walletmigrations "nantty/modules/wallet/src/migrations"
 )
 
-type fakeStoreVerifier struct {
-	store         string
-	accountTokens *sync.Map
-}
-
-func (verifier fakeStoreVerifier) Store() string              { return verifier.store }
-func (verifier fakeStoreVerifier) StoreFeeBasisPoints() int64 { return 3000 }
-
-func (verifier fakeStoreVerifier) VerifyPurchaseReceipt(_ context.Context, receipt interfaces.StoreReceipt) (interfaces.VerifiedStorePurchase, error) {
-	if receipt.ReceiptData != "valid-receipt" {
-		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
-	}
-	accountToken, _ := verifier.accountTokens.Load(receipt.ReceiptData)
-	token, _ := accountToken.(string)
-	return interfaces.VerifiedStorePurchase{StoreTransactionId: receipt.TransactionId, OriginalTransactionId: receipt.TransactionId, ProductId: receipt.ProductId, PriceMinor: 999, Currency: "USD", Environment: "sandbox", AccountToken: token}, nil
-}
-
-func (verifier fakeStoreVerifier) VerifySignedRefundNotification(_ context.Context, rawBody []byte, _ http.Header) (interfaces.StoreRefundNotification, error) {
-	return interfaces.StoreRefundNotification{NotificationId: "notification-" + string(rawBody), StoreTransactionId: string(rawBody), OriginalTransactionId: string(rawBody), ProductId: "com.nantty.app.coins.tier3", Environment: "sandbox"}, nil
-}
-
 type walletHarness struct {
 	*paymentstesting.MoneyHarness
-	wallet        *src.Module
-	creatorSchema string
-	storeTokens   *sync.Map
+	wallet             *src.Module
+	creatorSchema      string
+	storeTokens        *sync.Map
+	purchaseQuantities *sync.Map
+	refundQuantities   *sync.Map
 }
 
 func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*configs.WalletSettings)) *walletHarness {
 	t.Helper()
 	storeTokens := &sync.Map{}
+	purchaseQuantities := &sync.Map{}
+	refundQuantities := &sync.Map{}
 	money := paymentstesting.StartMoneyHarnessWithPayments(t, map[string]interfaces.StoreReceiptVerifier{
-		"apple_iap":   fakeStoreVerifier{store: "apple_iap", accountTokens: storeTokens},
-		"google_play": fakeStoreVerifier{store: "google_play", accountTokens: storeTokens},
+		"apple_iap":   fakeStoreVerifier{store: "apple_iap", accountTokens: storeTokens, purchaseQuantities: purchaseQuantities, refundQuantities: refundQuantities},
+		"google_play": fakeStoreVerifier{store: "google_play", accountTokens: storeTokens, purchaseQuantities: purchaseQuantities, refundQuantities: refundQuantities},
 	})
 	walletSchema := moneytesting.CreateFreshSchemaWithMigrations(t, money.Database, "wallet", walletmigrations.Files)
 	creatorSchema := moneytesting.CreateEmptySchema(t, money.Database, "creators")
@@ -98,7 +81,7 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 		t.Fatal(err)
 	}
 	money.MountModule(module)
-	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, storeTokens: storeTokens}
+	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, storeTokens: storeTokens, purchaseQuantities: purchaseQuantities, refundQuantities: refundQuantities}
 }
 
 func (harness *walletHarness) post(entry ledgermodels.JournalEntryRequest) {

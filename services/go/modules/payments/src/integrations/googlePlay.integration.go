@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"math"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -75,9 +76,11 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	var purchase struct {
-		PurchaseState               int    `json:"purchaseState"`
+		PurchaseState               *int   `json:"purchaseState"`
 		OrderId                     string `json:"orderId"`
 		PurchaseTimeMillis          string `json:"purchaseTimeMillis"`
+		Quantity                    *int64  `json:"quantity"`
+		RefundableQuantity          *int64 `json:"refundableQuantity"`
 		PurchaseType                *int   `json:"purchaseType"`
 		ObfuscatedExternalAccountId string `json:"obfuscatedExternalAccountId"`
 	}
@@ -85,15 +88,57 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 	if err := verifier.getPublisherResource(ctx, path, &purchase); err != nil {
 		return interfaces.VerifiedStorePurchase{}, err
 	}
-	if purchase.PurchaseState != 0 || purchase.OrderId == "" {
+	if purchase.PurchaseState == nil || *purchase.PurchaseState != 0 || purchase.OrderId == "" {
+		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
+	}
+	quantity := int64(1)
+	if purchase.Quantity != nil {
+		quantity = *purchase.Quantity
+	}
+	if (quantity > 1 && purchase.RefundableQuantity == nil) || (purchase.RefundableQuantity != nil && *purchase.RefundableQuantity != quantity) {
+		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
+	}
+	priceMinor, ok := multiplyNonNegative(price.AmountMinor, quantity)
+	if !ok || quantity < 1 {
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	purchasedMillis, _ := strconv.ParseInt(purchase.PurchaseTimeMillis, 10, 64)
 	return interfaces.VerifiedStorePurchase{
-		StoreTransactionId: purchase.OrderId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId,
-		PriceMinor: price.AmountMinor, Currency: price.Currency, Environment: googleEnvironment(purchase.PurchaseType != nil && *purchase.PurchaseType == 0), AccountToken: purchase.ObfuscatedExternalAccountId,
+		StoreTransactionId: purchase.OrderId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId, Quantity: quantity,
+		PriceMinor: priceMinor, Currency: price.Currency, Environment: googleEnvironment(purchase.PurchaseType != nil && *purchase.PurchaseType == 0), AccountToken: purchase.ObfuscatedExternalAccountId,
 		PurchasedAt: time.UnixMilli(purchasedMillis).UTC(),
 	}, nil
+}
+
+func (verifier *GooglePlayVerifier) ReconcileRefundQuantity(ctx context.Context, productId, purchaseToken, orderId string) (int64, int64, error) {
+	if productId == "" || purchaseToken == "" || orderId == "" {
+		return 0, 0, interfaces.ErrStoreReceiptInvalid
+	}
+	var purchase struct {
+		PurchaseState      *int   `json:"purchaseState"`
+		OrderId            string `json:"orderId"`
+		Quantity           *int64  `json:"quantity"`
+		RefundableQuantity *int64 `json:"refundableQuantity"`
+	}
+	path := "/purchases/products/" + url.PathEscape(productId) + "/tokens/" + url.PathEscape(purchaseToken)
+	if err := verifier.getPublisherResource(ctx, path, &purchase); err != nil {
+		return 0, 0, err
+	}
+	quantity := int64(1)
+	if purchase.Quantity != nil {
+		quantity = *purchase.Quantity
+	}
+	if purchase.PurchaseState == nil || (*purchase.PurchaseState != 0 && *purchase.PurchaseState != 1) || purchase.OrderId != orderId || quantity < 1 || purchase.RefundableQuantity == nil || *purchase.RefundableQuantity < 0 || *purchase.RefundableQuantity > quantity {
+		return 0, 0, interfaces.ErrStoreReceiptInvalid
+	}
+	return quantity, quantity - *purchase.RefundableQuantity, nil
+}
+
+func multiplyNonNegative(amount, quantity int64) (int64, bool) {
+	if amount < 0 || quantity < 0 || (quantity != 0 && amount > math.MaxInt64/quantity) {
+		return 0, false
+	}
+	return amount * quantity, true
 }
 
 func (verifier *GooglePlayVerifier) getPublisherResource(ctx context.Context, path string, destination any) error {

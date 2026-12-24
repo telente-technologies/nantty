@@ -132,6 +132,7 @@ type VerifiedStorePurchase struct {
 	StoreTransactionId    string
 	OriginalTransactionId string
 	ProductId             string
+	Quantity              int64
 	PriceMinor            int64
 	Currency              string
 	Environment           string
@@ -162,11 +163,17 @@ type StoreRefundNotification struct {
 	RefundedAt            time.Time
 	Kind                  StoreNotificationKind
 	RefundType            int
+	PurchasedQuantity     int64
+	RefundedQuantity      int64
 	OriginalTransactionId string
 	ProductId             string
 	ExpiresAt             *time.Time
 	AccountToken          string
 	Transaction           *VerifiedStorePurchase
+}
+
+type StoreRefundReconciler interface {
+	ReconcileRefundQuantity(ctx context.Context, productId, purchaseToken, orderId string) (purchasedQuantity, refundedQuantity int64, err error)
 }
 
 func (notification StoreRefundNotification) IsRefund() bool {

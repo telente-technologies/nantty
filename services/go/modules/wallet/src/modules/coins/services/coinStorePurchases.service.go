@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 
 	"github.com/google/uuid"
 
@@ -11,10 +12,11 @@ import (
 	paymentconstants "nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
-	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
+	coinmodels "nantty/modules/wallet/src/modules/coins/models"
 )
 
 var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIap: coinpurchase.SourceApple, paymentconstants.StoreGooglePlay: coinpurchase.SourceGoogle}
@@ -38,12 +40,24 @@ func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx cont
 		}
 		return purchases.receiptForPurchase(ctx, transaction, existing.UserID, ConvertCoinPurchase(existing))
 	}
+	quantity := verified.Quantity
+	if quantity == 0 {
+		quantity = 1
+	}
+	if pack.Coins < 0 || pack.BonusCoins < 0 || pack.Coins > math.MaxInt64-pack.BonusCoins {
+		return dtos.VerifiedCoinPurchaseDto{}, interfaces.ErrStoreReceiptInvalid
+	}
+	coinsPerPackage := pack.Coins + pack.BonusCoins
+	if quantity < 1 || coinsPerPackage < 0 || (quantity > 0 && coinsPerPackage > math.MaxInt64/quantity) {
+		return dtos.VerifiedCoinPurchaseDto{}, interfaces.ErrStoreReceiptInvalid
+	}
+	purchasedCoins := coinsPerPackage * quantity
 	now := purchases.Container.Now().UTC()
 	flags, err := CoinRiskRules{Container: purchases.Container}.FlagsForPurchase(ctx, transaction, userId, purchaseId)
 	if err != nil {
 		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
-	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(pack.ID).SetCoins(pack.Coins + pack.BonusCoins).
+	purchase, err := client.CoinPurchase.Create().SetReviewStatus(ReviewStateForPurchaseFlags(flags)).SetReviewFlags(flags).SetID(purchaseId).SetUserID(userId).SetPackageID(pack.ID).SetCoins(purchasedCoins).
 		SetChannel(coinpurchase.ChannelStoreIap).SetSource(sourceByStore[store]).SetProvider(store).
 		SetReference(store + ":" + verified.StoreTransactionId).SetAmountMinor(recorded.PriceMinor).SetCurrency(recorded.Currency).
 		SetStoreFeeMinor(recorded.StoreFeeMinor).SetStatus(coinpurchase.StatusSucceeded).SetCreditedAt(now).SetCreatedAt(now).Save(ctx)
@@ -86,10 +100,10 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 		return err
 	}
 	if !MatchesStoreRefundPurchase(purchase, refunded) {
-		return fmt.Errorf("store refund does not match the recorded coin purchase")
+		return interfaces.ErrStoreReceiptInvalid
 	}
-	if purchase.Status != coinpurchase.StatusSucceeded {
-		return nil
+	if purchase.Status != coinpurchase.StatusSucceeded && purchase.Status != coinpurchase.StatusPartiallyRefunded {
+		return interfaces.ErrStoreReceiptInvalid
 	}
 	clawback, err := purchases.unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)
 	if err != nil {
@@ -135,6 +149,138 @@ func (purchases CoinPurchases) HandleStorePurchaseRefunded(ctx context.Context, 
 	data := coinPurchaseEventData(purchase)
 	data["recoveredCoins"], data["shortfallCoins"] = clawback.RecoveredCoins, clawback.ShortfallCoins
 	return purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.refunded", purchase.ID.String(), now, data)
+}
+
+func (purchases CoinPurchases) HandleStorePurchaseQuantityRefunded(ctx context.Context, transaction *sql.Tx, refunded paymentmodels.RefundedStorePurchase) error {
+	if refunded.PurchasedQuantity < 1 || refunded.PreviousRefundedQuantity < 0 || refunded.CumulativeRefundedQuantity <= refunded.PreviousRefundedQuantity || refunded.CumulativeRefundedQuantity > refunded.PurchasedQuantity {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	client := purchases.Container.Client(transaction)
+	purchase, err := lockCoinPurchase(ctx, client, refunded.SubjectId)
+	if err != nil {
+		return err
+	}
+	if !MatchesStoreRefundPurchase(purchase, refunded) {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	if purchase.Status != coinpurchase.StatusSucceeded && purchase.Status != coinpurchase.StatusPartiallyRefunded {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	targetCoins, err := coinmodels.ProportionalCoinChargeback(refunded.CumulativeRefundedQuantity, purchase.Coins, refunded.PurchasedQuantity)
+	if err != nil {
+		return err
+	}
+	previousCoins, err := coinmodels.ProportionalCoinChargeback(refunded.PreviousRefundedQuantity, purchase.Coins, refunded.PurchasedQuantity)
+	if err != nil {
+		return err
+	}
+	coinDelta := targetCoins - previousCoins
+	if coinDelta < 0 {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	amountTarget, err := coinmodels.ProportionalCoinChargeback(refunded.CumulativeRefundedQuantity, purchase.AmountMinor, refunded.PurchasedQuantity)
+	if err != nil {
+		return err
+	}
+	amountPrevious, err := coinmodels.ProportionalCoinChargeback(refunded.PreviousRefundedQuantity, purchase.AmountMinor, refunded.PurchasedQuantity)
+	if err != nil {
+		return err
+	}
+	feeTarget, err := coinmodels.ProportionalStoreRefundFee(amountTarget, purchase.StoreFeeMinor, purchase.AmountMinor)
+	if err != nil {
+		return err
+	}
+	feePrevious, err := coinmodels.ProportionalStoreRefundFee(amountPrevious, purchase.StoreFeeMinor, purchase.AmountMinor)
+	if err != nil {
+		return err
+	}
+	refundAmount, refundFee := amountTarget-amountPrevious, feeTarget-feePrevious
+	if refundAmount < 0 || refundFee < 0 || refundFee > refundAmount {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	clawback, err := purchases.unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)
+	if err != nil {
+		return err
+	}
+	recovered := min(coinDelta, clawback.RecoveredCoins)
+	shortfall := coinDelta - recovered
+	if purchase.ClawbackShortfallCoins > math.MaxInt64-shortfall {
+		return interfaces.ErrStoreReceiptInvalid
+	}
+	now := purchases.Container.Now().UTC()
+	finalRefund := refunded.CumulativeRefundedQuantity == refunded.PurchasedQuantity
+	update := purchase.Update().SetClawbackShortfallCoins(purchase.ClawbackShortfallCoins + shortfall)
+	if finalRefund {
+		update.SetStatus(coinpurchase.StatusRefunded).SetRefundedAt(now)
+	} else {
+		update.SetStatus(coinpurchase.StatusPartiallyRefunded)
+	}
+	if shortfall > 0 && (purchase.ReviewStatus == coinpurchase.ReviewStatusNotRequired || purchase.ReviewStatus == coinpurchase.ReviewStatusReviewed) {
+		update.SetReviewStatus(coinpurchase.ReviewStatusPendingReview).SetReviewFlags(appendUniqueFlag(purchase.ReviewFlags, RuleStoreRefundAfterSpend))
+	}
+	if err := update.Exec(ctx); err != nil {
+		return err
+	}
+	lines := []ledgermodels.JournalLineRequest{}
+	if refundAmount > 0 {
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.CoinSalesRevenueAccount(purchase.Currency), Direction: ledgermodels.Debit, AmountMinor: refundAmount})
+		if net := refundAmount - refundFee; net > 0 {
+			lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformProviderBalanceAccount(purchase.Provider, purchase.Currency), Direction: ledgermodels.Credit, AmountMinor: net})
+		}
+		if refundFee > 0 {
+			lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.AppStoreFeeExpenseAccount(purchase.Provider, purchase.Currency), Direction: ledgermodels.Credit, AmountMinor: refundFee})
+		}
+	}
+	if coinDelta > 0 {
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.CoinsInCirculationAccount(), Direction: ledgermodels.Credit, AmountMinor: coinDelta})
+	}
+	if recovered > 0 {
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.UserSpendableCoinsAccount(purchase.UserID), Direction: ledgermodels.Debit, AmountMinor: recovered})
+	}
+	if shortfall > 0 {
+		lines = append(lines, ledgermodels.JournalLineRequest{Account: ledgermodels.PlatformUnrecoveredCoinClawbackAccount(), Direction: ledgermodels.Debit, AmountMinor: shortfall})
+	}
+	if len(lines) > 0 {
+		reference := fmt.Sprintf("coin-purchase-refund:%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity)
+		if _, err := purchases.Container.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{
+			Reference: reference, Kind: "coins.refundClawedBack", ExternalReference: refunded.StoreTransactionId,
+			Description: "Store quantity refund: coin clawback adjustment", Lines: lines,
+			Metadata: map[string]any{"coinPurchaseId": purchase.ID.String(), "clawbackSourceReference": "coin-purchase:" + purchase.ID.String(), "refundAmountMinor": refundAmount, "refundedQuantity": refunded.CumulativeRefundedQuantity, "recoveredCoins": recovered, "shortfallCoins": shortfall},
+		}); err != nil {
+			return err
+		}
+	}
+
+	if shortfall > 0 {
+		if err := client.WalletRiskFlag.Create().SetUserID(purchase.UserID).SetReason("storeRefundAfterCoinsSpent").SetSubjectID(fmt.Sprintf("%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity)).
+			SetCoinsShortfall(shortfall).SetCreatedAt(now).Exec(ctx); err != nil {
+			return err
+		}
+	}
+	data := coinPurchaseEventData(purchase)
+	data["refundedAmount"] = map[string]any{"amountMinor": refundAmount, "currency": purchase.Currency}
+	data["refundedCoins"], data["cumulativeRefundedCoins"] = coinDelta, targetCoins
+	data["refundedQuantity"], data["purchasedQuantity"] = refunded.CumulativeRefundedQuantity, refunded.PurchasedQuantity
+	data["recoveredCoins"], data["shortfallCoins"] = recovered, shortfall
+	if err := purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.partiallyRefunded", fmt.Sprintf("%s:%d", purchase.ID, refunded.CumulativeRefundedQuantity), now, data); err != nil {
+		return err
+	}
+	if finalRefund {
+		finalData := coinPurchaseEventData(purchase)
+		finalData["recoveredCoins"] = targetCoins - purchase.ClawbackShortfallCoins - shortfall
+		finalData["shortfallCoins"] = purchase.ClawbackShortfallCoins + shortfall
+		return purchases.Container.Outbox.EnqueueInTransaction(ctx, transaction, "coinPurchase.refunded", purchase.ID.String(), now, finalData)
+	}
+	return nil
+}
+
+func appendUniqueFlag(flags []string, flag string) []string {
+	for _, existing := range flags {
+		if existing == flag {
+			return flags
+		}
+	}
+	return append(append([]string(nil), flags...), flag)
 }
 
 // MatchesStoreRefundPurchase checks the verified refund against its original purchase.
