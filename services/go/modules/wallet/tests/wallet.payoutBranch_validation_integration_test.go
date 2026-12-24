@@ -7,10 +7,24 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	paymentinterfaces "nantty/modules/payments/src/interfaces"
 )
+
+type branchBankDirectory struct {
+	paymentinterfaces.PaymentProvider
+}
+
+func (branchBankDirectory) ListBankBranches(_ context.Context, country, bank string) ([]paymentinterfaces.BankBranch, error) {
+	if country == "NG" && bank == "BRANCH" {
+		return []paymentinterfaces.BankBranch{{Code: "BR-001", Name: "Branch"}}, nil
+	}
+	return nil, nil
+}
 
 func setPayoutAccountBranchBank(t *testing.T, harness *walletHarness, accountID, branchCode string) {
 	t.Helper()
+	directory := harness.wallet.Payouts.Withdrawals.Banks
+	directory.Provider = branchBankDirectory{PaymentProvider: directory.Provider}
 	schema := harness.wallet.Payouts.Container.Settings.Money.DatabaseSchema
 	query := fmt.Sprintf(`UPDATE "%s".payout_accounts SET bank_code = 'BRANCH', bank_name = 'Branch Bank', branch_code = $1 WHERE id = $2`, schema)
 	if _, err := harness.Database.Exec(query, branchCode, accountID); err != nil {
@@ -18,7 +32,7 @@ func setPayoutAccountBranchBank(t *testing.T, harness *walletHarness, accountID,
 	}
 }
 
-func TestPayoutDispatchToABranchBankReachesItsDestination(t *testing.T) {
+func TestPayoutDispatchToUnsupportedBranchBankIsNotSent(t *testing.T) {
 	harness := startWalletHarness(t, false)
 	token, accountID := harness.fundWithdrawableBalance(uuid.NewString(), 100_000)
 	setPayoutAccountBranchBank(t, harness, accountID, "BR-001")
@@ -27,10 +41,14 @@ func TestPayoutDispatchToABranchBankReachesItsDestination(t *testing.T) {
 		t.Fatalf("queue withdrawal: %d %s", created.Status, created.Raw)
 	}
 	reference := created.Body["reference"].(string)
+	payoutsBefore := harness.Bachs.Calls("POST /payouts")
+	destinationsBefore := harness.Bachs.Calls("POST /payouts/destinations")
 	harness.wallet.Payouts.Withdrawals.RunPayoutBatch(context.Background(), 10)
-	transfer := harness.Bachs.TransferByReference(reference)
-	if transfer == nil || transfer.Kind != "payout" || harness.Bachs.Destinations[transfer.DestinationId] == nil || harness.Bachs.Destinations[transfer.DestinationId].BankCode != "BRANCH" {
-		t.Fatalf("the validated branch-bank payout must reach its Bachs destination: %+v", transfer)
+	if harness.Bachs.Calls("POST /payouts") != payoutsBefore || harness.Bachs.Calls("POST /payouts/destinations") != destinationsBefore {
+		t.Fatal("unsupported branch details must not be sent to Bachs")
+	}
+	if status := harness.withdrawalStatus(reference); status != "processing" && status != "queued" {
+		t.Fatalf("unsupported branch payout must stay unresolved: %s", status)
 	}
 }
 

@@ -12,6 +12,7 @@ const (
 	FakeWriteCharge   FakeWriteKind = "charge"
 	FakeWriteRefund   FakeWriteKind = "refund"
 	FakeWriteTransfer FakeWriteKind = "transfer"
+	FakeWritePayout   FakeWriteKind = "payout"
 )
 
 type FakeProviderServer interface {

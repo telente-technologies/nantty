@@ -3,6 +3,7 @@ name: Frontend
 on:
   pull_request:
     paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
@@ -21,21 +22,22 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      shared: ${{ steps.filter.outputs.shared }}
-      web: ${{ steps.filter.outputs.web }}
-      webapp: ${{ steps.filter.outputs.webapp }}
-      browser: ${{ steps.filter.outputs.browser }}
-      seller: ${{ steps.filter.outputs.seller }}
-      studio: ${{ steps.filter.outputs.studio }}
-      admin: ${{ steps.filter.outputs.admin }}
-      ads: ${{ steps.filter.outputs.ads }}
-      developer: ${{ steps.filter.outputs.developer }}
-      sandbox: ${{ steps.filter.outputs.sandbox }}
-      mobile: ${{ steps.filter.outputs.mobile }}
+      shared: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.shared }}
+      web: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.web }}
+      webapp: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.webapp }}
+      browser: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.browser }}
+      seller: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.seller }}
+      studio: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.studio }}
+      admin: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.admin }}
+      ads: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.ads }}
+      developer: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.developer }}
+      sandbox: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.sandbox }}
+      mobile: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.mobile }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: dorny/paths-filter@v4
         id: filter
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             shared:

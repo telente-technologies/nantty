@@ -114,7 +114,7 @@ func createHarnessUsersSchema(t *testing.T, database *sql.DB) string {
 	t.Helper()
 	schema := moneytesting.CreateEmptySchema(t, database, "users")
 	for _, statement := range []string{
-		`CREATE TABLE "` + schema + `".profiles (account_id uuid NOT NULL, kind text NOT NULL, country_code text)`,
+		`CREATE TABLE "` + schema + `".profiles (id uuid NOT NULL DEFAULT gen_random_uuid(), account_id uuid NOT NULL, kind text NOT NULL, country_code text, theme text)`,
 		`CREATE TABLE "` + schema + `".profile_checkmarks (account_id uuid NOT NULL, color text, status text)`,
 		`CREATE TABLE "` + schema + `".verification_cases (account_id uuid NOT NULL, status text, liveness_result text, face_match_result text)`,
 	} {
@@ -122,6 +122,7 @@ func createHarnessUsersSchema(t *testing.T, database *sql.DB) string {
 			t.Fatal(err)
 		}
 	}
+	ApplyCountryRevisionMigration(t, database, schema)
 	return schema
 }
 

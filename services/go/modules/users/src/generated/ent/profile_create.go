@@ -194,6 +194,20 @@ func (_c *ProfileCreate) SetNillableCountryCode(v *string) *ProfileCreate {
 	return _c
 }
 
+// SetCountryRevision sets the "country_revision" field.
+func (_c *ProfileCreate) SetCountryRevision(v int64) *ProfileCreate {
+	_c.mutation.SetCountryRevision(v)
+	return _c
+}
+
+// SetNillableCountryRevision sets the "country_revision" field if the given value is not nil.
+func (_c *ProfileCreate) SetNillableCountryRevision(v *int64) *ProfileCreate {
+	if v != nil {
+		_c.SetCountryRevision(*v)
+	}
+	return _c
+}
+
 // SetTheme sets the "theme" field.
 func (_c *ProfileCreate) SetTheme(v profile.Theme) *ProfileCreate {
 	_c.mutation.SetTheme(v)
@@ -390,6 +404,10 @@ func (_c *ProfileCreate) defaults() {
 		v := profile.DefaultIsPrivate
 		_c.mutation.SetIsPrivate(v)
 	}
+	if _, ok := _c.mutation.CountryRevision(); !ok {
+		v := profile.DefaultCountryRevision
+		_c.mutation.SetCountryRevision(v)
+	}
 	if _, ok := _c.mutation.Theme(); !ok {
 		v := profile.DefaultTheme
 		_c.mutation.SetTheme(v)
@@ -507,6 +525,14 @@ func (_c *ProfileCreate) check() error {
 	if v, ok := _c.mutation.CountryCode(); ok {
 		if err := profile.CountryCodeValidator(v); err != nil {
 			return &ValidationError{Name: "country_code", err: fmt.Errorf(`ent: validator failed for field "Profile.country_code": %w`, err)}
+		}
+	}
+	if _, ok := _c.mutation.CountryRevision(); !ok {
+		return &ValidationError{Name: "country_revision", err: errors.New(`ent: missing required field "Profile.country_revision"`)}
+	}
+	if v, ok := _c.mutation.CountryRevision(); ok {
+		if err := profile.CountryRevisionValidator(v); err != nil {
+			return &ValidationError{Name: "country_revision", err: fmt.Errorf(`ent: validator failed for field "Profile.country_revision": %w`, err)}
 		}
 	}
 	if _, ok := _c.mutation.Theme(); !ok {
@@ -643,6 +669,10 @@ func (_c *ProfileCreate) createSpec() (*Profile, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CountryCode(); ok {
 		_spec.SetField(profile.FieldCountryCode, field.TypeString, value)
 		_node.CountryCode = &value
+	}
+	if value, ok := _c.mutation.CountryRevision(); ok {
+		_spec.SetField(profile.FieldCountryRevision, field.TypeInt64, value)
+		_node.CountryRevision = value
 	}
 	if value, ok := _c.mutation.Theme(); ok {
 		_spec.SetField(profile.FieldTheme, field.TypeEnum, value)

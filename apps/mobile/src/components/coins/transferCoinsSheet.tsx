@@ -69,7 +69,7 @@ export function TransferCoinsSheet({ visible, recipient, onClose }: TransferCoin
         await savePendingCoinTransfer(attempt);
         setPendingTransfer(attempt);
       }
-      if (!attempt || attempt.accountId !== accountId || attempt.recipientUserId !== recipient?.id) {
+      if (attempt.accountId !== accountId || attempt.recipientUserId !== recipient?.id) {
         throw new Error("Return to the original account and recipient to safely resolve this transfer.");
       }
       return coinsService.transferCoinsToUser(attempt.recipientUserId, attempt.coins, attempt.feeBasisPoints, attempt.idempotencyKey);

@@ -21,6 +21,7 @@ import (
 	"nantty/modules/payments/src/generated/ent/predicate"
 	"nantty/modules/payments/src/generated/ent/providercustomer"
 	"nantty/modules/payments/src/generated/ent/providerdispute"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/generated/ent/providermovement"
 	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/generated/ent/providerwallet"
@@ -64,6 +65,7 @@ const (
 	TypePayoutTransfer            = "PayoutTransfer"
 	TypeProviderCustomer          = "ProviderCustomer"
 	TypeProviderDispute           = "ProviderDispute"
+	TypeProviderMoneyLeg          = "ProviderMoneyLeg"
 	TypeProviderMovement          = "ProviderMovement"
 	TypeProviderPayoutDestination = "ProviderPayoutDestination"
 	TypeProviderWallet            = "ProviderWallet"
@@ -5452,6 +5454,7 @@ type CustomerValidationMutation struct {
 	status               *customervalidation.Status
 	bank_code            *string
 	account_last4        *string
+	sealed_binding       *[]byte
 	failure_reason       *string
 	requested_at         *time.Time
 	decided_at           *time.Time
@@ -5819,6 +5822,55 @@ func (m *CustomerValidationMutation) ResetAccountLast4() {
 	m.account_last4 = nil
 }
 
+// SetSealedBinding sets the "sealed_binding" field.
+func (m *CustomerValidationMutation) SetSealedBinding(b []byte) {
+	m.sealed_binding = &b
+}
+
+// SealedBinding returns the value of the "sealed_binding" field in the mutation.
+func (m *CustomerValidationMutation) SealedBinding() (r []byte, exists bool) {
+	v := m.sealed_binding
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSealedBinding returns the old "sealed_binding" field's value of the CustomerValidation entity.
+// If the CustomerValidation object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomerValidationMutation) OldSealedBinding(ctx context.Context) (v *[]byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSealedBinding is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSealedBinding requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSealedBinding: %w", err)
+	}
+	return oldValue.SealedBinding, nil
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (m *CustomerValidationMutation) ClearSealedBinding() {
+	m.sealed_binding = nil
+	m.clearedFields[customervalidation.FieldSealedBinding] = struct{}{}
+}
+
+// SealedBindingCleared returns if the "sealed_binding" field was cleared in this mutation.
+func (m *CustomerValidationMutation) SealedBindingCleared() bool {
+	_, ok := m.clearedFields[customervalidation.FieldSealedBinding]
+	return ok
+}
+
+// ResetSealedBinding resets all changes to the "sealed_binding" field.
+func (m *CustomerValidationMutation) ResetSealedBinding() {
+	m.sealed_binding = nil
+	delete(m.clearedFields, customervalidation.FieldSealedBinding)
+}
+
 // SetFailureReason sets the "failure_reason" field.
 func (m *CustomerValidationMutation) SetFailureReason(s string) {
 	m.failure_reason = &s
@@ -6030,7 +6082,7 @@ func (m *CustomerValidationMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CustomerValidationMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 12)
 	if m.created_at != nil {
 		fields = append(fields, customervalidation.FieldCreatedAt)
 	}
@@ -6051,6 +6103,9 @@ func (m *CustomerValidationMutation) Fields() []string {
 	}
 	if m.account_last4 != nil {
 		fields = append(fields, customervalidation.FieldAccountLast4)
+	}
+	if m.sealed_binding != nil {
+		fields = append(fields, customervalidation.FieldSealedBinding)
 	}
 	if m.failure_reason != nil {
 		fields = append(fields, customervalidation.FieldFailureReason)
@@ -6086,6 +6141,8 @@ func (m *CustomerValidationMutation) Field(name string) (ent.Value, bool) {
 		return m.BankCode()
 	case customervalidation.FieldAccountLast4:
 		return m.AccountLast4()
+	case customervalidation.FieldSealedBinding:
+		return m.SealedBinding()
 	case customervalidation.FieldFailureReason:
 		return m.FailureReason()
 	case customervalidation.FieldRequestedAt:
@@ -6117,6 +6174,8 @@ func (m *CustomerValidationMutation) OldField(ctx context.Context, name string) 
 		return m.OldBankCode(ctx)
 	case customervalidation.FieldAccountLast4:
 		return m.OldAccountLast4(ctx)
+	case customervalidation.FieldSealedBinding:
+		return m.OldSealedBinding(ctx)
 	case customervalidation.FieldFailureReason:
 		return m.OldFailureReason(ctx)
 	case customervalidation.FieldRequestedAt:
@@ -6182,6 +6241,13 @@ func (m *CustomerValidationMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetAccountLast4(v)
+		return nil
+	case customervalidation.FieldSealedBinding:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSealedBinding(v)
 		return nil
 	case customervalidation.FieldFailureReason:
 		v, ok := value.(string)
@@ -6256,6 +6322,9 @@ func (m *CustomerValidationMutation) AddField(name string, value ent.Value) erro
 // mutation.
 func (m *CustomerValidationMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(customervalidation.FieldSealedBinding) {
+		fields = append(fields, customervalidation.FieldSealedBinding)
+	}
 	if m.FieldCleared(customervalidation.FieldDecidedAt) {
 		fields = append(fields, customervalidation.FieldDecidedAt)
 	}
@@ -6273,6 +6342,9 @@ func (m *CustomerValidationMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *CustomerValidationMutation) ClearField(name string) error {
 	switch name {
+	case customervalidation.FieldSealedBinding:
+		m.ClearSealedBinding()
+		return nil
 	case customervalidation.FieldDecidedAt:
 		m.ClearDecidedAt()
 		return nil
@@ -6304,6 +6376,9 @@ func (m *CustomerValidationMutation) ResetField(name string) error {
 		return nil
 	case customervalidation.FieldAccountLast4:
 		m.ResetAccountLast4()
+		return nil
+	case customervalidation.FieldSealedBinding:
+		m.ResetSealedBinding()
 		return nil
 	case customervalidation.FieldFailureReason:
 		m.ResetFailureReason()
@@ -16892,6 +16967,1580 @@ func (m *ProviderDisputeMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *ProviderDisputeMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown ProviderDispute edge %s", name)
+}
+
+// ProviderMoneyLegMutation represents an operation that mutates the ProviderMoneyLeg nodes in the graph.
+type ProviderMoneyLegMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *uuid.UUID
+	created_at            *time.Time
+	operation_type        *string
+	operation_reference   *string
+	provider              *string
+	leg                   *string
+	idempotency_key       *string
+	source_ref            *string
+	destination_ref       *string
+	amount_minor          *int64
+	addamount_minor       *int64
+	fee_minor             *int64
+	addfee_minor          *int64
+	currency              *string
+	status                *providermoneyleg.Status
+	provider_id           *string
+	outcome               *string
+	failure_reason        *string
+	reconciliation_reason *string
+	attempts              *int
+	addattempts           *int
+	claimed_at            *time.Time
+	submitted_at          *time.Time
+	finished_at           *time.Time
+	updated_at            *time.Time
+	clearedFields         map[string]struct{}
+	done                  bool
+	oldValue              func(context.Context) (*ProviderMoneyLeg, error)
+	predicates            []predicate.ProviderMoneyLeg
+}
+
+var _ ent.Mutation = (*ProviderMoneyLegMutation)(nil)
+
+// providermoneylegOption allows management of the mutation configuration using functional options.
+type providermoneylegOption func(*ProviderMoneyLegMutation)
+
+// newProviderMoneyLegMutation creates new mutation for the ProviderMoneyLeg entity.
+func newProviderMoneyLegMutation(c config, op Op, opts ...providermoneylegOption) *ProviderMoneyLegMutation {
+	m := &ProviderMoneyLegMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeProviderMoneyLeg,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withProviderMoneyLegID sets the ID field of the mutation.
+func withProviderMoneyLegID(id uuid.UUID) providermoneylegOption {
+	return func(m *ProviderMoneyLegMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *ProviderMoneyLeg
+		)
+		m.oldValue = func(ctx context.Context) (*ProviderMoneyLeg, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().ProviderMoneyLeg.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withProviderMoneyLeg sets the old ProviderMoneyLeg of the mutation.
+func withProviderMoneyLeg(node *ProviderMoneyLeg) providermoneylegOption {
+	return func(m *ProviderMoneyLegMutation) {
+		m.oldValue = func(context.Context) (*ProviderMoneyLeg, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m ProviderMoneyLegMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m ProviderMoneyLegMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of ProviderMoneyLeg entities.
+func (m *ProviderMoneyLegMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *ProviderMoneyLegMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *ProviderMoneyLegMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().ProviderMoneyLeg.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ProviderMoneyLegMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ProviderMoneyLegMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ProviderMoneyLegMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetOperationType sets the "operation_type" field.
+func (m *ProviderMoneyLegMutation) SetOperationType(s string) {
+	m.operation_type = &s
+}
+
+// OperationType returns the value of the "operation_type" field in the mutation.
+func (m *ProviderMoneyLegMutation) OperationType() (r string, exists bool) {
+	v := m.operation_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperationType returns the old "operation_type" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldOperationType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperationType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperationType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperationType: %w", err)
+	}
+	return oldValue.OperationType, nil
+}
+
+// ResetOperationType resets all changes to the "operation_type" field.
+func (m *ProviderMoneyLegMutation) ResetOperationType() {
+	m.operation_type = nil
+}
+
+// SetOperationReference sets the "operation_reference" field.
+func (m *ProviderMoneyLegMutation) SetOperationReference(s string) {
+	m.operation_reference = &s
+}
+
+// OperationReference returns the value of the "operation_reference" field in the mutation.
+func (m *ProviderMoneyLegMutation) OperationReference() (r string, exists bool) {
+	v := m.operation_reference
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOperationReference returns the old "operation_reference" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldOperationReference(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOperationReference is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOperationReference requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOperationReference: %w", err)
+	}
+	return oldValue.OperationReference, nil
+}
+
+// ResetOperationReference resets all changes to the "operation_reference" field.
+func (m *ProviderMoneyLegMutation) ResetOperationReference() {
+	m.operation_reference = nil
+}
+
+// SetProvider sets the "provider" field.
+func (m *ProviderMoneyLegMutation) SetProvider(s string) {
+	m.provider = &s
+}
+
+// Provider returns the value of the "provider" field in the mutation.
+func (m *ProviderMoneyLegMutation) Provider() (r string, exists bool) {
+	v := m.provider
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProvider returns the old "provider" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldProvider(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProvider is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProvider requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProvider: %w", err)
+	}
+	return oldValue.Provider, nil
+}
+
+// ResetProvider resets all changes to the "provider" field.
+func (m *ProviderMoneyLegMutation) ResetProvider() {
+	m.provider = nil
+}
+
+// SetLeg sets the "leg" field.
+func (m *ProviderMoneyLegMutation) SetLeg(s string) {
+	m.leg = &s
+}
+
+// Leg returns the value of the "leg" field in the mutation.
+func (m *ProviderMoneyLegMutation) Leg() (r string, exists bool) {
+	v := m.leg
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLeg returns the old "leg" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldLeg(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLeg is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLeg requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLeg: %w", err)
+	}
+	return oldValue.Leg, nil
+}
+
+// ResetLeg resets all changes to the "leg" field.
+func (m *ProviderMoneyLegMutation) ResetLeg() {
+	m.leg = nil
+}
+
+// SetIdempotencyKey sets the "idempotency_key" field.
+func (m *ProviderMoneyLegMutation) SetIdempotencyKey(s string) {
+	m.idempotency_key = &s
+}
+
+// IdempotencyKey returns the value of the "idempotency_key" field in the mutation.
+func (m *ProviderMoneyLegMutation) IdempotencyKey() (r string, exists bool) {
+	v := m.idempotency_key
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdempotencyKey returns the old "idempotency_key" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldIdempotencyKey(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdempotencyKey is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdempotencyKey requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdempotencyKey: %w", err)
+	}
+	return oldValue.IdempotencyKey, nil
+}
+
+// ResetIdempotencyKey resets all changes to the "idempotency_key" field.
+func (m *ProviderMoneyLegMutation) ResetIdempotencyKey() {
+	m.idempotency_key = nil
+}
+
+// SetSourceRef sets the "source_ref" field.
+func (m *ProviderMoneyLegMutation) SetSourceRef(s string) {
+	m.source_ref = &s
+}
+
+// SourceRef returns the value of the "source_ref" field in the mutation.
+func (m *ProviderMoneyLegMutation) SourceRef() (r string, exists bool) {
+	v := m.source_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSourceRef returns the old "source_ref" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldSourceRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSourceRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSourceRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSourceRef: %w", err)
+	}
+	return oldValue.SourceRef, nil
+}
+
+// ResetSourceRef resets all changes to the "source_ref" field.
+func (m *ProviderMoneyLegMutation) ResetSourceRef() {
+	m.source_ref = nil
+}
+
+// SetDestinationRef sets the "destination_ref" field.
+func (m *ProviderMoneyLegMutation) SetDestinationRef(s string) {
+	m.destination_ref = &s
+}
+
+// DestinationRef returns the value of the "destination_ref" field in the mutation.
+func (m *ProviderMoneyLegMutation) DestinationRef() (r string, exists bool) {
+	v := m.destination_ref
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDestinationRef returns the old "destination_ref" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldDestinationRef(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDestinationRef is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDestinationRef requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDestinationRef: %w", err)
+	}
+	return oldValue.DestinationRef, nil
+}
+
+// ResetDestinationRef resets all changes to the "destination_ref" field.
+func (m *ProviderMoneyLegMutation) ResetDestinationRef() {
+	m.destination_ref = nil
+}
+
+// SetAmountMinor sets the "amount_minor" field.
+func (m *ProviderMoneyLegMutation) SetAmountMinor(i int64) {
+	m.amount_minor = &i
+	m.addamount_minor = nil
+}
+
+// AmountMinor returns the value of the "amount_minor" field in the mutation.
+func (m *ProviderMoneyLegMutation) AmountMinor() (r int64, exists bool) {
+	v := m.amount_minor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAmountMinor returns the old "amount_minor" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldAmountMinor(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAmountMinor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAmountMinor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAmountMinor: %w", err)
+	}
+	return oldValue.AmountMinor, nil
+}
+
+// AddAmountMinor adds i to the "amount_minor" field.
+func (m *ProviderMoneyLegMutation) AddAmountMinor(i int64) {
+	if m.addamount_minor != nil {
+		*m.addamount_minor += i
+	} else {
+		m.addamount_minor = &i
+	}
+}
+
+// AddedAmountMinor returns the value that was added to the "amount_minor" field in this mutation.
+func (m *ProviderMoneyLegMutation) AddedAmountMinor() (r int64, exists bool) {
+	v := m.addamount_minor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAmountMinor resets all changes to the "amount_minor" field.
+func (m *ProviderMoneyLegMutation) ResetAmountMinor() {
+	m.amount_minor = nil
+	m.addamount_minor = nil
+}
+
+// SetFeeMinor sets the "fee_minor" field.
+func (m *ProviderMoneyLegMutation) SetFeeMinor(i int64) {
+	m.fee_minor = &i
+	m.addfee_minor = nil
+}
+
+// FeeMinor returns the value of the "fee_minor" field in the mutation.
+func (m *ProviderMoneyLegMutation) FeeMinor() (r int64, exists bool) {
+	v := m.fee_minor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFeeMinor returns the old "fee_minor" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldFeeMinor(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFeeMinor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFeeMinor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFeeMinor: %w", err)
+	}
+	return oldValue.FeeMinor, nil
+}
+
+// AddFeeMinor adds i to the "fee_minor" field.
+func (m *ProviderMoneyLegMutation) AddFeeMinor(i int64) {
+	if m.addfee_minor != nil {
+		*m.addfee_minor += i
+	} else {
+		m.addfee_minor = &i
+	}
+}
+
+// AddedFeeMinor returns the value that was added to the "fee_minor" field in this mutation.
+func (m *ProviderMoneyLegMutation) AddedFeeMinor() (r int64, exists bool) {
+	v := m.addfee_minor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetFeeMinor resets all changes to the "fee_minor" field.
+func (m *ProviderMoneyLegMutation) ResetFeeMinor() {
+	m.fee_minor = nil
+	m.addfee_minor = nil
+}
+
+// SetCurrency sets the "currency" field.
+func (m *ProviderMoneyLegMutation) SetCurrency(s string) {
+	m.currency = &s
+}
+
+// Currency returns the value of the "currency" field in the mutation.
+func (m *ProviderMoneyLegMutation) Currency() (r string, exists bool) {
+	v := m.currency
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCurrency returns the old "currency" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldCurrency(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCurrency is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCurrency requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCurrency: %w", err)
+	}
+	return oldValue.Currency, nil
+}
+
+// ResetCurrency resets all changes to the "currency" field.
+func (m *ProviderMoneyLegMutation) ResetCurrency() {
+	m.currency = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *ProviderMoneyLegMutation) SetStatus(pr providermoneyleg.Status) {
+	m.status = &pr
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *ProviderMoneyLegMutation) Status() (r providermoneyleg.Status, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldStatus(ctx context.Context) (v providermoneyleg.Status, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *ProviderMoneyLegMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetProviderID sets the "provider_id" field.
+func (m *ProviderMoneyLegMutation) SetProviderID(s string) {
+	m.provider_id = &s
+}
+
+// ProviderID returns the value of the "provider_id" field in the mutation.
+func (m *ProviderMoneyLegMutation) ProviderID() (r string, exists bool) {
+	v := m.provider_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldProviderID returns the old "provider_id" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldProviderID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldProviderID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldProviderID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldProviderID: %w", err)
+	}
+	return oldValue.ProviderID, nil
+}
+
+// ResetProviderID resets all changes to the "provider_id" field.
+func (m *ProviderMoneyLegMutation) ResetProviderID() {
+	m.provider_id = nil
+}
+
+// SetOutcome sets the "outcome" field.
+func (m *ProviderMoneyLegMutation) SetOutcome(s string) {
+	m.outcome = &s
+}
+
+// Outcome returns the value of the "outcome" field in the mutation.
+func (m *ProviderMoneyLegMutation) Outcome() (r string, exists bool) {
+	v := m.outcome
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOutcome returns the old "outcome" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldOutcome(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOutcome is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOutcome requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOutcome: %w", err)
+	}
+	return oldValue.Outcome, nil
+}
+
+// ResetOutcome resets all changes to the "outcome" field.
+func (m *ProviderMoneyLegMutation) ResetOutcome() {
+	m.outcome = nil
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (m *ProviderMoneyLegMutation) SetFailureReason(s string) {
+	m.failure_reason = &s
+}
+
+// FailureReason returns the value of the "failure_reason" field in the mutation.
+func (m *ProviderMoneyLegMutation) FailureReason() (r string, exists bool) {
+	v := m.failure_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailureReason returns the old "failure_reason" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldFailureReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailureReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailureReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailureReason: %w", err)
+	}
+	return oldValue.FailureReason, nil
+}
+
+// ResetFailureReason resets all changes to the "failure_reason" field.
+func (m *ProviderMoneyLegMutation) ResetFailureReason() {
+	m.failure_reason = nil
+}
+
+// SetReconciliationReason sets the "reconciliation_reason" field.
+func (m *ProviderMoneyLegMutation) SetReconciliationReason(s string) {
+	m.reconciliation_reason = &s
+}
+
+// ReconciliationReason returns the value of the "reconciliation_reason" field in the mutation.
+func (m *ProviderMoneyLegMutation) ReconciliationReason() (r string, exists bool) {
+	v := m.reconciliation_reason
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReconciliationReason returns the old "reconciliation_reason" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldReconciliationReason(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReconciliationReason is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReconciliationReason requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReconciliationReason: %w", err)
+	}
+	return oldValue.ReconciliationReason, nil
+}
+
+// ResetReconciliationReason resets all changes to the "reconciliation_reason" field.
+func (m *ProviderMoneyLegMutation) ResetReconciliationReason() {
+	m.reconciliation_reason = nil
+}
+
+// SetAttempts sets the "attempts" field.
+func (m *ProviderMoneyLegMutation) SetAttempts(i int) {
+	m.attempts = &i
+	m.addattempts = nil
+}
+
+// Attempts returns the value of the "attempts" field in the mutation.
+func (m *ProviderMoneyLegMutation) Attempts() (r int, exists bool) {
+	v := m.attempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAttempts returns the old "attempts" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldAttempts(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAttempts is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAttempts requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAttempts: %w", err)
+	}
+	return oldValue.Attempts, nil
+}
+
+// AddAttempts adds i to the "attempts" field.
+func (m *ProviderMoneyLegMutation) AddAttempts(i int) {
+	if m.addattempts != nil {
+		*m.addattempts += i
+	} else {
+		m.addattempts = &i
+	}
+}
+
+// AddedAttempts returns the value that was added to the "attempts" field in this mutation.
+func (m *ProviderMoneyLegMutation) AddedAttempts() (r int, exists bool) {
+	v := m.addattempts
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAttempts resets all changes to the "attempts" field.
+func (m *ProviderMoneyLegMutation) ResetAttempts() {
+	m.attempts = nil
+	m.addattempts = nil
+}
+
+// SetClaimedAt sets the "claimed_at" field.
+func (m *ProviderMoneyLegMutation) SetClaimedAt(t time.Time) {
+	m.claimed_at = &t
+}
+
+// ClaimedAt returns the value of the "claimed_at" field in the mutation.
+func (m *ProviderMoneyLegMutation) ClaimedAt() (r time.Time, exists bool) {
+	v := m.claimed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClaimedAt returns the old "claimed_at" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldClaimedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClaimedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClaimedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClaimedAt: %w", err)
+	}
+	return oldValue.ClaimedAt, nil
+}
+
+// ClearClaimedAt clears the value of the "claimed_at" field.
+func (m *ProviderMoneyLegMutation) ClearClaimedAt() {
+	m.claimed_at = nil
+	m.clearedFields[providermoneyleg.FieldClaimedAt] = struct{}{}
+}
+
+// ClaimedAtCleared returns if the "claimed_at" field was cleared in this mutation.
+func (m *ProviderMoneyLegMutation) ClaimedAtCleared() bool {
+	_, ok := m.clearedFields[providermoneyleg.FieldClaimedAt]
+	return ok
+}
+
+// ResetClaimedAt resets all changes to the "claimed_at" field.
+func (m *ProviderMoneyLegMutation) ResetClaimedAt() {
+	m.claimed_at = nil
+	delete(m.clearedFields, providermoneyleg.FieldClaimedAt)
+}
+
+// SetSubmittedAt sets the "submitted_at" field.
+func (m *ProviderMoneyLegMutation) SetSubmittedAt(t time.Time) {
+	m.submitted_at = &t
+}
+
+// SubmittedAt returns the value of the "submitted_at" field in the mutation.
+func (m *ProviderMoneyLegMutation) SubmittedAt() (r time.Time, exists bool) {
+	v := m.submitted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubmittedAt returns the old "submitted_at" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldSubmittedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubmittedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubmittedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubmittedAt: %w", err)
+	}
+	return oldValue.SubmittedAt, nil
+}
+
+// ClearSubmittedAt clears the value of the "submitted_at" field.
+func (m *ProviderMoneyLegMutation) ClearSubmittedAt() {
+	m.submitted_at = nil
+	m.clearedFields[providermoneyleg.FieldSubmittedAt] = struct{}{}
+}
+
+// SubmittedAtCleared returns if the "submitted_at" field was cleared in this mutation.
+func (m *ProviderMoneyLegMutation) SubmittedAtCleared() bool {
+	_, ok := m.clearedFields[providermoneyleg.FieldSubmittedAt]
+	return ok
+}
+
+// ResetSubmittedAt resets all changes to the "submitted_at" field.
+func (m *ProviderMoneyLegMutation) ResetSubmittedAt() {
+	m.submitted_at = nil
+	delete(m.clearedFields, providermoneyleg.FieldSubmittedAt)
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (m *ProviderMoneyLegMutation) SetFinishedAt(t time.Time) {
+	m.finished_at = &t
+}
+
+// FinishedAt returns the value of the "finished_at" field in the mutation.
+func (m *ProviderMoneyLegMutation) FinishedAt() (r time.Time, exists bool) {
+	v := m.finished_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFinishedAt returns the old "finished_at" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldFinishedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFinishedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFinishedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFinishedAt: %w", err)
+	}
+	return oldValue.FinishedAt, nil
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (m *ProviderMoneyLegMutation) ClearFinishedAt() {
+	m.finished_at = nil
+	m.clearedFields[providermoneyleg.FieldFinishedAt] = struct{}{}
+}
+
+// FinishedAtCleared returns if the "finished_at" field was cleared in this mutation.
+func (m *ProviderMoneyLegMutation) FinishedAtCleared() bool {
+	_, ok := m.clearedFields[providermoneyleg.FieldFinishedAt]
+	return ok
+}
+
+// ResetFinishedAt resets all changes to the "finished_at" field.
+func (m *ProviderMoneyLegMutation) ResetFinishedAt() {
+	m.finished_at = nil
+	delete(m.clearedFields, providermoneyleg.FieldFinishedAt)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ProviderMoneyLegMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ProviderMoneyLegMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ProviderMoneyLeg entity.
+// If the ProviderMoneyLeg object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProviderMoneyLegMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ProviderMoneyLegMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the ProviderMoneyLegMutation builder.
+func (m *ProviderMoneyLegMutation) Where(ps ...predicate.ProviderMoneyLeg) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the ProviderMoneyLegMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *ProviderMoneyLegMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.ProviderMoneyLeg, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *ProviderMoneyLegMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *ProviderMoneyLegMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (ProviderMoneyLeg).
+func (m *ProviderMoneyLegMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *ProviderMoneyLegMutation) Fields() []string {
+	fields := make([]string, 0, 21)
+	if m.created_at != nil {
+		fields = append(fields, providermoneyleg.FieldCreatedAt)
+	}
+	if m.operation_type != nil {
+		fields = append(fields, providermoneyleg.FieldOperationType)
+	}
+	if m.operation_reference != nil {
+		fields = append(fields, providermoneyleg.FieldOperationReference)
+	}
+	if m.provider != nil {
+		fields = append(fields, providermoneyleg.FieldProvider)
+	}
+	if m.leg != nil {
+		fields = append(fields, providermoneyleg.FieldLeg)
+	}
+	if m.idempotency_key != nil {
+		fields = append(fields, providermoneyleg.FieldIdempotencyKey)
+	}
+	if m.source_ref != nil {
+		fields = append(fields, providermoneyleg.FieldSourceRef)
+	}
+	if m.destination_ref != nil {
+		fields = append(fields, providermoneyleg.FieldDestinationRef)
+	}
+	if m.amount_minor != nil {
+		fields = append(fields, providermoneyleg.FieldAmountMinor)
+	}
+	if m.fee_minor != nil {
+		fields = append(fields, providermoneyleg.FieldFeeMinor)
+	}
+	if m.currency != nil {
+		fields = append(fields, providermoneyleg.FieldCurrency)
+	}
+	if m.status != nil {
+		fields = append(fields, providermoneyleg.FieldStatus)
+	}
+	if m.provider_id != nil {
+		fields = append(fields, providermoneyleg.FieldProviderID)
+	}
+	if m.outcome != nil {
+		fields = append(fields, providermoneyleg.FieldOutcome)
+	}
+	if m.failure_reason != nil {
+		fields = append(fields, providermoneyleg.FieldFailureReason)
+	}
+	if m.reconciliation_reason != nil {
+		fields = append(fields, providermoneyleg.FieldReconciliationReason)
+	}
+	if m.attempts != nil {
+		fields = append(fields, providermoneyleg.FieldAttempts)
+	}
+	if m.claimed_at != nil {
+		fields = append(fields, providermoneyleg.FieldClaimedAt)
+	}
+	if m.submitted_at != nil {
+		fields = append(fields, providermoneyleg.FieldSubmittedAt)
+	}
+	if m.finished_at != nil {
+		fields = append(fields, providermoneyleg.FieldFinishedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, providermoneyleg.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *ProviderMoneyLegMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case providermoneyleg.FieldCreatedAt:
+		return m.CreatedAt()
+	case providermoneyleg.FieldOperationType:
+		return m.OperationType()
+	case providermoneyleg.FieldOperationReference:
+		return m.OperationReference()
+	case providermoneyleg.FieldProvider:
+		return m.Provider()
+	case providermoneyleg.FieldLeg:
+		return m.Leg()
+	case providermoneyleg.FieldIdempotencyKey:
+		return m.IdempotencyKey()
+	case providermoneyleg.FieldSourceRef:
+		return m.SourceRef()
+	case providermoneyleg.FieldDestinationRef:
+		return m.DestinationRef()
+	case providermoneyleg.FieldAmountMinor:
+		return m.AmountMinor()
+	case providermoneyleg.FieldFeeMinor:
+		return m.FeeMinor()
+	case providermoneyleg.FieldCurrency:
+		return m.Currency()
+	case providermoneyleg.FieldStatus:
+		return m.Status()
+	case providermoneyleg.FieldProviderID:
+		return m.ProviderID()
+	case providermoneyleg.FieldOutcome:
+		return m.Outcome()
+	case providermoneyleg.FieldFailureReason:
+		return m.FailureReason()
+	case providermoneyleg.FieldReconciliationReason:
+		return m.ReconciliationReason()
+	case providermoneyleg.FieldAttempts:
+		return m.Attempts()
+	case providermoneyleg.FieldClaimedAt:
+		return m.ClaimedAt()
+	case providermoneyleg.FieldSubmittedAt:
+		return m.SubmittedAt()
+	case providermoneyleg.FieldFinishedAt:
+		return m.FinishedAt()
+	case providermoneyleg.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *ProviderMoneyLegMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case providermoneyleg.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case providermoneyleg.FieldOperationType:
+		return m.OldOperationType(ctx)
+	case providermoneyleg.FieldOperationReference:
+		return m.OldOperationReference(ctx)
+	case providermoneyleg.FieldProvider:
+		return m.OldProvider(ctx)
+	case providermoneyleg.FieldLeg:
+		return m.OldLeg(ctx)
+	case providermoneyleg.FieldIdempotencyKey:
+		return m.OldIdempotencyKey(ctx)
+	case providermoneyleg.FieldSourceRef:
+		return m.OldSourceRef(ctx)
+	case providermoneyleg.FieldDestinationRef:
+		return m.OldDestinationRef(ctx)
+	case providermoneyleg.FieldAmountMinor:
+		return m.OldAmountMinor(ctx)
+	case providermoneyleg.FieldFeeMinor:
+		return m.OldFeeMinor(ctx)
+	case providermoneyleg.FieldCurrency:
+		return m.OldCurrency(ctx)
+	case providermoneyleg.FieldStatus:
+		return m.OldStatus(ctx)
+	case providermoneyleg.FieldProviderID:
+		return m.OldProviderID(ctx)
+	case providermoneyleg.FieldOutcome:
+		return m.OldOutcome(ctx)
+	case providermoneyleg.FieldFailureReason:
+		return m.OldFailureReason(ctx)
+	case providermoneyleg.FieldReconciliationReason:
+		return m.OldReconciliationReason(ctx)
+	case providermoneyleg.FieldAttempts:
+		return m.OldAttempts(ctx)
+	case providermoneyleg.FieldClaimedAt:
+		return m.OldClaimedAt(ctx)
+	case providermoneyleg.FieldSubmittedAt:
+		return m.OldSubmittedAt(ctx)
+	case providermoneyleg.FieldFinishedAt:
+		return m.OldFinishedAt(ctx)
+	case providermoneyleg.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown ProviderMoneyLeg field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProviderMoneyLegMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case providermoneyleg.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case providermoneyleg.FieldOperationType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperationType(v)
+		return nil
+	case providermoneyleg.FieldOperationReference:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOperationReference(v)
+		return nil
+	case providermoneyleg.FieldProvider:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProvider(v)
+		return nil
+	case providermoneyleg.FieldLeg:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLeg(v)
+		return nil
+	case providermoneyleg.FieldIdempotencyKey:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdempotencyKey(v)
+		return nil
+	case providermoneyleg.FieldSourceRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSourceRef(v)
+		return nil
+	case providermoneyleg.FieldDestinationRef:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDestinationRef(v)
+		return nil
+	case providermoneyleg.FieldAmountMinor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAmountMinor(v)
+		return nil
+	case providermoneyleg.FieldFeeMinor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFeeMinor(v)
+		return nil
+	case providermoneyleg.FieldCurrency:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCurrency(v)
+		return nil
+	case providermoneyleg.FieldStatus:
+		v, ok := value.(providermoneyleg.Status)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case providermoneyleg.FieldProviderID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetProviderID(v)
+		return nil
+	case providermoneyleg.FieldOutcome:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOutcome(v)
+		return nil
+	case providermoneyleg.FieldFailureReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailureReason(v)
+		return nil
+	case providermoneyleg.FieldReconciliationReason:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReconciliationReason(v)
+		return nil
+	case providermoneyleg.FieldAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAttempts(v)
+		return nil
+	case providermoneyleg.FieldClaimedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClaimedAt(v)
+		return nil
+	case providermoneyleg.FieldSubmittedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubmittedAt(v)
+		return nil
+	case providermoneyleg.FieldFinishedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFinishedAt(v)
+		return nil
+	case providermoneyleg.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProviderMoneyLeg field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *ProviderMoneyLegMutation) AddedFields() []string {
+	var fields []string
+	if m.addamount_minor != nil {
+		fields = append(fields, providermoneyleg.FieldAmountMinor)
+	}
+	if m.addfee_minor != nil {
+		fields = append(fields, providermoneyleg.FieldFeeMinor)
+	}
+	if m.addattempts != nil {
+		fields = append(fields, providermoneyleg.FieldAttempts)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *ProviderMoneyLegMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case providermoneyleg.FieldAmountMinor:
+		return m.AddedAmountMinor()
+	case providermoneyleg.FieldFeeMinor:
+		return m.AddedFeeMinor()
+	case providermoneyleg.FieldAttempts:
+		return m.AddedAttempts()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *ProviderMoneyLegMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case providermoneyleg.FieldAmountMinor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAmountMinor(v)
+		return nil
+	case providermoneyleg.FieldFeeMinor:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddFeeMinor(v)
+		return nil
+	case providermoneyleg.FieldAttempts:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAttempts(v)
+		return nil
+	}
+	return fmt.Errorf("unknown ProviderMoneyLeg numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *ProviderMoneyLegMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(providermoneyleg.FieldClaimedAt) {
+		fields = append(fields, providermoneyleg.FieldClaimedAt)
+	}
+	if m.FieldCleared(providermoneyleg.FieldSubmittedAt) {
+		fields = append(fields, providermoneyleg.FieldSubmittedAt)
+	}
+	if m.FieldCleared(providermoneyleg.FieldFinishedAt) {
+		fields = append(fields, providermoneyleg.FieldFinishedAt)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *ProviderMoneyLegMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *ProviderMoneyLegMutation) ClearField(name string) error {
+	switch name {
+	case providermoneyleg.FieldClaimedAt:
+		m.ClearClaimedAt()
+		return nil
+	case providermoneyleg.FieldSubmittedAt:
+		m.ClearSubmittedAt()
+		return nil
+	case providermoneyleg.FieldFinishedAt:
+		m.ClearFinishedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ProviderMoneyLeg nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *ProviderMoneyLegMutation) ResetField(name string) error {
+	switch name {
+	case providermoneyleg.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case providermoneyleg.FieldOperationType:
+		m.ResetOperationType()
+		return nil
+	case providermoneyleg.FieldOperationReference:
+		m.ResetOperationReference()
+		return nil
+	case providermoneyleg.FieldProvider:
+		m.ResetProvider()
+		return nil
+	case providermoneyleg.FieldLeg:
+		m.ResetLeg()
+		return nil
+	case providermoneyleg.FieldIdempotencyKey:
+		m.ResetIdempotencyKey()
+		return nil
+	case providermoneyleg.FieldSourceRef:
+		m.ResetSourceRef()
+		return nil
+	case providermoneyleg.FieldDestinationRef:
+		m.ResetDestinationRef()
+		return nil
+	case providermoneyleg.FieldAmountMinor:
+		m.ResetAmountMinor()
+		return nil
+	case providermoneyleg.FieldFeeMinor:
+		m.ResetFeeMinor()
+		return nil
+	case providermoneyleg.FieldCurrency:
+		m.ResetCurrency()
+		return nil
+	case providermoneyleg.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case providermoneyleg.FieldProviderID:
+		m.ResetProviderID()
+		return nil
+	case providermoneyleg.FieldOutcome:
+		m.ResetOutcome()
+		return nil
+	case providermoneyleg.FieldFailureReason:
+		m.ResetFailureReason()
+		return nil
+	case providermoneyleg.FieldReconciliationReason:
+		m.ResetReconciliationReason()
+		return nil
+	case providermoneyleg.FieldAttempts:
+		m.ResetAttempts()
+		return nil
+	case providermoneyleg.FieldClaimedAt:
+		m.ResetClaimedAt()
+		return nil
+	case providermoneyleg.FieldSubmittedAt:
+		m.ResetSubmittedAt()
+		return nil
+	case providermoneyleg.FieldFinishedAt:
+		m.ResetFinishedAt()
+		return nil
+	case providermoneyleg.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown ProviderMoneyLeg field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *ProviderMoneyLegMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *ProviderMoneyLegMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *ProviderMoneyLegMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *ProviderMoneyLegMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *ProviderMoneyLegMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *ProviderMoneyLegMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *ProviderMoneyLegMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown ProviderMoneyLeg unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *ProviderMoneyLegMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown ProviderMoneyLeg edge %s", name)
 }
 
 // ProviderMovementMutation represents an operation that mutates the ProviderMovement nodes in the graph.

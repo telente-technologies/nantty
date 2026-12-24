@@ -5,102 +5,132 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
-	"strings"
-	"time"
 
 	"nantty/modules/ledger/src/databases"
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/connectedaccountjob"
 	"nantty/modules/payments/src/generated/ent/customervalidation"
 	"nantty/modules/payments/src/generated/ent/payoutonboarding"
 	"nantty/modules/payments/src/generated/ent/predicate"
 	"nantty/modules/payments/src/interfaces"
-	"nantty/modules/payments/src/modules/gateway/models"
 	"nantty/platform/httpserver"
 )
 
-const customerValidationRetryAfter = 10 * time.Minute
-
 var (
-	ErrBvnRequired                = httpserver.NewApiError(http.StatusUnprocessableEntity, "BVN_REQUIRED", "Add your BVN in payout setup so we can verify your bank account.")
-	ErrBankAccountRequired        = httpserver.NewApiError(http.StatusConflict, "BANK_ACCOUNT_REQUIRED", "Add the bank account you want to be paid into first.")
-	ErrBankValidationUnavailable  = httpserver.NewApiError(http.StatusServiceUnavailable, "BANK_VALIDATION_UNAVAILABLE", "We couldn't start bank verification. Try again in a moment.")
-	ErrBankValidationNotSupported = httpserver.NewApiError(http.StatusUnprocessableEntity, "BANK_VALIDATION_NOT_SUPPORTED", "Bank account verification is not available with the current payment provider.")
+	ErrBachsBvnBindingUnverifiable = httpserver.NewApiError(http.StatusUnprocessableEntity, "BACHS_BVN_BINDING_UNVERIFIABLE", "Bachs cannot confirm the submitted BVN belongs to the verified person. Payout verification is unavailable until this is supported.")
+	ErrBvnRequired                    = httpserver.NewApiError(http.StatusUnprocessableEntity, "BVN_REQUIRED", "Add your BVN in payout setup so we can verify your bank account.")
+	ErrBankAccountRequired            = httpserver.NewApiError(http.StatusConflict, "BANK_ACCOUNT_REQUIRED", "Add the bank account you want to be paid into first.")
+	ErrBankValidationUnavailable      = httpserver.NewApiError(http.StatusServiceUnavailable, "BANK_VALIDATION_UNAVAILABLE", "We couldn't start bank verification. Try again in a moment.")
+	ErrBankValidationNotSupported     = httpserver.NewApiError(http.StatusUnprocessableEntity, "BANK_VALIDATION_NOT_SUPPORTED", "Bank account verification is not available with the current payment provider.")
+	ErrBankReverificationNotSupported = httpserver.NewApiError(http.StatusUnprocessableEntity, "BANK_REVERIFICATION_NOT_SUPPORTED", "We cannot reverify changed or previously submitted payout details with this provider. Contact support.")
 )
 
 type sealedOnboardingIdentity struct {
-	IdType   string `json:"idType"`
-	IdNumber string `json:"idNumber"`
+	DateOfBirth  string `json:"dateOfBirth"`
+	AddressLine1 string `json:"addressLine1"`
+	City         string `json:"city"`
+	State        string `json:"state"`
+	IdType       string `json:"idType"`
+	IdNumber     string `json:"idNumber"`
 }
 
-func (gateway *PaymentGateway) StartBankAccountValidation(ctx context.Context, userId string) (string, error) {
-	if gateway.customerValidationMode() == models.CustomerValidationOff {
-		return "not_required", nil
-	}
-	verifier, err := gateway.Container.DefaultIdentity()
-	if err != nil {
-		return "", ErrBankValidationNotSupported
-	}
-	database := gateway.Container.Resources.Database
-	onboarding, err := gateway.Container.Client(database).PayoutOnboarding.Query().Where(payoutonboarding.UserID(userId)).Only(ctx)
-	if ent.IsNotFound(err) || (err == nil && onboarding.LegalName == "") {
-		return "", ErrOnboardingStepOrder
-	}
-	if err != nil {
-		return "", err
-	}
-	var identity sealedOnboardingIdentity
-	if onboarding.SealedIdentity != nil {
-		if err := gateway.openSensitivePayload(*onboarding.SealedIdentity, &identity); err != nil {
-			return "", err
-		}
-	}
-	if identity.IdType != "bvn" || len(identity.IdNumber) != 11 {
-		return "", ErrBvnRequired
-	}
-	bank, err := gateway.latestPayeeBankAccount(ctx, userId)
-	if err != nil {
-		return "", err
-	}
-	existing, err := gateway.Container.Client(database).CustomerValidation.Query().Where(customervalidation.UserID(userId)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return "", err
-	}
-	sameBank := existing != nil && existing.BankCode == bank.BankCode && existing.AccountLast4 == lastFour(bank.AccountNumber)
-	if sameBank && (existing.Status == customervalidation.StatusVerified || (existing.Status == customervalidation.StatusPending && gateway.Container.Now().Sub(existing.RequestedAt) < customerValidationRetryAfter)) {
-		return string(existing.Status), nil
-	}
-	existingSubject, err := gateway.findUserProviderAccount(ctx, userId)
-	if err != nil {
-		return "", err
-	}
-	email := gateway.aliasEmailFor(userId)
-	firstName, lastName := splitLegalName(onboarding.LegalName)
-	customerId, err := verifier.RequestPayoutIdentityCheck(ctx, interfaces.PayoutIdentityRequest{
-		UserId: userId, Email: email, FirstName: firstName, LastName: lastName, Country: "NG", Bvn: identity.IdNumber,
-		BankCode: bank.BankCode, AccountNumber: bank.AccountNumber, SubjectId: existingSubject,
-	})
-	if err != nil || customerId == "" {
-		gateway.Container.Resources.Logger.WarnContext(ctx, "payout identity check request failed", "userId", userId, "error", err)
-		return "", ErrBankValidationUnavailable
-	}
-	return string(customervalidation.StatusPending), gateway.recordPendingValidation(ctx, userId, customerId, bank)
+type validationBinding struct {
+	LegalName          string
+	Role               string
+	RegisteredBusiness bool
+	Country            string
+	ProfileID          string
+	CountryRevision    int64
+	Identity           sealedOnboardingIdentity
+	BankCode           string
+	AccountNumber      string
 }
 
-func (gateway *PaymentGateway) recordPendingValidation(ctx context.Context, userId, customerId string, bank interfaces.PayeeBankAccount) error {
-	return databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
-		client, now := gateway.Container.Client(transaction), gateway.Container.Now().UTC()
-		err := client.CustomerValidation.Create().SetUserID(userId).SetProvider(gateway.Container.Settings.DefaultProvider).SetRequestedAt(now).
-			OnConflictColumns(customervalidation.FieldUserID).DoNothing().Exec(ctx)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		if err := client.CustomerValidation.Update().Where(customervalidation.UserID(userId)).SetProviderCustomerID(customerId).SetStatus(customervalidation.StatusPending).
-			SetBankCode(bank.BankCode).SetAccountLast4(lastFour(bank.AccountNumber)).SetFailureReason("").SetRequestedAt(now).ClearDecidedAt().AddVersion(1).Exec(ctx); err != nil {
+func (gateway *PaymentGateway) currentValidationMatches(ctx context.Context, executor verificationLevelExecutor, validation *ent.CustomerValidation) (bool, error) {
+	if validation.Provider != gateway.Container.Settings.DefaultProvider {
+		return false, nil
+	}
+	// Existing Bachs approvals cannot prove which BVN was verified.
+	if bachsBvnBindingUnverifiable(validation.Provider) {
+		return false, nil
+	}
+	onboarding, err := gateway.Container.Client(executor).PayoutOnboarding.Query().Where(payoutonboarding.UserID(validation.UserID)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	binding, err := gateway.currentValidationBinding(ctx, executor, onboarding)
+	if errors.Is(err, ErrBvnRequired) || errors.Is(err, ErrBankAccountRequired) || errors.Is(err, ErrVerificationRequired) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return gateway.validationBindingMatches(validation, binding)
+}
+
+func (gateway *PaymentGateway) invalidateChangedValidation(ctx context.Context, transaction *sql.Tx, userId string) error {
+	client := gateway.Container.Client(transaction)
+	validation, err := client.CustomerValidation.Query().Where(customervalidation.UserID(userId)).ForUpdate().Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	matches, err := gateway.currentValidationMatches(ctx, transaction, validation)
+	if err != nil {
+		return err
+	}
+	if !matches && validation.Status != customervalidation.StatusFailed {
+		if err := validation.Update().SetStatus(customervalidation.StatusFailed).SetFailureReason("").SetDecidedAt(gateway.Container.Now().UTC()).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 		return gateway.refreshVerificationLevelInTransaction(ctx, transaction, userId)
-	})
+	}
+	return nil
+}
+
+func (gateway *PaymentGateway) currentValidationBinding(ctx context.Context, executor verificationLevelExecutor, onboarding *ent.PayoutOnboarding) (validationBinding, error) {
+	var binding validationBinding
+	binding.LegalName, binding.Role, binding.RegisteredBusiness = onboarding.LegalName, onboarding.Role, onboarding.RegisteredBusiness
+	if onboarding.SealedIdentity != nil {
+		if err := gateway.openSensitivePayload(*onboarding.SealedIdentity, &binding.Identity); err != nil {
+			return binding, err
+		}
+	}
+	if binding.Identity.IdType != "bvn" || len(binding.Identity.IdNumber) != 11 {
+		return binding, ErrBvnRequired
+	}
+	_, transactional := executor.(*sql.Tx)
+	country, err := gateway.readProfileCountry(ctx, executor, onboarding.UserID, transactional)
+	if err != nil {
+		return binding, err
+	}
+	binding.Country, binding.ProfileID, binding.CountryRevision = country.Country, country.ProfileID, country.Revision
+	if len(binding.Country) != 2 || binding.Country[0] < 'A' || binding.Country[0] > 'Z' || binding.Country[1] < 'A' || binding.Country[1] > 'Z' {
+		return binding, ErrVerificationRequired
+	}
+	bank, err := gateway.latestPayeeBankAccountWhereExecutor(ctx, executor, onboarding.UserID)
+	if err != nil {
+		return binding, err
+	}
+	binding.BankCode, binding.AccountNumber = bank.BankCode, bank.AccountNumber
+	return binding, nil
+}
+
+func (gateway *PaymentGateway) validationBindingMatches(validation *ent.CustomerValidation, binding validationBinding) (bool, error) {
+	if validation.SealedBinding == nil {
+		return false, nil
+	}
+	var stored validationBinding
+	if err := gateway.openSensitivePayload(*validation.SealedBinding, &stored); err != nil {
+		return false, err
+	}
+	return stored == binding, nil
 }
 
 func (gateway *PaymentGateway) latestPayeeBankAccount(ctx context.Context, userId string) (interfaces.PayeeBankAccount, error) {
@@ -112,7 +142,11 @@ func (gateway *PaymentGateway) latestConfirmedPayeeBankAccount(ctx context.Conte
 }
 
 func (gateway *PaymentGateway) latestPayeeBankAccountWhere(ctx context.Context, userId string, extra ...predicate.ConnectedAccountJob) (interfaces.PayeeBankAccount, error) {
-	latest, err := gateway.Container.Client(gateway.Container.Resources.Database).ConnectedAccountJob.Query().
+	return gateway.latestPayeeBankAccountWhereExecutor(ctx, gateway.Container.Resources.Database, userId, extra...)
+}
+
+func (gateway *PaymentGateway) latestPayeeBankAccountWhereExecutor(ctx context.Context, executor databases.ExecutorQuerier, userId string, extra ...predicate.ConnectedAccountJob) (interfaces.PayeeBankAccount, error) {
+	latest, err := gateway.Container.Client(executor).ConnectedAccountJob.Query().
 		Where(append([]predicate.ConnectedAccountJob{connectedaccountjob.UserID(userId), connectedaccountjob.StepEQ(connectedaccountjob.StepCreateRecipient)}, extra...)...).
 		Order(ent.Desc(connectedaccountjob.FieldVersion)).First(ctx)
 	if ent.IsNotFound(err) || (err == nil && latest.SealedPayload == nil) {
@@ -131,13 +165,8 @@ func (gateway *PaymentGateway) latestPayeeBankAccountWhere(ctx context.Context, 
 	return bank, nil
 }
 
-func splitLegalName(legalName string) (string, string) {
-	parts := strings.Fields(legalName)
-	switch len(parts) {
-	case 0:
-		return "", ""
-	case 1:
-		return parts[0], parts[0]
-	}
-	return parts[0], parts[len(parts)-1]
+// Bachs exposes bvn_provided and a general verification status. Neither
+// attests that the verified person used the BVN in our sealed binding.
+func bachsBvnBindingUnverifiable(provider string) bool {
+	return provider == constants.ProviderBachs
 }

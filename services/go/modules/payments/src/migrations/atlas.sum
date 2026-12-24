@@ -1,4 +1,4 @@
-h1:P2eAG2+1XRcHhM32Ofexgf/d7e+32C5i0ODfVMnZLPU=
+h1:hMz8hNLz+hV/MElwZJt9qPYHKlPe8BMg1HEx73oMy9M=
 20261003111427_create_payments_tables.up.sql h1:UFhBvd77qWhtcqbregH2ef6lnhPdRfE640TUqdPbl5I=
 20261003111527_grant_read_access_to_other_services.up.sql h1:2qaXhSiM5sRPJmdK4mADxpoXDpb6rL1UgVo/LnKX19A=
 20261003142239_bachs_connect_mirror.up.sql h1:ZscWJoDUG8Sbjd5a/z11Ok4j3w5zLRri6f4XE1d5WTM=
@@ -15,3 +15,5 @@ h1:P2eAG2+1XRcHhM32Ofexgf/d7e+32C5i0ODfVMnZLPU=
 20261011093518_one_settlement_per_payment_subject.up.sql h1:NcUnfBqS3pu+7RwkmBD0/ep2xCug99u/qHYZEIParRY=
 20261017120000_payout_transfer_send_claim.up.sql h1:aLNNic0jMT7Kempwfz0g0lFX762HMEchHW3QTAO4ua8=
 20261029150000_runtime_delete_grants.up.sql h1:LYc6wksdeh3NOm5UL9bmipz5zPlyyUa+28evZcVb/ic=
+20261214130000_customer_validation_binding.up.sql h1:fxBRu45pbkvrlbUmb+9bu/hSkPJ1S3orZTUD/UcG9WI=
+20261214140000_provider_money_legs.up.sql h1:MDzbvjhnUIjJ3967FjSsah3Fr/DKS8GZnG1KABeUVe0=

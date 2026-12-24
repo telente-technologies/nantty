@@ -107,6 +107,8 @@ func (fake *FakeBachs) LoseNextWriteReply(kind FakeWriteKind) {
 		fake.LoseNextRefundReply = true
 	case FakeWriteTransfer:
 		fake.LoseNextTransferReply = true
+	case FakeWritePayout:
+		fake.LoseNextPayoutReply = true
 	}
 }
 

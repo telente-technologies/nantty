@@ -12,6 +12,64 @@ import (
 
 const bachsCheckoutCreated = `{"checkout_id":"chk_1","checkout_url":"https://checkout.bachs.io/c/V8xQ2mZpLj9RfTa","status":"open","reference":"chk-ref-1","expires_at":"2026-12-12T12:15:00Z"}`
 
+func TestBachsRefusesExistingPersonForIdentityCheck(t *testing.T) {
+	for _, body := range []string{`{"items":[{"id":"per_1"}],"total":1}`, `{"items":[],"total":1}`} {
+		fake, provider := startBachsFake(t, "")
+		fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, body)
+		_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Country: "NG", Bvn: "22212345678"})
+		if !errors.Is(err, interfaces.ErrCapabilityNotSupported) {
+			t.Fatalf("existing person must not imply BVN verification: %v", err)
+		}
+		if len(fake.calls(http.MethodPost, "/v1/accounts/acct_1/persons")) != 0 {
+			t.Fatal("must not overwrite or create a person")
+		}
+	}
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":null}`)
+	if _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{SubjectId: "acct_1", Country: "NG", Bvn: "22212345678"}); !errors.Is(err, interfaces.ErrProviderUnavailable) {
+		t.Fatalf("missing person list must fail closed: %v", err)
+	}
+}
+
+func TestBachsIdentityRetryRefusesUnverifiedExistingPerson(t *testing.T) {
+ fake, provider := startBachsFake(t, "")
+ fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_existing"}],"total":1}`)
+ _, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{
+ SubjectId:"acct_1", Country:"NG", Bvn:"22212345678", IdempotencyKey:"payout-identity:validation-1:3", RetryExisting:true,
+ })
+ if !errors.Is(err, interfaces.ErrCapabilityNotSupported) || len(fake.calls(http.MethodPost, "/v1/accounts/acct_1/persons")) != 0 {
+ t.Fatalf("existing person cannot establish BVN binding: %v", err)
+ }
+}
+
+func TestBachsConnectAccountRequestsOnlyCurrentCapabilityNames(t *testing.T) {
+	fake, provider := startBachsFake(t, "")
+	fake.on(http.MethodPost, "/v1/accounts", http.StatusCreated, `{"id":"acct_created"}`)
+	fake.on(http.MethodGet, "/v1/accounts/acct_created/persons", http.StatusOK, `{"items":[],"total":0}`)
+	fake.on(http.MethodPost, "/v1/accounts/acct_created/persons", http.StatusCreated, `{}`)
+	_, err := provider.RequestPayoutIdentityCheck(context.Background(), interfaces.PayoutIdentityRequest{
+		UserId: "user-1", Email: "user@example.com", FirstName: "Ada", LastName: "Buyer", Country: "NG", Bvn: "22212345678",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := fake.last(http.MethodPost, "/v1/accounts")
+	capabilities, ok := request.body["capabilities"].(map[string]any)
+	if !ok {
+		t.Fatalf("capabilities missing from request: %#v", request.body)
+	}
+	for _, name := range []string{"payouts", "platform_transfers", "ngn_virtual_accounts"} {
+		if _, exists := capabilities[name]; !exists {
+			t.Errorf("current capability %q missing: %#v", name, capabilities)
+		}
+	}
+	for _, legacy := range []string{"transfers", "virtual_accounts"} {
+		if _, exists := capabilities[legacy]; exists {
+			t.Errorf("legacy capability %q must not be written: %#v", legacy, capabilities)
+		}
+	}
+}
+
 func bachsChargeRequest() interfaces.ChargeRequest {
 	return interfaces.ChargeRequest{
 		Reference: "chk-ref-1", AmountMinor: 75_050, Currency: "NGN", CustomerEmail: "buyer@example.com", CustomerLabel: "Ada Buyer",

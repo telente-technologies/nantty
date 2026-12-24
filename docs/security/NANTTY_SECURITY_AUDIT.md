@@ -37,6 +37,34 @@ Across two remediation waves (`SEC-0001`–`SEC-0032` and `SEC-2026-001`–`SEC-
 
 Refund/reversal clawback now replays FIFO source lots from the append-only ledger, serialized against every spendable coin account mutation. Transfer reversals acquire both involved user-account locks in the common sorted order before provenance replay. Tests prove unrelated incoming coin lots are not clawed back. The user debt account is no longer used in coin refund/reversal handlers; unrecovered amounts are posted to a named platform COIN loss account and also retained in review/risk records. Google Play quantity-based partial refund notifications are parsed but fail closed before mutation until quantity reconciliation is implemented; Apple refund-notification verification and external refund outcome reconciliation/live provider flows remain unverified. See `docs/master/NANTTY_BLOCKERS.md`; do not call the refund system complete.
 
+#### Shortfall spending holds and historical replay
+
+Coin transfers now acquire both spendable-account locks before checking the
+sender's unresolved, positive coin-shortfall risk flags. A shortfall pauses all
+outgoing coin transfers with `403 COIN_SPENDING_RESTRICTED`, including transfers
+from later purchases. Unrelated coins remain owned by the user; they are not
+silently confiscated to substitute for the refunded purchase. A resolved risk
+flag no longer restricts transfers, but no authorized resolution workflow has
+been verified. A normal review flag with no coin shortfall does not prohibit
+transfers. The test resolves the flag directly in the database. Creator tips,
+live coin support, Space donations and retained legacy debit handlers use the
+same transaction-bound check after idempotent replay. It takes the shared
+spendable-account lock and fails closed on missing configuration or database
+errors. `WALLET_DATABASE_SCHEMA` defaults to `wallet` and identifies the same
+wallet schema used by the wallet module. An authorized, audited
+production risk-resolution endpoint remains a separate release blocker. This
+does not recover value already transferred to another account, establish
+automatic debt settlement, or certify the Bachs integration for launch.
+
+Explicit `clawbackSourceReference` or `clawbackSourceTransferId` journal metadata
+is the attribution boundary for source-specific replay. Legacy debits without
+those fields used fungible balances and replay in deterministic FIFO order.
+References and purchase IDs do not prove which historical lot was actually
+debited. Balance-after checks, full-history reconciliation, and strict modern
+source matching remain mandatory; inconsistent history still fails closed.
+Mixed legacy and modern regression cases and shortfall hold/release cases must
+pass on GitHub Actions before merge.
+
 - **Critical / High Fixed**: `SEC-2026-001` (Black Gov late settlement fail-closed on unverified/missing/revoked institutional verification), `SEC-2026-002` (IAP `OriginalTransactionId` owner/profile binding), `SEC-0025` (Gateway suspended principal blocking on TS/Python upstreams), `SEC-0026` (Messenger device auth & strict rate limits), `SEC-0027` (Black institutional email OTP delivery sealing), `SEC-0028` (Admin/Ads/Seller right-most `X-Forwarded-For` IP extraction).
 - **Medium / Low Fixed**: `SEC-2026-003` (`publishNow` `canSchedulePosts` gate), `SEC-2026-004` (`developer`/`sandbox` strict headers), `SEC-2026-005` (Teredo `2001::/32` SSRF block), `SEC-2026-006` (Gateway `//` path confusion rejection), `SEC-2026-007` (duplicate mobile scheme removal), `SEC-2026-013` (`admin` `/bff/:path*` CSP `default-src 'none'; frame-ancestors 'none'`), `SEC-2026-014` (Webapp SSO redirect `http://localhost` scheme hardening), `SEC-0029`–`SEC-0032`.
 - **Open Actions**:

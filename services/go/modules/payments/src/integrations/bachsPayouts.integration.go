@@ -15,10 +15,10 @@ import (
 
 type bachsPayoutBody struct {
 	ID             string  `json:"id"`
-	Destination    *string `json:"destination"`
 	Status         string  `json:"status"`
 	Amount         string  `json:"amount"`
 	Currency       string  `json:"currency"`
+	Destination    string  `json:"destination"`
 	SourceCurrency *string `json:"source_currency"`
 	Fee            *string `json:"fee"`
 	Reference      *string `json:"reference"`
@@ -27,10 +27,12 @@ type bachsPayoutBody struct {
 
 type bachsDestinationBody struct {
 	ID            string  `json:"id"`
+	AccountID     string  `json:"account_id"`
 	Type          string  `json:"type"`
 	Currency      string  `json:"currency"`
 	Status        string  `json:"status"`
 	IsUsable      bool    `json:"is_usable"`
+	IsDefault     bool    `json:"is_default"`
 	AccountNumber *string `json:"account_number"`
 	BankCode      *string `json:"bank_code"`
 	StatusReason  *string `json:"status_reason"`
@@ -69,7 +71,10 @@ func bachsRefusal(code, message string) error {
 }
 
 func (provider *BachsProvider) CreateTransfer(ctx context.Context, request interfaces.TransferRequest) (interfaces.TransferResult, error) {
-	if request.Reference == "" || len(request.Reference) > 128 || request.AmountMinor <= 0 {
+	if request.BranchCode != "" {
+		return interfaces.TransferResult{}, bachsRefusal("UNSUPPORTED_BRANCH", "bachs payout destinations do not support branch details through this integration")
+	}
+	if request.Reference == "" || len(request.Reference) > 128 || request.AmountMinor <= 0 || request.FeeMinor < 0 || request.AmountMinor > math.MaxInt64-request.FeeMinor {
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", "a payout needs a reference of at most 128 characters and a positive amount")
 	}
 	currency := strings.ToUpper(strings.TrimSpace(request.Currency))
@@ -81,6 +86,9 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 	}
 	destinationId := request.RecipientCode
 	if !validBachsId(destinationId) {
+		if currency != "NGN" {
+			return interfaces.TransferResult{}, bachsRefusal("UNSUPPORTED_DESTINATION", "bank details for this currency require a pre-existing payout destination")
+		}
 		if request.BankCode == "" || request.AccountNumber == "" {
 			return interfaces.TransferResult{}, bachsRefusal("MISSING_DESTINATION", "a payout needs an approved destination or bank details")
 		}
@@ -96,16 +104,25 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		}
 		destinationId = found
 	}
-	var destination bachsDestinationBody
-	if err := provider.reader.get(ctx, bachsPath("payouts", "destinations", destinationId), &destination); err != nil {
-		return interfaces.TransferResult{}, err
+	var destination BachsPayoutDestination
+	if request.ConnectedAccountID != "" {
+		if request.SourceWalletRef != "" {
+			return interfaces.TransferResult{}, bachsRefusal("INVALID_SOURCE", "a connected account payout cannot collect from a second wallet")
+		}
+		var err error
+		destination, err = provider.ReadPayoutDestination(ctx, request.ConnectedAccountID, destinationId)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	} else {
+		var body bachsDestinationBody
+		if err := provider.reader.get(ctx, bachsPath("payouts", "destinations", destinationId), &body); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		destination = convertBachsPayoutDestination(body)
 	}
 	if destination.ID != destinationId || destination.Currency != currency {
 		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not accept this currency")
-	}
-	if request.BankCode != "" && (destination.BankCode == nil || *destination.BankCode != request.BankCode) ||
-		request.AccountNumber != "" && (destination.AccountNumber == nil || *destination.AccountNumber != request.AccountNumber) {
-		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not match the verified bank details")
 	}
 	if !destination.IsUsable {
 		if destination.Status == "rejected" {
@@ -113,6 +130,11 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		}
 		return interfaces.TransferResult{}, fmt.Errorf("%w: the bachs payout destination is still awaiting review", interfaces.ErrProviderUnavailable)
 	}
+	if request.BankCode != "" && destination.BankCode != request.BankCode ||
+		request.AccountNumber != "" && destination.AccountNumber != request.AccountNumber {
+		return interfaces.TransferResult{}, bachsRefusal("DESTINATION_MISMATCH", "the payout destination does not match the verified bank details")
+	}
+
 	amount, err := bachsDecimal(request.AmountMinor, currency)
 	if err != nil {
 		return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", err.Error())
@@ -125,21 +147,62 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		if fee > math.MaxInt64-request.AmountMinor {
 			return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", "payout amount plus fee exceeds the supported range")
 		}
-		if _, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, false, currency, request.AmountMinor+fee); err != nil {
+		collected, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, "payout", false, currency, request.AmountMinor+fee, request.LegObserver)
+		if err != nil {
 			return interfaces.TransferResult{}, err
+		}
+		if !strings.EqualFold(collected.Status, "paid") {
+			if strings.EqualFold(collected.Status, "failed") || strings.EqualFold(collected.Status, "rejected") {
+				return interfaces.TransferResult{ProviderTransferId: collected.ID, Outcome: interfaces.OutcomeFailed, FailureReason: "collection failed"}, nil
+			}
+			return interfaces.TransferResult{Outcome: interfaces.OutcomePending}, nil
 		}
 	}
 	body := map[string]any{"destination": destinationId, "amount": amount, "reference": request.Reference, "narration": truncate(firstNonEmptyString(request.Reason, "Nantty payout"), 100)}
+	source := "platform"
+	if request.ConnectedAccountID != "" {
+		source = request.ConnectedAccountID
+	}
+	intent := interfaces.ProviderMoneyLeg{
+		OperationType: "payout", OperationReference: request.Reference, Provider: BachsProviderName, Leg: "payout",
+		IdempotencyKey: request.Reference, SourceRef: source, DestinationRef: request.RecipientCode,
+		AmountMinor: request.AmountMinor, FeeMinor: request.FeeMinor, Currency: currency,
+	}
+	if request.ConnectedAccountID != "" {
+		if err := provider.requireAccountCapability(ctx, request.ConnectedAccountID, "payouts"); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	}
+	if request.LegObserver != nil {
+		attempt, err := request.LegObserver.BeforeMoneyLeg(ctx, intent)
+		if err != nil {
+			return interfaces.TransferResult{}, err
+		}
+		if err := request.LegObserver.BeginMoneyLegSubmission(ctx, intent, attempt); err != nil {
+			return interfaces.TransferResult{}, err
+		}
+	}
 	var payout bachsPayoutBody
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference}, &payout); err != nil {
+	if err := provider.reader.send(ctx, bachsCall{
+		method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference, accountId: request.ConnectedAccountID,
+	}, &payout); err != nil {
+		if request.LegObserver != nil && isDefinitiveBachsRejection(err) {
+			_ = request.LegObserver.AfterMoneyLeg(ctx, intent, "", "failed", err.Error())
+		}
 		return interfaces.TransferResult{}, err
 	}
-	if payout.Destination == nil || *payout.Destination != destinationId {
-		return interfaces.TransferResult{}, fmt.Errorf("%w: bachs returned a different payout destination", interfaces.ErrProviderUnavailable)
+	if payout.Destination != destinationId {
+		return interfaces.TransferResult{}, fmt.Errorf("%w: bachs payout destination does not match the request", interfaces.ErrProviderUnavailable)
 	}
 	result, err := provider.bachsPayoutResult(payout, request.Reference, currency, request.AmountMinor)
 	if err != nil {
 		return interfaces.TransferResult{}, err
+	}
+	if request.LegObserver != nil {
+		status := payout.Status
+		if err := request.LegObserver.AfterMoneyLeg(ctx, intent, payout.ID, status, result.FailureReason); err != nil {
+			return interfaces.TransferResult{}, err
+		}
 	}
 	if result.Outcome == interfaces.OutcomeSucceeded {
 		result.Outcome = interfaces.OutcomePending
@@ -154,7 +217,9 @@ func (provider *BachsProvider) VerifyTransfer(ctx context.Context, reference str
 	var page struct {
 		Items []bachsPayoutBody `json:"items"`
 	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {reference}, "limit": {"10"}}}, &page); err != nil {
+	if err := provider.reader.send(ctx, bachsCall{
+		method: http.MethodGet, path: "/v1/payouts", query: url.Values{"reference": {reference}, "limit": {"10"}},
+	}, &page); err != nil {
 		return interfaces.TransferResult{}, err
 	}
 	var matches []bachsPayoutBody

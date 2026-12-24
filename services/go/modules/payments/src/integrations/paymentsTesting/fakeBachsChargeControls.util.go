@@ -174,6 +174,27 @@ func (fake *FakeBachs) OpenChargeback(chargeReference string, amountMinor int64)
 	return fake.disputeJson(dispute), true
 }
 
+func (fake *FakeBachs) SetDisputeForCharge(chargeReference, disputeId, status string, amountMinor int64) bool {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	charge := fake.chargeByReference(chargeReference)
+	status = map[string]string{"open": "needs_response", "lost": "lost", "won": "won"}[status]
+	if charge == nil || charge.Status != "succeeded" || disputeId == "" || status == "" || amountMinor <= 0 {
+		return false
+	}
+	for _, dispute := range fake.Disputes {
+		if dispute.Id == disputeId {
+			if dispute.ChargeId != charge.Id || dispute.AmountMinor != amountMinor {
+				return false
+			}
+			dispute.Status = status
+			return true
+		}
+	}
+	fake.Disputes = append(fake.Disputes, &FakeBachsDispute{Id: disputeId, ChargeId: charge.Id, Status: status, Currency: charge.Currency, Reason: "test dispute", AmountMinor: amountMinor})
+	return true
+}
+
 func (fake *FakeBachs) ResolveChargeback(id string, merchantWon bool) map[string]any {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()

@@ -1,5 +1,16 @@
 # Nantty blockers and verification gaps
 
+## Bachs rejected-payout recovery — 2026-12-19
+
+Prior full Backend run `50280646110` failed `TestRejectedPayoutWithoutProviderIDResumesSavedCompensation` (pending and lost-reply). The shared early recovery guard fixes the wallet finalizer's bypass, and scoped PostgreSQL/race verification passed at `a032ef3` in [run 50486295747](https://github.com/telente-technologies/nantty/actions/runs/50486295747). Provider sandbox credentials/live payout verification remain external and are not inferred from fake-provider regressions. Full wallet run 50486295868 failed a legacy assertion contradicting restored transfer provenance; the assertion correction requires a fresh run. Overall PR checks and review still prevent merge.
+
+## Coin provenance verification — 2026-12-18
+
+- Full staff refund/reversal after a finalized partial/full chargeback is intentionally blocked with `COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED`. Residual cash refunds require reconciled financial review and a separately specified safe workflow; do not remove finalized chargeback records or bypass the guard to issue another full refund. Hosted partial/full/spent/rounding/duplicate regression passed at `a032ef3` in run 50486295868; overall wallet verification remains incomplete.
+
+- Local checkout fetch is blocked by an empty Git object `538a9865896a3f536f50c9300b5aa4437a2bc302`. Source and existing work are preserved; focused work uses an isolated shallow clone, not a destructive repair.
+- Account-order migration deliberately rejects ambiguous legacy balance chains. Such data requires reviewed, independently evidenced ordering before rollout; timestamps/UUID order are not accepted as proof. Automatic down-migration is disabled to avoid discarding authoritative posting order.
+- Runtime migration and accounting regression verification must run on GitHub, not this PC. Existing unrelated PR #142 CI failures remain merge blockers.
 ## Current coin/store blocker state — verified against `main` at `1df1c4ec` on 2026-12-19
 
 - PR #79 (provenance-aware reversal) and PR #83 (native store purchase/account binding) are merged; their prior open/conflict and pending-CI entries below are historical snapshots, not current blockers.

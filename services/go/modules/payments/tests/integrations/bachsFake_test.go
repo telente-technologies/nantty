@@ -62,6 +62,12 @@ func (fake *bachsFake) on(method, path string, status int, body string) {
 	fake.routes[method+" "+path] = []bachsReply{{status: status, body: body}}
 }
 
+func (fake *bachsFake) onSequence(method, path string, replies ...bachsReply) {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	fake.routes[method+" "+path] = replies
+}
+
 func (fake *bachsFake) serve(writer http.ResponseWriter, request *http.Request) {
 	raw, _ := io.ReadAll(request.Body)
 	recorded := bachsRecorded{method: request.Method, path: request.URL.Path, query: request.URL.RawQuery, header: request.Header.Clone()}

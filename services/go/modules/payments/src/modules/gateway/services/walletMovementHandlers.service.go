@@ -80,4 +80,8 @@ func (gateway *PaymentGateway) registerWalletMovementHandlers() {
 		},
 		failed: func(models.FinishedMovement) []ledgermodels.JournalLineRequest { return nil },
 	})
+	gateway.RegisterMovementOutcomeHandler(models.MovementDirectPayoutFunding, ledgerMovementHandler{gateway: gateway,
+		succeeded: func(models.FinishedMovement) []ledgermodels.JournalLineRequest { return nil },
+		failed:    func(models.FinishedMovement) []ledgermodels.JournalLineRequest { return nil },
+	})
 }

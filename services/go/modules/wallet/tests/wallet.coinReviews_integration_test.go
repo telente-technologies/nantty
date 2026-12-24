@@ -176,13 +176,13 @@ func TestStaffReviewAndReverseCoinTransactionsWithClawbackAndRefund(t *testing.T
 		t.Fatalf("spend: %s", spend.Raw)
 	}
 	purchaseReversal := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchaseId+"/reverse", reviewer.AccessToken, "reverse-key-3", body, stepUp())
-	if purchaseReversal.Status != http.StatusOK || purchaseReversal.Body["transactionStatus"] != "refunded" || purchaseReversal.Body["clawbackShortfallCoins"].(float64) != 70 {
+	if purchaseReversal.Status != http.StatusOK || purchaseReversal.Body["transactionStatus"] != "refunded" || purchaseReversal.Body["clawbackShortfallCoins"].(float64) != 30 {
 		t.Fatalf("reverse purchase: %d %s", purchaseReversal.Status, purchaseReversal.Raw)
 	}
-	if harness.Bachs.Calls("POST /refunds") != 1 || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 40 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
-		t.Fatal("purchase reversal must claw back only the 30 unspent coins from the purchase")
+	if harness.Bachs.Calls("POST /refunds") != 1 || harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)) != 0 || harness.balance(ledgermodels.UserCoinDebtAccount(buyer)) != 0 {
+		t.Fatal("purchase reversal must recover all 70 unspent purchased coins, including those restored by transfer reversal")
 	}
-	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 90 {
+	if harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()) != 50 {
 		t.Fatal("unrecovered transfer and purchase clawback losses were not recorded")
 	}
 	if harness.balance(ledgermodels.RefundsPayableAccount("bachs", "NGN")) != 100_000 {

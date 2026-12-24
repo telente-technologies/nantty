@@ -113,6 +113,9 @@ func (live LiveMoney) contributeBattleCoinsInTransaction(ctx context.Context, tr
 	if !errors.Is(err, sql.ErrNoRows) {
 		return BattleCoinContributionReceipt{}, err
 	}
+	if err := live.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, live.Container.Settings.WalletSchema, request.SenderUserID); err != nil {
+		return BattleCoinContributionReceipt{}, err
+	}
 
 	// Verify the live session and battle again inside the ledger transaction. This
 	// prevents a stale API-layer check from funding a battle that has ended.

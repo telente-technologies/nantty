@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	moneytesting "nantty/modules/ledger/src/databases/moneyTesting"
+	paymentstesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
 )
 
@@ -40,14 +41,18 @@ func TestUnverifiedSellersCannotWithdrawUntilBusinessVerificationPasses(t *testi
 	}
 	for _, statement := range []string{
 		`CREATE TABLE ` + pgx.Identifier{users, "profile_checkmarks"}.Sanitize() + ` (profile_id uuid, account_id uuid, color text, status text)`,
-		`CREATE TABLE ` + pgx.Identifier{users, "profiles"}.Sanitize() + ` (account_id uuid, kind text, country_code text)`,
+		`CREATE TABLE ` + pgx.Identifier{users, "profiles"}.Sanitize() + ` (id uuid NOT NULL DEFAULT gen_random_uuid(), account_id uuid, kind text, country_code text)`,
 		`CREATE TABLE ` + pgx.Identifier{users, "verification_cases"}.Sanitize() + ` (account_id uuid, status text, liveness_result text, face_match_result text)`,
 	} {
 		if _, err := harness.Database.Exec(statement); err != nil {
 			t.Fatal(err)
 		}
 	}
+	paymentstesting.ApplyCountryRevisionMigration(t, harness.Database, users)
 	harness.Payments.Application.Container.Settings.UsersSchema = users
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` (id, account_id, kind, country_code) SELECT id, account_id, kind, country_code FROM `+pgx.Identifier{harness.UsersSchema, "profiles"}.Sanitize()+` WHERE account_id = $1`, seller); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profile_checkmarks"}.Sanitize()+` VALUES ($1, $2, 'gold', 'suspended')`, uuid.New(), seller); err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +66,9 @@ func TestUnverifiedSellersCannotWithdrawUntilBusinessVerificationPasses(t *testi
 		t.Fatalf("verified seller withdrawal: %d %s", allowed.Status, allowed.Raw)
 	}
 	creator := uuid.NewString()
+	if _, err := harness.Database.Exec(`INSERT INTO `+pgx.Identifier{users, "profiles"}.Sanitize()+` (account_id, kind, country_code) VALUES ($1, 'personal', 'NG')`, creator); err != nil {
+		t.Fatal(err)
+	}
 	creatorToken, creatorAccount := harness.fundWithdrawableBalance(creator, 50_000)
 	if creatorWithdrawal := harness.withdraw(creatorToken, "creator-withdraw-1", creatorAccount, 20_000); creatorWithdrawal.Status != http.StatusCreated {
 		t.Fatalf("a non-seller must not need business verification: %d %s", creatorWithdrawal.Status, creatorWithdrawal.Raw)

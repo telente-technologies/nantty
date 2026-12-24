@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	ledgerservices "nantty/modules/ledger/src/modules/journal/services"
 	"nantty/modules/wallet/src/container"
 	"nantty/modules/wallet/src/modules/coins/dtos"
 	"nantty/modules/wallet/src/modules/coins/models"
@@ -21,6 +22,7 @@ var (
 	ErrInsufficientCoins       = httpserver.NewApiError(http.StatusPaymentRequired, "INSUFFICIENT_COINS", "You don't have enough coins. Buy more coins and try again.")
 	ErrInsufficientEarnedCoins = httpserver.NewApiError(http.StatusUnprocessableEntity, "INSUFFICIENT_EARNED_COINS", "You do not have enough earned coins to convert.")
 	ErrCoinTransferFeeChanged  = httpserver.NewApiError(http.StatusConflict, "COIN_TRANSFER_FEE_CHANGED", "The transfer fee changed. Review the updated quote before confirming.")
+	ErrCoinSpendingRestricted  = ledgerservices.ErrCoinSpendingRestricted
 )
 
 type CoinTransfers struct {
@@ -64,6 +66,16 @@ func (transfers CoinTransfers) TransferCoinsInTransaction(ctx context.Context, t
 	if blocked {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferBlocked
 	}
+	if err := transfers.Container.Ledger.LockSpendableCoinAccounts(ctx, transaction, []ledgermodels.JournalLineRequest{
+		{Account: ledgermodels.UserSpendableCoinsAccount(input.SenderUserId)},
+		{Account: ledgermodels.UserSpendableCoinsAccount(input.RecipientUserId)},
+	}); err != nil {
+		return dtos.CoinTransferReceiptDto{}, err
+	}
+	if err := transfers.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, transfers.Container.Settings.Money.DatabaseSchema, input.SenderUserId); err != nil {
+		return dtos.CoinTransferReceiptDto{}, err
+	}
+	client := transfers.Container.Client(transaction)
 	feeBps := transfers.Container.CoinTransferFeeBps(ctx)
 	if input.ExpectedFeeBps != nil && *input.ExpectedFeeBps != feeBps {
 		return dtos.CoinTransferReceiptDto{}, ErrCoinTransferFeeChanged
@@ -76,7 +88,6 @@ func (transfers CoinTransfers) TransferCoinsInTransaction(ctx context.Context, t
 	if err != nil {
 		return dtos.CoinTransferReceiptDto{}, err
 	}
-	client := transfers.Container.Client(transaction)
 	now := transfers.Container.Now().UTC()
 	transfer, err := client.CoinTransfer.Create().SetReviewStatus(ReviewStateForTransferFlags(flags)).SetReviewFlags(flags).SetSenderUserID(input.SenderUserId).SetRecipientUserID(input.RecipientUserId).
 		SetCoins(input.Coins).SetFeeCoins(split.FeeCoins).SetNetCoins(split.NetCoins).SetFeeBps(feeBps).SetNote(input.Note).SetCreatedAt(now).Save(ctx)

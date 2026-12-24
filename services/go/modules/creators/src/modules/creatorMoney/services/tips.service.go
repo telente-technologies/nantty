@@ -140,6 +140,9 @@ func (money CreatorMoney) sendTipInTransaction(ctx context.Context, transaction 
 	if !ent.IsNotFound(err) {
 		return TipReceipt{}, err
 	}
+	if err := money.Container.Ledger.RequireCoinSpendingAllowed(ctx, transaction, money.Container.Settings.WalletSchema, request.SenderId); err != nil {
+		return TipReceipt{}, err
+	}
 	if request.TargetType == "live" {
 		if err := money.lockAndValidateLiveCoinSupport(ctx, transaction, request.TargetId, creatorId); err != nil {
 			return TipReceipt{}, err

@@ -1209,20 +1209,26 @@ func init() {
 	profileDescCountryCode := profileFields[12].Descriptor()
 	// profile.CountryCodeValidator is a validator for the "country_code" field. It is called by the builders before save.
 	profile.CountryCodeValidator = profileDescCountryCode.Validators[0].(func(string) error)
+	// profileDescCountryRevision is the schema descriptor for country_revision field.
+	profileDescCountryRevision := profileFields[13].Descriptor()
+	// profile.DefaultCountryRevision holds the default value on creation for the country_revision field.
+	profile.DefaultCountryRevision = profileDescCountryRevision.Default.(int64)
+	// profile.CountryRevisionValidator is a validator for the "country_revision" field. It is called by the builders before save.
+	profile.CountryRevisionValidator = profileDescCountryRevision.Validators[0].(func(int64) error)
 	// profileDescPushNotificationsEnabled is the schema descriptor for push_notifications_enabled field.
-	profileDescPushNotificationsEnabled := profileFields[15].Descriptor()
+	profileDescPushNotificationsEnabled := profileFields[16].Descriptor()
 	// profile.DefaultPushNotificationsEnabled holds the default value on creation for the push_notifications_enabled field.
 	profile.DefaultPushNotificationsEnabled = profileDescPushNotificationsEnabled.Default.(bool)
 	// profileDescVerified is the schema descriptor for verified field.
-	profileDescVerified := profileFields[16].Descriptor()
+	profileDescVerified := profileFields[17].Descriptor()
 	// profile.DefaultVerified holds the default value on creation for the verified field.
 	profile.DefaultVerified = profileDescVerified.Default.(bool)
 	// profileDescPublishingHeld is the schema descriptor for publishing_held field.
-	profileDescPublishingHeld := profileFields[19].Descriptor()
+	profileDescPublishingHeld := profileFields[20].Descriptor()
 	// profile.DefaultPublishingHeld holds the default value on creation for the publishing_held field.
 	profile.DefaultPublishingHeld = profileDescPublishingHeld.Default.(bool)
 	// profileDescUpdatedAt is the schema descriptor for updated_at field.
-	profileDescUpdatedAt := profileFields[20].Descriptor()
+	profileDescUpdatedAt := profileFields[21].Descriptor()
 	// profile.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	profile.DefaultUpdatedAt = profileDescUpdatedAt.Default.(func() time.Time)
 	// profile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

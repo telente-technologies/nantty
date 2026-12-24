@@ -8,7 +8,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/textproto"
-	"net/url"
 	"strings"
 
 	"nantty/modules/payments/src/integrations/providerHttp"
@@ -16,8 +15,9 @@ import (
 )
 
 type bachsAccountBody struct {
-	ID           string `json:"id"`
-	IsActive     *bool  `json:"is_active"`
+	ID           string                     `json:"id"`
+	IsActive     *bool                      `json:"is_active"`
+	Capabilities map[string]bachsCapability `json:"capabilities"`
 	Requirements *struct {
 		CurrentlyDue        []string `json:"currently_due"`
 		PastDue             []string `json:"past_due"`
@@ -39,18 +39,46 @@ type bachsAccountOwner struct {
 }
 
 func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner bachsAccountOwner) (string, error) {
+	country := strings.ToUpper(strings.TrimSpace(owner.Country))
+	if !countryCodePattern.MatchString(country) {
+		return "", errors.New("bachs: a connected account needs a valid country")
+	}
+	payouts := map[string]any{"requested": true}
+	if country != "NG" {
+		payouts["international"] = true
+	}
 	if owner.AccountId != "" {
 		if !validBachsId(owner.AccountId) {
 			return "", errors.New("bachs: invalid connected account id")
+		}
+		if country != "NG" {
+			body := map[string]any{
+				"capabilities": map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}},
+			}
+			var account bachsAccountBody
+			if err := provider.reader.send(ctx, bachsCall{
+				method: http.MethodPost, path: bachsPath("accounts", owner.AccountId), body: body,
+				idempotencyKey: "account-international:" + owner.AccountId,
+			}, &account); err != nil {
+				return "", err
+			}
+			if account.ID != owner.AccountId {
+				return "", fmt.Errorf("%w: bachs returned a different connected account", interfaces.ErrProviderUnavailable)
+			}
 		}
 		return owner.AccountId, nil
 	}
 	if owner.UserId == "" || owner.Email == "" {
 		return "", errors.New("bachs: a connected account needs the user and a contact email")
 	}
+	capabilities := map[string]any{"payouts": payouts, "platform_transfers": map[string]any{"requested": true}}
+	if country == "NG" {
+		capabilities["ngn_virtual_accounts"] = map[string]any{"requested": true}
+	}
 	body := map[string]any{
-		"contact_email": owner.Email, "country": firstNonEmptyString(strings.ToUpper(owner.Country), "NG"), "entity_type": "individual", "dashboard": "none",
-		"capabilities": map[string]any{"payouts": map[string]any{"requested": true}, "platform_transfers": map[string]any{"requested": true}, "ngn_virtual_accounts": map[string]any{"requested": true}},
+		"contact_email": owner.Email, "country": country, "entity_type": "individual", "dashboard": "none",
+		"capabilities":     capabilities,
+		"responsibilities": map[string]any{"fees": map[string]string{"collector": "platform"}, "losses": map[string]string{"collector": "platform"}},
 	}
 	if owner.FirstName != "" {
 		body["first_name"] = truncate(owner.FirstName, 100)
@@ -68,58 +96,8 @@ func (provider *BachsProvider) ensureConnectedAccount(ctx context.Context, owner
 	return account.ID, nil
 }
 
-func (provider *BachsProvider) RequestPayoutIdentityCheck(ctx context.Context, request interfaces.PayoutIdentityRequest) (string, error) {
-	accountId, err := provider.ensureConnectedAccount(ctx, bachsAccountOwner{
-		UserId: request.UserId, AccountId: request.SubjectId, Email: request.Email, FirstName: request.FirstName, LastName: request.LastName, Country: request.Country,
-	})
-	if err != nil {
-		return "", err
-	}
-	if request.Bvn == "" {
-		return accountId, nil
-	}
-	var persons struct {
-		Items []struct {
-			ID string `json:"id"`
-		} `json:"items"`
-	}
-	if err := provider.reader.get(ctx, bachsPath("accounts", accountId, "persons"), &persons); err != nil {
-		return "", err
-	}
-	if len(persons.Items) > 0 {
-		return accountId, nil
-	}
-	person := map[string]any{
-		"first_name": request.FirstName, "last_name": request.LastName, "bvn": request.Bvn, "nationality": firstNonEmptyString(strings.ToUpper(request.Country), "NG"),
-		"relationship": map[string]any{"representative": true, "owner": true},
-	}
-	if request.Email != "" {
-		person["email"] = request.Email
-	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "persons"), body: person, idempotencyKey: "person:" + accountId}, nil); err != nil {
-		return "", err
-	}
-	return accountId, nil
-}
-
 func (provider *BachsProvider) CreateOnboardingLink(ctx context.Context, accountId, returnUrl, refreshUrl string) (interfaces.OnboardingLink, error) {
-	if !validBachsId(accountId) || returnUrl == "" || refreshUrl == "" {
-		return interfaces.OnboardingLink{}, errors.New("bachs: an onboarding link needs the account and both return urls")
-	}
-	var link struct {
-		Account   string  `json:"account"`
-		Url       string  `json:"url"`
-		ExpiresAt *string `json:"expires_at"`
-	}
-	body := map[string]any{"type": "onboarding", "return_url": returnUrl, "refresh_url": refreshUrl}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "account-links"), body: body}, &link); err != nil {
-		return interfaces.OnboardingLink{}, err
-	}
-	parsed, err := url.Parse(link.Url)
-	if err != nil || parsed.Scheme != "https" || parsed.User != nil || !(parsed.Hostname() == "bachs.io" || strings.HasSuffix(parsed.Hostname(), ".bachs.io")) || (link.Account != "" && link.Account != accountId) {
-		return interfaces.OnboardingLink{}, fmt.Errorf("%w: bachs returned an unexpected onboarding link", interfaces.ErrProviderUnavailable)
-	}
-	return interfaces.OnboardingLink{Url: link.Url, ExpiresAt: bachsTime(link.ExpiresAt)}, nil
+	return provider.CreatePayoutDestinationLink(ctx, accountId, returnUrl, refreshUrl)
 }
 
 func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, accountId string) (interfaces.AccountVerification, error) {
@@ -156,29 +134,42 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 		}
 	}
 	payouts := ""
+	current := account.Capabilities["payouts"]
 	for _, capability := range capabilities.Items {
 		if capability.Name != "payouts" {
 			continue
 		}
 		payouts = capability.Status
-		if payouts == "rejected" {
-			verification.Status = interfaces.AccountVerificationRejected
+		if payouts == "rejected" || payouts == "restricted" {
+			if payouts == "rejected" {
+				verification.Status = interfaces.AccountVerificationRejected
+			}
 			for _, detail := range capability.StatusDetails {
+				if payouts == "restricted" && detail.Resolution == "no_resolution" {
+					verification.Status = interfaces.AccountVerificationRejected
 				if detail.Message != nil && verification.Reason == "" {
 					verification.Reason = truncate(*detail.Message, 300)
 				}
 			}
 		}
 	}
+	}
 	if account.IsActive != nil && !*account.IsActive {
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "The payment account was deactivated.")
 	}
-	verification.PayoutsEnabled = payouts == "active"
-	if verification.Status != interfaces.AccountVerificationRejected && verification.PayoutsEnabled && len(verification.Requirements) == 0 {
-		verification.Status = interfaces.AccountVerificationVerified
+	verification.PayoutsEnabled = payouts == "active" && (current.Status == "" || current.Status == "active") && verification.Status != interfaces.AccountVerificationRejected
+	requirementsClear := account.Requirements == nil || (len(account.Requirements.PendingVerification) == 0 && len(account.Requirements.Errors) == 0)
+	if verification.Status != interfaces.AccountVerificationRejected && verification.PayoutsEnabled && len(verification.Requirements) == 0 && requirementsClear {
+		verified, err := provider.hasVerifiedAccountOwner(ctx, accountId)
+		if err != nil {
+			return interfaces.AccountVerification{}, err
+		}
+		if verified {
+			verification.Status = interfaces.AccountVerificationVerified
+		}
 	}
-	if payouts == "unsupported" {
+	if payouts == "unsupported" || payouts == "rejected" || current.Status == "unsupported" || current.Status == "rejected" {
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "Payouts are not available for this account.")
 	}
@@ -248,27 +239,4 @@ func (provider *BachsProvider) AttachCompanyDocument(ctx context.Context, accoun
 	}
 	body := map[string]any{"file": fileId, "document": document}
 	return provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: bachsPath("accounts", accountId, "documents"), body: body, idempotencyKey: "company-document:" + fileId}, nil)
-}
-
-func (provider *BachsProvider) ListBusinessStructures(ctx context.Context, countryCode string) ([]interfaces.BusinessStructure, error) {
-	countryCode = strings.ToUpper(strings.TrimSpace(countryCode))
-	if !countryCodePattern.MatchString(countryCode) {
-		return nil, interfaces.ErrCurrencyNotSupported
-	}
-	var response struct {
-		Items      []map[string]any `json:"items"`
-		Structures []map[string]any `json:"business_structures"`
-	}
-	if err := provider.reader.send(ctx, bachsCall{method: http.MethodGet, path: "/v1/reference/business-structures", query: url.Values{"country": {countryCode}}}, &response); err != nil {
-		return nil, err
-	}
-	var structures []interfaces.BusinessStructure
-	for _, item := range append(response.Items, response.Structures...) {
-		code := bachsDetailText(item, "code", "value", "id")
-		name := bachsDetailText(item, "name", "label")
-		if code != "" && name != "" {
-			structures = append(structures, interfaces.BusinessStructure{Code: code, Name: name})
-		}
-	}
-	return structures, nil
 }

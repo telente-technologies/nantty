@@ -18,6 +18,7 @@ import (
 	"nantty/modules/payments/src/generated/ent/payouttransfer"
 	"nantty/modules/payments/src/generated/ent/providercustomer"
 	"nantty/modules/payments/src/generated/ent/providerdispute"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/generated/ent/providermovement"
 	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/generated/ent/providerwallet"
@@ -557,13 +558,13 @@ func init() {
 	// customervalidation.AccountLast4Validator is a validator for the "account_last4" field. It is called by the builders before save.
 	customervalidation.AccountLast4Validator = customervalidationDescAccountLast4.Validators[0].(func(string) error)
 	// customervalidationDescFailureReason is the schema descriptor for failure_reason field.
-	customervalidationDescFailureReason := customervalidationFields[6].Descriptor()
+	customervalidationDescFailureReason := customervalidationFields[7].Descriptor()
 	// customervalidation.DefaultFailureReason holds the default value on creation for the failure_reason field.
 	customervalidation.DefaultFailureReason = customervalidationDescFailureReason.Default.(string)
 	// customervalidation.FailureReasonValidator is a validator for the "failure_reason" field. It is called by the builders before save.
 	customervalidation.FailureReasonValidator = customervalidationDescFailureReason.Validators[0].(func(string) error)
 	// customervalidationDescVersion is the schema descriptor for version field.
-	customervalidationDescVersion := customervalidationFields[9].Descriptor()
+	customervalidationDescVersion := customervalidationFields[10].Descriptor()
 	// customervalidation.DefaultVersion holds the default value on creation for the version field.
 	customervalidation.DefaultVersion = customervalidationDescVersion.Default.(int64)
 	// customervalidationDescID is the schema descriptor for id field.
@@ -1553,6 +1554,177 @@ func init() {
 	providerdisputeDescID := providerdisputeMixinFields0[0].Descriptor()
 	// providerdispute.DefaultID holds the default value on creation for the id field.
 	providerdispute.DefaultID = providerdisputeDescID.Default.(func() uuid.UUID)
+	providermoneylegMixin := schema.ProviderMoneyLeg{}.Mixin()
+	providermoneylegMixinFields0 := providermoneylegMixin[0].Fields()
+	_ = providermoneylegMixinFields0
+	providermoneylegFields := schema.ProviderMoneyLeg{}.Fields()
+	_ = providermoneylegFields
+	// providermoneylegDescCreatedAt is the schema descriptor for created_at field.
+	providermoneylegDescCreatedAt := providermoneylegMixinFields0[1].Descriptor()
+	// providermoneyleg.DefaultCreatedAt holds the default value on creation for the created_at field.
+	providermoneyleg.DefaultCreatedAt = providermoneylegDescCreatedAt.Default.(func() time.Time)
+	// providermoneylegDescOperationType is the schema descriptor for operation_type field.
+	providermoneylegDescOperationType := providermoneylegFields[0].Descriptor()
+	// providermoneyleg.OperationTypeValidator is a validator for the "operation_type" field. It is called by the builders before save.
+	providermoneyleg.OperationTypeValidator = func() func(string) error {
+		validators := providermoneylegDescOperationType.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(operation_type string) error {
+			for _, fn := range fns {
+				if err := fn(operation_type); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescOperationReference is the schema descriptor for operation_reference field.
+	providermoneylegDescOperationReference := providermoneylegFields[1].Descriptor()
+	// providermoneyleg.OperationReferenceValidator is a validator for the "operation_reference" field. It is called by the builders before save.
+	providermoneyleg.OperationReferenceValidator = func() func(string) error {
+		validators := providermoneylegDescOperationReference.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(operation_reference string) error {
+			for _, fn := range fns {
+				if err := fn(operation_reference); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescProvider is the schema descriptor for provider field.
+	providermoneylegDescProvider := providermoneylegFields[2].Descriptor()
+	// providermoneyleg.ProviderValidator is a validator for the "provider" field. It is called by the builders before save.
+	providermoneyleg.ProviderValidator = func() func(string) error {
+		validators := providermoneylegDescProvider.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(provider string) error {
+			for _, fn := range fns {
+				if err := fn(provider); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescLeg is the schema descriptor for leg field.
+	providermoneylegDescLeg := providermoneylegFields[3].Descriptor()
+	// providermoneyleg.LegValidator is a validator for the "leg" field. It is called by the builders before save.
+	providermoneyleg.LegValidator = func() func(string) error {
+		validators := providermoneylegDescLeg.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(leg string) error {
+			for _, fn := range fns {
+				if err := fn(leg); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescIdempotencyKey is the schema descriptor for idempotency_key field.
+	providermoneylegDescIdempotencyKey := providermoneylegFields[4].Descriptor()
+	// providermoneyleg.IdempotencyKeyValidator is a validator for the "idempotency_key" field. It is called by the builders before save.
+	providermoneyleg.IdempotencyKeyValidator = func() func(string) error {
+		validators := providermoneylegDescIdempotencyKey.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(idempotency_key string) error {
+			for _, fn := range fns {
+				if err := fn(idempotency_key); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescSourceRef is the schema descriptor for source_ref field.
+	providermoneylegDescSourceRef := providermoneylegFields[5].Descriptor()
+	// providermoneyleg.DefaultSourceRef holds the default value on creation for the source_ref field.
+	providermoneyleg.DefaultSourceRef = providermoneylegDescSourceRef.Default.(string)
+	// providermoneyleg.SourceRefValidator is a validator for the "source_ref" field. It is called by the builders before save.
+	providermoneyleg.SourceRefValidator = providermoneylegDescSourceRef.Validators[0].(func(string) error)
+	// providermoneylegDescDestinationRef is the schema descriptor for destination_ref field.
+	providermoneylegDescDestinationRef := providermoneylegFields[6].Descriptor()
+	// providermoneyleg.DefaultDestinationRef holds the default value on creation for the destination_ref field.
+	providermoneyleg.DefaultDestinationRef = providermoneylegDescDestinationRef.Default.(string)
+	// providermoneyleg.DestinationRefValidator is a validator for the "destination_ref" field. It is called by the builders before save.
+	providermoneyleg.DestinationRefValidator = providermoneylegDescDestinationRef.Validators[0].(func(string) error)
+	// providermoneylegDescFeeMinor is the schema descriptor for fee_minor field.
+	providermoneylegDescFeeMinor := providermoneylegFields[8].Descriptor()
+	// providermoneyleg.DefaultFeeMinor holds the default value on creation for the fee_minor field.
+	providermoneyleg.DefaultFeeMinor = providermoneylegDescFeeMinor.Default.(int64)
+	// providermoneylegDescCurrency is the schema descriptor for currency field.
+	providermoneylegDescCurrency := providermoneylegFields[9].Descriptor()
+	// providermoneyleg.CurrencyValidator is a validator for the "currency" field. It is called by the builders before save.
+	providermoneyleg.CurrencyValidator = func() func(string) error {
+		validators := providermoneylegDescCurrency.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(currency string) error {
+			for _, fn := range fns {
+				if err := fn(currency); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
+	// providermoneylegDescProviderID is the schema descriptor for provider_id field.
+	providermoneylegDescProviderID := providermoneylegFields[11].Descriptor()
+	// providermoneyleg.DefaultProviderID holds the default value on creation for the provider_id field.
+	providermoneyleg.DefaultProviderID = providermoneylegDescProviderID.Default.(string)
+	// providermoneyleg.ProviderIDValidator is a validator for the "provider_id" field. It is called by the builders before save.
+	providermoneyleg.ProviderIDValidator = providermoneylegDescProviderID.Validators[0].(func(string) error)
+	// providermoneylegDescOutcome is the schema descriptor for outcome field.
+	providermoneylegDescOutcome := providermoneylegFields[12].Descriptor()
+	// providermoneyleg.DefaultOutcome holds the default value on creation for the outcome field.
+	providermoneyleg.DefaultOutcome = providermoneylegDescOutcome.Default.(string)
+	// providermoneyleg.OutcomeValidator is a validator for the "outcome" field. It is called by the builders before save.
+	providermoneyleg.OutcomeValidator = providermoneylegDescOutcome.Validators[0].(func(string) error)
+	// providermoneylegDescFailureReason is the schema descriptor for failure_reason field.
+	providermoneylegDescFailureReason := providermoneylegFields[13].Descriptor()
+	// providermoneyleg.DefaultFailureReason holds the default value on creation for the failure_reason field.
+	providermoneyleg.DefaultFailureReason = providermoneylegDescFailureReason.Default.(string)
+	// providermoneyleg.FailureReasonValidator is a validator for the "failure_reason" field. It is called by the builders before save.
+	providermoneyleg.FailureReasonValidator = providermoneylegDescFailureReason.Validators[0].(func(string) error)
+	// providermoneylegDescReconciliationReason is the schema descriptor for reconciliation_reason field.
+	providermoneylegDescReconciliationReason := providermoneylegFields[14].Descriptor()
+	// providermoneyleg.DefaultReconciliationReason holds the default value on creation for the reconciliation_reason field.
+	providermoneyleg.DefaultReconciliationReason = providermoneylegDescReconciliationReason.Default.(string)
+	// providermoneyleg.ReconciliationReasonValidator is a validator for the "reconciliation_reason" field. It is called by the builders before save.
+	providermoneyleg.ReconciliationReasonValidator = providermoneylegDescReconciliationReason.Validators[0].(func(string) error)
+	// providermoneylegDescAttempts is the schema descriptor for attempts field.
+	providermoneylegDescAttempts := providermoneylegFields[15].Descriptor()
+	// providermoneyleg.DefaultAttempts holds the default value on creation for the attempts field.
+	providermoneyleg.DefaultAttempts = providermoneylegDescAttempts.Default.(int)
+	// providermoneylegDescUpdatedAt is the schema descriptor for updated_at field.
+	providermoneylegDescUpdatedAt := providermoneylegFields[19].Descriptor()
+	// providermoneyleg.DefaultUpdatedAt holds the default value on creation for the updated_at field.
+	providermoneyleg.DefaultUpdatedAt = providermoneylegDescUpdatedAt.Default.(func() time.Time)
+	// providermoneyleg.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
+	providermoneyleg.UpdateDefaultUpdatedAt = providermoneylegDescUpdatedAt.UpdateDefault.(func() time.Time)
+	// providermoneylegDescID is the schema descriptor for id field.
+	providermoneylegDescID := providermoneylegMixinFields0[0].Descriptor()
+	// providermoneyleg.DefaultID holds the default value on creation for the id field.
+	providermoneyleg.DefaultID = providermoneylegDescID.Default.(func() uuid.UUID)
 	providermovementMixin := schema.ProviderMovement{}.Mixin()
 	providermovementMixinFields0 := providermovementMixin[0].Fields()
 	_ = providermovementMixinFields0

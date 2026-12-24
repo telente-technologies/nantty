@@ -41,14 +41,37 @@ type WalletLine struct {
 }
 
 type WalletMove struct {
+	OperationType       string
 	FromAccountRef      string
 	FromPlatformBalance bool
 	ToBarterId          string
 	ToPlatformBalance   bool
 	AmountMinor         int64
+	FeeMinor            int64
 	Currency            string
 	Reference           string
 	Narration           string
+	Leg                 string
+	LegObserver         MoneyLegObserver
+}
+
+type ProviderMoneyLeg struct {
+	OperationType      string
+	OperationReference string
+	Provider           string
+	Leg                string
+	IdempotencyKey     string
+	SourceRef          string
+	DestinationRef     string
+	AmountMinor        int64
+	FeeMinor           int64
+	Currency           string
+}
+
+type MoneyLegObserver interface {
+	BeforeMoneyLeg(context.Context, ProviderMoneyLeg) (int, error)
+	BeginMoneyLegSubmission(context.Context, ProviderMoneyLeg, int) error
+	AfterMoneyLeg(context.Context, ProviderMoneyLeg, string, string, string) error
 }
 
 type FundingReversal struct {

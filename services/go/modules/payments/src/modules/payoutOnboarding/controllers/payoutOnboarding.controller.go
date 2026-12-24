@@ -194,6 +194,34 @@ func (controller PayoutOnboardingController) CreateDocumentLink(writer http.Resp
 	httpserver.WriteJsonResponse(writer, http.StatusOK, dtos.DocumentLinkDto{Url: link.Url, ReturnUrl: link.ReturnUrl, ExpiresAt: link.ExpiresAt})
 }
 
+func (controller PayoutOnboardingController) CreatePayoutDestinationLink(writer http.ResponseWriter, request *http.Request) {
+	principal, err := ledgerutils.RequirePrincipal(request)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	link, err := controller.Application.Gateway.CreatePayoutDestinationLink(request.Context(), principal.UserId)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	httpserver.WriteJsonResponse(writer, http.StatusOK, dtos.DocumentLinkDto{Url: link.Url, ReturnUrl: link.ReturnUrl, ExpiresAt: link.ExpiresAt})
+}
+
+func (controller PayoutOnboardingController) RefreshPayoutDestinations(writer http.ResponseWriter, request *http.Request) {
+	principal, err := ledgerutils.RequirePrincipal(request)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	result, err := controller.Application.Gateway.RefreshPayoutDestinations(request.Context(), principal.UserId)
+	if err != nil {
+		controller.fail(writer, request, err)
+		return
+	}
+	httpserver.WriteJsonResponse(writer, http.StatusOK, result)
+}
+
 func (controller PayoutOnboardingController) GetPayoutFees(writer http.ResponseWriter, request *http.Request) {
 	fee, err := controller.Application.Gateway.QuotePayoutFee("NGN", 5_000_001)
 	if err != nil {

@@ -34,6 +34,7 @@ func (Profile) Fields() []ent.Field {
 		field.String("banner_url").Optional().Nillable().MaxLen(500),
 		field.Bool("is_private").Default(false),
 		field.String("country_code").Optional().Nillable().MaxLen(2),
+		field.Int64("country_revision").Default(1).Positive(),
 		field.Enum("theme").Values("system", "light", "dark").Default("system"),
 		field.Enum("language").Values("en").Default("en"),
 		field.Bool("push_notifications_enabled").Default(true),
