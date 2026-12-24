@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Suspense } from "react";
 
+import { AdRevenueBreakdownCard } from "@/components/earnings/adRevenueBreakdownCard";
 import { BrandDealsCard } from "@/components/earnings/brandDealsCard";
 import { EarningsHistoryCard, RevenueRulesCard, WithdrawalsCard } from "@/components/earnings/earningsHistoryCard";
 import { PayoutOnboardingPanel } from "@/components/payouts/payoutOnboardingPanel";
@@ -10,11 +11,14 @@ import { WalletVerificationBanner, NanttyBalanceCard } from "@/components/payout
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
 import { Card, Muted, PageHeader, pageStyles } from "@/components/ui/studioPage";
 import { webappLinks } from "@/config/webappLinks.config";
+import { creatorService } from "@/services/creator.service";
 import { payoutOnboardingService } from "@/services/payoutOnboarding.service";
 import { walletService } from "@/services/wallet.service";
+import { isAdRevenuePolicy } from "@/utils/adRevenueBreakdown.util";
 import { formatMoneyForDisplay } from "@/utils/formatMoney.util";
 
 export default function EarningsPage() {
+  const rules = useQuery({ queryKey: ["creator", "revenue-rules"], queryFn: creatorService.fetchRevenueRules, staleTime: 0 });
   const fees = useQuery({ queryKey: ["payout-fees"], queryFn: payoutOnboardingService.fetchPayoutFees });
   const wallet = useQuery({ queryKey: ["wallet", "me"], queryFn: walletService.fetchMine });
   const canWithdraw = Boolean(wallet.data && wallet.data.available.amountMinor > 0 && wallet.data.verification?.withdrawalsUnlocked !== false);
@@ -41,6 +45,11 @@ export default function EarningsPage() {
         <EarningsHistoryCard />
         <WithdrawalsCard />
       </div>
+      {rules.data && isAdRevenuePolicy(rules.data.adRevenuePolicy) ? <AdRevenueBreakdownCard policy={rules.data.adRevenuePolicy} /> : rules.data ? (
+        <ErrorState title="Ad revenue rates unavailable" description="The revenue policy could not be verified." onRetry={() => void rules.refetch()} />
+      ) : rules.isError ? (
+        <ErrorState title="Ad revenue rates didn't load" error={rules.error} onRetry={() => void rules.refetch()} />
+      ) : <Skeleton height={120} />}
       <RevenueRulesCard />
       <BrandDealsCard currency={wallet.data?.available.currency ?? "NGN"} />
     </div>
