@@ -156,12 +156,14 @@ PUBLISH_WORKFLOW = ".github/workflows/frontend-staging-publish.yml"
 
 
 def validate_provenance(app, target, run, manifest):
-    if (run.get("id") != target["publish_run_id"] or run.get("event") != "workflow_dispatch"
+    path = (run.get("path") or "").split("@", 1)[0]
+    publication = ((run.get("event") == "workflow_dispatch" and path == PUBLISH_WORKFLOW)
+                   or (run.get("event") == "push" and path == ".github/workflows/azure-staging-release.yml"))
+    if (run.get("id") != target["publish_run_id"] or not publication
             or run.get("head_branch") != "main" or run.get("status") != "completed"
             or run.get("conclusion") != "success"
             or (run.get("repository") or {}).get("full_name") != REPOSITORY
-            or (run.get("head_repository") or {}).get("full_name") != REPOSITORY
-            or (run.get("path") or "").split("@", 1)[0] != PUBLISH_WORKFLOW):
+            or (run.get("head_repository") or {}).get("full_name") != REPOSITORY):
         raise ValueError("Image must come from a successful main staging publication")
     sha = run.get("head_sha", "")
     if (not re.fullmatch(r"[0-9a-f]{40}", sha) or target["source_sha"] != sha or manifest != {

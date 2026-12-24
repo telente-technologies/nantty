@@ -1,0 +1,21 @@
+name: Azure release safeguards
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/azure-staging-release.py"
+      - ".github/scripts/azure-web-staging.py"
+      - ".github/scripts/tests/test_azure_staging_release.py"
+      - ".github/workflows/azure-staging-release*.yml"
+      - ".github/workflows/azure-release-safeguards.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  safeguards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_release.py
