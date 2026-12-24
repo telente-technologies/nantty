@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 type bachsPayoutBody struct {
 	ID             string  `json:"id"`
+	Destination    *string `json:"destination"`
 	Status         string  `json:"status"`
 	Amount         string  `json:"amount"`
 	Currency       string  `json:"currency"`
@@ -120,6 +122,9 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 		if err != nil {
 			return interfaces.TransferResult{}, err
 		}
+		if fee > math.MaxInt64-request.AmountMinor {
+			return interfaces.TransferResult{}, bachsRefusal("INVALID_PAYOUT", "payout amount plus fee exceeds the supported range")
+		}
 		if _, err := provider.collectFromAccount(ctx, request.SourceWalletRef, request.Reference, false, currency, request.AmountMinor+fee); err != nil {
 			return interfaces.TransferResult{}, err
 		}
@@ -128,6 +133,9 @@ func (provider *BachsProvider) CreateTransfer(ctx context.Context, request inter
 	var payout bachsPayoutBody
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/payouts", body: body, idempotencyKey: request.Reference}, &payout); err != nil {
 		return interfaces.TransferResult{}, err
+	}
+	if payout.Destination == nil || *payout.Destination != destinationId {
+		return interfaces.TransferResult{}, fmt.Errorf("%w: bachs returned a different payout destination", interfaces.ErrProviderUnavailable)
 	}
 	result, err := provider.bachsPayoutResult(payout, request.Reference, currency, request.AmountMinor)
 	if err != nil {

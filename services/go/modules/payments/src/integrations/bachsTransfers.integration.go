@@ -65,6 +65,21 @@ func (provider *BachsProvider) listTransfers(ctx context.Context, accountRef str
 	}
 }
 
+// A recovered leg must describe the same movement before it can fund another leg.
+func validateBachsTransferLeg(transfer bachsTransferBody, reference, leg, source, destination, currency string, amountMinor int64) error {
+	amount, err := bachsAmount(transfer.Amount, currency)
+	if err != nil || amount != amountMinor || transfer.Currency != currency ||
+		!validBachsId(transfer.ID) || bachsTransferReference(transfer) != reference ||
+		transfer.Metadata["leg"] != leg || (source != "" && transfer.Source != source) ||
+		(destination != "self" && transfer.Destination != destination) {
+		return fmt.Errorf("%w: bachs transfer leg does not match the request", interfaces.ErrProviderUnavailable)
+	}
+	if !strings.EqualFold(transfer.Status, "paid") {
+		return fmt.Errorf("%w: bachs transfer leg has not moved", interfaces.ErrProviderUnavailable)
+	}
+	return nil
+}
+
 func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, destination, reference, leg string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
 	amount, err := bachsDecimal(amountMinor, currency)
 	if err != nil {
@@ -75,7 +90,9 @@ func (provider *BachsProvider) postTransfer(ctx context.Context, sourceAccount, 
 	if err := provider.reader.send(ctx, bachsCall{method: http.MethodPost, path: "/v1/transfers", body: body, idempotencyKey: reference + ":" + leg, accountId: sourceAccount}, &transfer); err != nil {
 		return bachsTransferBody{}, err
 	}
-	if !validBachsId(transfer.ID) || transfer.Currency != currency || transfer.Amount != amount {
+	if !validBachsId(transfer.ID) || transfer.Currency != currency || transfer.Amount != amount ||
+		bachsTransferReference(transfer) != reference || transfer.Metadata["leg"] != leg ||
+		(sourceAccount != "" && transfer.Source != sourceAccount) || (destination != "self" && transfer.Destination != destination) {
 		return bachsTransferBody{}, fmt.Errorf("%w: bachs returned a transfer that does not match the request", interfaces.ErrProviderUnavailable)
 	}
 	return transfer, nil
@@ -95,10 +112,20 @@ func (provider *BachsProvider) findTransferLeg(ctx context.Context, accountRef, 
 }
 
 func (provider *BachsProvider) collectFromAccount(ctx context.Context, accountRef, reference string, final bool, currency string, amountMinor int64) (bachsTransferBody, error) {
-	if existing, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect"); err != nil || found {
-		return existing, err
+	existing, found, err := provider.findTransferLeg(ctx, accountRef, reference, "collect")
+	if err != nil {
+		return bachsTransferBody{}, err
 	}
-	return provider.postTransfer(ctx, accountRef, "self", reference, "collect", final, currency, amountMinor)
+	if !found {
+		existing, err = provider.postTransfer(ctx, accountRef, "self", reference, "collect", final, currency, amountMinor)
+		if err != nil {
+			return bachsTransferBody{}, err
+		}
+	}
+	if err := validateBachsTransferLeg(existing, reference, "collect", accountRef, "self", currency, amountMinor); err != nil {
+		return bachsTransferBody{}, err
+	}
+	return existing, nil
 }
 
 func (provider *BachsProvider) MoveBetweenWallets(ctx context.Context, move interfaces.WalletMove) (interfaces.TransferResult, error) {
