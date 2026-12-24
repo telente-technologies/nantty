@@ -124,12 +124,10 @@ class ConfigurationTests(unittest.TestCase):
             self.assertEqual(command.call_count, 1)
 
     def test_all_targets_are_preflighted_before_updates(self):
-        calls = []
-        def fake_az(*args):
-            calls.append(args)
-            if args[:2] == ("containerapp", "show"):
-                raise ValueError("second target is unavailable")
-        with patch.object(staging, "az", fake_az):
-            with self.assertRaises(ValueError):
-                staging.deploy({"web": target()}, "staging", SUBSCRIPTION, "r123")
-        self.assertFalse(any(args[:2] == ("containerapp", "update") for args in calls))
+        first = (["--name", "nantty-stg-web"], "old", "new", target())
+        with patch.object(staging, "prepare_target", side_effect=[first, ValueError("second target unavailable")]) as prepare:
+            with patch.object(staging, "az") as command:
+                with self.assertRaises(ValueError):
+                    staging.deploy({"web": target(), "webapp": target()}, "staging", SUBSCRIPTION, "r123")
+                self.assertEqual(prepare.call_count, 2)
+                command.assert_not_called()
