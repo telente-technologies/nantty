@@ -36,6 +36,9 @@ type accountSettlementTotals struct {
 }
 
 func (settlement AdSettlement) SettlePendingCharges(ctx context.Context) (int, error) {
+	if err := settlement.ReleaseHeldCreatorEarnings(ctx); err != nil {
+		return 0, err
+	}
 	rows, err := settlement.Client.AdImpression.Query().
 		Where(adimpression.ChargeMicrosGT(0), adimpression.SettlementBatchIDIsNil()).Order(ent.Asc(adimpression.FieldServedAt)).Limit(settlementBatchLimit).All(ctx)
 	if err != nil || len(rows) == 0 {
@@ -94,6 +97,9 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 	if len(rows) == 0 {
 		return 0, nil
 	}
+	if rows[0].Currency != account.Currency {
+		return 0, fmt.Errorf("pending impression currency does not match account %s", accountId)
+	}
 	totals := &accountSettlementTotals{currency: rows[0].Currency, creatorMicrosByUser: map[string]int64{}, creatorImpressionsBy: map[string]int64{}}
 	for _, row := range rows {
 		if row.Currency != totals.currency {
@@ -119,9 +125,6 @@ func (settlement AdSettlement) settleAccountInTransaction(ctx context.Context, t
 	}
 	if account.SpendCarryMicros < 0 || totals.spendMicros > int64(1<<63-1)-account.SpendCarryMicros {
 		return 0, fmt.Errorf("revenue allocation and carry exceed supported range for account %s", accountId)
-	}
-	if err := settlement.excludePausedCreators(ctx, map[uuid.UUID]*accountSettlementTotals{accountId: totals}); err != nil {
-		return 0, err
 	}
 	debitMinor, carry := WholeMinorUnitsAndCarry(account.SpendCarryMicros + totals.spendMicros)
 	creditUsed, err := ConsumeCreditInSpendOrder(ctx, tx, accountId, min(debitMinor, max(account.CreditMinor, 0)), now)
@@ -201,6 +204,13 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 	sort.Strings(creatorIds)
 	for _, creatorId := range creatorIds {
 		micros := totals.creatorMicrosByUser[creatorId]
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-hold:"+creatorId); err != nil {
+			return err
+		}
+		paused, err := creatorPausedInTransaction(ctx, tx, creatorId)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", "ad-creator-earnings:"+creatorId+":"+totals.currency); err != nil {
 			return err
 		}
@@ -215,7 +225,10 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 			return fmt.Errorf("creator earnings exceed supported range for %s", creatorId)
 		}
 		accrued := earning.AccruedMicros + micros
-		deltaMinor := accrued/types.MicrosPerMinorUnit - earning.PostedMinor
+		deltaMinor := int64(0)
+		if !paused {
+			deltaMinor = accrued/types.MicrosPerMinorUnit - earning.PostedMinor
+		}
 		if err := tx.AdCreatorEarning.UpdateOneID(earning.ID).SetAccruedMicros(accrued).AddPostedMinor(deltaMinor).AddQualifiedImpressions(totals.creatorImpressionsBy[creatorId]).Exec(ctx); err != nil {
 			return err
 		}
@@ -227,23 +240,6 @@ func (settlement AdSettlement) postCreatorEarnings(ctx context.Context, tx *ent.
 		}); err != nil {
 			return err
 		}
-	}
-	return nil
-}
-
-func (settlement AdSettlement) excludePausedCreators(ctx context.Context, byAccount map[uuid.UUID]*accountSettlementTotals) error {
-	creatorIds := []string{}
-	for _, totals := range byAccount {
-		for creatorId := range totals.creatorMicrosByUser {
-			creatorIds = append(creatorIds, creatorId)
-		}
-	}
-	paused, err := (CreatorMonetisationHolds{Client: settlement.Client, Now: settlement.Now}).PausedCreators(ctx, creatorIds)
-	if err != nil || len(paused) == 0 {
-		return err
-	}
-	for _, totals := range byAccount {
-		totals.creatorMicros, totals.platformMicros = ExcludePausedCreatorsFromTotals(totals.creatorMicros, totals.platformMicros, totals.creatorMicrosByUser, totals.creatorImpressionsBy, paused)
 	}
 	return nil
 }
