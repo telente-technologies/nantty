@@ -31,7 +31,15 @@ jobs:
           echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
       - name: Scan the full git history
-        run: '"$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --baseline-path .gitleaks-baseline.json --exit-code 1 .'
+        run: |
+          set +e
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --config .gitleaks.toml --baseline-path .gitleaks-baseline.json --report-format json --report-path "$RUNNER_TEMP/gitleaks-report.json" --exit-code 1 .
+          status=$?
+          if [ "$status" -ne 0 ] && [ -f "$RUNNER_TEMP/gitleaks-report.json" ]; then
+            jq -c '.[] | {RuleID, File, StartLine, Commit, Fingerprint}' "$RUNNER_TEMP/gitleaks-report.json"
+          fi
+          rm -f "$RUNNER_TEMP/gitleaks-report.json"
+          exit "$status"
 
   dependency-audit:
     runs-on: ubuntu-latest

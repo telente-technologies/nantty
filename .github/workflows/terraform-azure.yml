@@ -26,7 +26,7 @@ jobs:
         with:
           terraform_version: 1.17.3
       - name: Check formatting
-        run: terraform fmt -check -recursive
+        run: terraform fmt -check -diff -recursive
       - name: Initialize without a backend
         run: terraform init -backend=false -input=false -no-color
       - name: Validate configuration
