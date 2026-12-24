@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/environments/frontend-staging-publish" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
-          python3 -c 'import json,os,runpy; m=runpy.run_path("containers/frontend/publish.py"); m["build_args"](json.loads(os.environ["PUBLIC_BUILD_CONFIG"]))'
+          python3 -c 'import json,os,runpy; m=runpy.run_path("containers/frontend/publish.py"); m["build_args"](json.loads(os.environ["PUBLIC_BUILD_CONFIG"]), os.environ["APP"])'
       - name: Authenticate to GHCR
         env:
           TOKEN: ${{ github.token }}
