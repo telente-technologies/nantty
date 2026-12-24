@@ -18,7 +18,7 @@ func (provider *BachsProvider) hasVerifiedAccountPerson(ctx context.Context, acc
 			ID           string `json:"id"`
 			Relationship struct {
 				Representative bool `json:"representative"`
-				Owner bool `json:"owner"`
+				Owner          bool `json:"owner"`
 			} `json:"relationship"`
 			Verification struct {
 				Status string `json:"status"`
@@ -55,8 +55,31 @@ func (provider *BachsProvider) requireAccountCapability(ctx context.Context, acc
 	if err := provider.reader.get(ctx, bachsPath("accounts", accountID), &account); err != nil {
 		return fmt.Errorf("%w: cannot confirm bachs account capability: %v", interfaces.ErrProviderUnavailable, err)
 	}
-	if account.ID != accountID || (account.IsActive != nil && !*account.IsActive) || account.Capabilities[capability].Status != "active" {
-		return fmt.Errorf("%w: bachs connected account %s capability is not confirmed active", interfaces.ErrProviderUnavailable, capability)
+	if account.ID != accountID || (account.IsActive != nil && !*account.IsActive) {
+		return fmt.Errorf("%w: bachs connected account is inactive or mismatched", interfaces.ErrProviderUnavailable)
+	}
+	// The capabilities endpoint still returns legacy names during the Connect migration.
+	var capabilities struct {
+		Items []struct {
+			Name   string `json:"name"`
+			Status string `json:"status"`
+		} `json:"items"`
+	}
+	if err := provider.reader.get(ctx, bachsPath("accounts", accountID, "capabilities"), &capabilities); err != nil {
+		return fmt.Errorf("%w: cannot confirm bachs account capability: %v", interfaces.ErrProviderUnavailable, err)
+	}
+	found := false
+	for _, item := range capabilities.Items {
+		if item.Name != capability && !(capability == "platform_transfers" && item.Name == "transfers") {
+			continue
+		}
+		if found || item.Status != "active" {
+			return fmt.Errorf("%w: bachs connected account %s capability is not confirmed active", interfaces.ErrProviderUnavailable, capability)
+		}
+		found = true
+	}
+	if !found {
+		return fmt.Errorf("%w: bachs connected account %s capability is missing", interfaces.ErrProviderUnavailable, capability)
 	}
 	return nil
 }
