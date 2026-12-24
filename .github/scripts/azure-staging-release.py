@@ -56,8 +56,36 @@ def matrix(front, services):
                         + [{"kind": "backend", "app": app} for app in sorted(services)])}
 
 
+def coverage(front, services):
+    expected_web = set(web.SPECS)
+    expected_backend = set(backend.SERVICES)
+    manual = set(services) & {"go-money"}
+    return {
+        "web": {"configured": sorted(front), "missing": sorted(expected_web - set(front))},
+        "backend": {"configured": sorted(services), "missing": sorted(expected_backend - set(services)),
+                    "separate_migration_and_deployment": sorted(manual)},
+        "outside_release": ["desktop distribution", "managed email delivery"],
+    }
+
+
+def write_coverage(front, services):
+    report = coverage(front, services)
+    Path("release-coverage.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a") as output:
+            output.write("## Azure staging release coverage\n\n")
+            for kind in ("web", "backend"):
+                entry = report[kind]
+                output.write(f"- {kind} configured: {', '.join(entry['configured']) or 'none'}\n")
+                output.write(f"- {kind} missing: {', '.join(entry['missing']) or 'none'}\n")
+            manual = report["backend"]["separate_migration_and_deployment"]
+            output.write(f"- Separate migration and deployment: {', '.join(manual) or 'none'}\n")
+            output.write("- Outside this workflow: desktop distribution and managed email delivery.\n")
+
+
 def validate_run(run, run_id, sha):
-    if (run.get("id") != int(run_id) or run.get("event") != "push" or run.get("head_branch") != "main"
+    if (run.get("id") != int(run_id) or run.get("event") not in ("push", "workflow_dispatch") or run.get("head_branch") != "main"
             or run.get("head_sha") != sha or run.get("status") != "completed" or run.get("conclusion") != "success"
             or (run.get("path") or "").split("@", 1)[0] != WORKFLOW
             or (run.get("repository") or {}).get("full_name") != REPOSITORY
@@ -174,6 +202,7 @@ def main():
         for app in front:
             module.build_args(public, app)
         Path("release-plan.json").write_text(json.dumps({"config_digest": config_hash}))
+        write_coverage(front, services)
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:
             output.write("matrix=" + json.dumps(matrix(front, services), separators=(",", ":")) + "\n")
             output.write("config_digest=" + config_hash + "\n")

@@ -16,6 +16,7 @@ class ReleaseTests(unittest.TestCase):
                "repository": {"full_name": release.REPOSITORY},
                "head_repository": {"full_name": release.REPOSITORY}}
         release.validate_run(run, 123, SHA)
+        release.validate_run({**run, "event": "workflow_dispatch"}, 123, SHA)
         for key, value in [("event", "pull_request"), ("head_branch", "feature"),
                            ("path", "other.yml"), ("conclusion", "failure"), ("head_sha", "b" * 40)]:
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -29,6 +30,7 @@ class ReleaseTests(unittest.TestCase):
                "head_repository": {"full_name": release.REPOSITORY}}
         manifest = {"app": "web", "source_sha": SHA, "image": "image"}
         release.web.validate_provenance("web", target, run, manifest)
+        release.web.validate_provenance("web", target, {**run, "event": "workflow_dispatch"}, manifest)
         with self.assertRaises(ValueError):
             release.web.validate_provenance("web", target, {**run, "path": "other.yml"}, manifest)
 
@@ -44,6 +46,15 @@ class ReleaseTests(unittest.TestCase):
                 return_value="services/go/modules/wallet/src/migrations/001.sql\n"):
             with self.assertRaisesRegex(ValueError, "Database changes"):
                 release.check_schema("b" * 40, SHA)
+
+    def test_coverage_identifies_missing_and_separately_deployed_targets(self):
+        report = release.coverage({"webapp": {}}, {"go-money": {}, "go-identity": {}})
+        self.assertEqual(report["web"]["configured"], ["webapp"])
+        self.assertIn("admin", report["web"]["missing"])
+        self.assertNotIn("webapp", report["web"]["missing"])
+        self.assertIn("go-commerce", report["backend"]["missing"])
+        self.assertEqual(report["backend"]["separate_migration_and_deployment"], ["go-money"])
+        self.assertIn("desktop distribution", report["outside_release"])
 
     def test_configuration_digest_binds_scope_and_build_configuration(self):
         scope = {"group": "nantty-stg-apps"}
