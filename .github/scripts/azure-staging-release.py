@@ -21,6 +21,7 @@ def load(name, filename):
     return module
 
 
+dependencies = load("dependencies", "azure-staging-dependencies.py")
 web = load("web", "azure-web-staging.py")
 backend = load("backend", "azure-backend-staging.py")
 
@@ -44,7 +45,9 @@ def configuration(env):
             or not re.fullmatch(r"[a-z][a-z0-9]{2,40}", location)):
         raise ValueError("Explicit staging scope is required")
     public = json.loads(env.get("PUBLIC_BUILD_CONFIG") or "{}")
-    return front, services, public, {"group": group, "subscription": subscription, "location": location}
+    dependency_targets = dependencies.validate(json.loads(env.get("DEPENDENCY_TARGETS") or "{}"), group, subscription)
+    return front, services, public, {"group": group, "subscription": subscription, "location": location,
+                                     "dependencies": dependency_targets}
 
 
 def config_digest(front, services, public, scope):
@@ -162,11 +165,14 @@ def check_resources(targets, scope):
                         f"/providers/Microsoft.App/containerApps/{name}")
             if ((resource.get("id") or "").lower() != expected.lower()
                     or (resource.get("location") or "").lower().replace(" ", "") != scope["location"]
-                    or (resource.get("tags") or {}).get("environment") != "staging"):
+                    or (resource.get("tags") or {}).get("environment") != "staging"
+                    or ((resource.get("properties") or {}).get("managedEnvironmentId") or "").lower()
+                       != scope["dependencies"]["container_environment"].lower()):
                 raise ValueError("Resource is outside the approved staging scope")
 
 
 def deploy(targets, scope, suffix):
+    dependencies.verify(scope["dependencies"], scope, web.az)
     check_resources(targets, scope)
     previous = []
     for kind, module in [("backend", backend.shared), ("web", web)]:

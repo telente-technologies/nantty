@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - ".github/scripts/azure-staging-release.py"
+      - ".github/scripts/azure-staging-dependencies.py"
       - ".github/scripts/azure-web-staging.py"
       - ".github/scripts/tests/test_azure_staging_release.py"
       - ".github/scripts/tests/test_azure_web_staging.py"
@@ -19,5 +20,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_dependencies.py
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging_release.py
       - run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_web_staging.py

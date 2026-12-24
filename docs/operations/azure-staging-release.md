@@ -8,6 +8,12 @@ Configure `azure-release-plan`, `azure-release-publish` and `azure-release-apply
 
 Publication builds every configured target on hosted runners with at most three builds in parallel. Review runner and registry costs before enabling. Configure actual public frontend build settings in `PUBLIC_BUILD_CONFIG`; never include secrets. The bootstrap, DNS and TLS workflows remain separately approved.
 
+## Dependency preflight
+
+Set DEPENDENCY_TARGETS in each release environment to a JSON map of resource IDs for container_environment, postgres, cache, broker, storage and vault. Each resource must be in the approved staging resource group and region, tagged environment=staging. The broker must be the Container App running RabbitMQ. The deployment identity needs read access to these resources. The release plan binds these IDs into its approval digest, and deployment checks their metadata before changing traffic.
+
+This check does not provision dependencies or prove database migrations, connectivity, credentials, message delivery, object storage compatibility or backup recovery. Verify those separately through readiness and controlled workflow smoke tests. Keep the existing RabbitMQ and storage contracts until replacements are validated.
+
 ## Retry a release
 
 The image workflow can be dispatched on main after a failed or stale release. It rebuilds the current main commit and uses the same publication and independent deployment approval gates. Dispatches on other branches cannot publish or deploy. Schema changes still require the separately reviewed migration path.

@@ -30,6 +30,7 @@ jobs:
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      DEPENDENCY_TARGETS: ${{ vars.DEPENDENCY_TARGETS }}
       PUBLICATION_RUN_ID: ${{ github.event.workflow_run.id }}
       PUBLICATION_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -61,6 +62,7 @@ jobs:
       RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
       SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+      DEPENDENCY_TARGETS: ${{ vars.DEPENDENCY_TARGETS }}
       PUBLICATION_RUN_ID: ${{ github.event.workflow_run.id }}
       PUBLICATION_SHA: ${{ github.event.workflow_run.head_sha }}
       EXPECTED_DIGEST: ${{ needs.plan.outputs.digest }}
