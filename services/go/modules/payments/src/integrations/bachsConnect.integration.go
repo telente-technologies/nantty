@@ -145,7 +145,7 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 				verification.Status = interfaces.AccountVerificationRejected
 			}
 			for _, detail := range capability.StatusDetails {
-				if detail.Resolution == "no_resolution" {
+				if payouts == "restricted" && detail.Resolution == "no_resolution" {
 					verification.Status = interfaces.AccountVerificationRejected
 				if detail.Message != nil && verification.Reason == "" {
 					verification.Reason = truncate(*detail.Message, 300)
