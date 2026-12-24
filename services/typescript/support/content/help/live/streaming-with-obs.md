@@ -23,13 +23,13 @@ You can also start an External live from the phone app and paste the server and 
 
 Open **Overlay editor** for your live. Use **Add layer** to place text, your logo, shapes, a countdown or a ticker. Overlays render at 1920 x 1080. A live can have up to 10 overlay scenes; the main scene can't be deleted.
 
-In OBS, add the overlay link shown under **OBS browser source** as a **Browser** source at 1920 x 1080. Use it for alerts, gift goals or your logo.
+In OBS, add the overlay link shown under **OBS browser source** as a **Browser** source at 1920 x 1080. Use it for your overlay, such as your logo. Live gift goals are no longer available.
 
 ## In the control room
 
 - **Live chat**: read and reply to comments.
 - **Pinned products (optional)**: store lives only.
-- **Earnings and audience**: peak viewers, gifts, coins, top gifters and battle results.
+- **Earnings and audience**: peak viewers, coin donation totals and top donors.
 
 ## Keep your stream key secret
 

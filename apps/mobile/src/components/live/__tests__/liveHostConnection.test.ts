@@ -16,8 +16,8 @@ describe("host heartbeat outcomes", () => {
     expect(classifyHeartbeatOutcome({ error: new ApiError(429, "Slow down") })).toBe("reconnecting");
   });
 
-  it("stops quietly on permanent refusals and treats a vanished live as ended", () => {
+  it("stops quietly on permanent refusals without treating a vanished live as ended", () => {
     expect(classifyHeartbeatOutcome({ error: new ApiError(403, "Only the host can do that.", "NOT_LIVE_HOST") })).toBe("stop");
-    expect(classifyHeartbeatOutcome({ error: new ApiError(404, "Not found", "LIVE_NOT_FOUND") })).toBe("ended");
+    expect(classifyHeartbeatOutcome({ error: new ApiError(404, "Not found", "LIVE_NOT_FOUND") })).toBe("stop");
   });
 });

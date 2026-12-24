@@ -33,6 +33,8 @@ import { formatScheduleTime } from "@/utils/schedule.util";
 import { readLiveErrorMessage } from "@/utils/liveStoreErrors.util";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { isLiveHost } from "@/utils/liveHostAccess.util";
+
 import styles from "./page.module.css";
 
 const STATE_LABEL: Record<LiveState, string> = { idle: "Ready", connecting: "Connecting", live: "Live", ended: "Ended" };
@@ -50,6 +52,8 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const { liveId } = use(params);
   const searchParams = useSearchParams();
   const { viewer } = useSession();
+  const viewerId = viewer?.id ?? null;
+  const liveKey = ["live", liveId, viewerId] as const;
   const queryClient = useQueryClient();
   const [mode, setMode] = useState<BroadcastMode>(searchParams.get("mode") === "encoder" ? "encoder" : "browser");
   const [endDialogOpen, setEndDialogOpen] = useState(false);
@@ -57,19 +61,25 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   const [localStats, setLocalStats] = useState<PublisherStats | null>(null);
   const isRealtimeRef = useRef(false);
   const endingRef = useRef(false);
-  const live = useQuery({ queryKey: ["live", liveId], queryFn: () => livesService.fetchLiveById(liveId), refetchInterval: () => (isRealtimeRef.current ? 30_000 : 5000) });
-  const isOwner = Boolean(live.data && viewer && (live.data.hostId === null || live.data.hostId === viewer.id));
+  const live = useQuery({
+    queryKey: liveKey,
+    queryFn: () => livesService.fetchLiveById(liveId),
+    enabled: viewerId !== null,
+    refetchInterval: (query) => query.state.data?.state === "ended" ? false : isRealtimeRef.current ? 30_000 : 5000,
+  });
+  const isOwner = isLiveHost(viewerId, live.data?.hostId);
   const ended = live.data?.state === "ended";
-  const creatorStatus = useQuery({ queryKey: ["creator", "status"], queryFn: creatorService.fetchStatus, refetchInterval: 30_000 });
+  const creatorStatus = useQuery({ queryKey: ["creator", "status", viewerId], queryFn: creatorService.fetchStatus, enabled: viewerId !== null, refetchInterval: 30_000 });
   const canHost = creatorStatus.data?.status === "approved" && creatorStatus.data.canGoLive;
   const health = useQuery({
-    queryKey: ["stream-health", liveId],
+    queryKey: ["stream-health", liveId, viewerId],
     queryFn: () => studioLiveService.fetchStreamHealth(liveId),
     enabled: isOwner && !ended,
     refetchInterval: 4000,
     retry: (count, error) => !isForbidden(error) && count < 2,
   });
-  const analytics = useQuery({ queryKey: ["live-analytics", liveId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
+  const earnings = useQuery({ queryKey: ["live-earnings", liveId, viewerId], queryFn: () => livesService.fetchLiveEarnings(liveId), enabled: isOwner, refetchInterval: ended ? false : 15000, retry: 1 });
+  const analytics = useQuery({ queryKey: ["live-analytics", liveId, viewerId], queryFn: () => livesService.fetchAnalytics(liveId), enabled: ended && isOwner, retry: 1 });
 
   const isRealtime = useControlRoomRealtime(liveId, isOwner && !ended);
   useEffect(() => {
@@ -77,12 +87,12 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   }, [isRealtime]);
 
   const invalidate = useCallback(() => {
-    for (const key of [["live", liveId], ["stream-health", liveId], ["live-stream-key", liveId], ["lives"]]) void queryClient.invalidateQueries({ queryKey: key });
+    for (const key of [["live", liveId], ["stream-health", liveId], ["live-stream-key", liveId], ["live-earnings", liveId], ["live-analytics", liveId], ["lives"]]) void queryClient.invalidateQueries({ queryKey: key });
   }, [liveId, queryClient]);
 
   const startLive = useMutation({ mutationFn: () => livesService.startLive(liveId), onSuccess: invalidate });
   const endLive = useMutation({ mutationFn: () => livesService.endLive(liveId), onSuccess: () => {
-    queryClient.setQueryData(["live", liveId], (current: typeof live.data) => current ? { ...current, state: "ended" } : current);
+    queryClient.setQueryData(liveKey, (current: typeof live.data) => current ? { ...current, state: "ended" } : current);
     setEndDialogOpen(false);
     invalidate();
   } });
@@ -94,7 +104,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
   }, [endDialogOpen]);
 
   if (live.isLoading) return <ControlRoomSkeleton label="Loading control room" />;
-  if (live.isError || !live.data) {
+  if (!live.data || (live.isError && live.data.state !== "ended")) {
     if (isNotFoundError(live.error)) return <ErrorState kind="liveUnavailable" error={live.error} action={<Link href="/lives">Back to Go live</Link>} />;
     return <ErrorState title="We couldn't load this live" error={live.error} action={<RetryButton onRetry={() => live.refetch()} />} />;
   }
@@ -129,7 +139,7 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </div>
         <div className={styles.headerActions}>
           {(isLive || session.state === "connecting") ? (
-            <Button variant="danger" leadingIcon={<StopIconGlyph size={18} weight="fill" />} onClick={() => { endLive.reset(); setEndDialogOpen(true); }}>End live</Button>
+            <Button variant="danger" leadingIcon={<StopIconGlyph size={18} weight="fill" />} onClick={() => { endLive.reset(); setEndDialogOpen(true); }}>End broadcast</Button>
           ) : null}
           {mode === "encoder" && session.state === "idle" ? (
             <Button busy={startLive.isPending} disabled={!canHost} onClick={() => canHost && !startLive.isPending && startLive.mutate()}>Start live</Button>
@@ -138,12 +148,12 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </div>
       </header>
 
-      <Dialog isOpen={endDialogOpen} onClose={() => setEndDialogOpen(false)} title="End your live?" intent="stop" tone="danger" layout="sheet"
+      <Dialog isOpen={endDialogOpen} onClose={() => { if (!endLive.isPending) setEndDialogOpen(false); }} title="End your broadcast?" intent="stop" tone="danger" layout="sheet"
         description={`Viewers will be disconnected and the live cannot be restarted. Duration: ${duration} · ${session.viewers} watching.`}
         errorMessage={endLive.isError ? readLiveErrorMessage(endLive.error) : null}
         actions={[
           { label: "Keep streaming", variant: "secondary", onClick: () => setEndDialogOpen(false), disabled: endLive.isPending, isInitialFocus: true },
-          { label: "End live", variant: "danger", onClick: () => {
+          { label: "End broadcast", variant: "danger", onClick: () => {
             if (endingRef.current) return;
             endingRef.current = true;
             endLive.mutate(undefined, { onSettled: () => { endingRef.current = false; } });
@@ -177,8 +187,9 @@ export default function ControlRoomPage({ params }: { readonly params: Promise<{
         </section>
       )}
 
-      {ended && analytics.isError ? <p className={styles.actionError} role="alert">This live ended, but its analytics could not be loaded. <button type="button" className={styles.secondaryButton} onClick={() => void analytics.refetch()}>Retry</button></p> : null}
-      <LiveEarningsPanel earnings={session.earnings} viewers={session.viewers} peakViewers={session.peakViewers} analytics={analytics.data} ended={ended} loading={ended && analytics.isPending} />
+      {ended && (analytics.isError || live.isRefetchError) ? <p className={styles.actionError} role="alert">This live ended, but its recap could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => { void live.refetch(); void analytics.refetch(); void earnings.refetch(); }}>Retry</button></p> : null}
+      {earnings.isError ? <p className={styles.actionError} role="alert">Donation totals could not be refreshed. <button type="button" className={styles.secondaryButton} onClick={() => void earnings.refetch()}>Retry</button></p> : null}
+      <LiveEarningsPanel earnings={earnings.data ?? null} viewers={session.viewers} peakViewers={session.peakViewers} analytics={ended && (analytics.isError || live.isRefetchError || live.isFetching || analytics.isFetching) ? undefined : analytics.data} ended={ended} loading={ended && (live.isFetching || analytics.isFetching || analytics.isPending)} />
 
       <StageGuestsPanel liveId={session.id} isActive={isLive} isRealtime={isRealtime} />
 

@@ -1,8 +1,9 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { ApiError } from "@/errors/api.error";
 import { liveService } from "@/services/live/live.service";
+import { useAuthStore } from "@/store/auth.store";
 import { requireAuthThen } from "@/utils/requireAuth.util";
 
 import { mergeLiveCommentPages } from "./liveComments.util";
@@ -10,11 +11,14 @@ import { mergeLiveCommentPages } from "./liveComments.util";
 export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
   const queryClient = useQueryClient();
   const [isFollowingHost, setIsFollowingHost] = useState<boolean | null>(null);
-  const [nextCommentAt, setNextCommentAt] = useState<string | null>(null);
-
-  useEffect(() => {
-    setNextCommentAt(null);
-  }, [liveId]);
+  const accountId = useAuthStore((state) => state.user?.id ?? null);
+  const cooldownKey = ["live-comment-cooldown", liveId, accountId] as const;
+  const cooldown = useQuery<string | null>({
+    queryKey: cooldownKey,
+    queryFn: () => null,
+    enabled: false,
+    gcTime: 300_000,
+  });
 
   const session = useQuery({ queryKey: ["live", liveId], queryFn: () => liveService.fetchLiveSessionById(liveId), refetchInterval: 10_000 });
   const latestComments = useQuery({
@@ -66,14 +70,22 @@ export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
 
   const sendComment = useMutation({
     mutationFn: (text: string) => liveService.sendCommentToLive(liveId, text),
-    onSuccess: (comment) => {
-      setNextCommentAt(comment.nextCommentAt ?? new Date(Date.now() + 5_000).toISOString());
+    onMutate: () => ({ cooldownKey }),
+    onSuccess: (comment, _text, context) => {
+      const deadline = comment.nextCommentAt && Number.isFinite(Date.parse(comment.nextCommentAt))
+        ? comment.nextCommentAt
+        : new Date(Date.now() + 5_000).toISOString();
+      queryClient.setQueryData(context?.cooldownKey ?? cooldownKey, deadline);
       void queryClient.invalidateQueries({ queryKey: ["live-comments", liveId], exact: true });
     },
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === "SLOW_MODE") {
-        const seconds = error.retryAfterSeconds ?? (Number(error.details?.retryAfterSeconds) || 5);
-        setNextCommentAt(new Date(Date.now() + seconds * 1_000).toISOString());
+    onError: (error, _text, context) => {
+      if (error instanceof ApiError && error.status === 429) {
+        const values = [error.retryAfterSeconds, Number(error.details?.retryAfterSeconds)];
+        const validValues = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+        const seconds = validValues.length > 0 ? Math.max(...validValues) : 5;
+        const deadline = Date.now() + seconds * 1_000;
+        const existing = Date.parse(queryClient.getQueryData<string>(context?.cooldownKey ?? cooldownKey) ?? "");
+        queryClient.setQueryData(context?.cooldownKey ?? cooldownKey, new Date(Math.max(deadline, Number.isFinite(existing) ? existing : 0)).toISOString());
       }
     },
   });
@@ -89,7 +101,7 @@ export function useLiveSessionWithActions(liveId: string, hasJoined: boolean) {
     session,
     comments,
     sendComment,
-    nextCommentAt,
+    nextCommentAt: cooldown.data ?? null,
     followHost,
     isFollowingHost: isFollowingHost ?? session.data?.isFollowingHost ?? false,
     sendReaction: (emoji: string) => requireAuthThen(() => liveService.sendReactionToLive(liveId, emoji).then(() => undefined, () => undefined), undefined, "react to lives"),

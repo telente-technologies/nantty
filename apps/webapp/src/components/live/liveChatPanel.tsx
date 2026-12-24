@@ -7,59 +7,70 @@ import { useEffect, useState, type FormEvent } from "react";
 import { requireAuthThen } from "@/components/auth/authPrompt.store";
 import { SignInRequiredState } from "@/components/auth/signInRequiredState";
 import { useSession } from "@/components/providers/sessionProvider";
+import { useCommentCooldown } from "@/components/live/useCommentCooldown.hook";
 import { Avatar } from "@/components/ui/media";
 import { showToast } from "@/components/ui/toast";
-import { WebappRequestError, readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { readErrorMessageForDisplay } from "@/services/clientApi.service";
 import { liveService } from "@/services/webActions.service";
+import { useAuthStore } from "@/store/auth.store";
+import { canReplayLiveComment, createPendingLiveComment, readCommentCooldownDeadline, readCommentRetryDeadline } from "@/utils/liveCommentCooldown.util";
 
 import panelStyles from "./livePanels.module.css";
 
-export function LiveChatPanel({ liveId, isRealtime = false }: { readonly liveId: string; readonly isRealtime?: boolean }) {
+type PendingComment = { readonly text: string; readonly queuedAt: number };
+const pendingCommentKey = (liveId: string, userId: string) => ["live", liveId, "pending-comment", userId] as const;
+
+export function LiveChatPanel({ liveId, isRealtime = false, ended = false }: { readonly liveId: string; readonly isRealtime?: boolean; readonly ended?: boolean }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState("");
-  const [nextCommentAt, setNextCommentAt] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
   const { viewer } = useSession();
-  useEffect(() => {
-    setDraft("");
-    setNextCommentAt(null);
-    setNow(Date.now());
-  }, [liveId]);
+  const cooldown = useCommentCooldown(liveId, viewer?.id ?? null);
+  const pendingComment = useQuery<PendingComment | null>({ queryKey: pendingCommentKey(liveId, viewer?.id ?? ""), queryFn: async () => null, enabled: false });
   const commentsQuery = useQuery({ queryKey: ["live", liveId, "comments"], queryFn: () => liveService.fetchLiveComments(liveId), refetchInterval: isRealtime ? 30_000 : 5_000, retry: false, enabled: viewer !== null });
   const sendMutation = useMutation({
     mutationFn: (text: string) => liveService.postLiveComment(liveId, text),
-    onSuccess: (comment) => {
-      setDraft("");
-      setNextCommentAt(comment.nextCommentAt ?? new Date(Date.now() + 5_000).toISOString());
+    onSuccess: (comment, text) => {
+      setDraft((current) => current.trim() === text ? "" : current);
+      cooldown.setDeadline(readCommentCooldownDeadline(comment.nextCommentAt));
       void queryClient.invalidateQueries({ queryKey: ["live", liveId, "comments"] });
     },
     onError: (error) => {
-      if (error instanceof WebappRequestError && error.code === "SLOW_MODE") {
-        const seconds = error.retryAfterSeconds ?? (Number(error.details?.retryAfterSeconds) || 5);
-        setNextCommentAt(new Date(Date.now() + seconds * 1_000).toISOString());
+      const deadline = readCommentRetryDeadline(error);
+      if (deadline !== null) {
+        cooldown.setDeadline(deadline);
         return;
       }
       showToast({ text: readErrorMessageForDisplay(error), tone: "error" });
     },
   });
+  const { mutate } = sendMutation;
   useEffect(() => {
-    if (!nextCommentAt) return;
-    const timer = setInterval(() => {
-      const current = Date.now();
-      setNow(current);
-      if (!Number.isFinite(Date.parse(nextCommentAt)) || Date.parse(nextCommentAt) <= current) {
-        setNextCommentAt(null);
-        clearInterval(timer);
-      }
-    }, 250);
-    return () => clearInterval(timer);
-  }, [nextCommentAt]);
-  const cooldownSeconds = nextCommentAt ? Math.max(0, Math.ceil((Date.parse(nextCommentAt) - now) / 1_000)) : 0;
+    if (!viewer || !cooldown.ready || !pendingComment.data) return;
+    const pending = pendingComment.data;
+    const key = pendingCommentKey(liveId, viewer.id);
+    const timer = window.setTimeout(() => {
+      if (queryClient.getQueryData(key) !== pending) return;
+      queryClient.setQueryData(key, null);
+      setDraft(pending.text);
+      if (canReplayLiveComment(pending.queuedAt, cooldown.deadline, ended)) mutate(pending.text);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [viewer, cooldown.ready, cooldown.deadline, pendingComment.data, liveId, ended, mutate, queryClient]);
 
   function submitDraft(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = draft.trim();
-    if (text && cooldownSeconds === 0) requireAuthThen(() => sendMutation.mutate(text), "Sign in to chat in this live.");
+    if (!text || ended || sendMutation.isPending) return;
+    if (!viewer) {
+      const path = window.location.pathname;
+      const pending = createPendingLiveComment(text);
+      requireAuthThen(() => {
+        const user = useAuthStore.getState().user;
+        if (user && window.location.pathname === path) queryClient.setQueryData(pendingCommentKey(liveId, user.id), pending);
+      }, "Sign in to chat in this live.");
+      return;
+    }
+    if (cooldown.ready && (cooldown.deadline === null || cooldown.deadline <= Date.now())) sendMutation.mutate(text);
   }
 
   return (
@@ -70,23 +81,27 @@ export function LiveChatPanel({ liveId, isRealtime = false }: { readonly liveId:
       {viewer === null ? <SignInRequiredState title="Sign in to see the chat" description="Sign in or create a free account to read and join the live chat." /> : null}
       <ol className={panelStyles.chatList} aria-live="polite">
         {(commentsQuery.data?.data ?? []).filter((comment) => comment.kind !== "gift").map((comment) => (
-          <li key={comment.id} className={[panelStyles.chatRow, comment.kind === "gift" ? panelStyles.chatRowGift : ""].join(" ")}>
+          <li key={comment.id} className={panelStyles.chatRow}>
             <Avatar name={comment.author.name} src={comment.author.avatarUrl} size="xs" />
             <p>
-              <strong>{comment.author.name}</strong> {comment.kind === "joined" ? "joined" : comment.gift ? `sent ${comment.gift.quantity} × ${comment.gift.emoji} ${comment.gift.name}` : <MentionText text={comment.text} />}
+              <strong>{comment.author.name}</strong> {comment.kind === "joined" ? "joined" : <MentionText text={comment.text} />}
             </p>
           </li>
         ))}
       </ol>
-      <form className={panelStyles.chatComposer} onSubmit={submitDraft}>
-        <label htmlFor="live-chat-input" className="visuallyHidden">
-          Say something
-        </label>
-        <input id="live-chat-input" className={panelStyles.chatInput} value={draft} maxLength={200} placeholder="Say something…" onChange={(event) => setDraft(event.target.value)} />
-        <button type="submit" className={panelStyles.chatSend} disabled={!draft.trim() || sendMutation.isPending || cooldownSeconds > 0} aria-live="polite">
-          {cooldownSeconds > 0 ? `${cooldownSeconds}s` : "Send"}
-        </button>
-      </form>
+      {!ended ? (
+        <form className={panelStyles.chatComposer} onSubmit={submitDraft}>
+          <label htmlFor="live-chat-input" className="visuallyHidden">
+            Say something
+          </label>
+          <input id="live-chat-input" className={panelStyles.chatInput} value={draft} maxLength={200} placeholder="Say something…" onChange={(event) => setDraft(event.target.value)} />
+          <button type="submit" className={panelStyles.chatSend} disabled={!draft.trim() || sendMutation.isPending || (!!viewer && (!cooldown.ready || !!pendingComment.data)) || cooldown.seconds > 0} aria-live="polite">
+            {cooldown.seconds > 0 ? `${cooldown.seconds}s` : "Send"}
+          </button>
+        </form>
+      ) : (
+        <p>Chat is closed because this live has ended.</p>
+      )}
     </section>
   );
 }

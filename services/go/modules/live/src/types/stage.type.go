@@ -23,6 +23,10 @@ type StageStreamer struct {
 	State                  string      `json:"state"`
 	AudioMuted             bool        `json:"audioMuted"`
 	VideoMuted             bool        `json:"videoMuted"`
+	AudioMutedByHost       bool        `json:"audioMutedByHost"`
+	VideoMutedByHost       bool        `json:"videoMutedByHost"`
+	AudioMutedBySelf       bool        `json:"audioMutedBySelf"`
+	VideoMutedBySelf       bool        `json:"videoMutedBySelf"`
 	GiftEligible           bool        `json:"giftEligible"`
 	IsCreatorProgramMember bool        `json:"isCreatorProgramMember"`
 	Position               int         `json:"position"`

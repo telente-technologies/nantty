@@ -17,6 +17,10 @@ export interface LiveStageStreamer {
   readonly state: GuestSlotState;
   readonly audioMuted: boolean;
   readonly videoMuted: boolean;
+  readonly audioMutedByHost?: boolean;
+  readonly videoMutedByHost?: boolean;
+  readonly audioMutedBySelf?: boolean;
+  readonly videoMutedBySelf?: boolean;
   readonly position: number;
 }
 

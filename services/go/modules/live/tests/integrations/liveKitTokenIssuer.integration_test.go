@@ -19,6 +19,7 @@ func TestSpaceTokensEnforceListenerAndSpeakerAudioGrants(t *testing.T) {
 		{name: "listener cannot publish"},
 		{name: "speaker publishes microphone only", canPublish: true, sources: []livekit.TrackSource{livekit.TrackSource_MICROPHONE}},
 	}
+
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			token, err := issuer.IssueParticipantToken(integrations.MediaGrant{Room: "space-test", Identity: "user", CanPublish: test.canPublish, AudioOnly: true, Role: "space", TimeToLive: time.Minute})
@@ -42,6 +43,31 @@ func TestSpaceTokensEnforceListenerAndSpeakerAudioGrants(t *testing.T) {
 			}
 			if grant.CanPublishData == nil || *grant.CanPublishData {
 				t.Fatalf("Space token should not publish data: %#v", grant.CanPublishData)
+			}
+		})
+	}
+}
+
+func TestParticipantTokenTTLBounds(t *testing.T) {
+	issuer := &integrations.TokenIssuer{ApiKey: "test-key", ApiSecret: "test-secret"}
+	for _, test := range []struct {
+		name string
+		ttl  time.Duration
+		ok   bool
+	}{
+		{name: "positive", ttl: time.Minute, ok: true},
+		{name: "maximum", ttl: 10 * time.Minute, ok: true},
+		{name: "zero"},
+		{name: "negative", ttl: -time.Second},
+		{name: "above maximum", ttl: 10*time.Minute + time.Nanosecond},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			token, err := issuer.IssueParticipantToken(integrations.MediaGrant{Room: "room", Identity: "viewer", TimeToLive: test.ttl})
+			if test.ok && (err != nil || token == "") {
+				t.Fatalf("expected token, got error %v", err)
+			}
+			if !test.ok && (err == nil || token != "") {
+				t.Fatalf("expected TTL error and no token, got %q, %v", token, err)
 			}
 		})
 	}

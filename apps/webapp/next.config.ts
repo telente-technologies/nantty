@@ -30,7 +30,7 @@ const embedBaselineHeaders = [
 
 const backendForFrontendHeaders = [{ key: "Content-Security-Policy", value: "default-src 'none'; frame-ancestors 'none'" }];
 
-const everyPathExceptEmbeds = "/:path((?!(?:embed|oembed|settings/verification)(?:/|$)).*)";
+const everyPathExceptEmbeds = "/:path((?!(?:(?:embed|oembed|settings/verification)(?:/|$)|live/[^/]+/?$)).*)";
 
 const nextConfig: NextConfig = {
   ...(process.env.NANTTY_NEXT_STANDALONE === "1" && process.env.NANTTY_CLOUDFLARE_STATIC_EXPORT !== "1" && process.env.NANTTY_CLOUDFLARE_PRELAUNCH !== "1"
@@ -48,6 +48,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: everyPathExceptEmbeds, headers: securityHeaders },
+      { source: "/live/:liveId", headers: [...securityHeaders.filter((header) => header.key !== "Permissions-Policy"), { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), payment=()" }] },
       { source: "/settings/verification", headers: identityVerificationHeaders },
       { source: "/bff/:path*", headers: backendForFrontendHeaders },
       { source: "/embed/:path*", headers: embedBaselineHeaders },

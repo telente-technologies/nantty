@@ -5,8 +5,15 @@ import type { ReactNode } from "react";
 const mockSendTip = jest.fn();
 const mockGenerateKey = jest.fn(() => "tip-test-key");
 
+jest.mock("@/store/auth.store", () => ({ useAuthStore: (selector: (state: { user: { id: string } }) => unknown) => selector({ user: { id: "test-user" } }) }));
+jest.mock("../pendingLiveDonation.service", () => ({
+  readPendingLiveDonation: async () => null,
+  savePendingLiveDonation: async () => undefined,
+  clearPendingLiveDonation: async () => undefined,
+}));
+
 jest.mock("@/services/money/coins.service", () => ({ coinsService: { sendTip: (...args: unknown[]) => mockSendTip(...args) } }));
-jest.mock("@/services/core/apiClient.service", () => ({ generateIdempotencyKey: () => mockGenerateKey() }));
+jest.mock("@/services/core/apiClient.service", () => ({ ApiError: class extends Error {}, generateIdempotencyKey: () => mockGenerateKey() }));
 jest.mock("@/theme", () => ({
   useTheme: () => ({ colors: { chip: "#eee", textMuted: "#666", success: "#080", error: "#f00", primary: "#111", divider: "#ddd", primaryTint: "#fafafa" } }),
   makeThemedStyles: (factory: (colors: Record<string, string>) => unknown) => () => factory({ primary: "#111", divider: "#ddd", primaryTint: "#fafafa" }),

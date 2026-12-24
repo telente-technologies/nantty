@@ -254,7 +254,20 @@ export interface StageGuest {
   readonly slotId: ID;
   readonly role: "host" | "guest";
   readonly state: string;
+  readonly audioMuted?: boolean;
+  readonly videoMuted?: boolean;
+  readonly audioMutedByHost?: boolean;
+  readonly videoMutedByHost?: boolean;
+  readonly audioMutedBySelf?: boolean;
+  readonly videoMutedBySelf?: boolean;
   readonly user: { readonly id: ID; readonly name: string; readonly username: string; readonly avatarUrl: string | null };
+}
+
+export interface LiveStage {
+  readonly myRole: "host" | "guest" | "viewer";
+  readonly streamers: readonly StageGuest[];
+  readonly invitations: readonly { readonly id: ID; readonly state: string; readonly user: StageGuest["user"] }[];
+  readonly joinRequests: readonly { readonly id: ID; readonly state: string; readonly user: StageGuest["user"] }[];
 }
 
 export type GuestReportReason = "child_safety" | "self_harm" | "violence" | "sexual_content" | "hate" | "harassment" | "scam" | "intellectual_property" | "other";

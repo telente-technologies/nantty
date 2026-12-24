@@ -136,6 +136,17 @@
   gap: var(--space-3);
 }
 
+.guestMediaGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.guestMedia {
+  max-width: 240px;
+  border-radius: var(--radius-small);
+}
+
 .linkButton {
   padding: 0;
   border: 0;

@@ -10,12 +10,31 @@ export function readCommentCooldownDeadline(nextCommentAt?: string, now = Date.n
 }
 
 export function readCommentRetryDeadline(error: unknown, now = Date.now()): number | null {
-  if (!(error instanceof StudioRequestError) || error.code !== "SLOW_MODE") return null;
+  if (!(error instanceof StudioRequestError) || error.status !== 429) return null;
   const detailSeconds = Number(error.details?.retryAfterSeconds);
-  const retrySeconds = Number.isFinite(detailSeconds) && detailSeconds > 0 ? detailSeconds : error.retryAfterSeconds;
-  return now + Math.max(1, retrySeconds ?? MINIMUM_COMMENT_COOLDOWN_SECONDS) * 1000;
+  const headerSeconds = Number(error.retryAfterSeconds);
+  const retrySeconds = Math.max(
+    Number.isFinite(detailSeconds) && detailSeconds > 0 ? detailSeconds : 0,
+    Number.isFinite(headerSeconds) && headerSeconds > 0 ? headerSeconds : 0,
+  );
+  return now + (retrySeconds || MINIMUM_COMMENT_COOLDOWN_SECONDS) * 1000;
 }
 
 export function remainingCommentCooldownSeconds(deadline: number | null, now = Date.now()): number {
   return deadline === null ? 0 : Math.max(0, Math.ceil((deadline - now) / 1000));
+}
+
+export function commentCooldownKey(liveId: string, userId: string): string {
+  return `live-comment-cooldown:${JSON.stringify([liveId, userId])}`;
+}
+
+export function readStoredCommentCooldown(storage: Pick<Storage, "getItem" | "removeItem">, key: string, now = Date.now()): number | null {
+  try {
+    const saved = Number(storage.getItem(key));
+    if (Number.isFinite(saved) && saved > now) return saved;
+    storage.removeItem(key);
+  } catch {
+    return null;
+  }
+  return null;
 }

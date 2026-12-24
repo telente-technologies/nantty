@@ -12,6 +12,7 @@ func MountStageRoutes(mux *http.ServeMux, deployed *container.Container) {
 	controller := controllers.StageController{Container: deployed}
 	authenticated := middlewares.Authenticated(deployed)
 	mux.Handle("GET /api/v1/lives/{liveId}/stage", authenticated(controller.GetLiveStage))
+	mux.Handle("POST /api/v1/lives/{liveId}/stage/monitor-token", authenticated(controller.IssueMonitorToken))
 	mux.Handle("GET /api/v1/lives/{liveId}/viewers", authenticated(controller.SearchViewersToInvite))
 	mux.Handle("POST /api/v1/lives/{liveId}/guests/invitations", authenticated(controller.InviteGuest))
 	mux.Handle("DELETE /api/v1/lives/{liveId}/guests/invitations/{slotId}", authenticated(controller.CancelGuestInvitation))

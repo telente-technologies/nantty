@@ -9,6 +9,5 @@ const isTemporaryFailure = (error: unknown) =>
 export function classifyHeartbeatOutcome(result: { readonly heartbeat: LiveHostHeartbeat } | { readonly error: unknown }): HeartbeatOutcome {
   if ("heartbeat" in result) return result.heartbeat.status === "ended" ? "ended" : "connected";
   if (isTemporaryFailure(result.error)) return "reconnecting";
-  if (result.error instanceof ApiError && result.error.code === "LIVE_NOT_FOUND") return "ended";
   return "stop";
 }

@@ -102,13 +102,15 @@ func (service *LiveService) attachSlots(view *types.LiveStageView, slots []*ent.
 	position := 0
 	for _, slot := range slots {
 		state := GuestSlotState(slot.State)
-		if IsGuestSlotVisibleOnStage(state) {
+		if IsGuestSlotVisibleOnStage(state) || (state == SlotJoining && viewer != nil && *viewer == slot.UserID) {
 			if viewer != nil && *viewer == slot.UserID && view.MyRole == "viewer" {
 				view.MyRole = "guest"
 			}
 			view.Streamers = append(view.Streamers, types.StageStreamer{
 				SlotId: slot.ID.String(), User: summaries[slot.UserID], Role: string(slot.Role), StageRole: string(slot.StageRole), Title: stageSlotTitle(slot), State: string(slot.State),
 				AudioMuted: slot.AudioMutedByHost || slot.AudioMutedBySelf, VideoMuted: slot.VideoMutedByHost || slot.VideoMutedBySelf,
+				AudioMutedByHost: slot.AudioMutedByHost, VideoMutedByHost: slot.VideoMutedByHost,
+				AudioMutedBySelf: slot.AudioMutedBySelf, VideoMutedBySelf: slot.VideoMutedBySelf,
 				GiftEligible: !forfeited[slot.UserID], IsCreatorProgramMember: participants[slot.UserID].IsCreatorProgramMember, Position: position,
 			})
 			position++
