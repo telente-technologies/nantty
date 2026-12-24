@@ -1,6 +1,6 @@
 # Azure ecosystem mapping
 
-Status: proposed compatibility map, not a deployed or production-ready architecture. The only Azure Terraform in this change is the [resource group and unprivileged workload identity](../../infra/azure/README.md). No bridge, application integration, Azure edge, moderation service, or cloud resource is implemented. Existing application behavior and third-party integrations remain unchanged.
+Status: compatibility map with draft staging automation. The [foundation](../../infra/azure/README.md) and [application bootstrap](../operations/azure-apps-bootstrap.md) define protected Terraform paths. The [release workflow](../operations/azure-staging-release.md) handles configured targets only. Cloud provisioning, dependency connectivity and full product staging remain unverified. The mappings below include future work.
 
 ## Clients and compute
 
@@ -9,7 +9,7 @@ Status: proposed compatibility map, not a deployed or production-ready architect
 | Marketing `apps/web` | Azure Static Web Apps or static hosting behind Front Door, subject to routing and deployment review; existing hosting remains unchanged. |
 | Buyer `apps/webapp`, Seller, Studio, Ads, Admin, Developer and Sandbox | Azure Container Apps for server-rendered Next.js/BFF containers behind Front Door; validate build artifacts, cookies, CSRF, routing and scaling. Developer and Sandbox remain separate apps. Isolate Sandbox credentials, data, compute and network from production; a separate environment/subscription is a candidate, not an implemented guarantee. |
 | Mobile `apps/mobile` and Messenger `apps/messenger` | Expo/native binaries still ship through Apple/Google channels; Azure hosts backend endpoints, not the native clients. Push, store signing and release pipelines remain external responsibilities. |
-| Admin desktop | The existing `apps/admin/src-tauri` client remains a signed desktop distribution; it uses the same protected application/API boundary, not a new Azure desktop service. Signing and release verification remain open. |
+| Admin desktop | The [admin desktop staging workflow](../operations/azure-admin-desktop.md) builds an unsigned Linux Debian package that opens the protected staging site. Private Azure Blob publication requires independent approval. Device verification, signing and other desktop platforms remain open. |
 | Gateway, Go deployables, TypeScript services, Phoenix realtime and Python intelligence | Candidate Container Apps services using existing Dockerfiles and Azure Container Registry. Validate image build contexts, ports, internal HTTP/gRPC, migration jobs, autoscaling and persistent dependencies before deployment; the local Compose host-network configuration is not an Azure deployment configuration. Container Apps ingress supports HTTP and TCP, including WebSocket and gRPC, not a general UDP media endpoint. |
 
 ## Platform services and gaps
