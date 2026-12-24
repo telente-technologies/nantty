@@ -12,7 +12,7 @@ spec.loader.exec_module(staging)
 
 def target():
     return {"name": "nantty-stg-web", "image": "registry.example/web@sha256:" + "a" * 64,
-            "health_url": "https://web.example/"}
+            "health_url": "https://web.example/", "publish_run_id": 123}
 
 
 class ConfigurationTests(unittest.TestCase):
@@ -88,3 +88,27 @@ class ConfigurationTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     staging.verify_published_images({"web": {**target(), "image": image}})
                 command.assert_not_called()
+
+    def test_provenance_requires_successful_main_publisher(self):
+        item = target()
+        item["image"] = "ghcr.io/telente-technologies/nantty-web@sha256:" + "a" * 64
+        sha = "b" * 40
+        run = {"id": 123, "event": "workflow_dispatch", "head_branch": "main",
+               "status": "completed", "conclusion": "success", "head_sha": sha,
+               "repository": {"full_name": staging.REPOSITORY},
+               "head_repository": {"full_name": staging.REPOSITORY},
+               "path": staging.PUBLISH_WORKFLOW}
+        manifest = {"app": "web", "source_sha": sha, "image": item["image"]}
+        staging.validate_provenance("web", item, run, manifest)
+        for key, value in [("head_branch", "feature"), ("conclusion", "failure"),
+                           ("event", "pull_request"), ("path", "other.yml"),
+                           ("head_sha", "c" * 40), ("id", 456)]:
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                staging.validate_provenance("web", item, {**run, key: value}, manifest)
+        with self.assertRaises(ValueError):
+            staging.validate_provenance("web", item, run, {**manifest, "image": "other"})
+
+    def test_requires_valid_publish_run_id(self):
+        for value in [None, 0, -1, "123", True]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                staging.configuration(json.dumps({"web": {**target(), "publish_run_id": value}}))

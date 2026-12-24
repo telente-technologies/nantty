@@ -45,6 +45,7 @@ jobs:
       id-token: write
       deployments: read
       packages: read
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       WEB_TARGETS: ${{ vars.WEB_TARGETS }}

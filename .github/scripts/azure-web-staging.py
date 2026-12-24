@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -23,8 +24,10 @@ def configuration(raw):
         raise ValueError("Expected a nonempty map of supported frontend apps")
     names = set()
     for app, target in targets.items():
-        if set(target) != {"name", "image", "health_url"}:
-            raise ValueError("Each target requires name, image and health_url")
+        if set(target) != {"name", "image", "health_url", "publish_run_id"}:
+            raise ValueError("Each target requires name, image, health_url and publish_run_id")
+        if type(target["publish_run_id"]) is not int or target["publish_run_id"] <= 0:
+            raise ValueError("A positive publishing workflow run ID is required")
         if not NAME.fullmatch(target["name"]) or target["name"] in names:
             raise ValueError("Invalid or duplicate Container App name")
         if target["name"] != SPECS[app]["name"]:
@@ -130,13 +133,39 @@ def deploy(targets, group, suffix):
         raise
 
 
+REPOSITORY = "telente-technologies/nantty"
+PUBLISH_WORKFLOW = ".github/workflows/frontend-staging-publish.yml"
+
+
+def validate_provenance(app, target, run, manifest):
+    if (run.get("id") != target["publish_run_id"] or run.get("event") != "workflow_dispatch"
+            or run.get("head_branch") != "main" or run.get("status") != "completed"
+            or run.get("conclusion") != "success"
+            or (run.get("repository") or {}).get("full_name") != REPOSITORY
+            or (run.get("head_repository") or {}).get("full_name") != REPOSITORY
+            or (run.get("path") or "").split("@", 1)[0] != PUBLISH_WORKFLOW):
+        raise ValueError("Image must come from a successful main staging publication")
+    sha = run.get("head_sha", "")
+    if (not re.fullmatch(r"[0-9a-f]{40}", sha) or manifest != {
+            "app": app, "source_sha": sha, "image": target["image"]}):
+        raise ValueError("Published image provenance does not match the target")
+
+
 def verify_published_images(targets):
-    # The hosted runner must already be authenticated to GHCR.
     for app, target in targets.items():
         image = target["image"]
         package = f"ghcr.io/telente-technologies/nantty-{app}"
         if app not in APPS or not re.fullmatch(re.escape(package) + r"@sha256:[0-9a-f]{64}", image):
             raise ValueError("Image must match the staging app package and SHA256 digest")
+        run_id = target["publish_run_id"]
+        run = json.loads(subprocess.check_output(
+            ["gh", "api", f"repos/{REPOSITORY}/actions/runs/{run_id}"], text=True))
+        with tempfile.TemporaryDirectory() as directory:
+            subprocess.run(["gh", "run", "download", str(run_id), "-R", REPOSITORY,
+                            "-n", f"frontend-provenance-{app}", "-D", directory],
+                           check=True, stdout=subprocess.DEVNULL)
+            manifest = json.loads((Path(directory) / "image-provenance.json").read_text())
+        validate_provenance(app, target, run, manifest)
         subprocess.run(["docker", "manifest", "inspect", image], check=True,
                        stdout=subprocess.DEVNULL)
 
