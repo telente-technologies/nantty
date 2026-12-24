@@ -106,12 +106,12 @@ resource "azurerm_container_app" "staging" {
       }
 
       readiness_probe {
-        transport         = "HTTP"
-        port              = local.specs[each.key].port
-        path              = local.specs[each.key].readiness_path
-        interval_seconds  = 10
-        timeout           = 3
-        initial_delay     = 5
+        transport        = "HTTP"
+        port             = local.specs[each.key].port
+        path             = local.specs[each.key].readiness_path
+        interval_seconds = 10
+        timeout          = 3
+        initial_delay    = 5
       }
     }
   }
