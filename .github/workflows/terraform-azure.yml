@@ -7,6 +7,7 @@ on:
       - ".github/scripts/azure-staging-config-digest.py"
       - ".github/scripts/check-azure-plan.py"
       - ".github/scripts/tests/test_azure_staging.py"
+      - ".github/workflows/terraform-azure-staging.yml"
       - ".github/workflows/terraform-azure.yml"
   workflow_dispatch:
 
