@@ -25,7 +25,18 @@ def validate_url(value, schemes):
         raise ValueError("Invalid public URL")
 
 
-def build_args(config):
+REQUIRED = {
+    "developer": {"NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_DOCS_SITE_URL", "NEXT_PUBLIC_SANDBOX_PORTAL_URL", "NEXT_PUBLIC_NANTTY_WEB_URL"},
+    "sandbox": {"NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_DEVELOPER_PORTAL_URL", "NEXT_PUBLIC_NANTTY_WEB_URL"},
+    "studio": {"STUDIO_API_URL", "STUDIO_REALTIME_URL", "STUDIO_LIVEKIT_URL"},
+}
+
+
+def build_args(config, app):
+    if app not in APPS:
+        raise ValueError("Invalid app")
+    if not isinstance(config, dict) or REQUIRED.get(app, set()) - config.keys():
+        raise ValueError("Missing required public configuration")
     if not isinstance(config, dict) or set(config) - (URL_KEYS | PUBLIC_KEYS | LIST_KEYS):
         raise ValueError("Unknown build configuration key")
     args = []
@@ -35,7 +46,7 @@ def build_args(config):
         if key in URL_KEYS:
             validate_url(value, {"https", "wss"} if key.startswith("STUDIO_") else {"https"})
         if key in LIST_KEYS:
-            for origin in re.split(r"[,\\s]+", value):
+            for origin in re.split(r"[,\s]+", value):
                 validate_url(origin, {"https"})
         args.extend(["--build-arg", f"{key}={value}"])
     return args
@@ -46,7 +57,7 @@ def main():
     sha = os.environ["GITHUB_SHA"]
     if app not in APPS or not re.fullmatch(r"[0-9a-f]{40}", sha):
         raise ValueError("Invalid app or commit")
-    args = build_args(json.loads(os.environ["PUBLIC_BUILD_CONFIG"]))
+    args = build_args(json.loads(os.environ["PUBLIC_BUILD_CONFIG"]), app)
     image = f"ghcr.io/telente-technologies/nantty-{app}"
     subprocess.run(["docker", "buildx", "build", "--push", "--metadata-file", "image-metadata.json",
                     "--tag", f"{image}:{sha}", "--file", "containers/frontend/Dockerfile",
