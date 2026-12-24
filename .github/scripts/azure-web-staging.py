@@ -67,42 +67,53 @@ def healthy(url):
     raise RuntimeError("Health check failed")
 
 
-def deploy(targets, group, suffix):
-    if not group or not re.fullmatch(r"[a-z][a-z0-9-]{0,20}", suffix):
-        raise ValueError("Missing resource group or invalid revision suffix")
+def prepare_target(app, target, group, subscription, suffix):
+    name = target["name"]
+    common = ["--subscription", subscription, "--resource-group", group, "--name", name]
+    current = az("containerapp", "show", *common)
+    expected_id = f"/subscriptions/{subscription}/resourceGroups/{group}/providers/Microsoft.App/containerApps/{name}"
+    if (current.get("id") or "").casefold() != expected_id.casefold():
+        raise ValueError("Container App resource ID does not match the approved subscription and group")
+    props = current["properties"]["configuration"]
+    if props["activeRevisionsMode"].lower() != "multiple":
+        raise ValueError("Multiple revision mode is required")
+    ingress = props["ingress"]
+    host = urllib.parse.urlsplit(target["health_url"]).hostname
+    hosts = {ingress.get("fqdn")} | {
+        domain["name"] for domain in ingress.get("customDomains", [])}
+    if host not in hosts or ingress.get("targetPort") != SPECS[app]["port"]:
+        raise ValueError("Health host or ingress port does not match the target")
+    containers = current["properties"]["template"]["containers"]
+    if len(containers) != 1:
+        raise ValueError("Exactly one application container is required")
+    path = urllib.parse.urlsplit(target["health_url"]).path
+    if not any(probe.get("type") == "Readiness" and
+               probe.get("httpGet", {}).get("path") == path and
+               probe.get("httpGet", {}).get("port") == SPECS[app]["port"]
+               for probe in containers[0].get("probes", [])):
+        raise ValueError("Matching HTTP readiness probe required")
+    traffic = ingress["traffic"]
+    if (len(traffic) != 1 or traffic[0].get("weight") != 100
+            or traffic[0].get("latestRevision") or not traffic[0].get("revisionName")):
+        raise ValueError("Traffic must be pinned to one existing revision")
+    previous = traffic[0]["revisionName"]
+    revision = name + "--" + suffix
+    existing = az("containerapp", "revision", "list", *common)
+    if any(item["name"] == revision for item in existing):
+        raise ValueError("Revision already exists")
+    return common, previous, revision, target
+
+
+def deploy(targets, group, subscription, suffix):
+    if (not re.fullmatch(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", subscription)
+            or not re.fullmatch(r"[A-Za-z0-9_.()-]{1,90}", group)
+            or not re.fullmatch(r"[a-z][a-z0-9-]{0,20}", suffix)):
+        raise ValueError("Invalid subscription, resource group or revision suffix")
+    plans = [prepare_target(app, target, group, subscription, suffix)
+             for app, target in sorted(targets.items())]
     changes = []
     try:
-        for app, target in sorted(targets.items()):
-            name = target["name"]
-            common = ["--resource-group", group, "--name", name]
-            current = az("containerapp", "show", *common)
-            props = current["properties"]["configuration"]
-            if props["activeRevisionsMode"].lower() != "multiple":
-                raise ValueError("Multiple revision mode is required")
-            ingress = props["ingress"]
-            host = urllib.parse.urlsplit(target["health_url"]).hostname
-            hosts = {ingress.get("fqdn")} | {
-                domain["name"] for domain in ingress.get("customDomains", [])}
-            if host not in hosts or ingress.get("targetPort") != SPECS[app]["port"]:
-                raise ValueError("Health host or ingress port does not match the target")
-            containers = current["properties"]["template"]["containers"]
-            if len(containers) != 1:
-                raise ValueError("Exactly one application container is required")
-            path = urllib.parse.urlsplit(target["health_url"]).path
-            if not any(probe.get("type") == "Readiness" and
-                       probe.get("httpGet", {}).get("path") == path and
-                       probe.get("httpGet", {}).get("port") == SPECS[app]["port"]
-                       for probe in containers[0].get("probes", [])):
-                raise ValueError("Matching HTTP readiness probe required")
-            traffic = ingress["traffic"]
-            if (len(traffic) != 1 or traffic[0].get("weight") != 100
-                    or traffic[0].get("latestRevision") or not traffic[0].get("revisionName")):
-                raise ValueError("Traffic must be pinned to one existing revision")
-            previous = traffic[0]["revisionName"]
-            revision = name + "--" + suffix
-            existing = az("containerapp", "revision", "list", *common)
-            if any(item["name"] == revision for item in existing):
-                raise ValueError("Revision already exists")
+        for common, previous, revision, target in plans:
             # Record rollback before update so partial failures are covered.
             changes.append((common, previous, target["health_url"]))
             az("containerapp", "update", *common, "--image", target["image"],
@@ -179,7 +190,7 @@ def main():
     elif sys.argv[1] == "deploy":
         if os.environ.get("PAID_AUTHORIZATION") != "authorize-paid-staging":
             raise ValueError("Explicit paid-resource authorization required")
-        deploy(targets, os.environ["RESOURCE_GROUP"], os.environ["REVISION_SUFFIX"])
+        deploy(targets, os.environ["RESOURCE_GROUP"], os.environ["SUBSCRIPTION_ID"], os.environ["REVISION_SUFFIX"])
     else:
         raise ValueError("Unknown operation")
 

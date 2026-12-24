@@ -10,6 +10,9 @@ staging = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(staging)
 
 
+SUBSCRIPTION = "12345678-1234-1234-1234-123456789abc"
+
+
 def target():
     return {"name": "nantty-stg-web", "image": "registry.example/web@sha256:" + "a" * 64,
             "health_url": "https://web.example/", "publish_run_id": 123}
@@ -37,7 +40,7 @@ class ConfigurationTests(unittest.TestCase):
         def fake_az(*args):
             calls.append(args)
             if args[:2] == ("containerapp", "show"):
-                return {"properties": {
+                return {"id": f"/subscriptions/{SUBSCRIPTION}/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web", "properties": {
                     "template": {"containers": [{"probes": [{"type": "Readiness",
                         "httpGet": {"path": "/", "port": 3000}}]}]},
                     "configuration": {"activeRevisionsMode": "Multiple",
@@ -51,11 +54,11 @@ class ConfigurationTests(unittest.TestCase):
         with patch.object(staging, "az", fake_az), patch.object(
                 staging, "healthy", side_effect=[RuntimeError("unhealthy"), None]):
             with self.assertRaises(RuntimeError):
-                staging.deploy({"web": target()}, "staging", "r123")
+                staging.deploy({"web": target()}, "staging", SUBSCRIPTION, "r123")
         self.assertTrue(any("old=100" in call for call in calls))
 
     def test_rejects_automatic_traffic(self):
-        current = {"properties": {
+        current = {"id": f"/subscriptions/{SUBSCRIPTION}/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web", "properties": {
             "template": {"containers": [{"probes": [{"type": "Readiness",
                 "httpGet": {"path": "/", "port": 3000}}]}]},
             "configuration": {"activeRevisionsMode": "Multiple",
@@ -63,7 +66,7 @@ class ConfigurationTests(unittest.TestCase):
                             "traffic": [{"weight": 100, "latestRevision": True}]}}}}
         with patch.object(staging, "az", return_value=current) as command:
             with self.assertRaises(ValueError):
-                staging.deploy({"web": target()}, "staging", "r123")
+                staging.deploy({"web": target()}, "staging", SUBSCRIPTION, "r123")
             self.assertEqual(command.call_count, 1)
 
     def test_unpublished_image_fails_preflight(self):
@@ -112,3 +115,21 @@ class ConfigurationTests(unittest.TestCase):
         for value in [None, 0, -1, "123", True]:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 staging.configuration(json.dumps({"web": {**target(), "publish_run_id": value}}))
+
+    def test_rejects_wrong_subscription_before_update(self):
+        current = {"id": "/subscriptions/other/resourceGroups/staging/providers/Microsoft.App/containerApps/nantty-stg-web"}
+        with patch.object(staging, "az", return_value=current) as command:
+            with self.assertRaises(ValueError):
+                staging.deploy({"web": target()}, "staging", SUBSCRIPTION, "r123")
+            self.assertEqual(command.call_count, 1)
+
+    def test_all_targets_are_preflighted_before_updates(self):
+        calls = []
+        def fake_az(*args):
+            calls.append(args)
+            if args[:2] == ("containerapp", "show"):
+                raise ValueError("second target is unavailable")
+        with patch.object(staging, "az", fake_az):
+            with self.assertRaises(ValueError):
+                staging.deploy({"web": target()}, "staging", SUBSCRIPTION, "r123")
+        self.assertFalse(any(args[:2] == ("containerapp", "update") for args in calls))
