@@ -10,6 +10,8 @@ import (
 
 type ApplicationView struct {
 	Id                 string   `json:"id"`
+	Decision           string   `json:"decision"`
+	DecisionNote       string   `json:"decisionNote"`
 	Status             string   `json:"status"`
 	ContentCategories  []string `json:"contentCategories"`
 	SubmittedAt        string   `json:"submittedAt"`
@@ -28,7 +30,7 @@ func formatOptional(moment *time.Time) *string {
 
 func ConvertApplicationToView(row *ent.CreatorApplication) ApplicationView {
 	view := ApplicationView{
-		Id: row.ID.String(), Status: string(row.Status), ContentCategories: row.ContentCategories, SubmittedAt: row.CreatedAt.UTC().Format(time.RFC3339),
+		Id: row.ID.String(), Decision: string(row.Decision), DecisionNote: row.DecisionNote, Status: string(row.Status), ContentCategories: row.ContentCategories, SubmittedAt: row.CreatedAt.UTC().Format(time.RFC3339),
 		ReviewedAt: formatOptional(row.ReviewedAt), ReapplyAvailableAt: formatOptional(row.ReapplyAvailableAt),
 	}
 	if view.ContentCategories == nil {
