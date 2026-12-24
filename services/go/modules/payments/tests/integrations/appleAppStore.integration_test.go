@@ -195,18 +195,22 @@ func TestAppleNotificationsMapToRefundAndRenewal(t *testing.T) {
 }
 
 func TestAppleVerifierPreservesSignedQuantity(t *testing.T) {
-    verifier, signer := newFixtureAppleVerifier(t, "", false)
-    signed := reSignAppStoreFixture(t, signer, "signedTransaction.consumable.jws", "com.nantty.app")
-    parts := strings.Split(signed, ".")
-    raw, err := base64.RawURLEncoding.DecodeString(parts[1])
-    if err != nil { t.Fatal(err) }
-    var payload map[string]any
-    if err := json.Unmarshal(raw, &payload); err != nil { t.Fatal(err) }
-    for _, quantity := range []int64{0, 1, 2, -1} {
-        payload["quantity"] = quantity
-        verified, err := verifier.VerifyPurchaseReceipt(context.Background(), interfaces.StoreReceipt{ReceiptData: signer.sign(t, payload)})
-        if err != nil || verified.Quantity != quantity {
-            t.Fatalf("quantity %d: got %d, %v", quantity, verified.Quantity, err)
-        }
-    }
+	verifier, signer := newFixtureAppleVerifier(t, "", false)
+	signed := reSignAppStoreFixture(t, signer, "signedTransaction.consumable.jws", "com.nantty.app")
+	parts := strings.Split(signed, ".")
+	raw, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	for _, quantity := range []int64{0, 1, 2, -1} {
+		payload["quantity"] = quantity
+		verified, err := verifier.VerifyPurchaseReceipt(context.Background(), interfaces.StoreReceipt{ReceiptData: signer.sign(t, payload)})
+		if err != nil || verified.Quantity != quantity {
+			t.Fatalf("quantity %d: got %d, %v", quantity, verified.Quantity, err)
+		}
+	}
 }
