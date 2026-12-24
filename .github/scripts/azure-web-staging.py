@@ -132,10 +132,11 @@ def deploy(targets, group, suffix):
 
 def verify_published_images(targets):
     # The hosted runner must already be authenticated to GHCR.
-    for target in targets.values():
+    for app, target in targets.items():
         image = target["image"]
-        if not image.startswith("ghcr.io/"):
-            raise ValueError("Staging publishing requires a GHCR image")
+        package = f"ghcr.io/telente-technologies/nantty-{app}"
+        if app not in APPS or not re.fullmatch(re.escape(package) + r"@sha256:[0-9a-f]{64}", image):
+            raise ValueError("Image must match the staging app package and SHA256 digest")
         subprocess.run(["docker", "manifest", "inspect", image], check=True,
                        stdout=subprocess.DEVNULL)
 

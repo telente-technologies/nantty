@@ -68,7 +68,7 @@ class ConfigurationTests(unittest.TestCase):
 
     def test_unpublished_image_fails_preflight(self):
         item = target()
-        item["image"] = "ghcr.io/example/web@sha256:" + "a" * 64
+        item["image"] = "ghcr.io/telente-technologies/nantty-web@sha256:" + "a" * 64
         with patch.object(staging.subprocess, "run", side_effect=RuntimeError("missing")):
             with self.assertRaises(RuntimeError):
                 staging.verify_published_images({"web": item})
@@ -76,3 +76,15 @@ class ConfigurationTests(unittest.TestCase):
     def test_other_registries_fail_preflight(self):
         with self.assertRaises(ValueError):
             staging.verify_published_images({"web": target()})
+
+    def test_rejects_wrong_package_and_mutable_tags(self):
+        for image in [
+            "ghcr.io/other/nantty-web@sha256:" + "a" * 64,
+            "ghcr.io/telente-technologies/nantty-studio@sha256:" + "a" * 64,
+            "ghcr.io/telente-technologies/nantty-web:latest",
+            "ghcr.io/telente-technologies/nantty-web@sha256:abc",
+        ]:
+            with self.subTest(image=image), patch.object(staging.subprocess, "run") as command:
+                with self.assertRaises(ValueError):
+                    staging.verify_published_images({"web": {**target(), "image": image}})
+                command.assert_not_called()
