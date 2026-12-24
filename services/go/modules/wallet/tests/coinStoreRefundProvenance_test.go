@@ -17,7 +17,7 @@ func TestMatchesStoreRefundPurchase(t *testing.T) {
 		t.Fatal("matching refund rejected")
 	}
 	cases := []struct {
-		name string
+		name   string
 		change func(*paymentmodels.RefundedStorePurchase)
 	}{
 		{"owner", func(r *paymentmodels.RefundedStorePurchase) { r.UserId = "other" }},

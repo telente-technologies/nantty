@@ -3,6 +3,7 @@ package payments_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -77,7 +78,7 @@ func TestAppleRefundRequiresExactPurchaseBinding(t *testing.T) {
 				notice.Environment = ""
 			}
 			err := gateway.ApplyVerifiedStoreRefund(ctx, "apple_iap", notice)
-			if err != paymentservices.ErrStoreReceiptInvalid {
+			if !errors.Is(err, paymentservices.ErrStoreReceiptInvalid) {
 				t.Fatalf("expected invalid receipt, got %v", err)
 			}
 			for _, id := range []string{transaction, otherTransaction} {
