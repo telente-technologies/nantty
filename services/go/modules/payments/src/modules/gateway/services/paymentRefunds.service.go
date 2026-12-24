@@ -216,12 +216,16 @@ func (gateway *PaymentGateway) HandleRefundNotification(ctx context.Context, not
 	client := gateway.Container.Client(gateway.Container.Resources.Database)
 	open := paymentrefund.StatusIn(paymentrefund.StatusProcessing, paymentrefund.StatusPending, paymentrefund.StatusAwaitingBankDetails)
 	refund, err := client.PaymentRefund.Query().Where(paymentrefund.ProviderRefundID(notification.ProviderObjectId), open).Only(ctx)
-	if ent.IsNotFound(err) && notification.Reference != "" {
-		intent, intentErr := client.PaymentIntent.Query().Where(paymentintent.Reference(notification.Reference)).Only(ctx)
-		if intentErr != nil {
-			return nil
+	if ent.IsNotFound(err) && notification.Reference != "" && notification.ProviderChargeId != "" {
+		// A webhook can arrive before the submission response saves the refund ID.
+		// Match the refund reference and its original charge before attaching it.
+		intent, intentErr := client.PaymentIntent.Query().Where(paymentintent.ProviderTransactionID(notification.ProviderChargeId)).Only(ctx)
+		if intentErr != nil && !ent.IsNotFound(intentErr) {
+			return intentErr
 		}
-		refund, err = client.PaymentRefund.Query().Where(paymentrefund.PaymentIntentID(intent.ID), open).Order(ent.Desc(paymentrefund.FieldCreatedAt)).First(ctx)
+		if intentErr == nil {
+			refund, err = client.PaymentRefund.Query().Where(paymentrefund.Reference(notification.Reference), paymentrefund.PaymentIntentID(intent.ID), open).Only(ctx)
+		}
 	}
 	if ent.IsNotFound(err) {
 		return nil

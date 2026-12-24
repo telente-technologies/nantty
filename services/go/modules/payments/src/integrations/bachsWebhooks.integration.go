@@ -124,11 +124,12 @@ func ParseBachsWebhook(rawBody []byte) (interfaces.WebhookNotification, error) {
 		if !validBachsId(data.RefundID) {
 			return interfaces.WebhookNotification{}, interfaces.ErrMalformedWebhookPayload
 		}
-		status := map[interfaces.ProviderOutcome]string{interfaces.OutcomeSucceeded: "processed", interfaces.OutcomeFailed: "failed"}[BachsRefundOutcome(data.Status)]
+		status := map[string]string{"refund.paid": "processed", "refund.failed": "failed"}[envelope.Type]
 		if status == "" {
 			status = "pending"
 		}
 		notification.Kind, notification.ProviderObjectId, notification.ProviderChargeId = interfaces.WebhookKindRefund, data.RefundID, data.ChargeID
+		notification.Reference = data.Reference
 		notification.EventType, notification.Status = "refund."+status, status
 	case strings.HasPrefix(envelope.Type, "payout."):
 		if data.Reference == "" {
