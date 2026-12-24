@@ -1,19 +1,23 @@
 "use client";
 
-import Link from "next/link";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { EmptyState, ErrorState } from "@/components/ui/feedback";
 import { ListRowsSkeleton } from "@/components/ui/pageSkeletons";
+import { CoinPurchaseDialog } from "@/components/live/coinPurchaseDialog";
+import { EarnedCoinConversionForm } from "@/components/wallet/earnedCoinConversionForm";
 import { CoinTransferForm } from "@/components/wallet/coinTransferForm";
+import { useAuthStore } from "@/store/auth.store";
 import { coinsService } from "@/services/webActions.service";
 
 import styles from "../page.module.css";
 
 export default function WalletCoinsPage() {
-  const balance = useQuery({ queryKey: ["coins", "balance"], queryFn: () => coinsService.fetchCoinBalance() });
-  const activity = useQuery({ queryKey: ["coins", "activity"], queryFn: () => coinsService.fetchCoinActivity() });
-  const packages = useQuery({ queryKey: ["coins", "packages"], queryFn: () => coinsService.fetchWebCoinPackages() });
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const balance = useQuery({ queryKey: ["coins", "balance", userId], queryFn: () => coinsService.fetchCoinBalance(), enabled: Boolean(userId), refetchInterval: 30_000, refetchOnWindowFocus: "always" });
+  const activity = useQuery({ queryKey: ["coins", "activity", userId], queryFn: () => coinsService.fetchCoinActivity(), enabled: Boolean(userId), refetchInterval: 30_000, refetchOnWindowFocus: "always" });
+  const [buyOpen, setBuyOpen] = useState(false);
   if (balance.isLoading || activity.isLoading) return <ListRowsSkeleton label="Loading coins" rows={6} />;
   if (balance.isError || activity.isError) return <ErrorState description="We couldn't load your coins." error={balance.error ?? activity.error} onRetry={() => { void balance.refetch(); void activity.refetch(); }} />;
   return (
@@ -25,6 +29,7 @@ export default function WalletCoinsPage() {
       </div>
       <p className={styles.note}>Use coins to support creators during live conversations. Coin packages show their price before checkout.</p>
       <CoinTransferForm />
+      <EarnedCoinConversionForm key={userId ?? "guest"} earnedCoins={balance.data?.earnedCoins ?? 0} />
       <section className={styles.section} aria-label="Coin activity">
         <h2 className={styles.sectionTitle}>Activity</h2>
         {(activity.data ?? []).length === 0 ? (
@@ -46,12 +51,11 @@ export default function WalletCoinsPage() {
         )}
       </section>
       <section className={styles.section} aria-label="Coin packages">
-        <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>Top-up packages</h2>
-          <Link className={styles.linkButton} href="/live">Open live to buy</Link>
-        </div>
-        <p className={styles.note}>{(packages.data ?? []).length} packages available · coin checkout opens from the live gift tray.</p>
+        <h2 className={styles.sectionTitle}>Top-up packages</h2>
+        <p className={styles.note}>Review available packages and prices before checkout.</p>
+        <button type="button" className={styles.primary} onClick={() => setBuyOpen(true)}>Buy coins</button>
       </section>
+      <CoinPurchaseDialog isOpen={buyOpen} onClose={() => setBuyOpen(false)} />
     </div>
   );
 }

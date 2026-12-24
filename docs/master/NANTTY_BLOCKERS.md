@@ -149,3 +149,7 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 - Desktop Studio has browser-camera and OBS/encoder hosting controls, now gated by current Creator Program status; the social Web `/create/live` page is an eligibility handoff, not the desktop streaming surface. Backend tests and Studio type/contracts are in progress. Desktop browser-camera/OBS end-to-end runtime verification is still outstanding; do not treat compilation as proof of a live broadcast.
 - Live route integration tests require the configured local PostgreSQL test database; it was unavailable/auth failed during the prior run. The current creator-only route tests must be rerun against the isolated DB before promoting the requirement to VERIFIED.
 - Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.
+
+### Wallet quote verification (#209, #211, #212)
+
+Hosted current-head checks and provider-backed verification remain outstanding. Conversion quote fees and holds are zero under current conversion rules; withdrawal fees and holds are evaluated separately. Do not infer payout completion from a conversion.

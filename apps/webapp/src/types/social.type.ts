@@ -227,6 +227,7 @@ export interface LiveHostRanking {
 
 export interface CoinBalance {
   readonly coins: number;
+  readonly earnedCoins: number;
 }
 
 export interface CoinActivityEntry {
@@ -343,4 +344,21 @@ export type RealtimeServerEvent =
 export interface UpdateSoundInput {
   readonly title?: string;
   readonly allowReuse?: boolean;
+}
+
+export interface CoinConversionQuote {
+  readonly coins: number;
+  readonly valuePerCoin: import("./money.type").Money;
+  readonly cash: import("./money.type").Money;
+  readonly minimumPayout: import("./money.type").Money;
+  readonly conversionFee: import("./money.type").Money;
+  readonly held: import("./money.type").Money;
+  readonly netPayable: import("./money.type").Money;
+}
+
+export interface CoinConversionReceipt {
+  readonly coins: number;
+  readonly cash: import("./money.type").Money;
+  readonly earnedCoinsRemaining: number;
+  readonly minimumPayout: import("./money.type").Money;
 }
