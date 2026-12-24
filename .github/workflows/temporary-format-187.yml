@@ -1,0 +1,30 @@
+name: Temporary formatting 187
+on:
+  push:
+    branches: [owl/coin-transfer-quote-required]
+    paths: [.github/workflows/temporary-format-187.yml]
+permissions:
+  contents: read
+jobs:
+  format:
+    if: github.ref == 'refs/heads/owl/coin-transfer-quote-required' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: services/go/platform/go.mod
+      - name: Generate formatting patch
+        working-directory: services/go
+        run: |
+          set -euo pipefail
+          modules=$(go list -m -f '{{.Dir}}')
+          gofmt -w $modules
+          git diff --binary --relative > /tmp/format.patch
+          test -s /tmp/format.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-format-patch
+          path: /tmp/format.patch
