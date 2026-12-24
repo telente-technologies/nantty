@@ -52,7 +52,8 @@ func (gateway HttpMoneyTopUpGateway) StartTopUp(ctx context.Context, request int
 	if err := gateway.send(outgoing, &started); err != nil {
 		return interfaces.StartedTopUp{}, err
 	}
-	if started.Id == "" || started.Reference == "" {
+	// New checkouts must identify the active provider. Historical status reads remain unrestricted.
+	if started.Id == "" || started.Reference == "" || started.Provider != "bachs" {
 		return interfaces.StartedTopUp{}, fmt.Errorf("money returned an unreadable top-up")
 	}
 	result := interfaces.StartedTopUp{TopUpId: started.Id, Reference: started.Reference, Provider: started.Provider}
