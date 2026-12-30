@@ -151,7 +151,7 @@ The Commerce-verified business/store authorization API and merchant grant/revoke
 - Creator metric providers are not wired, and Creator applications still require approved/manual review. Meeting the published 100,000 qualifying impressions, 10,000 real followers, and 500 verified followers threshold is not equivalent to approval; sellers cannot host until approved.
 
 
-## Staging configuration guard evidence — 2026-12-23
+## Staging configuration guard evidence — 2026-12-21
 
 - GitHub reports a `staging` environment restricted by branch policy and a
   `staging-apply` environment with required reviewers and branch policy.

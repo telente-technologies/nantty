@@ -27,7 +27,6 @@ env:
 jobs:
   validate-staging-configuration:
     runs-on: ubuntu-latest
-    environment: staging
     outputs:
       account_id: ${{ steps.validate.outputs.account_id }}
     steps:
