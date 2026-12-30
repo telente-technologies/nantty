@@ -24,6 +24,7 @@ func (CustomerValidation) Fields() []ent.Field {
 		field.Enum("status").Values("pending", "verified", "failed").Default("pending"),
 		field.String("bank_code").MaxLen(20).Default(""),
 		field.String("account_last4").MaxLen(4).Default(""),
+		field.Bytes("sealed_binding").Optional().Nillable().Sensitive(),
 		field.String("failure_reason").MaxLen(300).Default(""),
 		field.Time("requested_at"),
 		field.Time("decided_at").Optional().Nillable(),

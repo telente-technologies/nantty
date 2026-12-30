@@ -6,6 +6,7 @@ on:
   push:
     branches: [main]
     paths: ["services/**", "services/python/intelligence/**", "infra/local/**", "infra/aws/tls-proxy/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -21,16 +22,17 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      go: ${{ steps.filter.outputs.go }}
-      typescript: ${{ steps.filter.outputs.typescript }}
-      elixir: ${{ steps.filter.outputs.elixir }}
-      python: ${{ steps.filter.outputs.python }}
-      tls_proxy: ${{ steps.filter.outputs.tls_proxy }}
-      migrations: ${{ steps.filter.outputs.migrations }}
+      go: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.go }}
+      typescript: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.typescript }}
+      elixir: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.elixir }}
+      python: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.python }}
+      tls_proxy: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.tls_proxy }}
+      migrations: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.migrations }}
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: dorny/paths-filter@v4
         id: filter
+        if: github.event_name != 'workflow_dispatch'
         with:
           filters: |
             go:

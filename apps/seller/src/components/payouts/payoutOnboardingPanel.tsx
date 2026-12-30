@@ -9,6 +9,7 @@ import { Panel } from "@/components/ui/panel";
 import { useSellerQuery } from "@/hooks/useSellerQuery.hook";
 import { sendSellerApiRequest } from "@/services/clientApi.service";
 import type { PayoutOnboardingState } from "@/types/payoutOnboarding.type";
+import type { MyVerificationLevel } from "@/types/providerWallet.type";
 
 import { BvnConsentPanel } from "./bvnConsentPanel";
 import { PayoutBankForm } from "./payoutBankForm";
@@ -17,6 +18,7 @@ import { PayoutDocumentStep, PAYOUT_VERIFICATION_CHANNEL } from "./payoutDocumen
 import { PayoutIdentityForm } from "./payoutIdentityForm";
 import { PayoutStatusSummary } from "./payoutStatusSummary";
 import { PayoutSyncList } from "./payoutSyncList";
+import { UsdPayoutDestination } from "./usdPayoutDestination";
 
 const stepOrderNumbers = (state: PayoutOnboardingState) => {
   const stepCount = state.requiresBusinessStep ? 4 : 3;
@@ -25,6 +27,7 @@ const stepOrderNumbers = (state: PayoutOnboardingState) => {
 
 export function PayoutOnboardingPanel({ context }: { readonly context: "seller" | "creator" }) {
   const query = useSellerQuery<PayoutOnboardingState>("/payments/payout-onboarding/me");
+  const verification = useSellerQuery<MyVerificationLevel>("/payments/verification/me");
   const [isEditing, setIsEditing] = useState(false);
   const verificationParam = useSearchParams().get("verification");
   const handledParamRef = useRef<string | null>(null);
@@ -67,6 +70,7 @@ export function PayoutOnboardingPanel({ context }: { readonly context: "seller" 
       <>
         {state.idType === "bvn" && state.bankSummary ? <BvnConsentPanel /> : null}
         <PayoutStatusSummary state={state} context={context} onFix={() => setIsEditing(true)} onChanged={reload} />
+        {context === "seller" && state.role !== "creator" && state.status === "verified" && verification.data?.identityVerified && verification.data.country !== "NG" ? <UsdPayoutDestination /> : null}
       </>
     );
   }

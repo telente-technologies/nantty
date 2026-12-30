@@ -61,13 +61,19 @@ async function resolveAdvertiserAccountId(context: HandlerContext, ad: DecidedAd
   const accountId = advertiserAccountIdForAd(ad, sourcePostAuthorId);
   if (accountId !== null) return accountId;
   const storeId = advertiserStoreIdForAd(ad);
-  if (storeId === null || context.storeOwners === undefined) return null;
-  return context.storeOwners.ownerAccountId(storeId);
+  if (storeId === null) return null;
+  if (context.storeOwners === undefined) throw new Error("Store owner directory unavailable");
+  const ownerId = await context.storeOwners.ownerAccountId(storeId);
+  if (ownerId === null) throw new Error("Store owner could not be resolved");
+  return ownerId;
 }
 
 async function viewerExcludesAdvertiser(context: HandlerContext, viewerId: string, ad: DecidedAd, sourcePostAuthorId: string | null): Promise<boolean> {
   const advertiserId = await resolveAdvertiserAccountId(context, ad, sourcePostAuthorId);
-  if (advertiserId === null || advertiserId === viewerId) return false;
+  // A store ad with no resolvable owner cannot be checked against the viewer's
+  // block/mute controls. Fail closed rather than inserting it without that check.
+  if (advertiserId === null) return advertiserStoreIdForAd(ad) !== null;
+  if (advertiserId === viewerId) return false;
   const db = context.database.client;
   const [blocked, muted] = await Promise.all([blockRepository.eitherDirection(db, viewerId, advertiserId), accountControlsRepository.isMuted(db, viewerId, advertiserId)]);
   return blocked || muted;

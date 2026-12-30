@@ -78,7 +78,7 @@ func BachsDisputeStatus(status string) string {
 	switch strings.ToLower(status) {
 	case "won":
 		return "won"
-	case "lost":
+	case "lost", "prevented":
 		return "lost"
 	case "closed":
 		return "closed"

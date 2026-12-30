@@ -20,6 +20,7 @@ import (
 	"nantty/modules/payments/src/generated/ent/payouttransfer"
 	"nantty/modules/payments/src/generated/ent/providercustomer"
 	"nantty/modules/payments/src/generated/ent/providerdispute"
+	"nantty/modules/payments/src/generated/ent/providermoneyleg"
 	"nantty/modules/payments/src/generated/ent/providermovement"
 	"nantty/modules/payments/src/generated/ent/providerpayoutdestination"
 	"nantty/modules/payments/src/generated/ent/providerwallet"
@@ -112,6 +113,7 @@ func checkColumn(t, c string) error {
 			payouttransfer.Table:            payouttransfer.ValidColumn,
 			providercustomer.Table:          providercustomer.ValidColumn,
 			providerdispute.Table:           providerdispute.ValidColumn,
+			providermoneyleg.Table:          providermoneyleg.ValidColumn,
 			providermovement.Table:          providermovement.ValidColumn,
 			providerpayoutdestination.Table: providerpayoutdestination.ValidColumn,
 			providerwallet.Table:            providerwallet.ValidColumn,

@@ -11,12 +11,25 @@ func (fake *FakeBachs) routeConnect(request fakeBachsRequest) (int, any) {
 	segments := request.segments
 	switch {
 	case segments[0] == "accounts" && len(segments) == 1 && request.method == http.MethodPost:
-		account := &FakeBachsAccount{Id: fake.newId("acct_"), Email: text(request.body["contact_email"]), FirstName: text(request.body["first_name"]), LastName: text(request.body["last_name"]), Balances: map[string]int64{}}
+		if problem := validateFakeBachsCapabilities(request.body, text(request.body["country"])); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		if problem := validateFakeBachsEmail(request.body["contact_email"]); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		capabilities, _ := request.body["capabilities"].(map[string]any)
+		payouts, _ := capabilities["payouts"].(map[string]any)
+		account := &FakeBachsAccount{
+			Id: fake.newId("acct_"), Email: text(request.body["contact_email"]), FirstName: text(request.body["first_name"]),
+			LastName: text(request.body["last_name"]), Country: text(request.body["country"]),
+			InternationalPayouts: payouts["international"] == true,
+			Balances:             map[string]int64{},
+		}
 		if account.Email == "" {
 			return http.StatusBadRequest, "VALIDATION_ERROR: contact_email is required"
 		}
 		fake.Accounts[account.Id] = account
-		return http.StatusCreated, map[string]any{"id": account.Id, "country": "NG", "entity_type": "individual", "is_active": true}
+		return http.StatusCreated, fake.accountJson(account)
 	case segments[0] == "virtual-accounts":
 		return fake.routeVirtualAccounts(request)
 	case segments[0] == "reference" && len(segments) == 2 && segments[1] == "banks":
@@ -52,12 +65,23 @@ func (fake *FakeBachs) routeConnect(request fakeBachsRequest) (int, any) {
 func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachsAccount) (int, any) {
 	segments := request.segments
 	switch {
-	case len(segments) == 2 && request.method == http.MethodGet:
-		due := []string{}
-		if len(account.Persons) == 0 {
-			due = append(due, "representative.bvn")
+	case len(segments) == 2 && request.method == http.MethodPost:
+		if problem := validateFakeBachsCapabilities(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
 		}
-		return http.StatusOK, map[string]any{"id": account.Id, "is_active": true, "requirements": map[string]any{"currently_due": due, "past_due": []string{}, "errors": []any{}}}
+		if email, exists := request.body["contact_email"]; exists {
+			if problem := validateFakeBachsEmail(email); problem != "" {
+				return http.StatusBadRequest, problem
+			}
+		}
+		capabilities, _ := request.body["capabilities"].(map[string]any)
+		payouts, _ := capabilities["payouts"].(map[string]any)
+		if payouts["international"] == true {
+			account.InternationalPayouts = true
+		}
+		return http.StatusOK, fake.accountJson(account)
+	case len(segments) == 2 && request.method == http.MethodGet:
+		return http.StatusOK, fake.accountJson(account)
 	case len(segments) == 2 && request.method == http.MethodDelete:
 		if account.Balances["NGN"] != 0 {
 			return http.StatusBadRequest, "ACCOUNT_NOT_CLOSABLE: The account has a balance"
@@ -81,26 +105,100 @@ func (fake *FakeBachs) routeAccount(request fakeBachsRequest, account *FakeBachs
 		}
 		return http.StatusOK, map[string]any{"items": []map[string]any{{"name": "payouts", "status": status, "requested": true, "status_details": details}, {"name": "virtual_accounts", "status": "active", "requested": true}}}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodGet:
-		return http.StatusOK, map[string]any{"items": account.Persons}
+		persons := []map[string]any{}
+		for _, stored := range account.Persons {
+			person := map[string]any{"bvn_provided": text(stored["bvn"]) != ""}
+			for key, value := range stored {
+				if key != "bvn" {
+					person[key] = value
+				}
+			}
+			person["verification"] = map[string]any{"status": "verified"}
+			persons = append(persons, person)
+		}
+		return http.StatusOK, map[string]any{"items": persons, "total": len(persons)}
 	case len(segments) == 3 && segments[2] == "persons" && request.method == http.MethodPost:
-		if len(text(request.body["bvn"])) != 11 {
+		if problem := validateFakeBachsPerson(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		bvn := text(request.body["bvn"])
+		if bvn != "" && len(bvn) != 11 {
 			return http.StatusBadRequest, "VALIDATION_ERROR: Invalid BVN"
 		}
-		person := map[string]any{"id": fake.newId("per_"), "first_name": request.body["first_name"], "last_name": request.body["last_name"], "bvn": text(request.body["bvn"])}
+		person := map[string]any{
+			"id": fake.newId("per_"), "first_name": request.body["first_name"], "last_name": request.body["last_name"],
+			"dob": request.body["dob"], "address": request.body["address"],
+		}
+		person["relationship"] = request.body["relationship"]
+		verificationStatus := "verified"
+		if bvn != "" && strings.HasPrefix(bvn, fake.RejectedVerificationBvn) {
+			verificationStatus = "pending"
+		}
+		person["verification"] = map[string]string{"status": verificationStatus}
+		if bvn != "" {
+			person["bvn"] = bvn
+		}
 		account.Persons = append(account.Persons, person)
-		return http.StatusCreated, map[string]any{"id": person["id"], "bvn_provided": true}
+		return http.StatusCreated, map[string]any{"id": person["id"], "bvn_provided": bvn != ""}
+	case len(segments) == 4 && segments[2] == "persons" && request.method == http.MethodPost:
+		if problem := validateFakeBachsPerson(request.body, account.Country); problem != "" {
+			return http.StatusBadRequest, problem
+		}
+		for _, person := range account.Persons {
+			if text(person["id"]) == segments[3] {
+				person["first_name"], person["last_name"], person["dob"], person["address"] =
+					request.body["first_name"], request.body["last_name"], request.body["dob"], request.body["address"]
+				return http.StatusOK, person
+			}
+		}
+		return http.StatusNotFound, "NOT_FOUND: Person not found"
 	case len(segments) == 3 && segments[2] == "account-links":
-		return http.StatusOK, map[string]any{"id": fake.newId("acctlink_"), "account": account.Id, "type": "onboarding", "url": "https://connect.bachs.io/onboarding/" + account.Id, "expires_at": time.Now().UTC().Add(10 * time.Minute).Format(time.RFC3339)}
+		linkType := text(request.body["type"])
+		if linkType != "payout_destination" && linkType != "onboarding" {
+			return http.StatusBadRequest, "INVALID_ACCOUNT_LINK: unsupported account link type"
+		}
+		if linkType == "onboarding" {
+			return http.StatusBadRequest, "ONBOARDING_LINK_IS_FOR_SELLERS: use payout_destination for payout-only accounts"
+		}
+		if text(request.body["return_url"]) == "" || text(request.body["refresh_url"]) == "" {
+			return http.StatusBadRequest, "VALIDATION_ERROR: return_url and refresh_url are required"
+		}
+		if linkType == "payout_destination" && request.accountId != account.Id {
+			return http.StatusBadRequest, "INVALID_ACCOUNT_LINK: account and payout destination scope are required"
+		}
+		return http.StatusOK, map[string]any{
+			"id": fake.newId("acctlink_"), "account": account.Id, "type": linkType,
+			"url":        "https://connect.bachs.io/" + linkType + "/" + account.Id,
+			"expires_at": time.Now().UTC().Add(10 * time.Minute).Format(time.RFC3339),
+		}
 	case len(segments) == 3 && segments[2] == "documents", len(segments) == 5 && segments[4] == "documents":
 		return http.StatusCreated, map[string]any{"id": fake.newId("doc_")}
 	}
 	return http.StatusNotFound, "NOT_FOUND: Route not found"
 }
 
+func (fake *FakeBachs) accountJson(account *FakeBachsAccount) map[string]any {
+	requirements := []string{}
+	if len(account.Persons) == 0 || (account.Country != "NG" && !account.InternationalPayouts) {
+		requirements = []string{"payouts.international"}
+	}
+	return map[string]any{
+		"id": account.Id, "country": account.Country, "is_active": true,
+		"capabilities": map[string]any{
+			"payouts":            map[string]any{"status": "active", "requested": true, "international": account.InternationalPayouts},
+			"platform_transfers": map[string]any{"status": "active", "requested": true},
+		},
+		"requirements": map[string]any{"currently_due": requirements, "past_due": []string{}, "errors": []any{}},
+	}
+}
+
 func (fake *FakeBachs) routeVirtualAccounts(request fakeBachsRequest) (int, any) {
 	account := fake.Accounts[request.accountId]
 	if account == nil || account.Deleted {
 		return http.StatusNotFound, "NOT_FOUND: Account not found"
+	}
+	if account.Country != "NG" {
+		return http.StatusBadRequest, "unsupported_country: NGN virtual accounts are Nigeria only"
 	}
 	if account.VirtualAccount == "" {
 		if request.method != http.MethodPost {

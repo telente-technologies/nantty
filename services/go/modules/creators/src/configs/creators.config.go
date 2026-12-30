@@ -32,6 +32,7 @@ type CreatorsSettings struct {
 	LiveSchema                     string
 	CatalogSchema                  string
 	InventorySchema                string
+	WalletSchema                   string
 	SocialInternalUrl              string
 	SocialInternalToken            string
 	AdminInternalUrl               string
@@ -76,6 +77,7 @@ func ReadCreatorsSettingsFromEnvironment(reader *platformconfig.EnvironmentReade
 		LiveSchema:          reader.ReadStringOrDefault("CREATORS_LIVE_SCHEMA", "live"),
 		CatalogSchema:       reader.ReadStringOrDefault("CREATORS_CATALOG_SCHEMA", "catalog"),
 		InventorySchema:     reader.ReadStringOrDefault("CREATORS_INVENTORY_SCHEMA", "inventory"),
+		WalletSchema:        reader.ReadStringOrDefault("WALLET_DATABASE_SCHEMA", "wallet"),
 		SocialInternalUrl:   reader.ReadStringOrDefault("SOCIAL_INTERNAL_URL", ""),
 		SocialInternalToken: reader.ReadStringOrDefault("SOCIAL_INTERNAL_API_TOKEN", ""),
 		AdminInternalUrl:    reader.ReadStringOrDefault("ADMIN_INTERNAL_URL", ""),

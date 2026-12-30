@@ -22837,6 +22837,8 @@ type ProfileMutation struct {
 	banner_url                 *string
 	is_private                 *bool
 	country_code               *string
+	country_revision           *int64
+	addcountry_revision        *int64
 	theme                      *profile.Theme
 	language                   *profile.Language
 	push_notifications_enabled *bool
@@ -23540,6 +23542,62 @@ func (m *ProfileMutation) ResetCountryCode() {
 	delete(m.clearedFields, profile.FieldCountryCode)
 }
 
+// SetCountryRevision sets the "country_revision" field.
+func (m *ProfileMutation) SetCountryRevision(i int64) {
+	m.country_revision = &i
+	m.addcountry_revision = nil
+}
+
+// CountryRevision returns the value of the "country_revision" field in the mutation.
+func (m *ProfileMutation) CountryRevision() (r int64, exists bool) {
+	v := m.country_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCountryRevision returns the old "country_revision" field's value of the Profile entity.
+// If the Profile object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ProfileMutation) OldCountryRevision(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCountryRevision is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCountryRevision requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCountryRevision: %w", err)
+	}
+	return oldValue.CountryRevision, nil
+}
+
+// AddCountryRevision adds i to the "country_revision" field.
+func (m *ProfileMutation) AddCountryRevision(i int64) {
+	if m.addcountry_revision != nil {
+		*m.addcountry_revision += i
+	} else {
+		m.addcountry_revision = &i
+	}
+}
+
+// AddedCountryRevision returns the value that was added to the "country_revision" field in this mutation.
+func (m *ProfileMutation) AddedCountryRevision() (r int64, exists bool) {
+	v := m.addcountry_revision
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetCountryRevision resets all changes to the "country_revision" field.
+func (m *ProfileMutation) ResetCountryRevision() {
+	m.country_revision = nil
+	m.addcountry_revision = nil
+}
+
 // SetTheme sets the "theme" field.
 func (m *ProfileMutation) SetTheme(pr profile.Theme) {
 	m.theme = &pr
@@ -23916,7 +23974,7 @@ func (m *ProfileMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ProfileMutation) Fields() []string {
-	fields := make([]string, 0, 22)
+	fields := make([]string, 0, 23)
 	if m.created_at != nil {
 		fields = append(fields, profile.FieldCreatedAt)
 	}
@@ -23958,6 +24016,9 @@ func (m *ProfileMutation) Fields() []string {
 	}
 	if m.country_code != nil {
 		fields = append(fields, profile.FieldCountryCode)
+	}
+	if m.country_revision != nil {
+		fields = append(fields, profile.FieldCountryRevision)
 	}
 	if m.theme != nil {
 		fields = append(fields, profile.FieldTheme)
@@ -24019,6 +24080,8 @@ func (m *ProfileMutation) Field(name string) (ent.Value, bool) {
 		return m.IsPrivate()
 	case profile.FieldCountryCode:
 		return m.CountryCode()
+	case profile.FieldCountryRevision:
+		return m.CountryRevision()
 	case profile.FieldTheme:
 		return m.Theme()
 	case profile.FieldLanguage:
@@ -24072,6 +24135,8 @@ func (m *ProfileMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldIsPrivate(ctx)
 	case profile.FieldCountryCode:
 		return m.OldCountryCode(ctx)
+	case profile.FieldCountryRevision:
+		return m.OldCountryRevision(ctx)
 	case profile.FieldTheme:
 		return m.OldTheme(ctx)
 	case profile.FieldLanguage:
@@ -24195,6 +24260,13 @@ func (m *ProfileMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetCountryCode(v)
 		return nil
+	case profile.FieldCountryRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCountryRevision(v)
+		return nil
 	case profile.FieldTheme:
 		v, ok := value.(profile.Theme)
 		if !ok {
@@ -24258,13 +24330,21 @@ func (m *ProfileMutation) SetField(name string, value ent.Value) error {
 // AddedFields returns all numeric fields that were incremented/decremented during
 // this mutation.
 func (m *ProfileMutation) AddedFields() []string {
-	return nil
+	var fields []string
+	if m.addcountry_revision != nil {
+		fields = append(fields, profile.FieldCountryRevision)
+	}
+	return fields
 }
 
 // AddedField returns the numeric value that was incremented/decremented on a field
 // with the given name. The second boolean return value indicates that this field
 // was not set, or was not defined in the schema.
 func (m *ProfileMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case profile.FieldCountryRevision:
+		return m.AddedCountryRevision()
+	}
 	return nil, false
 }
 
@@ -24273,6 +24353,13 @@ func (m *ProfileMutation) AddedField(name string) (ent.Value, bool) {
 // type.
 func (m *ProfileMutation) AddField(name string, value ent.Value) error {
 	switch name {
+	case profile.FieldCountryRevision:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddCountryRevision(v)
+		return nil
 	}
 	return fmt.Errorf("unknown Profile numeric field %s", name)
 }
@@ -24380,6 +24467,9 @@ func (m *ProfileMutation) ResetField(name string) error {
 		return nil
 	case profile.FieldCountryCode:
 		m.ResetCountryCode()
+		return nil
+	case profile.FieldCountryRevision:
+		m.ResetCountryRevision()
 		return nil
 	case profile.FieldTheme:
 		m.ResetTheme()

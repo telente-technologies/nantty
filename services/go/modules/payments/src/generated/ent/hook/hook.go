@@ -176,6 +176,18 @@ func (f ProviderDisputeFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Va
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProviderDisputeMutation", m)
 }
 
+// The ProviderMoneyLegFunc type is an adapter to allow the use of ordinary
+// function as ProviderMoneyLeg mutator.
+type ProviderMoneyLegFunc func(context.Context, *ent.ProviderMoneyLegMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f ProviderMoneyLegFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.ProviderMoneyLegMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.ProviderMoneyLegMutation", m)
+}
+
 // The ProviderMovementFunc type is an adapter to allow the use of ordinary
 // function as ProviderMovement mutator.
 type ProviderMovementFunc func(context.Context, *ent.ProviderMovementMutation) (ent.Value, error)

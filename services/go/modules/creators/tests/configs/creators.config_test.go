@@ -7,6 +7,14 @@ import (
 	platformconfig "nantty/platform/config"
 )
 
+func TestWalletSchemaUsesWalletModuleConfiguration(t *testing.T) {
+	t.Setenv("WALLET_DATABASE_SCHEMA", "custom_wallet")
+	settings := configs.ReadCreatorsSettingsFromEnvironment(platformconfig.NewEnvironmentReader())
+	if settings.WalletSchema != "custom_wallet" {
+		t.Fatalf("wallet schema = %q", settings.WalletSchema)
+	}
+}
+
 func TestSpaceDonationPolicyDefaultsAndValidation(t *testing.T) {
 	for _, name := range []string{"SPACE_COIN_DONATION_MIN_COINS", "SPACE_COIN_DONATION_MAX_COINS"} {
 		t.Setenv(name, "")

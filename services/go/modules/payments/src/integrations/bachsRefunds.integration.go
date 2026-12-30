@@ -101,6 +101,13 @@ func (provider *BachsProvider) RefundCharge(ctx context.Context, request interfa
 	if err != nil {
 		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(err)
 	}
+	if !payment.IsRefundable {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: payment is not refundable"))
+	}
+	method := strings.ToLower(strings.TrimSpace(payment.PaymentMethod))
+	if payment.Currency == "NGN" && method != "card" {
+		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: NGN refunds require a card payment"))
+	}
 	if request.ChargeReference != "" && payment.Reference != request.ChargeReference {
 		return interfaces.RefundResult{}, interfaces.RefundNotSubmitted(errors.New("bachs: the payment does not belong to this charge reference"))
 	}

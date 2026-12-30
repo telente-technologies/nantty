@@ -16,6 +16,7 @@ import (
 	"nantty/modules/payments/src/generated/ent"
 	"nantty/modules/payments/src/generated/ent/connectedaccount"
 	"nantty/modules/payments/src/generated/ent/connectedaccountjob"
+	"nantty/modules/payments/src/generated/ent/payoutonboarding"
 	"nantty/modules/payments/src/modules/gateway/models"
 	"nantty/platform/httpserver"
 	"nantty/platform/secretbox"
@@ -83,12 +84,26 @@ func (gateway *PaymentGateway) insertPendingConnectedAccount(ctx context.Context
 func (gateway *PaymentGateway) EnqueueConnectedAccountStep(ctx context.Context, userId, step string, payload any) (models.ConnectedAccountJobView, error) {
 	var job *ent.ConnectedAccountJob
 	err := databases.RunInMoneyTransaction(ctx, gateway.Container.Resources.Database, func(ctx context.Context, transaction *sql.Tx) error {
+		if step == models.JobStepCreateRecipient {
+			err := gateway.Container.Client(transaction).PayoutOnboarding.Create().SetUserID(userId).SetCreatedAt(gateway.Container.Now()).
+				OnConflictColumns(payoutonboarding.FieldUserID).DoNothing().Exec(ctx)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			_, err = gateway.Container.Client(transaction).PayoutOnboarding.Query().Where(payoutonboarding.UserID(userId)).ForUpdate().Only(ctx)
+			if err != nil {
+				return err
+			}
+		}
 		if _, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, userId); err != nil {
 			return err
 		}
 		var err error
 		job, err = gateway.enqueueConnectedAccountStepInTransaction(ctx, transaction, userId, step, payload)
-		return err
+		if err != nil || step != models.JobStepCreateRecipient {
+			return err
+		}
+		return gateway.invalidateChangedValidation(ctx, transaction, userId)
 	})
 	if err != nil {
 		return models.ConnectedAccountJobView{}, err

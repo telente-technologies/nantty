@@ -12,6 +12,7 @@ import { IdentityStep } from "@/components/payoutOnboarding/identityStep";
 import { PayoutStatusPanel } from "@/components/payoutOnboarding/payoutStatusPanel";
 import { payoutQueryKeys, usePayoutOnboardingQuery } from "@/components/payoutOnboarding/payoutOnboardingQueries.hook";
 import { StepSyncList } from "@/components/payoutOnboarding/stepSyncList";
+import { UsdPayoutDestination } from "@/components/payoutOnboarding/usdPayoutDestination";
 import { Header } from "@/components/ui/header";
 import { KeyboardAwareForm } from "@/components/ui/keyboardAwareForm";
 import { Screen } from "@/components/ui/screen";
@@ -42,12 +43,15 @@ export function PayoutSetupScreen({ navigation, route }: MainScreenProps<"Payout
         {!state && !isError ? <ActivityIndicator color={colors.primary} style={styles.loading} /> : null}
         {needsBvnConsent ? <BvnConsentCard onVerify={() => setEditing(true)} /> : null}
         {state && showStatus ? (
+          <>
           <PayoutStatusPanel
             state={state}
             context={context}
             onFix={() => setEditing(true)}
             onDone={() => (context === "creator" ? navigation.goBack() : navigation.navigate("Wallet"))}
           />
+          {context === "seller" && state.role !== "creator" && state.status === "verified" && verification.data?.identityVerified && verification.data.country !== "NG" ? <UsdPayoutDestination /> : null}
+          </>
         ) : null}
         {state && !showStatus ? (
           <>

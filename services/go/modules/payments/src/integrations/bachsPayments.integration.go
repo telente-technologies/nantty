@@ -20,6 +20,7 @@ type BachsPayment struct {
 	PaidMinor      *int64
 	RemainingMinor *int64
 	FeeMinor       *int64
+	IsRefundable   bool
 	PaymentMethod  string
 	CustomerEmail  string
 	FailureMessage string
@@ -76,6 +77,7 @@ type bachsPaymentBody struct {
 	Paid           *string        `json:"amount_paid"`
 	Remaining      *string        `json:"amount_remaining"`
 	FailureMessage *string        `json:"failure_message"`
+	IsRefundable   *bool          `json:"is_refundable"`
 	PaymentMethod  *string        `json:"payment_method"`
 	SubscriptionID *string        `json:"subscription_id"`
 	Details        map[string]any `json:"payment_method_details"`
@@ -149,6 +151,7 @@ func (reader *BachsPaymentReader) convertPayment(body bachsPaymentBody, accountI
 		}
 		payment.CheckoutID = *body.CheckoutID
 	}
+	payment.IsRefundable = body.IsRefundable != nil && *body.IsRefundable
 	if body.PaymentMethod != nil {
 		payment.PaymentMethod = *body.PaymentMethod
 	}

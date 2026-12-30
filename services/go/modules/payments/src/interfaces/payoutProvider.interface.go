@@ -3,16 +3,19 @@ package interfaces
 import "context"
 
 type TransferRequest struct {
-	RecipientCode   string
-	AmountMinor     int64
-	Currency        string
-	Reference       string
-	Reason          string
-	SourceWalletRef string
-	BankCode        string
-	AccountNumber   string
-	BeneficiaryName string
-	BranchCode      string
+	RecipientCode      string
+	ConnectedAccountID string
+	AmountMinor        int64
+	FeeMinor           int64
+	Currency           string
+	Reference          string
+	Reason             string
+	SourceWalletRef    string
+	BankCode           string
+	AccountNumber      string
+	BeneficiaryName    string
+	BranchCode         string
+	LegObserver        MoneyLegObserver
 }
 
 type TransferResult struct {

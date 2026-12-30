@@ -71,6 +71,7 @@ type FinishedTransfer struct {
 	Purpose              string
 	SubjectId            string
 	Provider             string
+	ConnectedAccountId   string
 	BeneficiaryUserId    string
 	AmountMinor          int64
 	FeeMinor             int64

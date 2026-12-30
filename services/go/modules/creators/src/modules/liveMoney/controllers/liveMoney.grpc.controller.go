@@ -16,6 +16,7 @@ import (
 	"nantty/modules/creators/src/modules/liveMoney/models"
 	"nantty/modules/creators/src/modules/liveMoney/services"
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	ledgerservices "nantty/modules/ledger/src/modules/journal/services"
 )
 
 type LiveMoneyGrpcController struct {
@@ -155,6 +156,8 @@ func (controller LiveMoneyGrpcController) GetCoinBalance(ctx context.Context, re
 func (controller LiveMoneyGrpcController) convertError(ctx context.Context, err error) error {
 	var failure *services.LiveMoneyError
 	switch {
+	case errors.Is(err, ledgerservices.ErrCoinSpendingRestricted):
+		return withErrorInfo(codes.PermissionDenied, ledgerservices.ErrCoinSpendingRestricted.Message, &errdetails.ErrorInfo{Reason: "COIN_SPENDING_RESTRICTED", Domain: "money.nantty.com"})
 	case errors.As(err, &failure):
 		code := codes.InvalidArgument
 		if failure.Precondition {

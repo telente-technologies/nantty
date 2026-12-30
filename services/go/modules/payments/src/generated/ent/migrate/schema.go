@@ -208,6 +208,7 @@ var (
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "verified", "failed"}, Default: "pending"},
 		{Name: "bank_code", Type: field.TypeString, Size: 20, Default: ""},
 		{Name: "account_last4", Type: field.TypeString, Size: 4, Default: ""},
+		{Name: "sealed_binding", Type: field.TypeBytes, Nullable: true},
 		{Name: "failure_reason", Type: field.TypeString, Size: 300, Default: ""},
 		{Name: "requested_at", Type: field.TypeTime},
 		{Name: "decided_at", Type: field.TypeTime, Nullable: true},
@@ -615,6 +616,54 @@ var (
 				Name:    "providerdispute_status",
 				Unique:  false,
 				Columns: []*schema.Column{ProviderDisputesColumns[9]},
+			},
+		},
+	}
+	// ProviderMoneyLegsColumns holds the columns for the "provider_money_legs" table.
+	ProviderMoneyLegsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "operation_type", Type: field.TypeString, Size: 20},
+		{Name: "operation_reference", Type: field.TypeString, Size: 120},
+		{Name: "provider", Type: field.TypeString, Size: 40},
+		{Name: "leg", Type: field.TypeString, Size: 20},
+		{Name: "idempotency_key", Type: field.TypeString, Size: 140},
+		{Name: "source_ref", Type: field.TypeString, Size: 120, Default: ""},
+		{Name: "destination_ref", Type: field.TypeString, Size: 120, Default: ""},
+		{Name: "amount_minor", Type: field.TypeInt64},
+		{Name: "fee_minor", Type: field.TypeInt64, Default: 0},
+		{Name: "currency", Type: field.TypeString, Size: 3},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"intent", "processing", "pending", "succeeded", "failed", "reconciliation_required"}, Default: "intent"},
+		{Name: "provider_id", Type: field.TypeString, Size: 120, Default: ""},
+		{Name: "outcome", Type: field.TypeString, Size: 40, Default: ""},
+		{Name: "failure_reason", Type: field.TypeString, Size: 300, Default: ""},
+		{Name: "reconciliation_reason", Type: field.TypeString, Size: 500, Default: ""},
+		{Name: "attempts", Type: field.TypeInt, Default: 0},
+		{Name: "claimed_at", Type: field.TypeTime, Nullable: true},
+		{Name: "submitted_at", Type: field.TypeTime, Nullable: true},
+		{Name: "finished_at", Type: field.TypeTime, Nullable: true},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// ProviderMoneyLegsTable holds the schema information for the "provider_money_legs" table.
+	ProviderMoneyLegsTable = &schema.Table{
+		Name:       "provider_money_legs",
+		Columns:    ProviderMoneyLegsColumns,
+		PrimaryKey: []*schema.Column{ProviderMoneyLegsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "providermoneyleg_operation_type_operation_reference_leg",
+				Unique:  true,
+				Columns: []*schema.Column{ProviderMoneyLegsColumns[2], ProviderMoneyLegsColumns[3], ProviderMoneyLegsColumns[5]},
+			},
+			{
+				Name:    "providermoneyleg_idempotency_key",
+				Unique:  true,
+				Columns: []*schema.Column{ProviderMoneyLegsColumns[6]},
+			},
+			{
+				Name:    "providermoneyleg_status_updated_at",
+				Unique:  false,
+				Columns: []*schema.Column{ProviderMoneyLegsColumns[12], ProviderMoneyLegsColumns[21]},
 			},
 		},
 	}
@@ -1066,6 +1115,7 @@ var (
 		PayoutTransfersTable,
 		ProviderCustomersTable,
 		ProviderDisputesTable,
+		ProviderMoneyLegsTable,
 		ProviderMovementsTable,
 		ProviderPayoutDestinationsTable,
 		ProviderWalletsTable,
@@ -1103,6 +1153,11 @@ func init() {
 	PayoutTransfersTable.Annotation.Checks = map[string]string{
 		"payout_transfers_amount_positive":  "amount_minor > 0",
 		"payout_transfers_fee_not_negative": "fee_minor >= 0",
+	}
+	ProviderMoneyLegsTable.Annotation = &entsql.Annotation{}
+	ProviderMoneyLegsTable.Annotation.Checks = map[string]string{
+		"provider_money_legs_amount_positive":  "amount_minor > 0",
+		"provider_money_legs_fee_not_negative": "fee_minor >= 0",
 	}
 	ProviderMovementsTable.Annotation = &entsql.Annotation{}
 	ProviderMovementsTable.Annotation.Checks = map[string]string{

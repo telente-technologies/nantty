@@ -6,15 +6,17 @@ import (
 )
 
 type PayoutIdentityRequest struct {
-	UserId        string
-	Email         string
-	FirstName     string
-	LastName      string
-	Country       string
-	Bvn           string
-	BankCode      string
-	AccountNumber string
-	SubjectId     string
+	UserId         string
+	Email          string
+	FirstName      string
+	LastName       string
+	Country        string
+	Bvn            string
+	BankCode       string
+	AccountNumber  string
+	SubjectId      string
+	IdempotencyKey string
+	RetryExisting  bool
 }
 
 type IdentityVerifier interface {

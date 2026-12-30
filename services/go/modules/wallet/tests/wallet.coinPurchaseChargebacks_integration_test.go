@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
-	paymentsTesting "nantty/modules/payments/src/integrations/paymentsTesting"
 	"nantty/modules/payments/src/interfaces"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 )
@@ -29,10 +28,9 @@ func notifyCoinPurchaseDispute(t *testing.T, harness *walletHarness, reference, 
 		ProviderDisputeId: disputeId, ProviderChargeId: intent.ProviderTransactionID, ChargeReference: reference,
 		AmountMinor: amountMinor, Currency: purchase.Currency, Status: status, Reason: "test dispute",
 	}
-	harness.Bachs.SetDispute(paymentsTesting.FakeBachsDispute{
-		Id: disputeId, ChargeId: intent.ProviderTransactionID, Status: status,
-		Currency: purchase.Currency, Reason: dispute.Reason, AmountMinor: amountMinor,
-	})
+	if !harness.Bachs.SetDisputeForCharge(reference, disputeId, status, amountMinor) {
+		t.Fatalf("seed provider dispute %s for %s", disputeId, reference)
+	}
 	if err := harness.Payments.Application.Gateway.HandleProviderDisputeNotification(ctx, intent.Provider, interfaces.WebhookNotification{
 		Kind: interfaces.WebhookKindDispute, Dispute: &dispute,
 	}); err != nil {

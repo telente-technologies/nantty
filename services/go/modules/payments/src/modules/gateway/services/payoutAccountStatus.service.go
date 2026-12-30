@@ -20,7 +20,7 @@ func (gateway *PaymentGateway) applyPayoutAccountStatusInTransaction(ctx context
 	data := map[string]any{"userId": account.UserID, "payoutAccountId": account.ID.String(), "roles": account.Roles}
 	switch {
 	case complete && account.VerificationStatus != connectedaccount.VerificationStatusVerified:
-		if err := account.Update().SetStatus(connectedaccount.StatusCreated).SetLastError("").SetProviderAccountID(account.RecipientCode).
+		if err := account.Update().SetStatus(connectedaccount.StatusCreated).SetLastError("").
 			SetVerificationStatus(connectedaccount.VerificationStatusVerified).SetVerificationStatusChangedAt(now).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
@@ -40,7 +40,7 @@ func (gateway *PaymentGateway) applyPayoutAccountStatusInTransaction(ctx context
 		}
 		return gateway.refreshVerificationLevelLogged(ctx, transaction, account.UserID)
 	case !complete && account.RecipientCode != "" && account.Status != connectedaccount.StatusCreated:
-		if err := account.Update().SetStatus(connectedaccount.StatusCreated).SetProviderAccountID(account.RecipientCode).SetVerificationStatus(connectedaccount.VerificationStatusInProgress).AddVersion(1).Exec(ctx); err != nil {
+		if err := account.Update().SetStatus(connectedaccount.StatusCreated).SetVerificationStatus(connectedaccount.VerificationStatusInProgress).AddVersion(1).Exec(ctx); err != nil {
 			return err
 		}
 		return gateway.Container.Outbox.EnqueueInTransaction(ctx, transaction, "payoutAccount.created", account.ID.String(), now, data)

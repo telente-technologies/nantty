@@ -1,0 +1,31 @@
+{
+  "resources": [],
+  "failures": [
+    {
+      "url": "https://docs.bachs.io/llms.txt",
+      "error": "<urlopen error [Errno -5] No address associated with hostname>"
+    },
+    {
+      "url": "https://docs.bachs.io/",
+      "error": "<urlopen error [Errno -5] No address associated with hostname>"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/virtual-accounts/overview",
+      "error": "<urlopen error [Errno -5] No address associated with hostname>"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/billing/overview",
+      "error": "<urlopen error [Errno -5] No address associated with hostname>"
+    },
+    {
+      "url": "https://docs.bachs.io/docs/openapi/openapi.json",
+      "error": "<urlopen error [Errno -5] No address associated with hostname>"
+    },
+    {
+      "url": "https://docs.bachs.io/llms.txt",
+      "error": "documentation index contained no documentation links"
+    }
+  ],
+  "remaining": 0,
+  "totalBytes": 0
+}

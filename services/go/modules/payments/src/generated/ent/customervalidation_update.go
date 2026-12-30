@@ -99,6 +99,18 @@ func (_u *CustomerValidationUpdate) SetNillableAccountLast4(v *string) *Customer
 	return _u
 }
 
+// SetSealedBinding sets the "sealed_binding" field.
+func (_u *CustomerValidationUpdate) SetSealedBinding(v []byte) *CustomerValidationUpdate {
+	_u.mutation.SetSealedBinding(v)
+	return _u
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (_u *CustomerValidationUpdate) ClearSealedBinding() *CustomerValidationUpdate {
+	_u.mutation.ClearSealedBinding()
+	return _u
+}
+
 // SetFailureReason sets the "failure_reason" field.
 func (_u *CustomerValidationUpdate) SetFailureReason(v string) *CustomerValidationUpdate {
 	_u.mutation.SetFailureReason(v)
@@ -262,6 +274,12 @@ func (_u *CustomerValidationUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.AccountLast4(); ok {
 		_spec.SetField(customervalidation.FieldAccountLast4, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.SealedBinding(); ok {
+		_spec.SetField(customervalidation.FieldSealedBinding, field.TypeBytes, value)
+	}
+	if _u.mutation.SealedBindingCleared() {
+		_spec.ClearField(customervalidation.FieldSealedBinding, field.TypeBytes)
+	}
 	if value, ok := _u.mutation.FailureReason(); ok {
 		_spec.SetField(customervalidation.FieldFailureReason, field.TypeString, value)
 	}
@@ -369,6 +387,18 @@ func (_u *CustomerValidationUpdateOne) SetNillableAccountLast4(v *string) *Custo
 	if v != nil {
 		_u.SetAccountLast4(*v)
 	}
+	return _u
+}
+
+// SetSealedBinding sets the "sealed_binding" field.
+func (_u *CustomerValidationUpdateOne) SetSealedBinding(v []byte) *CustomerValidationUpdateOne {
+	_u.mutation.SetSealedBinding(v)
+	return _u
+}
+
+// ClearSealedBinding clears the value of the "sealed_binding" field.
+func (_u *CustomerValidationUpdateOne) ClearSealedBinding() *CustomerValidationUpdateOne {
+	_u.mutation.ClearSealedBinding()
 	return _u
 }
 
@@ -564,6 +594,12 @@ func (_u *CustomerValidationUpdateOne) sqlSave(ctx context.Context) (_node *Cust
 	}
 	if value, ok := _u.mutation.AccountLast4(); ok {
 		_spec.SetField(customervalidation.FieldAccountLast4, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.SealedBinding(); ok {
+		_spec.SetField(customervalidation.FieldSealedBinding, field.TypeBytes, value)
+	}
+	if _u.mutation.SealedBindingCleared() {
+		_spec.ClearField(customervalidation.FieldSealedBinding, field.TypeBytes)
 	}
 	if value, ok := _u.mutation.FailureReason(); ok {
 		_spec.SetField(customervalidation.FieldFailureReason, field.TypeString, value)

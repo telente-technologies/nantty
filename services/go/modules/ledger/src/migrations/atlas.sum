@@ -1,4 +1,4 @@
-h1:pcUNLv49Lo2B4WbWjoNXjmR7eB43DnI4XHAa3AxnHGc=
+h1:ZryTChxkrGtNmAV6Fgqvc5rRrbUzjG56/5Z2Y4tPX+g=
 20261003110716_create_ledger_tables.up.sql h1:GXdFCIUsRUCntx2GWKHomTz67i29eBrMRUE+yioeEDw=
 20261003110816_grant_read_access_to_other_services.up.sql h1:vxXhGDJecuu+tOJdJ/nANMQ4xLjW3ZGCEGH9EIXha20=
 20261003142243_bachs_connect_mirror.up.sql h1:6gNtep1iiaUYr+ZeZ3UOIKfWFSTLkNsoHD4M2LIf0fg=
@@ -7,3 +7,4 @@ h1:pcUNLv49Lo2B4WbWjoNXjmR7eB43DnI4XHAa3AxnHGc=
 20261011055117_step_up_consumptions.up.sql h1:V5FWC4a8OUFI6edAQlx+dTeDG5R5baGHVOlXvlHm/6Q=
 20261029120000_restore_fk_owner_key_lock.up.sql h1:3XUjl1CcmyPD0gVLK9nzW++2AKVAiiRVPauGbyeY2YM=
 20261029150000_runtime_delete_grants.up.sql h1:xkCZnGE1PrY4rX/1tIdwCgxKNde/7Ap8XFfnONfrfxI=
+20261218120000_account_posting_sequence.up.sql h1:2rOX6nMupg+6S2HJKCEQskLtaFa64mnEzOsjZBUfLJg=

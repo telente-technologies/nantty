@@ -34,7 +34,10 @@ func (account bachsVirtualAccountBody) toWallet(accountRef string) interfaces.Pr
 
 func (provider *BachsProvider) CreateWallet(ctx context.Context, owner interfaces.WalletOwner) (interfaces.ProviderWallet, error) {
 	if owner.AccountName == "" || owner.AliasEmail == "" || owner.UserId == "" {
-		return interfaces.ProviderWallet{}, errors.New("bachs: a wallet needs the user, the verified name and the alias email")
+		return interfaces.ProviderWallet{}, errors.New("bachs: a wallet needs the user, the verified name and the verified contact email")
+	}
+	if !strings.EqualFold(strings.TrimSpace(owner.Country), "NG") {
+		return interfaces.ProviderWallet{}, fmt.Errorf("%w: bachs NGN virtual accounts require a Nigerian account", interfaces.ErrCapabilityNotSupported)
 	}
 	first, last := splitBachsName(owner.AccountName)
 	accountId, err := provider.ensureConnectedAccount(ctx, bachsAccountOwner{

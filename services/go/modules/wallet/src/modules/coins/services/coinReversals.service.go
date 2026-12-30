@@ -28,6 +28,8 @@ type CoinReversal struct {
 	RefundId      *uuid.UUID
 }
 
+var ErrCoinPurchaseChargebackReviewRequired = httpserver.NewApiError(http.StatusConflict, "COIN_PURCHASE_CHARGEBACK_REVIEW_REQUIRED", "This purchase has a finalized chargeback. Reconcile it before requesting another refund.")
+
 func (reviews CoinReviews) ReverseInTransaction(ctx context.Context, transaction *sql.Tx, staffId string, transactionId uuid.UUID, reason string) (CoinReversal, error) {
 	client := reviews.Container.Client(transaction)
 	record, err := reviews.FindRecord(ctx, client, transactionId, true)
@@ -89,6 +91,13 @@ func (reviews CoinReviews) reversePurchase(ctx context.Context, transaction *sql
 	}
 	if purchase.Status != coinpurchase.StatusSucceeded || purchase.Channel != coinpurchase.ChannelWebCheckout || purchase.PaymentIntentID == nil {
 		return CoinReversal{}, ErrCoinPurchaseNotReversible
+	}
+	disputed, err := purchase.QueryChargebacks().Exist(ctx)
+	if err != nil {
+		return CoinReversal{}, err
+	}
+	if disputed {
+		return CoinReversal{}, ErrCoinPurchaseChargebackReviewRequired
 	}
 	buyerCoins := ledgermodels.UserSpendableCoinsAccount(purchase.UserID)
 	clawback, err := (CoinPurchases{Container: reviews.Container}).unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)

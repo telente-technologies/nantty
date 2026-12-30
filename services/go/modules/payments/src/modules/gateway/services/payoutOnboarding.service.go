@@ -98,6 +98,13 @@ func (gateway *PaymentGateway) ReadPayoutOnboardingState(ctx context.Context, us
 	state.PendingWithdrawable = models.MoneyView{AmountMinor: max(balances[ledgermodels.WalletAvailableAccount(userId, "NGN").Key()], 0), Currency: "NGN"}
 	if validation, err := client.CustomerValidation.Query().Where(customervalidation.UserID(userId)).Only(ctx); err == nil {
 		state.BankValidation = &models.BankValidationView{Status: string(validation.Status), FailureReason: validation.FailureReason}
+		matches, err := gateway.currentValidationMatches(ctx, executor, validation)
+		if err != nil {
+			return models.PayoutOnboardingState{}, err
+		}
+		if !matches {
+			state.BankValidation = &models.BankValidationView{Status: string(customervalidation.StatusFailed)}
+		}
 	} else if !ent.IsNotFound(err) {
 		return models.PayoutOnboardingState{}, err
 	}
@@ -240,8 +247,14 @@ func (gateway *PaymentGateway) applyOnboardingStep(ctx context.Context, transact
 		return err
 	}
 	account, err := gateway.FindConnectedAccountRowForUser(ctx, transaction, onboarding.UserID)
-	if err != nil || bank == nil {
+	if err != nil {
 		return err
+	}
+	if bank == nil {
+		if step == "identity" {
+			return gateway.invalidateIdentityBindings(ctx, transaction, onboarding.UserID)
+		}
+		return nil
 	}
 	if account.RecipientCode != "" {
 		if err := account.Update().SetRecipientCode("").SetSettlementSubaccountCode("").SetEscrowSubaccountCode("").AddVersion(1).Exec(ctx); err != nil {
@@ -249,6 +262,9 @@ func (gateway *PaymentGateway) applyOnboardingStep(ctx context.Context, transact
 		}
 	}
 	if _, err := gateway.enqueueConnectedAccountStepInTransaction(ctx, transaction, onboarding.UserID, models.JobStepCreateRecipient, bank); err != nil {
+		return err
+	}
+	if err := gateway.invalidateChangedValidation(ctx, transaction, onboarding.UserID); err != nil {
 		return err
 	}
 	if slices.Contains(account.Roles, constants.ConnectedAccountRoleSeller) {

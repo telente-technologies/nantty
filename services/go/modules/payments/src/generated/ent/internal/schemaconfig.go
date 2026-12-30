@@ -21,6 +21,7 @@ type SchemaConfig struct {
 	PayoutTransfer            string // PayoutTransfer table.
 	ProviderCustomer          string // ProviderCustomer table.
 	ProviderDispute           string // ProviderDispute table.
+	ProviderMoneyLeg          string // ProviderMoneyLeg table.
 	ProviderMovement          string // ProviderMovement table.
 	ProviderPayoutDestination string // ProviderPayoutDestination table.
 	ProviderWallet            string // ProviderWallet table.

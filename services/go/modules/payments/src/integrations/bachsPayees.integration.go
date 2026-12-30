@@ -24,6 +24,9 @@ func (provider *BachsProvider) FindTransferRecipient(ctx context.Context, accoun
 		return "", false, nil
 	}
 	currency := strings.ToUpper(firstNonEmptyString(strings.TrimSpace(account.Currency), "NGN"))
+	if currency != "NGN" {
+		return "", false, bachsRefusal("UNSUPPORTED_DESTINATION", "bank details for this currency require a pre-existing payout destination")
+	}
 	for offset := 0; offset < 2_000; offset += 100 {
 		var page struct {
 			Destinations []bachsDestinationBody `json:"destinations"`
@@ -51,6 +54,9 @@ func (provider *BachsProvider) CreateTransferRecipient(ctx context.Context, acco
 		return "", interfaces.ErrBankAccountNotFound
 	}
 	currency := strings.ToUpper(firstNonEmptyString(strings.TrimSpace(account.Currency), "NGN"))
+	if currency != "NGN" {
+		return "", bachsRefusal("UNSUPPORTED_DESTINATION", "bank details for this currency require a pre-existing payout destination")
+	}
 	body := map[string]any{
 		"name": truncate(firstNonEmptyString(account.AccountName, "Nantty payee"), 100), "currency": currency, "type": "bank_account",
 		"account_number": account.AccountNumber, "bank_code": account.BankCode,

@@ -33,6 +33,10 @@ func EstimateLocalCheckoutFee(amountMinor int64) int64 {
 	if amountMinor <= 0 {
 		return 0
 	}
+	// Cap before multiplication to keep large amounts from overflowing.
+	if amountMinor >= 14_285_715 {
+		return 200_000
+	}
 	return min((amountMinor*140+5_000)/10_000, 200_000)
 }
 

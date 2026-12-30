@@ -151,6 +151,9 @@ func (gateway *PaymentGateway) applyCheckoutRules(ctx context.Context, payables 
 		}
 		if payable.Currency != walletCurrency {
 			payables[index].PaymentMode = "direct"
+			if err := gateway.RequireApprovedPayoutDestination(ctx, payable.SellerUserId, payable.Currency); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

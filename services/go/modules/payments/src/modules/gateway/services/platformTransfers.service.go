@@ -42,7 +42,8 @@ func (gateway *PaymentGateway) recordTransferOutcome(ctx context.Context, refere
 		}
 		finished := models.FinishedTransfer{
 			TransferId: transfer.ID, Kind: string(transfer.Kind), Reference: transfer.Reference, Purpose: transfer.Purpose, SubjectId: transfer.SubjectID,
-			Provider: transfer.Provider, BeneficiaryUserId: transfer.BeneficiaryUserID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor,
+			Provider: transfer.Provider, ConnectedAccountId: transfer.ConnectedAccountID,
+			BeneficiaryUserId: transfer.BeneficiaryUserID, AmountMinor: transfer.AmountMinor, FeeMinor: transfer.FeeMinor,
 			Currency: transfer.Currency, ProviderTransferCode: result.ProviderCode, FailureReason: result.FailureReason, FinishedAt: now,
 		}
 		eventType := "payoutTransfer.succeeded"

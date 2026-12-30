@@ -35,6 +35,8 @@ type FakeBachsCharge struct {
 
 type FakeBachsAccount struct {
 	Id, Email, FirstName, LastName, VirtualAccount string
+	Country                                        string
+	InternationalPayouts                           bool
 	Persons                                        []map[string]any
 	Balances                                       map[string]int64
 	Deleted                                        bool
@@ -50,6 +52,7 @@ type FakeBachsTransfer struct {
 
 type FakeBachsDestination struct {
 	Id, Currency, BankCode, AccountNumber, AccountName, Status, AccountId string
+	Default                                                               bool
 }
 
 type FakeBachsRefund struct {
@@ -82,6 +85,7 @@ type FakeBachs struct {
 	MainBalance              map[string]int64
 	CallCounts               map[string]int
 	Requests                 []string
+	RequestScopes            []string
 	Queries                  []string
 	BankAccountNames         map[string]string
 	DecliningCustomers       map[string]bool
@@ -91,14 +95,17 @@ type FakeBachs struct {
 	RateLimitNext            int
 	FailNextRequests         int
 	LoseNextChargeReply      bool
-	incompletePaymentHistory bool
 	LoseNextRefundReply      bool
 	LoseNextTransferReply    bool
+	LoseNextPayoutReply      bool
+	NextTransferStatus       string
+	HideTransferHistory      bool
 	DestinationsNeedReview   bool
 	RefundDelay              time.Duration
 	RefundStatus             string
 	NullBankCatalog          bool
 	RejectedVerificationBvn  string
+	incompletePaymentHistory bool
 }
 
 func StartFakeBachs(t *testing.T) *FakeBachs {
@@ -167,8 +174,13 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 	for name, values := range request.URL.Query() {
 		parsed.query[name] = values[0]
 	}
-	fake.CallCounts[request.Method+" /"+parsed.segments[0]]++
+	countPath := "/" + parsed.segments[0]
+	if parsed.segments[0] == "payouts" {
+		countPath = strings.TrimPrefix(request.URL.Path, "/v1")
+	}
+	fake.CallCounts[request.Method+" "+countPath]++
 	fake.Requests = append(fake.Requests, request.Method+" "+request.URL.Path)
+	fake.RequestScopes = append(fake.RequestScopes, request.Method+" "+request.URL.Path+" "+parsed.accountId)
 	fake.Queries = append(fake.Queries, request.URL.Query().Encode())
 	if fake.RateLimitNext > 0 {
 		fake.RateLimitNext--
@@ -187,12 +199,12 @@ func (fake *FakeBachs) serve(writer http.ResponseWriter, request *http.Request) 
 		return
 	}
 	status, body := fake.route(parsed)
-	if status < 300 && parsed.key != "" && (request.Method == http.MethodPost || request.Method == http.MethodPatch) {
-		fake.idempotent[cacheKey] = fakeBachsReply{status: status, body: body}
-	}
-	if fake.consumeLostReply(parsed) && status < 300 {
+	if status < 300 && fake.consumeLostReply(parsed) {
 		writeFakeJson(writer, http.StatusServiceUnavailable, map[string]any{"detail": "Gateway timeout", "error_code": "UNAVAILABLE"})
 		return
+	}
+	if status < 300 && parsed.key != "" && (request.Method == http.MethodPost || request.Method == http.MethodPatch) {
+		fake.idempotent[cacheKey] = fakeBachsReply{status: status, body: body}
 	}
 	if message, failed := body.(string); failed && status >= 300 {
 		code, detail, _ := strings.Cut(message, ":")
@@ -211,6 +223,9 @@ func (fake *FakeBachs) consumeLostReply(request fakeBachsRequest) bool {
 		return false
 	}
 	switch {
+	case request.segments[0] == "payouts" && len(request.segments) == 1 && fake.LoseNextPayoutReply:
+		fake.LoseNextPayoutReply = false
+		return true
 	case (request.segments[0] == "payouts" || request.segments[0] == "transfers") && len(request.segments) == 1 && fake.LoseNextTransferReply:
 		fake.LoseNextTransferReply = false
 		return true
@@ -272,22 +287,13 @@ func (fake *FakeBachs) QueryLog() []string {
 	return append([]string(nil), fake.Queries...)
 }
 
-func (fake *FakeBachs) balanceOf(accountId, currency string) int64 {
-	if accountId == "" || accountId == FakeBachsPlatformId {
-		return fake.MainBalance[currency]
+func (fake *FakeBachs) AddPayoutDestination(accountID, currency, accountName, bankCode, accountNumber, status string, isDefault bool) string {
+	fake.mutex.Lock()
+	defer fake.mutex.Unlock()
+	destination := &FakeBachsDestination{
+		Id: fake.newId("dst_"), Currency: currency, BankCode: bankCode, AccountNumber: accountNumber,
+		AccountName: accountName, Status: status, AccountId: accountID, Default: isDefault,
 	}
-	if account := fake.Accounts[accountId]; account != nil {
-		return account.Balances[currency]
-	}
-	return 0
-}
-
-func (fake *FakeBachs) adjustBalance(accountId, currency string, deltaMinor int64) {
-	if accountId == "" || accountId == FakeBachsPlatformId {
-		fake.MainBalance[currency] += deltaMinor
-		return
-	}
-	if account := fake.Accounts[accountId]; account != nil {
-		account.Balances[currency] += deltaMinor
-	}
+	fake.Destinations[destination.Id] = destination
+	return destination.Id
 }

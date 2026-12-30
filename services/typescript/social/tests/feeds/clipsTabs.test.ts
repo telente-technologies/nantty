@@ -28,6 +28,7 @@ interface FakeState {
   snapshots: Map<string, Record<string, unknown>>;
   watchTotals: Record<string, { videoViews: number; completedViews: number }>;
   topicPreferences?: { topic: string; sentiment: string; updatedAt: Date }[];
+  failPromptWrite?: boolean;
 }
 
 function buildContext(state: FakeState, clipRanker: FeedRanker, consent = true): HandlerContext {
@@ -50,6 +51,7 @@ function buildContext(state: FakeState, clipRanker: FeedRanker, consent = true):
     topicPreference: {
       findMany: async () => state.topicPreferences ?? [],
       createMany: async ({ data }: { data: { topic: string; sentiment: string; updatedAt: Date }[] }) => {
+        if (state.failPromptWrite) throw new Error("prompt write unavailable");
         state.topicPreferences = [...(state.topicPreferences ?? []), ...data];
         return { count: data.length };
       },
@@ -120,6 +122,16 @@ describe("clips For You tab", () => {
   it("never checks in with viewers who have not consented to personalization", async () => {
     const state: FakeState = { posts: [clip(1, "a1", { topics: ["cooking"] }), clip(2, "a2", { topics: ["music"] }), clip(3, "a3", { topics: ["travel"] })], follows: [], blocks: [], snapshots: new Map(), watchTotals: {} };
     const page = await createListClipsHandler(buildContext(state, reverseRanker(), false))({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(page.data.some((view) => view.topicCheckIn !== undefined)).toBe(false);
+  });
+
+  it("keeps the clips page available when recording a topic prompt fails", async () => {
+    const state: FakeState = {
+      posts: [clip(1, "a1", { topics: ["cooking"] }), clip(2, "a2", { topics: ["music"] }), clip(3, "a3", { topics: ["travel"] }), clip(4, "a4", { topics: ["fashion"] })],
+      follows: [], blocks: [], snapshots: new Map(), watchTotals: {}, failPromptWrite: true,
+    };
+    const page = await createListClipsHandler(buildContext(state, reverseRanker()))({ viewerId: viewer, tab: "forYou", cursor: undefined, limit: 10 });
+    expect(page.data).toHaveLength(4);
     expect(page.data.some((view) => view.topicCheckIn !== undefined)).toBe(false);
   });
 
