@@ -12,6 +12,9 @@ import (
 )
 
 func TestLegacyCoinTransferCanReplayWithoutAQuote(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test: needs Postgres")
+	}
 	harness := startWalletHarness(t, false)
 	sender, recipient := uuid.NewString(), uuid.NewString()
 	harness.buyCoinsOnTheWeb(sender, "web-coins-1")
