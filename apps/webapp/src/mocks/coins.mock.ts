@@ -41,7 +41,7 @@ const requirePositiveWholeCoins = (coins: unknown) => {
 };
 
 export const coinsMocks: MockRoute[] = [
-  createMockRoute("GET", "/api/v1/coins/balance", () => ({ coins: mockCoinWallet.balance })),
+  createMockRoute("GET", "/api/v1/coins/balance", () => ({ coins: mockCoinWallet.balance, earnedCoins: 0 })),
   createMockRoute("GET", "/api/v1/coins/packages", () => buildCoinPackages()),
   createMockRoute("POST", "/api/v1/coins/purchases", ({ body }) => {
     const { packageId } = body as { packageId: string };

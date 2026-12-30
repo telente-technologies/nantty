@@ -3,6 +3,8 @@ import type {
   CommentHiddenState,
   CoinActivityEntry,
   CoinBalance,
+  CoinConversionQuote,
+  CoinConversionReceipt,
   CoinPackage,
   CoinTransferQuote,
   CoinTransferReceipt,
@@ -91,10 +93,13 @@ export const coinsService = {
   fetchCoinBalance: () => sendRequestToWebappServer<CoinBalance>("/api/v1/coins/balance"),
   fetchWebCoinPackages: () => sendListRequestToWebappServer<CoinPackage>("/api/v1/coins/packages"),
   fetchCoinActivity: () => sendListRequestToWebappServer<CoinActivityEntry>("/api/v1/coins/transactions"),
-  startCoinPurchase: (packageId: ID) =>
-    sendRequestToWebappServer<CoinPurchaseCheckout>("/api/v1/coins/purchases", { method: "POST", body: { packageId }, idempotencyKey: createIdempotencyKey("coins") }),
+  startCoinPurchase: (packageId: ID, idempotencyKey: string) =>
+    sendRequestToWebappServer<CoinPurchaseCheckout>("/api/v1/coins/purchases", { method: "POST", body: { packageId }, idempotencyKey }),
   confirmCoinPurchase: (reference: string) =>
     sendRequestToWebappServer<{ status: "pending" | "succeeded" | "failed"; coins: number }>(`/api/v1/coins/purchases/${encodeURIComponent(reference)}/verify`, { method: "POST" }),
+  quoteEarnedConversion: (coins: number) => sendRequestToWebappServer<CoinConversionQuote>("/api/v1/creators/earnings/convert/quote", { query: { coins } }),
+  convertEarnedCoins: (coins: number, expectedCashMinor: number, idempotencyKey: string) =>
+    sendRequestToWebappServer<CoinConversionReceipt>("/api/v1/creators/earnings/convert", { method: "POST", body: { coins, expectedCashMinor }, idempotencyKey }),
   fetchCoinTransferQuote: (coins: number) => sendRequestToWebappServer<CoinTransferQuote>("/api/v1/coins/transfers/quote", { query: { coins } }),
   transferCoins: (recipientUserId: ID, coins: number, expectedFeeBasisPoints: number, idempotencyKey: string) =>
     sendRequestToWebappServer<CoinTransferReceipt>("/api/v1/coins/transfers", { method: "POST", body: { recipientUserId, coins, expectedFeeBasisPoints }, idempotencyKey }),

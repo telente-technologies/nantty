@@ -53,3 +53,7 @@ All master deliverables are maintained under `docs/security/`:
 - `AUTHORIZATION_TEST_MATRIX.md`, `API_SECURITY_MATRIX.md`, `IDENTITY_ROLE_MATRIX.md`, `SYSTEM_ASSESSMENT_INVENTORY.md`
 - `MOBILE_SECURITY_ASSESSMENT.md`, `PAYMENT_SECURITY_ASSESSMENT.md`, `SANDBOX_ISOLATION_TESTS.md`, `WEBHOOK_SECURITY_ASSESSMENT.md`, `INFRASTRUCTURE_SECURITY.md`
 - `SECURITY_REGRESSION_TESTS.md`, `SECURITY_VERIFICATION_EVIDENCE.md`, `INCIDENT_RESPONSE_PLAYBOOK.md`, `SECURITY_RELEASE_GATE.md`, `SECURITY_IMPLEMENTATION_STATUS.md`
+
+### Wallet quote and client recovery (#209, #211)
+
+The quote rechecks creator and payout eligibility. Web conversion recovery retains the original request key in account-scoped session storage and fails closed when recovery cannot be persisted. Hosted tests remain pending.
