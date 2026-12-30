@@ -144,10 +144,7 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		if metric.key == "policy_standing" {
 			available = standingAvailable
 		}
-		requirements = append(requirements, Requirement{Key: metric.key, Label: metric.label, CurrentValue: current, RequiredValue: metric.required, Remaining: max(metric.required-current, 0), Met: available && current >= metric.required, Available: available, Source: metric.source, DataAsOf: metric.asOf})
-	}
-	for index := range requirements {
-		requirements[index].Met = requirements[index].Available && requirements[index].CurrentValue >= requirements[index].RequiredValue
+		requirements = append(requirements, NewCreatorRequirement(metric.key, metric.label, current, metric.required, available, metric.source, metric.asOf))
 	}
 	allMet := true
 	for _, requirement := range requirements {
@@ -177,6 +174,16 @@ func EvaluateCreatorEligibility(ctx context.Context, application *container.Cont
 		decision = DecisionUnavailable
 	}
 	return Eligibility{Eligible: decision == DecisionAutoApprove || decision == DecisionManualReview, Decision: decision, DecisionNote: decisionNotes[decision], Requirements: requirements, MetricsAvailable: metricsAvailable, StandingAvailable: standingAvailable, MetricsSource: signals.CreatorMetricsSource, MetricsAsOf: metricsAsOf}, nil
+}
+
+// Unavailable values must never be presented as measured progress.
+// NewCreatorRequirement describes a measured eligibility requirement.
+func NewCreatorRequirement(key, label string, current, required int, available bool, source, asOf string) Requirement {
+	if !available {
+		return Requirement{Key: key, Label: label, RequiredValue: required, Source: source, DataAsOf: asOf}
+	}
+	return Requirement{Key: key, Label: label, CurrentValue: current, RequiredValue: required,
+		Remaining: max(required-current, 0), Met: current >= required, Available: true, Source: source, DataAsOf: asOf}
 }
 
 // These rules are nested under autoApprove in the staff policy, so failing
