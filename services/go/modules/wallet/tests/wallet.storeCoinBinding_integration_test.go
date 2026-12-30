@@ -6,6 +6,9 @@ import (
 )
 
 func TestStoreCoinProductBindingCannotChangeOrBeDuplicated(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test: needs Postgres")
+	}
 	harness := startWalletHarness(t, true)
 	staff := harness.Tokens.StaffTokens("pricing-editor", "money.monetization.manage", "money.monetization.read")
 	row := map[string]any{
