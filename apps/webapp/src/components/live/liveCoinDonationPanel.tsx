@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { requireAuthThen } from "@/components/auth/authPrompt.store";
 import { SignInRequiredState } from "@/components/auth/signInRequiredState";
@@ -9,7 +9,9 @@ import { useSession } from "@/components/providers/sessionProvider";
 import { showToast } from "@/components/ui/toast";
 import { CoinPurchaseDialog } from "@/components/live/coinPurchaseDialog";
 import { coinsService } from "@/services/webActions.service";
-import { WebappRequestError, readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { createIdempotencyKey, WebappRequestError, readErrorMessageForDisplay } from "@/services/clientApi.service";
+import { clearPendingLiveDonation, readPendingLiveDonation, savePendingLiveDonation } from "@/utils/pendingLiveDonation.util";
+import type { PendingLiveDonation } from "@/utils/pendingLiveDonation.util";
 
 import panelStyles from "./livePanels.module.css";
 
@@ -20,10 +22,37 @@ export function LiveCoinDonationPanel({ liveId, hostName }: { readonly liveId: s
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState("50");
   const [isCoinStoreOpen, setIsCoinStoreOpen] = useState(false);
+  const [pending, setPending] = useState<PendingLiveDonation | null>(null);
+  const [ready, setReady] = useState(false);
+  const accountId = viewer?.id ?? null;
+  useEffect(() => {
+    setReady(false);
+    setPending(null);
+    if (!accountId) return;
+    try {
+      const saved = readPendingLiveDonation(window.sessionStorage, accountId, liveId);
+      setPending(saved);
+      if (saved) setAmount(String(saved.coins));
+      setReady(true);
+    } catch {
+      showToast({ text: "Unable to recover your pending donation. Refresh and try again.", tone: "error" });
+    }
+  }, [accountId, liveId]);
   const balance = useQuery({ queryKey: balanceKey, queryFn: coinsService.fetchCoinBalance, enabled: viewer !== null, retry: false });
   const donation = useMutation({
-    mutationFn: (coins: number) => coinsService.sendTip({ targetType: "live", targetId: liveId, coins }),
-    onSuccess: (receipt) => {
+    mutationFn: ({ coins, senderId, targetId }: { coins: number; senderId: string; targetId: string }) => {
+      if (!ready) throw new Error("Donation is not ready.");
+      const saved = readPendingLiveDonation(window.sessionStorage, senderId, targetId);
+      if (saved && saved.coins !== coins) throw new Error("Retry the pending donation first.");
+      const attempt = saved ?? { coins, idempotencyKey: createIdempotencyKey("live-donation") };
+      savePendingLiveDonation(window.sessionStorage, senderId, targetId, attempt);
+      setPending(attempt);
+      return coinsService.sendTip({ targetType: "live", targetId, coins }, attempt.idempotencyKey);
+    },
+    onSuccess: (receipt, attempt) => {
+      try { clearPendingLiveDonation(window.sessionStorage, attempt.senderId, attempt.targetId); } catch {}
+      if (accountId !== attempt.senderId || liveId !== attempt.targetId) return;
+      setPending(null);
       queryClient.setQueryData(balanceKey, { coins: receipt.balance });
       showToast({ text: `You donated ${receipt.coins.toLocaleString()} coins to ${hostName}.` });
       setAmount("50");
@@ -50,15 +79,16 @@ export function LiveCoinDonationPanel({ liveId, hostName }: { readonly liveId: s
       {viewer === null ? <SignInRequiredState title="Sign in to donate coins" description={`Sign in to support ${hostName} during this live.`} /> : (
         <form className={panelStyles.donationForm} onSubmit={(event) => {
           event.preventDefault();
-          if (isValid && !donation.isPending) requireAuthThen(() => donation.mutate(parsedAmount), "Sign in to donate coins.");
+          if (isValid && !donation.isPending) requireAuthThen(() => { if (accountId) donation.mutate({ coins: parsedAmount, senderId: accountId, targetId: liveId }); }, "Sign in to donate coins.");
         }}>
           <label htmlFor="live-coin-donation-amount">Coin amount</label>
           <div className={panelStyles.donationControls}>
-            <input id="live-coin-donation-amount" inputMode="numeric" pattern="[0-9]*" min={1} max={100_000} step={1} value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, "").slice(0, 6))} />
-            <button type="submit" className={panelStyles.chatSend} disabled={!isValid || donation.isPending}>
-              {donation.isPending ? "Sending…" : "Donate coins"}
+            <input id="live-coin-donation-amount" inputMode="numeric" pattern="[0-9]*" min={1} max={100_000} step={1} disabled={pending !== null || donation.isPending} value={amount} onChange={(event) => setAmount(event.target.value.replace(/\D/g, "").slice(0, 6))} />
+            <button type="submit" className={panelStyles.chatSend} disabled={!ready || !isValid || donation.isPending}>
+              {donation.isPending ? "Sending…" : pending ? "Retry donation" : "Donate coins"}
             </button>
           </div>
+          {pending ? <p role="status">A donation is awaiting confirmation. Retry to check the same request.</p> : null}
           <p className={panelStyles.donationNotice}>Donations are charged in coins and are final. No gifts or game contributions.</p>
         </form>
       )}

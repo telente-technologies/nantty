@@ -117,6 +117,7 @@ jobs:
         run: pnpm --filter "./apps/${{ matrix.app }}" run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          STUDIO_LIVEKIT_URL: ${{ matrix.app == 'studio' && vars.STUDIO_LIVEKIT_URL || '' }}
       - name: Build developer portal
         if: matrix.app == 'developer'
         run: pnpm --filter ./apps/developer run build

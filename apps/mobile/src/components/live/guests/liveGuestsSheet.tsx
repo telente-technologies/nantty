@@ -43,12 +43,12 @@ export function LiveGuestsSheet({ liveId, visible, controller, onClose }: { live
         {stage.streamers.map((streamer) => (
           <PersonRow key={streamer.user.id} user={streamer.user} caption={streamer.role === "host" ? "Host (you)" : `${streamer.audioMuted ? "Muted" : "Mic on"} · ${streamer.videoMuted ? "Camera off" : "Camera on"}`}>
             <SmallActionButton
-              label={streamer.audioMuted ? "Unmute" : "Mute"}
-              onPress={() => controller.setStreamerAudioMuted(streamer.user.id, !streamer.audioMuted)}
+              label={(streamer.role === "host" ? streamer.audioMutedBySelf : streamer.audioMutedByHost) ? "Allow mic" : "Mute mic"}
+              onPress={() => controller.setStreamerAudioMuted(streamer.user.id, !(streamer.role === "host" ? streamer.audioMutedBySelf : streamer.audioMutedByHost))}
             />
             <SmallActionButton
-              label={streamer.videoMuted ? "Cam on" : "Cam off"}
-              onPress={() => controller.setStreamerVideoMuted(streamer.user.id, !streamer.videoMuted)}
+              label={(streamer.role === "host" ? streamer.videoMutedBySelf : streamer.videoMutedByHost) ? "Allow camera" : "Mute camera"}
+              onPress={() => controller.setStreamerVideoMuted(streamer.user.id, !(streamer.role === "host" ? streamer.videoMutedBySelf : streamer.videoMutedByHost))}
             />
             {streamer.role === "guest" ? <SmallActionButton
                 label="Remove"

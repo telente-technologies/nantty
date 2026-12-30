@@ -6,7 +6,6 @@ import { rememberSaleAttribution } from "@/store/saleAttribution.store";
 import { useShareToChat } from "@/components/chatSafety/shareToChat.hook";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BrandLoader } from "@/components/ui/brandLoader";
-import { showToast } from "@/store/toast.store";
 import { ErrorState } from "@/components/ui/errorState";
 import { Header } from "@/components/ui/header";
 
@@ -16,14 +15,16 @@ import { describeLiveAccessLock } from "@/utils/liveAccessLock.util";
 import { TipSheet } from "@/components/coins/tipSheet";
 import { LikeBurst } from "@/components/clips/likeBurst";
 import { LiveCommentBar } from "@/components/live/liveCommentBar";
+import { sendLiveCommentWithAuth } from "@/components/live/liveCommentSend.util";
 import { KeyboardSpacer } from "@/components/ui/keyboardSpacer";
 import { LiveCommentsFeed } from "@/components/live/liveCommentsFeed";
 import { LiveHeader } from "@/components/live/liveHeader";
 import { LiveProductsSheet } from "@/components/live/liveProductsSheet";
 import { LivePinProductsSheet } from "@/components/live/livePinProductsSheet";
-import { useLiveEngagementPoints } from "@/components/live/points/liveNanttyPoints.hook";
 import { LiveReactionRail } from "@/components/live/liveReactionRail";
 import { useLiveSessionWithActions } from "@/components/live/liveSession.hook";
+import { useLiveViewerPresence } from "@/components/live/liveViewerPresence.hook";
+import { useGuestLiveExitConfirmation } from "@/components/live/useGuestLiveExitConfirmation.hook";
 import { useLiveHostConnection } from "@/components/live/liveHostConnection.hook";
 import { LiveHostStatusBanner } from "@/components/live/liveHostStatusBanner";
 import { LiveCoinSupportControl } from "@/components/live/liveCoinSupportControl";
@@ -36,7 +37,6 @@ import { BottomSheet } from "@/components/ui/bottomSheet";
 import { Button } from "@/components/ui/button";
 import { LiveHostControls } from "@/components/live/media/liveHostControls";
 import { LiveViewerMediaControls } from "@/components/live/media/liveKitStage";
-import { ApiError } from "@/errors/api.error";
 import { ShareLiveSheet } from "@/components/live/shareLiveSheet";
 import { doesLiveStageShowVideo, LiveVideoStage } from "@/components/live/liveVideoStage";
 import { useLiveStageWithActions } from "@/components/live/guests/liveStage.hook";
@@ -51,7 +51,7 @@ import { ReportSheet, type ReportTarget } from "@/components/moderation/reportSh
 import { openCreatorProgramOrSettings, useCreatorEntry, useCreatorStatus } from "@/hooks/useCreatorStatus.hook";
 import type { MainScreenProps } from "@/navigation/navigation.types";
 import { liveService } from "@/services/live/live.service";
-import { shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
+import { shouldRequireGuestLiveExitConfirmation, shouldRequireLiveExitConfirmation } from "@/utils/liveExitPolicy.util";
 import { requireAuthAfterClosingModal, requireAuthThen } from "@/utils/requireAuth.util";
 import { makeThemedStyles, useTheme } from "@/theme";
 import { webAppLinks } from "@/config/webAppLinks.config";
@@ -83,14 +83,16 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   const [appealLiveId, setAppealLiveId] = useState<string | null>(null);
   const [hasAppealedHold, setHasAppealedHold] = useState(false);
   const live = useLiveSessionWithActions(liveId, hasJoined);
-  const livePoints = useLiveEngagementPoints(liveId, hasJoined && !isHost);
   const liveStage = useLiveStageWithActions(liveId, hasJoined);
   const { canGoLive, isCreatorStatusLoading } = useCreatorStatus();
   const creatorEntry = useCreatorEntry();
   const session = live.session.data;
+  const guestStageState = liveStage.stage?.streamers.find((streamer) => streamer.user.id === liveStage.signedInUserId && streamer.role === "guest")?.state;
+  useGuestLiveExitConfirmation(shouldRequireGuestLiveExitConfirmation(isHost, hasJoined, liveStage.stage?.myRole, guestStageState, session?.status), navigation.dispatch);
   const liveSafety = useLiveSafety(liveId, session?.safety, isHost, hasJoined && session?.status === "live");
   const refetchSessionRef = useRef(live.session.refetch);
   refetchSessionRef.current = live.session.refetch;
+  useLiveViewerPresence(liveId, hasJoined, isHost, liveStage.stage?.myRole === "guest" && session?.status === "live", live.session.refetch);
   const hasLeftForSummary = useRef(false);
   const isEndingLive = useRef(false);
   const endSheetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -133,7 +135,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
       lastStageTapAt.current = 0;
       setLikeBurstKey((key) => key + 1);
       live.sendReaction("❤️");
-      livePoints.awardLikePoints();
       return;
     }
     lastStageTapAt.current = now;
@@ -148,20 +149,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
   useEffect(() => {
     if (session?.status === "ended") openLiveSummary();
   });
-
-  useEffect(() => {
-    if (!hasJoined || isHost) return;
-    liveService.joinLiveSession(liveId).catch((error: unknown) => {
-      if (error instanceof ApiError && (error.code === "LIVE_NOT_ACTIVE" || error.code === "LIVE_NOT_FOUND")) {
-        void refetchSessionRef.current();
-        return;
-      }
-      showToast("Couldn't join this live. Try again.", { tone: "error" });
-    });
-    return () => {
-      liveService.leaveLiveSession(liveId).catch(() => undefined);
-    };
-  }, [hasJoined, isHost, liveId]);
 
   const endLiveAsHost = useCallback(() => {
     if (isEndingLive.current) return;
@@ -318,7 +305,6 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
         isFollowingHost={live.isFollowingHost}
         onBack={isHost ? confirmEndLive : () => navigation.goBack()}
         onToggleFollow={() => {
-          if (!live.isFollowingHost) livePoints.awardFollowPoints();
           live.followHost();
         }}
         onMore={openLiveOptions}
@@ -354,7 +340,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
           isSending={live.sendComment.isPending}
           nextCommentAt={live.nextCommentAt}
           hideComposer={isSponsoredLive}
-          onSend={(text) => requireAuthThen(() => live.sendComment.mutate(text), undefined, "comment on lives")}
+          onSend={(text, onSuccess) => sendLiveCommentWithAuth(text, live.sendComment.mutateAsync, onSuccess)}
           onToggleReactions={() => setReactionsExpanded((e) => !e)}
           onPressProducts={
             hostCanPinProductsToThisLive ? () => setShowPinProducts(true) : liveHasProducts ? () => setShowProducts(true) : undefined
@@ -375,7 +361,7 @@ export function LiveScreen({ navigation, route }: MainScreenProps<"Live">) {
           onClose={() => setShowPinProducts(false)}
         />
       ) : null}
-      <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} onShared={livePoints.awardSharePoints} />
+      <ShareLiveSheet liveId={liveId} visible={showShare} onClose={() => setShowShare(false)} />
       {isHost ? (
         <>
           <LiveBackgroundSheet visible={showBackgroundSheet} background={cameraBackground} onClose={() => setShowBackgroundSheet(false)} />

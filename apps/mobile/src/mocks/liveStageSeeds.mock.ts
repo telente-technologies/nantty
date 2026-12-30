@@ -58,6 +58,10 @@ export const buildStreamer = (user: UserSummary, role: "host" | "guest", slotId:
   state: "onStage",
   audioMuted: false,
   videoMuted: false,
+  audioMutedByHost: false,
+  videoMutedByHost: false,
+  audioMutedBySelf: false,
+  videoMutedBySelf: false,
   position: 0,
 });
 

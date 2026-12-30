@@ -1,5 +1,5 @@
 import { createElement, useState } from "react";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import { LiveCommentBar } from "@/components/live/liveCommentBar";
 import { PillComposer } from "@/components/ui/pillComposer";
@@ -43,14 +43,14 @@ describe("PillComposer", () => {
 
 describe("LiveCommentBar", () => {
   test("reactions button swaps to send for a lone emoji and back when cleared", async () => {
-    const onSend = jest.fn();
+    const onSend = jest.fn((_text: string, onSuccess: () => void) => onSuccess());
     await render(createElement(LiveCommentBar, { onSend, onToggleReactions: jest.fn() }));
     const input = screen.getByLabelText("Add comment");
     expect(screen.getByLabelText("Reactions")).toBeTruthy();
     await fireEvent.changeText(input, "🔥");
     expect(screen.queryByLabelText("Reactions")).toBeNull();
     await fireEvent.press(screen.getByLabelText("Send comment"));
-    expect(onSend).toHaveBeenCalledWith("🔥");
+    expect(onSend).toHaveBeenCalledWith("🔥", expect.any(Function));
     expect(screen.getByLabelText("Reactions")).toBeTruthy();
   });
 
@@ -64,9 +64,25 @@ describe("LiveCommentBar", () => {
     await fireEvent.changeText(screen.getByLabelText("Add comment"), "hello");
     const send = screen.getByLabelText("Send comment");
     expect(send.props.accessibilityState.disabled).toBe(true);
-    expect(screen.getByText("5s")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("5s")).toBeTruthy());
     await fireEvent.press(send);
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  test("preserves a rejected draft and starts a fresh countdown after an idle composer", async () => {
+    let now = Date.now();
+    jest.spyOn(Date, "now").mockImplementation(() => now);
+    const onSend = jest.fn();
+    const rendered = await render(createElement(LiveCommentBar, { onSend, onToggleReactions: jest.fn() }));
+    await fireEvent.changeText(screen.getByLabelText("Add comment"), "draft");
+    await fireEvent.press(screen.getByLabelText("Send comment"));
+    expect(screen.getByLabelText("Add comment").props.value).toBe("draft");
+    now += 60_000;
+    await rendered.rerender(createElement(LiveCommentBar, { onSend, onToggleReactions: jest.fn(), nextCommentAt: new Date(now + 5_000).toISOString() }));
+    await waitFor(() => expect(screen.getByText("5s")).toBeTruthy());
+    expect(screen.getByLabelText("Send comment").props.accessibilityState.disabled).toBe(true);
+    await act(async () => rendered.unmount());
+    jest.restoreAllMocks();
   });
 
   test("offers coin donation without a virtual-gift action", async () => {

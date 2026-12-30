@@ -51,7 +51,7 @@ func (controller *LiveKitRoomController) RemoveParticipant(ctx context.Context, 
 	if err != nil {
 		return err
 	}
-	_, err = controller.client.RemoveParticipant(authorised, &livekit.RoomParticipantIdentity{Room: room, Identity: identity})
+	_, err = controller.client.RemoveParticipant(authorised, &livekit.RoomParticipantIdentity{Room: room, Identity: identity, RevokeTokenTs: time.Now().Unix() + 1})
 	return ignoreMissingParticipant(err)
 }
 

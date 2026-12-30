@@ -1,6 +1,6 @@
 ---
 title: Watching a live
-summary: Find lives, join, chat, react, gift and share. You can watch without an account, but you need to sign in to take part.
+summary: Find lives, chat, donate coins and join the conversation stage. You can watch without an account.
 tags: watch live, join live, livestream, live now, live chat, comment on live, how to watch
 related: gifts-and-coins-on-live, nantty-points, supporters-leaderboard, live-rankings, browsing-as-a-guest, live-faq
 ---
@@ -18,12 +18,12 @@ Anyone can watch public lives on Nantty, in the app or on the web at **app.nantt
 
 - **Chat**: type in **Say something...** and tap send. Type the at sign (@) then a username to mention someone. Comments can be up to 300 characters.
 - **Like**: double tap the video to like the live.
-- **Gift**: tap the gift button. See [Sending gifts on a live](/help/live/gifts-and-coins-on-live).
+- **Donate coins**: send an amount to the host when donations are enabled. See [Coin donations on a live](/help/live/gifts-and-coins-on-live).
 - **Shop**: on a store live, tap **Products in this live**.
 - **Share**: open the live's options and choose **Send in chat**, **Share with people** or **Copy link**.
-- **Join the stage**: if the host invites you, tap **Join stage**. See [Guests and battles](/help/live/live-guests-and-battles).
+- **Join the stage**: ask to join or accept a host's invitation to take part in the conversation. See [Guests on the live stage](/help/live/live-guests-and-battles).
 
-Watching, liking, sharing, following and gifting all earn you Nantty Points on that live. See [Nantty Points](/help/live/nantty-points).
+Live gift catalogs, goals and battles are no longer available.
 
 ## Leave a live
 
@@ -31,8 +31,8 @@ Tap **Leave live**. When a live ends you'll see an ended screen with **View prof
 
 ## Good to know
 
-- Without an account you can watch. To comment, gift, share with people or report, you'll be asked to sign in, then returned to the live.
-- Hosts can turn off comments, use slow mode or remove viewers. See [Live chat moderation](/help/live/live-chat-moderation).
+- Without an account you can watch. To comment, donate coins, share with people or report, you'll be asked to sign in, then returned to the live.
+- Wait at least 5 seconds between comments, even when slow mode is off. Hosts can extend the wait, turn off comments or remove viewers. See [Live chat moderation](/help/live/live-chat-moderation).
 
 ## If something goes wrong
 

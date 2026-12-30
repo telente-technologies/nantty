@@ -11,6 +11,8 @@ describe("live recap", () => {
     const html = renderToStaticMarkup(createElement(LiveEarningsPanel, { earnings, viewers: 0, peakViewers: 7, ended: true, loading: true }));
     assert.match(html, /Loading analytics/);
     assert.doesNotMatch(html, /Watching now/);
+    const unavailable = renderToStaticMarkup(createElement(LiveEarningsPanel, { earnings, viewers: 0, peakViewers: 7, ended: true }));
+    assert.doesNotMatch(unavailable, /Watching now|Coins donated|Your coin share/);
   });
   it("groups recorded metrics and makes unavailable growth explicit", () => {
     const analytics = { liveId: "live", uniqueViewers: 8, peakViewers: 7, comments: 4, uniqueCommenters: 2, stageGuests: 1, productsAdded: 3, newFollowers: null, startedAt: null, endedAt: null, durationSeconds: 60, totalWatchSeconds: 240, averageWatchSeconds: 30 };

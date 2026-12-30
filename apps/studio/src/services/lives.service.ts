@@ -80,13 +80,11 @@ const fetchSellerProduct = async (productId: ID): Promise<LiveProduct | null> =>
   toLiveProduct(await sendRequestToStudioServer<SellerProductWire>(`/api/v1/seller/products/${productId}`));
 
 export const livesService = {
+  fetchLiveEarnings: async (liveId: ID) => toEarnings(await sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`)),
   fetchAnalytics: (liveId: ID) => sendRequestToStudioServer<LiveAnalyticsSummaryWire>(`/api/v1/lives/${liveId}/analytics`),
   listLives: async () => (await sendRequestToStudioServer<Page<StudioLiveWire>>("/api/v1/lives")).data.map(toLiveSession),
   fetchLiveById: async (liveId: ID): Promise<LiveDetail> => {
-    const [live, donations] = await Promise.all([
-      sendRequestToStudioServer<LiveSessionWire>(`/api/v1/lives/${liveId}`),
-      sendRequestToStudioServer<LiveCoinDonationSummaryWire>(`/api/v1/creators/me/live-donations/${liveId}`),
-    ]);
+    const live = await sendRequestToStudioServer<LiveSessionWire>(`/api/v1/lives/${liveId}`);
     return {
       id: live.id,
       title: live.title,
@@ -101,7 +99,7 @@ export const livesService = {
       hostRanking: live.hostRanking ?? null,
       scheduledAt: live.scheduledAt ?? null,
       hostId: live.host?.id ?? null,
-      earnings: toEarnings(donations),
+      earnings: buildEarnings(),
     };
   },
   startLive: async (liveId: ID) => {

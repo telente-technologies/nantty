@@ -3,10 +3,12 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { createElement, type ReactNode } from "react";
 
 import { liveService } from "@/services/live/live.service";
+import { ApiError } from "@/errors/api.error";
 
 import { useLiveSessionWithActions } from "../liveSession.hook";
 
 jest.mock("@/utils/requireAuth.util", () => ({ requireAuthThen: (action: () => void) => action() }));
+jest.mock("@/store/auth.store", () => ({ useAuthStore: (select: (state: unknown) => unknown) => select({ user: { id: "viewer-1" } }) }));
 
 describe("useLiveSessionWithActions live comment history", () => {
   afterEach(() => jest.restoreAllMocks());
@@ -38,7 +40,41 @@ describe("useLiveSessionWithActions live comment history", () => {
     expect(fetchPage.mock.calls[3]).toEqual(["live-1"]);
     await waitFor(() => expect(result.current.comments.data.data.map((item) => item.id)).toEqual(["c31", "c30", "c29", "c28"]));
 
-    unmount();
+    await unmount();
+    queryClient.clear();
+  });
+
+  it("keeps a successful send cooldown after reconnecting to the same live", async () => {
+    const deadline = new Date(Date.now() + 20_000).toISOString();
+    jest.spyOn(liveService, "fetchLiveSessionById").mockResolvedValue({} as never);
+    jest.spyOn(liveService, "sendCommentToLive").mockResolvedValue({ ...comment("sent"), nextCommentAt: deadline });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    const first = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
+    await act(async () => { await first.result.current.sendComment.mutateAsync("hello"); });
+    await waitFor(() => expect(first.result.current.nextCommentAt).toBe(deadline));
+    await first.unmount();
+    const second = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
+    await waitFor(() => expect(second.result.current.nextCommentAt).toBe(deadline));
+    await second.unmount();
+    queryClient.clear();
+  });
+
+  it("uses a 429 retry deadline and preserves it when a shorter retry arrives", async () => {
+    const now = Date.now();
+    jest.spyOn(Date, "now").mockReturnValue(now);
+    jest.spyOn(liveService, "fetchLiveSessionById").mockResolvedValue({} as never);
+    jest.spyOn(liveService, "sendCommentToLive")
+      .mockRejectedValueOnce(new ApiError(429, "Slow down", "SLOW_MODE", undefined, { retryAfterSeconds: 12 }, { retryAfterSeconds: 3 }))
+      .mockRejectedValueOnce(new ApiError(429, "Rate limited", "RATE_LIMITED", undefined, { retryAfterSeconds: 3 }, { retryAfterSeconds: 12 }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children);
+    const { result, unmount } = await renderHook(() => useLiveSessionWithActions("live-1", false), { wrapper });
+    await act(async () => { await result.current.sendComment.mutateAsync("hello").catch(() => undefined); });
+    await waitFor(() => expect(result.current.nextCommentAt).toBe(new Date(now + 12_000).toISOString()));
+    await act(async () => { await result.current.sendComment.mutateAsync("hello").catch(() => undefined); });
+    expect(result.current.nextCommentAt).toBe(new Date(now + 12_000).toISOString());
+    await unmount();
     queryClient.clear();
   });
 });

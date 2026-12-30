@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { Coin24Icon, Gift24Icon, SealCheck20Icon } from "@/components/icons";
@@ -10,6 +10,8 @@ import { Text } from "@/components/ui/text";
 import { makeThemedStyles, useTheme } from "@/theme";
 import { generateIdempotencyKey } from "@/services/core/apiClient.service";
 import { coinsService } from "@/services/money/coins.service";
+import { useAuthStore } from "@/store/auth.store";
+import { clearPendingLiveDonation, readPendingLiveDonation, savePendingLiveDonation, type PendingLiveDonation } from "./pendingLiveDonation.service";
 import type { ID, TipTargetType } from "@/types";
 
 import { BuyCoinsSheet } from "./buyCoinsSheet";
@@ -34,13 +36,48 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
   const [donationNote, setDonationNote] = useState("");
   const [isBuyCoinsOpen, setIsBuyCoinsOpen] = useState(false);
   const pendingTipIdempotencyKey = useRef<string | null>(null);
+  const accountId = useAuthStore((state) => state.user?.id ?? null);
+  const [pendingDonation, setPendingDonation] = useState<PendingLiveDonation | null>(null);
+  const [loadedAccount, setLoadedAccount] = useState<string | null>(null);
+  const [recoveryError, setRecoveryError] = useState(false);
+  const sentDonation = useRef<PendingLiveDonation | null>(null);
   const coins = customCoins ? Number.parseInt(customCoins, 10) : (selectedPresetCoins ?? 0);
   const isProfileGift = target?.targetType === "profile";
   const isLiveDonation = target?.targetType === "live";
   const actionLabel = isLiveDonation ? "Donate" : isProfileGift ? "Gift" : "Tip";
 
+  useEffect(() => {
+    let active = true;
+    setLoadedAccount(null);
+    setPendingDonation(null);
+    setRecoveryError(false);
+    if (!isLiveDonation || !accountId) return () => { active = false; };
+    void readPendingLiveDonation(accountId).then((saved) => {
+      if (!active) return;
+      setPendingDonation(saved);
+      if (saved?.liveId === target?.targetId) {
+        setCustomCoins(String(saved.coins));
+        setDonationNote(saved.note);
+      }
+      setLoadedAccount(accountId);
+    }).catch(() => { if (active) setRecoveryError(true); });
+    return () => { active = false; };
+  }, [accountId, isLiveDonation, target?.targetId]);
+
   const sendTip = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
+      if (!target) throw new Error("Choose a recipient.");
+      if (isLiveDonation) {
+        if (!accountId || loadedAccount !== accountId || recoveryError) throw new Error("Donation recovery is unavailable.");
+        const saved = await readPendingLiveDonation(accountId);
+        if (saved && saved.liveId !== target.targetId) throw new Error("Resolve your earlier live donation first.");
+        const attempt = saved ?? { accountId, liveId: target.targetId, coins, note: donationNote.trim(), idempotencyKey: generateIdempotencyKey() };
+        await savePendingLiveDonation(attempt);
+        sentDonation.current = attempt;
+        setPendingDonation(attempt);
+        return coinsService.sendTip({ targetType: "live", targetId: attempt.liveId, coins: attempt.coins, ...(attempt.note ? { note: attempt.note } : {}) }, attempt.idempotencyKey);
+      }
+      sentDonation.current = null;
       pendingTipIdempotencyKey.current ??= generateIdempotencyKey();
       const note = donationNote.trim();
       return coinsService.sendTip({
@@ -50,8 +87,18 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
         ...(isLiveDonation && note ? { note } : {}),
       }, pendingTipIdempotencyKey.current);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       pendingTipIdempotencyKey.current = null;
+      const attempt = sentDonation.current;
+      if (attempt) {
+        try {
+          await clearPendingLiveDonation(attempt.accountId, attempt.idempotencyKey);
+          sentDonation.current = null;
+          if (accountId === attempt.accountId) setPendingDonation(null);
+        } catch {
+          if (accountId === attempt.accountId) setRecoveryError(true);
+        }
+      }
       queryClient.invalidateQueries({ queryKey: COIN_BALANCE_QUERY_KEY });
     },
     onError: (error) => {
@@ -60,12 +107,14 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
   });
 
   const changeAmount = (change: () => void) => {
+    if (isLiveDonation && pendingDonation) return;
     change();
     pendingTipIdempotencyKey.current = null;
     sendTip.reset();
   };
 
   const closeAndReset = () => {
+    if (isLiveDonation && pendingDonation) { onClose(); return; }
     changeAmount(() => setCustomCoins(""));
     setDonationNote("");
     onClose();
@@ -116,6 +165,7 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
                   label="Add a note (optional)"
                   testID="live-tip-note-field"
                   value={donationNote}
+                  editable={!pendingDonation}
                   onChangeText={(value) => setDonationNote(Array.from(value).slice(0, 280).join(""))}
                   multiline
                   maxLength={280}
@@ -124,14 +174,20 @@ export function TipSheet({ target, onClose }: { target: TipTarget | null; onClos
                   accessibilityHint="Add a message for the live host, up to 280 characters."
                 />
               ) : null}
+              {isLiveDonation && (recoveryError || (pendingDonation && pendingDonation.liveId !== target?.targetId)) ? (
+                <Text size={12} color={colors.error}>Resolve your earlier donation before sending another.</Text>
+              ) : null}
+              {isLiveDonation && pendingDonation?.liveId === target?.targetId ? (
+                <Text size={12} color={colors.textMuted}>A donation is awaiting confirmation. Retry to check the same request.</Text>
+              ) : null}
               {sendTip.isError ? (
                 <Text size={12} lineHeight={16.8} color={colors.error}>
                   {describeCoinError(sendTip.error)}
                 </Text>
               ) : null}
               <Button
-                title={coins > 0 ? `${actionLabel} ${formatCoinAmount(coins)}` : "Choose an amount"}
-                disabled={!(coins > 0) || !target}
+                title={isLiveDonation && pendingDonation ? "Retry donation" : coins > 0 ? `${actionLabel} ${formatCoinAmount(coins)}` : "Choose an amount"}
+                disabled={!(coins > 0) || !target || (isLiveDonation && (loadedAccount !== accountId || !accountId || recoveryError || (pendingDonation !== null && pendingDonation.liveId !== target?.targetId)))}
                 loading={sendTip.isPending}
                 onPress={() => sendTip.mutate()}
               />

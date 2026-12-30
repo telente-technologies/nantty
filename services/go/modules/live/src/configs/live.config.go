@@ -7,6 +7,8 @@ import (
 	platformconfig "nantty/platform/config"
 )
 
+const MaxMediaTokenTimeToLive = 10 * time.Minute
+
 type LiveSettings struct {
 	Environment                     string
 	DatabaseUrl                     string
@@ -98,6 +100,9 @@ func ReadLiveSettingsFromEnvironment(reader *platformconfig.EnvironmentReader) L
 		LiveKitWebhookEnabled:           reader.ReadStringOrDefault("LIVE_LIVEKIT_WEBHOOK_ENABLED", "true") == "true",
 	}
 	settings.Safety = readLiveSafetySettings(reader)
+	if settings.MediaTokenTimeToLive > MaxMediaTokenTimeToLive {
+		reader.ReportProblem("LIVE_MEDIA_TOKEN_TTL must be no longer than " + MaxMediaTokenTimeToLive.String())
+	}
 	settings.AllowInMemoryMoneyFake = !settings.IsProduction()
 	if settings.IsProduction() {
 		settings.RedisUrl = reader.ReadRequiredString("LIVE_REDIS_URL")

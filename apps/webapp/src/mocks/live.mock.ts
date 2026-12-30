@@ -7,6 +7,7 @@ import { productImageUrlsForProduct } from "./mockImages.mock";
 import { productSummaryByKey } from "./productCatalog.mock";
 import { findDirectoryUserById, summariseUser, userSummaryById, type DirectoryUserId } from "./userDirectory.mock";
 import { createMockRoute, type MockRoute } from "./registry.mock";
+import { createLiveStageMocks } from "./liveStage.mock";
 
 const MOCK_PAUSED_LIVE_ID = "live_safety_paused";
 
@@ -86,6 +87,7 @@ const buildLiveSession = (liveId: string, host = userSummaryById(findKnownLiveOr
 const hostedLives = new Map<string, LiveSessionDetails>();
 
 export const liveMocks: MockRoute[] = [
+  ...createLiveStageMocks((id) => hostedLives.get(id) ?? buildLiveSession(id)),
   createMockRoute("GET", "/api/v1/lives/suggested", () => ({
     data: SUGGESTED_LIVE_SEEDS.map(([userId, title, productKey], index) => ({
       id: `live_s${index}`,
