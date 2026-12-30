@@ -64,6 +64,9 @@ func TestInAppPurchaseBooksTheStoreFeeAndARefundClawsBackOrFlagsTheShortfall(t *
 }
 
 func TestStoreRecoveryProductsIncludeInactivePackagesOnlyForRequestedPlatform(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test: needs Postgres")
+	}
 	harness := startWalletHarness(t, true)
 	token := harness.Tokens.UserAccessToken(uuid.NewString())
 	schema := harness.wallet.Coins.Container.Settings.Money.DatabaseSchema
