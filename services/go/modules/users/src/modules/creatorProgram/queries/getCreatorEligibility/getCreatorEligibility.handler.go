@@ -24,5 +24,9 @@ func (handler Handler) Execute(ctx context.Context, accountId string) (services.
 	if err != nil {
 		return services.Eligibility{}, err
 	}
-	return services.EvaluateCreatorEligibility(ctx, handler.Container, personal, summary)
+	eligibility, err := services.EvaluateCreatorEligibility(ctx, handler.Container, personal, summary)
+	if err != nil {
+		return services.Eligibility{}, err
+	}
+	return services.ApplyPayoutApprovalPolicy(eligibility), nil
 }
