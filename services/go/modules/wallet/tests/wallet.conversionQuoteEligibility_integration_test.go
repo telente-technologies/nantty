@@ -8,6 +8,9 @@ import (
 )
 
 func TestConversionQuoteRequiresVerifiedCreatorAndShowsPayableBreakdown(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test: needs Postgres")
+	}
 	harness := startWalletHarness(t, true)
 	user := uuid.NewString()
 	token := harness.Tokens.UserAccessToken(user)
