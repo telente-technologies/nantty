@@ -1,0 +1,80 @@
+name: Azure web staging
+on:
+  workflow_dispatch:
+    inputs:
+      paid_authorization:
+        description: Enter authorize-paid-staging to authorize paid resource changes
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: azure-web-staging
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && inputs.paid_authorization == 'authorize-paid-staging'
+    runs-on: ubuntu-latest
+    environment: azure-web-staging-plan
+    outputs:
+      digest: ${{ steps.config.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: config
+        env:
+          WEB_TARGETS: ${{ vars.WEB_TARGETS }}
+          RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+          SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+        run: |
+          test -n "$RESOURCE_GROUP"
+          test -n "$SUBSCRIPTION_ID"
+          python3 .github/scripts/azure-web-staging.py validate
+          echo "digest=$(printf '%s\n%s\n%s' "$WEB_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    needs: validate
+    if: github.ref == 'refs/heads/main'
+    name: Approved web staging ${{ needs.validate.outputs.digest }}
+    runs-on: ubuntu-latest
+    environment: azure-web-staging-apply
+    permissions:
+      contents: read
+      id-token: write
+      deployments: read
+      packages: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WEB_TARGETS: ${{ vars.WEB_TARGETS }}
+      RESOURCE_GROUP: ${{ vars.RESOURCE_GROUP }}
+      SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      PAID_AUTHORIZATION: ${{ inputs.paid_authorization }}
+      EXPECTED_DIGEST: ${{ needs.validate.outputs.digest }}
+      REVISION_SUFFIX: r${{ github.run_id }}a${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Verify protection and approved configuration
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-web-staging-apply" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+          test "$PAID_AUTHORIZATION" = authorize-paid-staging
+          test -n "$RESOURCE_GROUP"
+          test -n "$SUBSCRIPTION_ID"
+          actual=$(printf '%s\n%s\n%s' "$WEB_TARGETS" "$RESOURCE_GROUP" "$SUBSCRIPTION_ID" | sha256sum | cut -d' ' -f1)
+          test "$actual" = "$EXPECTED_DIGEST"
+          python3 .github/scripts/azure-web-staging.py validate
+      - name: Authenticate to GHCR and verify published images
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          python3 .github/scripts/azure-web-staging.py verify-images
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy existing targets
+        run: python3 .github/scripts/azure-web-staging.py deploy
