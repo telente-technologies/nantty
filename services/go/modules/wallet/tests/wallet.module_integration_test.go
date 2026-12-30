@@ -72,13 +72,17 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 	if walletTables != "coin_packages,coin_purchases,coin_store_account_tokens,coin_transfers" {
 		t.Fatalf("wallet test schema is missing required migrations: %s", walletTables)
 	}
+	profiles := pgx.Identifier{walletSchema, "profiles"}.Sanitize()
+	if _, err := money.Database.Exec("CREATE TABLE " + profiles + " (account_id uuid PRIMARY KEY, kind text NOT NULL, creator_status text NOT NULL, status text NOT NULL)"); err != nil {
+		t.Fatal(err)
+	}
 	creatorMembers := pgx.Identifier{walletSchema, "creator_program_members"}.Sanitize()
 	if _, err := money.Database.Exec("CREATE TABLE " + creatorMembers + " (user_id text PRIMARY KEY, status text NOT NULL)"); err != nil {
 		t.Fatal(err)
 	}
 	settings := configs.WalletSettings{
-		Money:                        moneytesting.MoneyModuleSettingsForTests("wallet", walletSchema, money.LedgerSchema),
-		CreatorsSchema:               walletSchema,
+		Money:          moneytesting.MoneyModuleSettingsForTests("wallet", walletSchema, money.LedgerSchema),
+		CreatorsSchema: walletSchema, UsersSchema: walletSchema,
 		CoinTransferFeeBps:           200,
 		CoinCashValueMinorByCurrency: configs.ParseCurrencyAmounts("NGN:1000,USD:1"),
 		MinimumPayoutMinorByCurrency: configs.ParseCurrencyAmounts("NGN:1000,USD:1000"),
@@ -97,6 +101,7 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 	if err != nil {
 		t.Fatal(err)
 	}
+	configureCreatorPayoutTestSchedule(module)
 	money.MountModule(module)
 	return &walletHarness{MoneyHarness: money, wallet: module, creatorSchema: creatorSchema, storeTokens: storeTokens}
 }

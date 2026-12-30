@@ -145,6 +145,9 @@ func TestCreatorEarningsBecomeWithdrawableAfterVerificationAndArePaidByTransfer(
 	if harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")) != 0 || harness.balance(ledgermodels.WalletAvailableAccount(creator, "NGN")) != 180_000 {
 		t.Fatalf("creator share not made withdrawable: %v", harness.NonZeroBalances())
 	}
+	if repeat := harness.wallet.Payouts.Creators.TransferCreatorEarningsToConnectedAccounts(context.Background(), "after-completion"); repeat.Transferred != 0 {
+		t.Fatalf("completed earnings must not be queued again: %+v", repeat)
+	}
 	account := harness.Call(http.MethodPost, "/api/v1/wallets/me/payout-accounts", token, "", map[string]any{"bankCode": "058", "accountNumber": "0123454821"}, harness.stepUp(token))
 	if account.Status != http.StatusCreated || account.Body["accountName"] != "TEMITOPE ADEYEMI" {
 		t.Fatalf("payout account: %d %s", account.Status, account.Raw)
@@ -243,7 +246,7 @@ func TestCreatorConversionFailsClosedWhenCurrencyMinimumIsUnconfigured(t *testin
 	}
 }
 
-func TestScheduledCreatorPayoutRechecksCurrentCreatorProgramApproval(t *testing.T) {
+func TestScheduledCreatorPayoutSkipsSuspendedMemberUntilReapproved(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test: needs Postgres")
 	}

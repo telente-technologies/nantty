@@ -4,14 +4,14 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
-	"nantty/modules/wallet/src/modules/payouts/services"
 )
 
-func TestASecondCreatorEarningsRunOnTheSameDayMovesNewEarningsButNeverMovesTheSameBalanceTwice(t *testing.T) {
+func TestCreatorEarningsCarryForwardAfterPeriodTransfer(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test: needs Postgres")
 	}
@@ -43,13 +43,23 @@ func TestASecondCreatorEarningsRunOnTheSameDayMovesNewEarningsButNeverMovesTheSa
 	if moved := harness.Flutterwave.WalletBalance(harness.WalletRef(creator), "NGN"); moved != 180_000 {
 		t.Fatalf("a repeated run must not move the same balance twice: wallet holds %d", moved)
 	}
-	if services.CreatorEarningsMoveReference(creator, "NGN", 180_000) != services.CreatorEarningsMoveReference(creator, "NGN", 180_000) ||
-		services.CreatorEarningsMoveReference(creator, "NGN", 180_000) == services.CreatorEarningsMoveReference(creator, "NGN", 300_000) {
-		t.Fatal("overlapping runs over the same earnings share a reference; new earnings get a new one")
-	}
 	convert("same-day-2", 120)
-	if report := creators.TransferCreatorEarningsToConnectedAccounts(ctx, "2026-10-11"); report.Transferred != 1 || report.Failed != 0 {
-		t.Fatalf("a second run on the same day must move the new earnings: %+v", report)
+	if report := creators.TransferCreatorEarningsToConnectedAccounts(ctx, "same-day"); report.Transferred != 0 || report.Failed != 0 {
+		t.Fatalf("new earnings must carry forward in the same period: %+v", report)
+	}
+	if payable := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")); payable != 120_000 {
+		t.Fatalf("late earnings must remain payable: %d", payable)
+	}
+	configureCreatorPayoutTestScheduleAt(harness.wallet, "2020-01-02")
+	if report := creators.TransferCreatorEarningsToConnectedAccounts(ctx, "changed-anchor"); report.Transferred != 0 || report.Failed != 0 {
+		t.Fatalf("changing the anchor must not repeat a payout: %+v", report)
+	}
+	configureCreatorPayoutTestSchedule(harness.wallet)
+	originalNow := creators.Container.Now
+	creators.Container.Now = func() time.Time { return originalNow().AddDate(0, 0, 14) }
+	defer func() { creators.Container.Now = originalNow }()
+	if report := creators.TransferCreatorEarningsToConnectedAccounts(ctx, "next-period"); report.Transferred != 1 || report.Failed != 0 {
+		t.Fatalf("next period must queue carried earnings: %+v", report)
 	}
 	harness.RunMoneyWorkers()
 	if payable, available := harness.balance(ledgermodels.CreatorEarningsPayableAccount(creator, "NGN")), harness.balance(ledgermodels.WalletAvailableAccount(creator, "NGN")); payable != 0 || available != 300_000 {
