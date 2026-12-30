@@ -53,7 +53,7 @@ export interface RevenueRules {
   readonly adRevenuePolicy: {
     readonly baseShareBasisPoints: number;
     readonly rules: readonly {
-      readonly contentType: "original" | "ai_generated";
+      readonly contentType: string;
       readonly multiplierBasisPoints: number;
       readonly effectiveShareBasisPoints: number;
     }[];
