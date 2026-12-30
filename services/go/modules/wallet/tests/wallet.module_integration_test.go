@@ -69,7 +69,7 @@ func startWalletHarness(t *testing.T, requireReview bool, adjustments ...func(*c
 	if err := money.Database.QueryRow("SELECT COALESCE(string_agg(table_name, ',' ORDER BY table_name), '') FROM information_schema.tables WHERE table_schema = $1 AND table_name IN ('coin_packages', 'coin_purchases', 'coin_store_account_tokens', 'coin_transfers')", walletSchema).Scan(&walletTables); err != nil {
 		t.Fatal(err)
 	}
-	if walletTables != "coin_packages,coin_purchases,coin_store_account_tokens,coin_transfers" {
+	if walletTables != "coin_packages,coin_purchases,coin_store_account_tokens,coin_store_sku_archive,coin_transfers" {
 		t.Fatalf("wallet test schema is missing required migrations: %s", walletTables)
 	}
 	creatorMembers := pgx.Identifier{walletSchema, "creator_program_members"}.Sanitize()

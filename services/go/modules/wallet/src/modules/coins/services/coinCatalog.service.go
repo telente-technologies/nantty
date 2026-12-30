@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/jackc/pgx/v5"
+
 	"nantty/modules/wallet/src/container"
 	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
@@ -105,6 +107,31 @@ func (catalog CoinCatalog) ListActiveCoinPackages(ctx context.Context, platform 
 		return nil, ErrWebCurrencyDisabled
 	}
 	return converted, nil
+}
+
+// ListStoreRecoveryProducts includes inactive packages so interrupted purchases can settle.
+func (catalog CoinCatalog) ListStoreRecoveryProducts(ctx context.Context, platform coinpackage.ClientPlatform) ([]string, error) {
+	products := []string{}
+	if platform != coinpackage.ClientPlatformIos && platform != coinpackage.ClientPlatformAndroid {
+		return nil, fmt.Errorf("unsupported store platform")
+	}
+	table := pgx.Identifier{catalog.Container.Settings.Money.DatabaseSchema, "coin_store_sku_archive"}.Sanitize()
+	rows, err := catalog.Container.Resources.Database.QueryContext(ctx, "SELECT product_id FROM "+table+" WHERE platform = $1 ORDER BY product_id", string(platform))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var product string
+		if err := rows.Scan(&product); err != nil {
+			return nil, err
+		}
+		products = append(products, product)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return products, nil
 }
 
 func DecodeCoinPackagePrices(pack *ent.CoinPackage) map[string]int64 {

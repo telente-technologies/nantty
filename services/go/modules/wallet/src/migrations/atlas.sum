@@ -1,4 +1,4 @@
-h1:LEBXr5VOfw+SIMXNr3L1Ul24yalhY+tpuJzq0UTDyUw=
+h1:5rK4udaa3tMLZKwLh2VgiIGkhkhOZAeJ4UWO/6h6gr8=
 20261003111843_create_wallet_tables.up.sql h1:ZDbaLb/HtFuUB+nFSymsuQoEzAB2v8JY43s1j4KsIQg=
 20261003111943_grant_read_access_to_other_services.up.sql h1:CYO50a0vrKPIJbcjiY6n4XpwO4rkHH5xFWjIG44fUME=
 20261003142244_bachs_connect_mirror.up.sql h1:QC0AJ+qShx1kSHjdweGn7U9OyiNewdKGEOU0i2pwDV0=
@@ -11,3 +11,4 @@ h1:LEBXr5VOfw+SIMXNr3L1Ul24yalhY+tpuJzq0UTDyUw=
 20261028120000_coin_purchase_chargebacks.up.sql h1:1yK5os4DUCRFgCOhGzqm3OtT82WVHURgMZTKwIR3yYM=
 20261119120000_add_payout_account_branch_code.up.sql h1:eAuvUVIc+xgUdPfet2I+dffh1vF/pDcZESUJlaNup/Y=
 20261127130000_coin_store_account_tokens.up.sql h1:gA2dXXULTQDu6SM2smkN00M2ehNlTdB2u63I1MNDNxc=
+20261128120000_coin_store_sku_archive.up.sql h1:h7RlpK/hksUX8L9pfoWdVqXbY++wDkYXvvSIwC2ZJuw=

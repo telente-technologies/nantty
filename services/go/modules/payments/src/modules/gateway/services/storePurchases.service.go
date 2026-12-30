@@ -82,6 +82,9 @@ func (gateway *PaymentGateway) RecordVerifiedStorePurchaseWithFeeInTransaction(c
 		if existing.UserID != userId {
 			return RecordedStorePurchase{}, ErrStoreReceiptRedeemedByOther
 		}
+		if !MatchesVerifiedStoreReplay(existing, purpose, verified) {
+			return RecordedStorePurchase{}, ErrStoreReceiptInvalid
+		}
 		record := convertStorePurchaseRecord(existing)
 		record.Replayed = true
 		return record, nil
@@ -198,4 +201,12 @@ func (gateway *PaymentGateway) ApplyVerifiedStoreRefund(ctx context.Context, sto
 			"store": store, "storeTransactionId": purchase.StoreTransactionID, "userId": purchase.UserID, "purpose": purchase.Purpose, "subjectId": purchase.SubjectID,
 		})
 	})
+}
+
+// MatchesVerifiedStoreReplay checks that a verified receipt matches the stored purchase.
+func MatchesVerifiedStoreReplay(existing *ent.StorePurchase, purpose string, verified interfaces.VerifiedStorePurchase) bool {
+	return existing.Status == storepurchase.StatusVerified &&
+		existing.Purpose == purpose && existing.ProductID == verified.ProductId &&
+		existing.OriginalTransactionID == verified.OriginalTransactionId &&
+		existing.Environment == verified.Environment
 }

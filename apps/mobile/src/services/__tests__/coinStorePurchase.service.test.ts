@@ -55,6 +55,7 @@ function fakeBilling(options: { readonly purchaseState?: Purchase["purchaseState
 
 describe("coin store purchases", () => {
   const storeApi = (redeemStoreReceipt = jest.fn(async () => ({ status: "succeeded", coins: 125 }))) => ({
+    fetchCoinStoreRecoveryProducts: jest.fn(async () => ({ productIds: [STORE_PRODUCT] })),
     getCoinStoreAccountToken: jest.fn(async () => ({ appAccountToken: "0199a3f2-0000-7000-8000-000000000001", obfuscatedAccountId: "0199a3f2-0000-7000-8000-000000000001" })),
     redeemStoreReceipt,
   });
@@ -157,11 +158,57 @@ describe("coin store purchases", () => {
     mocks.getAvailablePurchases.mockResolvedValue([own, other]);
     const api = storeApi();
 
-    await expect(restorePendingCoinStorePurchases(billing, "android", [coinPackage(STORE_PRODUCT)], api)).resolves.toBe(125);
+    await expect(restorePendingCoinStorePurchases(billing, "android", api)).resolves.toBe(125);
 
+    expect(api.fetchCoinStoreRecoveryProducts).toHaveBeenCalledWith("android");
     expect(api.redeemStoreReceipt).toHaveBeenCalledTimes(1);
     expect(api.redeemStoreReceipt).toHaveBeenCalledWith({ platform: "android", productId: STORE_PRODUCT, receipt: "store-signed-receipt", transactionId: own.id });
     expect(mocks.finishTransaction).toHaveBeenCalledTimes(1);
     expect(mocks.finishTransaction).toHaveBeenCalledWith({ purchase: own, isConsumable: true });
   });
+  it("recovers a historical SKU without the active catalog and leaves unknown SKUs unfinished", async () => {
+    const { billing, mocks, purchase } = fakeBilling();
+    const historical = { ...purchase, productId: "retired.coin.pack" } as Purchase;
+    const unknown = { ...purchase, productId: "unrelated.product" } as Purchase;
+    mocks.getAvailablePurchases.mockResolvedValue([historical, unknown]);
+    const api = storeApi();
+    api.fetchCoinStoreRecoveryProducts.mockResolvedValue({ productIds: ["retired.coin.pack"] });
+
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).resolves.toBe(125);
+    expect(api.redeemStoreReceipt).toHaveBeenCalledTimes(1);
+    expect(api.redeemStoreReceipt).toHaveBeenCalledWith(expect.objectContaining({ productId: "retired.coin.pack" }));
+    expect(mocks.finishTransaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves purchases unfinished when the historical lookup fails", async () => {
+    const { billing, mocks } = fakeBilling();
+    const api = storeApi();
+    api.fetchCoinStoreRecoveryProducts.mockRejectedValueOnce(new Error("lookup failed"));
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).rejects.toThrow("lookup failed");
+    expect(api.redeemStoreReceipt).not.toHaveBeenCalled();
+    expect(mocks.finishTransaction).not.toHaveBeenCalled();
+  });
+
+  it("continues recovering other transactions after a receipt fails", async () => {
+    const { billing, mocks, purchase } = fakeBilling();
+    const second = { ...purchase, id: "second", transactionId: "second" } as Purchase;
+    mocks.getAvailablePurchases.mockResolvedValue([purchase, purchase, second] as never);
+    const api = storeApi();
+    api.redeemStoreReceipt.mockRejectedValueOnce(new Error("receipt unavailable"));
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).rejects.toThrow("receipt unavailable");
+    expect(api.redeemStoreReceipt).toHaveBeenCalledTimes(2);
+    expect(mocks.finishTransaction).toHaveBeenCalledTimes(1);
+    expect(mocks.finishTransaction).toHaveBeenCalledWith({ purchase: second, isConsumable: true });
+  });
+
+  it("never restores an unbound purchase when the account token is empty", async () => {
+    const { billing, mocks, purchase } = fakeBilling();
+    mocks.getAvailablePurchases.mockResolvedValue([{ ...purchase, appAccountToken: "" }] as never);
+    const api = storeApi();
+    api.getCoinStoreAccountToken.mockResolvedValueOnce({ appAccountToken: "", obfuscatedAccountId: "" });
+    await expect(restorePendingCoinStorePurchases(billing, "ios", api)).resolves.toBe(0);
+    expect(api.redeemStoreReceipt).not.toHaveBeenCalled();
+    expect(mocks.finishTransaction).not.toHaveBeenCalled();
+  });
+
 });
