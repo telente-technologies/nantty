@@ -1,6 +1,6 @@
 # Azure ecosystem mapping
 
-Status: proposed compatibility map, not a deployed or production-ready architecture. The only Azure Terraform in this change is the [resource group and unprivileged workload identity](../../infra/azure/README.md). No bridge, application integration, Azure edge, moderation service, or cloud resource is implemented. Existing application behavior and third-party integrations remain unchanged.
+Status: Azure is an owner-approved staging target. This is an implementation and compatibility map, not evidence of a deployed or production-ready platform. The current Azure foundation Terraform provisions only a resource group and unprivileged workload identity. Application deployments and provider migrations remain incomplete. Existing application behavior and third-party integrations remain unchanged.
 
 ## Azure staging region decision
 
