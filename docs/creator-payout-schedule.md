@@ -11,7 +11,7 @@ payable for a later period. Provider delays and failed movements require
 reconciliation before another transfer can be initiated. The NGN default
 minimum is 2,000,000 kobo (₦20,000).
 
-Administrators with config:revenue or settings:edit can change
+Administrators with config:revenue can change
 creator.payoutSchedule using the versioned platform settings API, with a
 reason recorded in the audit log. An empty anchor disables scheduling.
 The setting must be present and valid for automatic transfers to run. The NGN
