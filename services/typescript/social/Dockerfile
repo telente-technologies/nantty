@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS build
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/social... \
     && pnpm --filter @nantty/social build
 
@@ -11,6 +12,7 @@ FROM node:26.13.0-alpine AS package
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/social...
 COPY --from=build /repo/services/typescript/social/src/generated /repo/services/typescript/social/src/generated
 COPY --from=build /repo/services/typescript/social/dist /repo/services/typescript/social/dist

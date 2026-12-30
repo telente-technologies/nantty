@@ -4,6 +4,7 @@ FROM node:26.13.0-alpine AS build
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/gateway... && pnpm --filter @nantty/gateway build \
     && pnpm --filter @nantty/gateway deploy --prod --legacy /out
 
