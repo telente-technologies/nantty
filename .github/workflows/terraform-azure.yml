@@ -4,6 +4,10 @@ on:
   pull_request:
     paths:
       - "infra/azure/**"
+      - ".github/scripts/azure-staging-config-digest.py"
+      - ".github/scripts/check-azure-plan.py"
+      - ".github/scripts/tests/test_azure_staging.py"
+      - ".github/workflows/terraform-azure-staging.yml"
       - ".github/workflows/terraform-azure.yml"
   workflow_dispatch:
 
@@ -17,8 +21,8 @@ jobs:
       run:
         working-directory: infra/azure
     steps:
-      - uses: actions/checkout@v7.0.1
-      - uses: hashicorp/setup-terraform@v4.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
           terraform_version: 1.17.3
       - name: Check formatting
@@ -29,3 +33,6 @@ jobs:
         run: terraform validate -no-color
       - name: Test foundation inputs with a mocked provider
         run: terraform test -no-color
+      - name: Test staging workflow safeguards
+        working-directory: .
+        run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_staging.py

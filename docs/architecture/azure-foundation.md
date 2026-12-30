@@ -1,6 +1,16 @@
 # Azure ecosystem mapping
 
-Status: proposed compatibility map, not a deployed or production-ready architecture. The only Azure Terraform in this change is the [resource group and unprivileged workload identity](../../infra/azure/README.md). No bridge, application integration, Azure edge, moderation service, or cloud resource is implemented. Existing application behavior and third-party integrations remain unchanged.
+Status: Azure is an owner-approved staging target. This is an implementation and compatibility map, not evidence of a deployed or production-ready platform. The current Azure foundation Terraform provisions only a resource group and unprivileged workload identity. Application deployments and provider migrations remain incomplete. Existing application behavior and third-party integrations remain unchanged.
+
+## Azure staging region decision
+
+Target the Azure staging stack at **South Africa North (`southafricanorth`, Johannesburg)** because Nantty’s primary staging audience is in Nigeria and this is the nearest Azure region identified for the required container and PostgreSQL services. Approximate great-circle distances from Lagos are 4,508 km to Johannesburg, 5,099 km to West Europe/Amsterdam, 5,517 km to Qatar Central/Doha, and 5,883 km to UAE North/Dubai. These are geographic estimates, not measured network latency.
+
+This target is conditional. Microsoft currently marks South Africa North as a **reserved-access region**. Do not assume the Microsoft for Startups subscription can create resources there. Verify subscription access in Azure before applying Terraform. Keep the GitHub workflow fail-closed if access, identity, or protected environment configuration is missing. Do not silently deploy the stack to another region.
+
+Microsoft’s current region material lists Azure Container Apps and Azure Database for PostgreSQL Flexible Server in South Africa North. Azure Service Bus is available in every Azure region. The region also appears in Microsoft’s Azure Managed Redis regional material, but Nantty must still verify product SKU and subscription capacity before selecting it. Confirm current service/SKU availability and actual latency from Nigerian networks before any live staging deployment.
+
+If the subscription cannot access South Africa North, record the denial and compare an alternate region against the complete required-service matrix and measured Nigeria-to-region latency before changing the selected location.
 
 ## Clients and compute
 
