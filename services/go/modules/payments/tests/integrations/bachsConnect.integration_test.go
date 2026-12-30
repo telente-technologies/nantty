@@ -202,6 +202,7 @@ func TestBachsHostedIdentityRejectsUntrustedResponses(t *testing.T) {
 	for _, body := range []string{
 		`{"person_id":"per_other","link":"https://app.bachs.io/verify/test"}`,
 		`{"person_id":"per_1","link":"https://bachs.io.evil.example/verify"}`,
+		`{"person_id":"per_1","link":"https://app.bachs.io:4443/verify/test"}`,
 		`{"person_id":"per_1","link":"http://app.bachs.io/verify/test"}`,
 	} {
 		fake, provider := startBachsFake(t, "")
