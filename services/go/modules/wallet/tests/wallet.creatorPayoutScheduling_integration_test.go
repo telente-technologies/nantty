@@ -1,7 +1,6 @@
 package wallet_test
 
 import (
-	"context"
 	"net/http"
 	"testing"
 
