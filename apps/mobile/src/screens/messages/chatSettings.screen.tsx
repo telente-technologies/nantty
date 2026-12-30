@@ -79,7 +79,7 @@ export function ChatSettingsScreen() {
             </SettingsGroup>
             {updateSettings.isError ? (
               <Text size={12} lineHeight={17} color={colors.error} accessibilityRole="alert">
-                Couldn’t save that chat setting. Your previous choice is still active. Try again.
+                Couldn’t confirm that chat setting. Check the saved choice and try again.
               </Text>
             ) : null}
             <SettingsGroup>

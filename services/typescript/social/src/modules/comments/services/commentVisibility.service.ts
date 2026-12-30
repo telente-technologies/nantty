@@ -1,4 +1,6 @@
 import type { Db } from "../../../types/database.type.js";
+import { accountControlsRepository } from "../../accountControls/repositories/accountControls.repository.js";
+import { blockRepository } from "../../blocks/repositories/block.repository.js";
 import { postRepository } from "../../posts/repositories/post.repository.js";
 import { commentRepository, type CommentRow } from "../repositories/comment.repository.js";
 import { descendantPathPrefix, threadRootIdOf, type ThreadPlacementSource } from "./commentThread.service.js";
@@ -20,6 +22,17 @@ export const isHiddenOrUnderHidden = (db: Db, comment: Pick<ThreadPlacementSourc
 export async function findCommentVisibleToViewer(db: Db, commentId: string, viewerId: string | undefined): Promise<CommentRow | null> {
   const comment = await commentRepository.findById(db, commentId, viewerId);
   if (comment === null) return null;
+  if (viewerId !== undefined) {
+    const hiddenAuthors = new Set([
+      ...await blockRepository.everyoneBlockedByOrBlocking(db, viewerId),
+      ...await accountControlsRepository.mutedAccountIds(db, viewerId),
+    ]);
+    if (hiddenAuthors.has(comment.authorId)) return null;
+    if (comment.path !== "" && hiddenAuthors.size > 0 && await db.comment.findFirst({
+      where: { id: { in: ancestorIdsOf(comment) }, authorId: { in: [...hiddenAuthors] } },
+      select: { id: true },
+    }) !== null) return null;
+  }
   return (await isUnderHiddenAncestor(db, comment, viewerId)) ? null : comment;
 }
 

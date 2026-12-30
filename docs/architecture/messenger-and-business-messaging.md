@@ -17,6 +17,7 @@ Existing foundations include:
 
 - Authenticated conversation list/search/create and message list/send APIs under `/api/v1/conversations`.
 - Message membership, block, channel-posting permission, encryption, registered-device-key, and media-ownership checks in the Social service.
+- Group sends reject blocks in either direction between the sender and an active recipient, including a fresh check inside the message transaction. A block between two other recipients does not freeze an unrelated sender. Group creation and membership additions retain their stricter pairwise block checks; this does not change ciphertext or membership access.
 - Ciphertext-only message persistence; plaintext message bodies are rejected. `packages/chatCrypto` provides the existing client cryptography implementation. A formal independent protocol/security audit is not evidenced by this inventory.
 - Transactional message persistence plus outbox event publication, and Phoenix raw JSON WebSocket fan-out at `/ws` after authentication and topic-membership authorization.
 - Cursor/`after` message synchronization and client-side offline queueing with stable client message IDs/idempotency behavior.

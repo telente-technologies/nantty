@@ -1,4 +1,4 @@
-import { forbidden, unprocessable } from "../../../../errors/social.error.js";
+import { forbidden, notFound, unprocessable } from "../../../../errors/social.error.js";
 import { resolveEventActor } from "../../../../events/actor.event.js";
 import { appendDomainEventsToOutbox } from "../../../../events/outbox.event.js";
 import type { Prisma } from "../../../../generated/prisma/client.js";
@@ -29,6 +29,7 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
     if (conversation.kind === "channel" && member.role !== "owner" && member.role !== "admin") throw forbidden("CHANNEL_READ_ONLY", "Only channel admins can post here.");
     const now = context.clock.now();
     const peerId = findDirectPeerId(conversation, command.senderId);
+    if (conversation.kind === "direct" && peerId === undefined) throw notFound("CONVERSATION_NOT_FOUND", "Conversation not found.");
     if (peerId !== undefined && (await blockRepository.eitherDirection(db, command.senderId, peerId))) throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
     const validated = validateOutgoingMessage(command.message, now);
     const payloadHash = createMessagePayloadHash(command.message, command.mentions);
@@ -54,23 +55,40 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
     const expiresAt = conversation.disappearingMessagesSeconds === null || conversation.disappearingMessagesSeconds === 0 ? null : new Date(now.getTime() + conversation.disappearingMessagesSeconds * 1000);
     try {
       const created = await context.database.transaction(async (transaction) => {
+        const deliveryAccess = await requireConversationMember(transaction, conversation.id, command.senderId);
+        let deliveryConversation = deliveryAccess.conversation;
+        if (deliveryConversation.kind === "channel" && deliveryAccess.member.role !== "owner" && deliveryAccess.member.role !== "admin") {
+          throw forbidden("CHANNEL_READ_ONLY", "Only channel admins can post here.");
+        }
+        const deliveryPeerId = findDirectPeerId(deliveryConversation, command.senderId);
+        if (deliveryConversation.kind === "direct" && deliveryPeerId === undefined) throw notFound("CONVERSATION_NOT_FOUND", "Conversation not found.");
+        if (deliveryPeerId !== undefined && await blockRepository.eitherDirection(transaction, command.senderId, deliveryPeerId)) {
+          throw forbidden("MESSAGE_NOT_ALLOWED", "You can't message this account.");
+        }
+        const deliveryMentions = deliveryConversation.kind !== "group" ? mentions : await prepareMentionsForWrite(context, {
+          surface: "group", authorId: command.senderId, text: null, entities: command.mentions,
+          group: { memberIds: new Set(deliveryConversation.members.map((candidate) => candidate.accountId)), authorRole: deliveryAccess.member.role === "subscriber" ? "member" : deliveryAccess.member.role, onlyAdminsCanMentionAll: deliveryConversation.onlyAdminsCanMentionAll },
+        }, transaction);
         const priorMessageCount = await transaction.message.count({ where: { conversationId: conversation.id, kind: { not: "control" } } });
-        const peerMember = peerId === undefined ? null : await transaction.conversationMember.findUnique({ where: { conversationId_accountId: { conversationId: conversation.id, accountId: peerId } } });
-        if (peerId !== undefined && peerMember !== null && peerMember.leftAt === null && (peerMember.inboxFolder === "requests" || peerMember.inboxFolder === "spam")) {
+        const peerMember = deliveryPeerId === undefined ? null : await transaction.conversationMember.findUnique({ where: { conversationId_accountId: { conversationId: conversation.id, accountId: deliveryPeerId } } });
+        if (deliveryPeerId !== undefined && peerMember !== null && peerMember.leftAt === null && (peerMember.inboxFolder === "requests" || peerMember.inboxFolder === "spam")) {
           const [settings, recipientFollow, senderFollow] = await Promise.all([
-            chatSettingsRepository.find(transaction, peerId),
-            followRepository.find(transaction, peerId, command.senderId),
-            followRepository.find(transaction, command.senderId, peerId),
+            chatSettingsRepository.find(transaction, deliveryPeerId),
+            followRepository.find(transaction, deliveryPeerId, command.senderId),
+            followRepository.find(transaction, command.senderId, deliveryPeerId),
           ]);
           if (!isRequestVisibleToRecipient(settings?.messageRequestsFrom ?? "everyone", recipientFollow?.state === "accepted", senderFollow?.state === "accepted")) {
             throw forbidden("MESSAGE_REQUESTS_CLOSED", "This account isn't accepting message requests from you.");
           }
         }
         if (validated.kind === "control" && priorMessageCount === 0) throw unprocessable("NOTHING_TO_UPDATE", "There's no message here to react to or update yet.");
-        if (validated.kind !== "control" && peerMember !== null && peerMember.leftAt !== null) await conversationRepository.upsertMember(transaction, conversation.id, peerId as string, "member", "requests");
+        if (validated.kind !== "control" && peerMember !== null && peerMember.leftAt !== null) {
+          await conversationRepository.upsertMember(transaction, conversation.id, deliveryPeerId as string, "member", "requests");
+          deliveryConversation = (await requireConversationMember(transaction, conversation.id, command.senderId)).conversation;
+        }
         const message = await messageRepository.create(transaction, {
           conversationId: conversation.id, senderId: command.senderId, kind: validated.kind, createdAt: now, expiresAt,
-          mentions: mentions.entities as unknown as Prisma.InputJsonValue, protocol: validated.protocol,
+          mentions: deliveryMentions.entities as unknown as Prisma.InputJsonValue, protocol: validated.protocol,
           clientPayloadHash: payloadHash,
           ...(command.idempotencyKey === undefined ? {} : { clientMessageId: command.idempotencyKey }),
           ciphertext: validated.ciphertext, deviceId: validated.deviceId,
@@ -78,8 +96,8 @@ export function createSendMessageHandler(context: HandlerContext): Handler<SendM
           ...(validated.linkPreviewEnvelope === null ? {} : { linkPreviewEnvelope: validated.linkPreviewEnvelope }),
           ...(validated.mediaExpiresAt === null ? {} : { mediaExpiresAt: validated.mediaExpiresAt }),
         });
-        const envelope = { id: message.id, conversationId: message.conversationId, senderId: message.senderId, kind: message.kind, createdAt: message.createdAt.toISOString(), encryption: { deviceId: message.deviceId, ciphertext: message.ciphertext, protocol: message.protocol }, linkPreview: message.linkPreviewEnvelope, mentions: mentions.entities };
-        await appendDomainEventsToOutbox(transaction, await applyMessageDelivery(transaction, { conversation, message, mentions, isNewConversation: priorMessageCount === 0, now, messageEnvelope: envelope, actor, storeTeamIds }));
+        const envelope = { id: message.id, conversationId: message.conversationId, senderId: message.senderId, kind: message.kind, createdAt: message.createdAt.toISOString(), encryption: { deviceId: message.deviceId, ciphertext: message.ciphertext, protocol: message.protocol }, linkPreview: message.linkPreviewEnvelope, mentions: deliveryMentions.entities };
+        await appendDomainEventsToOutbox(transaction, await applyMessageDelivery(transaction, { conversation: deliveryConversation, message, mentions: deliveryMentions, isNewConversation: priorMessageCount === 0, now, messageEnvelope: envelope, actor, storeTeamIds }));
         return message.id;
       });
       const row = await messageRepository.findById(db, created);

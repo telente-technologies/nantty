@@ -1,5 +1,6 @@
 import type { Db } from "../../../types/database.type.js";
 import { visibleTo, type CommentRow } from "./comment.repository.js";
+import { visibleToViewer } from "./commentViewerFilter.repository.js";
 
 export const rankingCandidateLimit = 1000;
 export const previewDescendantsPerRoot = 150;
@@ -8,9 +9,10 @@ export const rankSnapshotReuseMs = 60_000;
 
 export const commentRankingRepository = {
   rankingCandidates: async (db: Db, postId: string, postAuthorId: string, viewerId: string | undefined): Promise<CommentRow[]> => {
+    const filter = await visibleToViewer(db, viewerId);
     const [engaged, byAuthor] = await Promise.all([
-      db.comment.findMany({ where: { postId, parentCommentId: null, ...visibleTo(viewerId) }, orderBy: [{ isPinned: "desc" }, { likeCount: "desc" }, { replyCount: "desc" }, { id: "desc" }], take: rankingCandidateLimit }),
-      db.comment.findMany({ where: { postId, parentCommentId: null, authorId: postAuthorId, ...visibleTo(viewerId) }, orderBy: { id: "desc" }, take: rankingCandidateLimit }),
+      db.comment.findMany({ where: { postId, parentCommentId: null, ...filter }, orderBy: [{ isPinned: "desc" }, { likeCount: "desc" }, { id: "desc" }], take: rankingCandidateLimit }),
+      db.comment.findMany({ where: { postId, parentCommentId: null, ...filter, AND: [filter, { authorId: postAuthorId }] }, orderBy: { id: "desc" }, take: rankingCandidateLimit }),
     ]);
     const unique = new Map<string, CommentRow>();
     for (const row of [...engaged, ...byAuthor]) unique.set(row.id, row);
@@ -22,12 +24,12 @@ export const commentRankingRepository = {
     return new Set(rows.flatMap((row) => (row.rootCommentId === null ? [] : [row.rootCommentId])));
   },
 
-  rootsByIds: (db: Db, ids: readonly string[], viewerId: string | undefined): Promise<CommentRow[]> =>
-    ids.length === 0 ? Promise.resolve([]) : db.comment.findMany({ where: { id: { in: [...ids] }, parentCommentId: null, ...visibleTo(viewerId) } }),
+  rootsByIds: async (db: Db, ids: readonly string[], viewerId: string | undefined): Promise<CommentRow[]> =>
+    ids.length === 0 ? [] : db.comment.findMany({ where: { id: { in: [...ids] }, parentCommentId: null, ...await visibleToViewer(db, viewerId) } }),
 
-  tailRoots: (db: Db, postId: string, viewerId: string | undefined, excludedIds: readonly string[], createdUpTo: Date, afterId: string | null, limit: number): Promise<CommentRow[]> =>
+  tailRoots: async (db: Db, postId: string, viewerId: string | undefined, excludedIds: readonly string[], createdUpTo: Date, afterId: string | null, limit: number): Promise<CommentRow[]> =>
     db.comment.findMany({
-      where: { postId, parentCommentId: null, createdAt: { lte: createdUpTo }, id: { notIn: [...excludedIds], ...(afterId === null ? {} : { lt: afterId }) }, ...visibleTo(viewerId) },
+      where: { postId, parentCommentId: null, createdAt: { lte: createdUpTo }, id: { notIn: [...excludedIds], ...(afterId === null ? {} : { lt: afterId }) }, ...await visibleToViewer(db, viewerId) },
       orderBy: { id: "desc" },
       take: limit + 1,
     }),
@@ -42,11 +44,16 @@ export const commentRankingRepository = {
   findReusableSnapshot: (db: Db, postId: string, viewerId: string | undefined, createdSince: Date) =>
     db.commentRankSnapshot.findFirst({ where: { postId, viewerId: viewerId ?? null, createdAt: { gt: createdSince } }, orderBy: { createdAt: "desc" } }),
 
-  countRootsUpTo: (db: Db, postId: string, viewerId: string | undefined, createdUpTo: Date): Promise<number> =>
-    db.comment.count({ where: { postId, parentCommentId: null, createdAt: { lte: createdUpTo }, ...visibleTo(viewerId) } }),
+  invalidateViewerSnapshots: (db: Db, viewerIds: readonly string[]) =>
+    viewerIds.length === 0 ? Promise.resolve({ count: 0 }) : db.commentRankSnapshot.deleteMany({ where: { viewerId: { in: [...new Set(viewerIds)] } } }),
 
-  descendantsForRoots: async (db: Db, rootIds: readonly string[], viewerId: string | undefined, maximumDepth: number): Promise<CommentRow[]> =>
-    (await Promise.all(rootIds.map((rootCommentId) =>
-      db.comment.findMany({ where: { rootCommentId, depth: { lte: maximumDepth }, ...visibleTo(viewerId) }, orderBy: [{ depth: "asc" }, { likeCount: "desc" }, { id: "asc" }], take: previewDescendantsPerRoot }),
-    ))).flat(),
+  countRootsUpTo: async (db: Db, postId: string, viewerId: string | undefined, createdUpTo: Date): Promise<number> =>
+    db.comment.count({ where: { postId, parentCommentId: null, createdAt: { lte: createdUpTo }, ...await visibleToViewer(db, viewerId) } }),
+
+  descendantsForRoots: async (db: Db, rootIds: readonly string[], viewerId: string | undefined, maximumDepth: number): Promise<CommentRow[]> => {
+    const filter = await visibleToViewer(db, viewerId);
+    return (await Promise.all(rootIds.map((rootCommentId) =>
+      db.comment.findMany({ where: { rootCommentId, depth: { lte: maximumDepth }, ...filter }, orderBy: [{ depth: "asc" }, { likeCount: "desc" }, { id: "asc" }], take: previewDescendantsPerRoot }),
+    ))).flat();
+  },
 };

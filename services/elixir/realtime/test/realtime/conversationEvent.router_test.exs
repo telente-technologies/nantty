@@ -60,7 +60,7 @@ defmodule Realtime.Events.ConversationEventRouterTest do
            }) == ["r-1", "r-2", "s-1"]
   end
 
-  test "broadcasts to the conversation topic and fans out to member user topics" do
+  test "delivers messages only to the selected user topics" do
     PubSub.subscribe(Realtime.PubSub, "conversation:c-9")
     PubSub.subscribe(Realtime.PubSub, "user:r-9")
 
@@ -73,7 +73,7 @@ defmodule Realtime.Events.ConversationEventRouterTest do
       }
     })
 
-    assert_receive {:realtime_event, "conversation:c-9", %{"type" => "message.created"}}
+    refute_receive {:realtime_event, "conversation:c-9", %{"type" => "message.created"}}
     assert_receive {:conversation_fanout, "c-9", %{"type" => "message.created"}}
   end
 
@@ -94,5 +94,22 @@ defmodule Realtime.Events.ConversationEventRouterTest do
 
   test "ignores conversation events without a conversation id" do
     assert ConversationEventRouter.route(%{"type" => "message.removed", "data" => %{}}) == :ignore
+  end
+
+  test "updated message payloads are sent only to selected users" do
+    PubSub.subscribe(Realtime.PubSub, "conversation:c-update")
+    PubSub.subscribe(Realtime.PubSub, "user:allowed")
+
+    DomainEventRouter.broadcast_domain_event(%{
+      "type" => "message.updated",
+      "data" => %{
+        "conversationId" => "c-update",
+        "memberIds" => ["allowed"],
+        "message" => %{"id" => "m-update", "senderId" => "sender"}
+      }
+    })
+
+    refute_receive {:realtime_event, "conversation:c-update", %{"type" => "message.updated"}}
+    assert_receive {:conversation_fanout, "c-update", %{"type" => "message.updated"}}
   end
 end

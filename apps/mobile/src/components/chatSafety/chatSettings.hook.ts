@@ -17,5 +17,8 @@ export function useUpdateChatSettingsMutation() {
       queryClient.setQueryData(CHAT_SETTINGS_QUERY_KEY, settings);
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: CHAT_SETTINGS_QUERY_KEY });
+    },
   });
 }

@@ -63,7 +63,7 @@ export function useCommentThreadController(postId: string | null, closeContainin
     setHighlightedCommentId(null);
   }, [postId]);
 
-  const canReplyWithVideoTo = (comment: Comment) => !!videoReply && canReplyWithVideo(comment, videoReply.clipAuthorId, signedInUser?.id ?? null);
+  const canReplyWithVideoTo = (comment: Comment) => canReply && !!videoReply && canReplyWithVideo(comment, videoReply.clipAuthorId, signedInUser?.id ?? null);
   const startVideoReplyTo = (comment: Comment) => {
     if (!canReplyWithVideoTo(comment)) return;
     setIsPickingVideoReplyComment(false);
@@ -103,7 +103,7 @@ export function useCommentThreadController(postId: string | null, closeContainin
     });
 
   const applyCommentOrReplyText = (text: string, mentions: readonly MentionEntity[], quote?: CommentQuoteOptions, asProfile?: ActingProfile) => {
-    if (!postId || !text.trim()) return;
+    if (!canReply || !postId || !text.trim()) return;
     const parent = threadState.replyTarget;
     const parentKey = parent?.id ?? TOP_LEVEL_PARENT_KEY;
     const pendingComment: Comment = {
@@ -148,7 +148,7 @@ export function useCommentThreadController(postId: string | null, closeContainin
 
   const toggleLikeOnComment = (comment: Comment) => requireSignInFor(() => applyCommentLikeToggle(comment), "like comments");
   const submitCommentOrReplyText = (text: string, mentions: readonly MentionEntity[] = [], quote?: CommentQuoteOptions, asProfile?: ActingProfile) => {
-    if (!postId || !text.trim()) return;
+    if (!canReply || !postId || !text.trim()) return;
     requireSignInFor(() => applyCommentOrReplyText(text, mentions, quote, asProfile), "comment");
   };
 

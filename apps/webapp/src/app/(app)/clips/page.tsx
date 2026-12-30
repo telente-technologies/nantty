@@ -15,10 +15,10 @@ import { useProductInteraction } from "@/components/commerce/useProductInteracti
 import { ProductCard } from "@/components/commerce/productCard";
 import { useSession } from "@/components/providers/sessionProvider";
 import { feedModuleCadence } from "@/config/feedModules.config";
+import { resolveClipStartId } from "@/utils/clipStartSelection.util";
 import { clipProductRecommendationIndexes, clipProductRecommendations } from "@/utils/clipProductRecommendations.util";
 import { requireAuthThen } from "@/components/auth/authPrompt.store";
 import { SearchIcon } from "@/components/ui/icons";
-import type { Clip } from "@/types";
 
 import { ClipPlayerCard } from "./clipPlayerCard";
 import { useClipInteractions } from "./clipInteractions.hook";
@@ -33,14 +33,14 @@ export default function ClipsPage() {
   const searchParams = useSearchParams();
   const startClipId = searchParams.get("start");
   const [tab, setTab] = useState<ClipsTab>("forYou");
-  const [activeClipId, setActiveClipId] = useState<string | null>(startClipId);
+  const [activeClipId, setActiveClipId] = useState<string | null>(null);
   const [isRecommendationPageActive, setIsRecommendationPageActive] = useState(false);
   const [isMuted, setIsMuted] = useState(true);
   const queryClient = useQueryClient();
   const viewerId = useSession().viewer?.id ?? null;
   const { track: trackProductInteraction } = useProductInteraction();
   const { engagementFor, toggleLikeOnClip, likeClipWithDoubleTap, toggleFollowOnClipAuthor, shareClipLink, shareCountFor } = useClipInteractions();
-  const [commentsForClip, setCommentsForClip] = useState<Clip | null>(null);
+  const [commentsForClipId, setCommentsForClipId] = useState<string | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const clipsQuery = useInfiniteQuery({
     queryKey: ["clips", tab],
@@ -50,6 +50,7 @@ export default function ClipsPage() {
   });
   const sentinelRef = useInfiniteScrollSentinel({ hasNextPage: clipsQuery.hasNextPage, isFetchingNextPage: clipsQuery.isFetchingNextPage, fetchNextPage: clipsQuery.fetchNextPage, rootMargin: "1200px" });
   const clips = (clipsQuery.data?.pages ?? []).flatMap((page) => page.data);
+  const commentsForClip = clips.find((clip) => clip.id === commentsForClipId) ?? null;
   const organicClipCount = clips.reduce((count, clip) => count + (clip.sponsored ? 0 : 1), 0);
   const productRecommendations = useQuery({
     queryKey: ["mart", "recommendations", "clips", viewerId ?? "guest"],
@@ -91,11 +92,13 @@ export default function ClipsPage() {
     return () => observer.disconnect();
   }, [feedItems.length]);
 
-  const hasClips = clips.length > 0;
+  const availableStartClipId = resolveClipStartId(clips, startClipId);
   useEffect(() => {
-    if (!startClipId || !hasClips) return;
-    feedRef.current?.querySelector(`[data-clip-id="${CSS.escape(startClipId)}"]`)?.scrollIntoView({ block: "start" });
-  }, [startClipId, hasClips]);
+    if (!startClipId) return;
+    setActiveClipId(availableStartClipId);
+    if (!availableStartClipId) return;
+    feedRef.current?.querySelector(`[data-clip-id="${CSS.escape(availableStartClipId)}"]`)?.scrollIntoView({ block: "start" });
+  }, [startClipId, availableStartClipId]);
 
   const scrollByOneClip = useCallback((direction: 1 | -1) => {
     const feed = feedRef.current;
@@ -178,7 +181,7 @@ export default function ClipsPage() {
               onToggleLike={() => toggleLikeOnClip(item.clip)}
               onLikeByDoubleTap={() => likeClipWithDoubleTap(item.clip)}
               onToggleFollow={() => toggleFollowOnClipAuthor(item.clip)}
-              onOpenComments={() => setCommentsForClip(item.clip)}
+              onOpenComments={() => setCommentsForClipId(item.clip.id)}
               onShareLink={() => shareClipLink(item.clip)}
             />
           ))}
@@ -194,7 +197,7 @@ export default function ClipsPage() {
         quoteCount={commentsForClip?.quotes}
         viewerCanReply={commentsForClip?.viewerCanReply}
         replyRestriction={commentsForClip?.replyRestriction}
-        onClose={() => setCommentsForClip(null)}
+        onClose={() => setCommentsForClipId(null)}
       />
     </div>
   );

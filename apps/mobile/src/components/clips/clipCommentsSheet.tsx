@@ -72,7 +72,7 @@ export function ClipCommentsSheet({ postId, myAvatarUrl, clip, highlightCommentI
                 <Cancel20Icon size={18} color={colors.textMuted} />
               </Pressable>
             </View>
-            {isClipAuthor ? (
+            {isClipAuthor && clip?.viewerCanReply !== false ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: commentThread.isPickingVideoReplyComment }}

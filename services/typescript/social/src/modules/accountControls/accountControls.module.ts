@@ -5,6 +5,7 @@ import type { RouteFactory } from "../../utils/route.util.js";
 import { createAccountControlsController } from "./controllers/accountControls.controller.js";
 import { accountControlsRepository } from "./repositories/accountControls.repository.js";
 import { registerAccountControlsRoutes } from "./routes/accountControls.routes.js";
+import { commentRankingRepository } from "../comments/repositories/commentRanking.repository.js";
 
 export function mountAccountControlsModule(router: HttpRouter, route: RouteFactory, context: HandlerContext): void {
   registerAccountControlsRoutes(router, createAccountControlsController(route, {
@@ -12,8 +13,11 @@ export function mountAccountControlsModule(router: HttpRouter, route: RouteFacto
     setMute: async ({ ownerId, targetId, muted }) => {
       if (ownerId === targetId) throw badRequest("CANNOT_MUTE_SELF", "You cannot mute your own account.");
       if ((await context.directory.findMentionTargetStatuses([targetId])).get(targetId)?.status !== "active") throw notFound("ACCOUNT_NOT_FOUND", "Account not found.");
-      if (muted) await accountControlsRepository.setMuted(context.database.client, ownerId, targetId);
-      else await accountControlsRepository.unsetMuted(context.database.client, ownerId, targetId);
+      await context.database.transaction(async (transaction) => {
+        if (muted) await accountControlsRepository.setMuted(transaction, ownerId, targetId);
+        else await accountControlsRepository.unsetMuted(transaction, ownerId, targetId);
+        await commentRankingRepository.invalidateViewerSnapshots(transaction, [ownerId]);
+      });
     },
     list: async ({ ownerId, targetId }) => {
       if (targetId !== undefined && targetId === ownerId) throw badRequest("INVALID_LIST_MEMBER", "You cannot add yourself to a list.");

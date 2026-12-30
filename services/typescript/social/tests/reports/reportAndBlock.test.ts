@@ -31,6 +31,7 @@ function setup(options: { readonly failBlockEvent?: boolean; readonly existingBl
           } },
           follow: { deleteMany: async () => ({ count: 0 }) },
           postNotificationMute: { findMany: async () => [] },
+          commentRankSnapshot: { deleteMany: async () => ({ count: 0 }) },
           outboxEvent: { createMany: async ({ data }: { data: readonly Record<string, unknown>[] }) => {
             if (options.failBlockEvent && data.some((event) => (event["payload"] as { type?: string } | undefined)?.type === "block.created")) throw new Error("outbox unavailable");
             draft.events.push(...data);

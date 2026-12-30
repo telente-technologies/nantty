@@ -2,10 +2,10 @@ name: Frontend
 
 on:
   pull_request:
-    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
+    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "security/regression/startSandboxStack.sh", "infra/local/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
   push:
     branches: [main]
-    paths: ["apps/**", "packages/**", "services/scripts/browserE2e/**", "services/scripts/apiSmoke/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
+    paths: ["apps/**", "packages/**", "services/**", "scripts/localStack/**", "security/regression/startSandboxStack.sh", "infra/local/**", "pnpm-lock.yaml", "pnpm-workspace.yaml", "stylelint.config.mjs", "scripts/checkNoMocksInBuild.mjs", "scripts/checkStorePlistCompatibility.cjs", ".github/workflows/frontend.yml"]
 
 permissions:
   contents: read
@@ -223,3 +223,55 @@ jobs:
       - run: pnpm --filter ./apps/mobile test --ci
       - name: Only the demo EAS profile may use mocks, and the production bundle has no mock modules
         run: pnpm run check:no-mocks:mobile
+
+  browserE2E:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: services/go/platform/go.mod
+          cache-dependency-path: services/go/**/go.sum
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29"
+      - run: pnpm install --frozen-lockfile --filter @nantty/webapp... --filter @nantty/browser-e2e... --filter @nantty/api-smoke... --filter @nantty/social... --filter @nantty/gateway... --filter @nantty/media... --filter @nantty/search... --filter @nantty/notifications... --filter @nantty/support...
+      - name: Mock privacy settings
+        run: pnpm browser:e2e webapp -- privacySettingsMock.spec.ts
+        env:
+          E2E_MOCK: "1"
+          E2E_NO_LOCK: "1"
+          E2E_BROWSER: chrome
+      - run: mix local.hex --force && mix local.rebar --force
+      - run: pnpm --filter @nantty/social --filter @nantty/media --filter @nantty/search --filter @nantty/notifications --filter @nantty/support run db:generate
+      - run: pnpm backend:up -- --no-seed
+      - name: Backend privacy controls
+        run: pnpm browser:e2e webapp -- privacyControls.spec.ts
+        env:
+          E2E_NO_LOCK: "1"
+          E2E_BROWSER: chrome
+          SMOKE_IDENTITY_LOG: ${{ github.workspace }}/.data/localStack/logs/goIdentity.log
+      - name: Show redacted Go startup diagnostics on failure
+        if: failure()
+        shell: bash
+        run: |
+          for service in goMoney goCommerce; do
+            log_file=".data/localStack/logs/${service}.log"
+            echo "--- ${service} startup diagnostics ---"
+            if [[ -f "$log_file" ]]; then
+              tail -n 100 "$log_file" \
+                | sed -E 's/((secret|token|password|authorization|api[_-]?key|credential)["[:space:]]*[:=]["[:space:]]*)[^,[:space:]"}]*/\1[REDACTED]/Ig; s#(://[^:/[:space:]]+):[^@/[:space:]]+@#\1:[REDACTED]@#g'
+            else
+              echo "No startup log was produced."
+            fi
+          done
+      - name: Stop backend
+        if: always()
+        run: pnpm backend:down

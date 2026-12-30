@@ -23,6 +23,8 @@ export function ReplySettingsDialog({ post, isOpen, onClose }: { readonly post: 
       queryClient.setQueryData(["post", post.id], updated);
       void queryClient.invalidateQueries({ queryKey: ["feed"] });
       void queryClient.invalidateQueries({ queryKey: ["clips"] });
+      void queryClient.invalidateQueries({ queryKey: ["suggestedClipsStream"] });
+      void queryClient.invalidateQueries({ queryKey: ["suggestedVideos"] });
       showToast({ text: updated.replyPolicy === "off" ? "Comments are turned off" : "Reply settings saved" });
       onClose();
     },

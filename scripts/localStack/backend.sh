@@ -77,7 +77,7 @@ buildGo() {
 migrateTypescript() {
   for svc in "${PRISMA_SERVICES[@]}"; do
     log "prisma migrate deploy: $svc"
-    (cd "$ROOT/services/typescript/$svc" && set -a && . ./.env.example && set +a && npx prisma migrate deploy >"$ZLOGS/migrate-$svc.log" 2>&1) \
+    (cd "$ROOT/services/typescript/$svc" && set -a && . ./.env.example && set +a && npx prisma migrate deploy 2>&1 | tee "$ZLOGS/migrate-$svc.log") \
       || { log "migration failed for $svc, see $ZLOGS/migrate-$svc.log"; return 1; }
   done
 }
@@ -110,8 +110,14 @@ up() {
     fi
     log "starting infra (${FULL_INFRA:+everything in infra/local}${FULL_INFRA:-${CORE_INFRA[*]}})"
     infraUp
+    for database in nantty nantty_test; do
+      "${COMPOSE[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U nantty -d "$database" < "$ROOT/infra/local/postgres/ensure-analytics.sql"
+    done
     migrateTypescript
     buildGo
+    log "applying local money migrations"
+    MONEY_MIGRATION_DATABASE_URL="postgres://svc_migrator:svc_migrator_local_only@localhost:15432/nantty?sslmode=disable" \
+      "$ZBIN/goMoney" --migrate-money
     ensureFfmpeg
     rm -f "$ZLOGS"/*.pid
     SANDBOX_RELAXED_LIMITS="${SANDBOX_RELAXED_LIMITS:-1}" bash "$ROOT/security/regression/startSandboxStack.sh"

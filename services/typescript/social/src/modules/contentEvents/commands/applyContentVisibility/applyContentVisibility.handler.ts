@@ -1,3 +1,4 @@
+import { blockRepository } from "../../../blocks/repositories/block.repository.js";
 import { socialEventTypes } from "../../../../events/eventTypes.event.js";
 import { appendDomainEventsToOutbox } from "../../../../events/outbox.event.js";
 import { viewableModerationVisibilities } from "../../../../constants/moderation.constant.js";
@@ -41,7 +42,9 @@ export function createApplyContentVisibilityHandler(context: HandlerContext): Ha
         if ((await db.message.updateMany({ where: { id: targetId }, data: { hiddenAt } })).count === 0) return false;
         const row = await messageRepository.findById(db, targetId);
         if (row === null) return true;
-        const memberIds = await activeMemberIds(db, row.conversationId);
+        const activeIds = await activeMemberIds(db, row.conversationId);
+        const blocked = await blockRepository.everyoneBlockedByOrBlocking(db, row.senderId);
+        const memberIds = activeIds.filter((id) => !blocked.has(id));
         await appendDomainEventsToOutbox(db, [hiddenAt === null ? messageUpdatedEvent(row, memberIds, occurredAt) : messageRemovedEvent(row.conversationId, row.id, "moderation", memberIds, occurredAt)]);
         return true;
       }

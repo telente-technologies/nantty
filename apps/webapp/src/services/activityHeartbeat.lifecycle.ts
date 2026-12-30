@@ -30,8 +30,8 @@ function createBrowserEnvironment(): ActivityHeartbeatLifecycleEnvironment {
     send: (timeZone) => sendRequestToWebappServer<void>("/api/v1/notifications/activity", { method: "POST", body: { timeZone } }),
     getTimeZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     now: Date.now,
-    setInterval,
-    clearInterval,
+    setInterval: (callback, delay) => globalThis.setInterval(callback, delay),
+    clearInterval: (timer) => globalThis.clearInterval(timer),
   };
 }
 

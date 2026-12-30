@@ -7,6 +7,7 @@ import { assertViewerMayReadConversation } from "../../../posts/services/postSub
 import type { CommentThreadPage, CommentView } from "../../models/comment.model.js";
 import { commentRepository } from "../../repositories/comment.repository.js";
 import { commentThreadRepository } from "../../repositories/commentThread.repository.js";
+import { withVisibleReplyCounts } from "../../repositories/commentViewerFilter.repository.js";
 import { assembleThreadTree } from "../../services/commentThread.service.js";
 import { buildCommentViews } from "../../services/commentView.service.js";
 import { findCommentVisibleToViewer } from "../../services/commentVisibility.service.js";
@@ -25,7 +26,8 @@ export function createGetCommentThreadHandler(context: HandlerContext): Handler<
       commentThreadRepository.descendantsWithinDepth(db, viewerId, focus, page.data, focus.depth + maximumVisibleThreadDepth),
       commentThreadRepository.ancestors(db, viewerId, focus),
     ]);
-    const tree = assembleThreadTree(page.data, descendants, { baseDepth: focus.depth, maximumRelativeDepth: maximumVisibleThreadDepth });
+    const counted = await withVisibleReplyCounts(db, viewerId, [...page.data, ...descendants]);
+    const tree = assembleThreadTree(counted.slice(0, page.data.length), counted.slice(page.data.length), { baseDepth: focus.depth, maximumRelativeDepth: maximumVisibleThreadDepth });
     const views = new Map((await buildCommentViews(context, viewerId, [focus, ...ancestors, ...flattenThreadNodeSources(tree)], post.authorId)).map((view) => [view.id, view]));
     return {
       data: toThreadReplyViews(tree, views, post.authorId, true),

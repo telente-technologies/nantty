@@ -22,7 +22,7 @@ bash "$ROOT/security/authorization/preflight.sh"
 start() { local name="$1"; shift; nice -n 5 "$@" >"$ZLOGS/$name.log" 2>&1 & echo $! >"$ZLOGS/$name.pid"; }
 
 (cd "$ROOT/services/go/modules/payments" && export FAKE_FLUTTERWAVE_LISTEN_ADDRESS=127.0.0.1:18998 && \
-  start fakeFlutterwave go test -count=1 -timeout 0 -run TestServeFakeFlutterwaveForLocalApiSmoke ./src/integrations/paymentsTesting/)
+  start fakeFlutterwave go test -count=1 -timeout 0 -run TestServeFakeFlutterwaveForLocalApiSmoke ./tests/integrations/paymentsTesting/)
 for _ in $(seq 1 120); do curl -fsS -m 2 -o /dev/null http://127.0.0.1:18998/__smoke/state && break; sleep 2; done
 curl -fsS -m 2 -o /dev/null http://127.0.0.1:18998/__smoke/state || { echo "fake Flutterwave did not start; see $ZLOGS/fakeFlutterwave.log" >&2; exit 1; }
 
