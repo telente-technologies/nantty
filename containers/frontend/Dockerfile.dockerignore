@@ -28,3 +28,7 @@ apps/mobile
 **/*.pem
 **/*.key
 **/.npmrc
+docs
+security
+product-analysis
+deliverables
