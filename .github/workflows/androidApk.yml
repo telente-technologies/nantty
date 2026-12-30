@@ -60,6 +60,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6.5.0
 
+      - name: Install Expo image processor
+        run: npm install --global sharp-cli@5.2.0
+
       - name: Install mobile dependencies
         run: pnpm install --frozen-lockfile --filter @nantty/mobile...
 
