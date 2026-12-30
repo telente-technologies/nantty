@@ -58,6 +58,13 @@ func (provider *BachsProvider) requireAccountCapability(ctx context.Context, acc
 	if account.ID != accountID || (account.IsActive != nil && !*account.IsActive) {
 		return fmt.Errorf("%w: bachs connected account is inactive or mismatched", interfaces.ErrProviderUnavailable)
 	}
+	current, found := account.Capabilities[capability]
+	if capability == "platform_transfers" && !found {
+		current, found = account.Capabilities["transfers"]
+	}
+	if !found || current.Status != "active" {
+		return fmt.Errorf("%w: bachs connected account %s is not active in account state", interfaces.ErrProviderUnavailable, capability)
+	}
 	// The capabilities endpoint still returns legacy names during the Connect migration.
 	var capabilities struct {
 		Items []struct {
