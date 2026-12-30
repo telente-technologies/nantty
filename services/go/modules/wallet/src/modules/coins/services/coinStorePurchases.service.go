@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"net/http"
 
 	"github.com/google/uuid"
 
@@ -11,19 +12,47 @@ import (
 	paymentconstants "nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/interfaces"
 	paymentmodels "nantty/modules/payments/src/modules/gateway/models"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpackage"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 	"nantty/modules/wallet/src/modules/coins/dtos"
+	"nantty/platform/httpserver"
 )
+
+var ErrStoreCoinQuantityInvalid = httpserver.NewApiError(http.StatusUnprocessableEntity, "STORE_COIN_QUANTITY_INVALID", "Coin purchases require exactly one store unit.")
+
+// StoreCoinPlatform validates the store and single-unit purchase quantity.
+func StoreCoinPlatform(store string, quantity int64) (coinpackage.ClientPlatform, error) {
+	if quantity != 1 {
+		return "", ErrStoreCoinQuantityInvalid
+	}
+	switch store {
+	case paymentconstants.StoreAppleIap:
+		return coinpackage.ClientPlatformIos, nil
+	case paymentconstants.StoreGooglePlay:
+		return coinpackage.ClientPlatformAndroid, nil
+	default:
+		return "", ErrCoinPackageNotFound
+	}
+}
 
 var sourceByStore = map[string]coinpurchase.Source{paymentconstants.StoreAppleIap: coinpurchase.SourceApple, paymentconstants.StoreGooglePlay: coinpurchase.SourceGoogle}
 
 func (purchases CoinPurchases) RedeemVerifiedStorePurchaseInTransaction(ctx context.Context, transaction *sql.Tx, userId, store string, verified interfaces.VerifiedStorePurchase) (dtos.VerifiedCoinPurchaseDto, error) {
 	client := purchases.Container.Client(transaction)
-	platform := map[string]coinpackage.ClientPlatform{paymentconstants.StoreAppleIap: coinpackage.ClientPlatformIos, paymentconstants.StoreGooglePlay: coinpackage.ClientPlatformAndroid}[store]
-	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).First(ctx)
+	platform, err := StoreCoinPlatform(store, verified.Quantity)
 	if err != nil {
+		return dtos.VerifiedCoinPurchaseDto{}, err
+	}
+	if verified.IsSubscription {
 		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
+	}
+	pack, err := client.CoinPackage.Query().Where(coinpackage.StoreProductID(verified.ProductId), coinpackage.PurchaseChannelEQ(coinpackage.PurchaseChannelStoreIap), coinpackage.ClientPlatformEQ(platform)).Only(ctx)
+	if ent.IsNotFound(err) {
+		return dtos.VerifiedCoinPurchaseDto{}, ErrCoinPackageNotFound
+	}
+	if err != nil {
+		return dtos.VerifiedCoinPurchaseDto{}, err
 	}
 	purchaseId := uuid.Must(uuid.NewV7())
 	recorded, err := purchases.Container.Payments.RecordVerifiedStorePurchaseInTransaction(ctx, transaction, store, userId, paymentconstants.PurposeCoinPurchase, purchaseId.String(), verified)

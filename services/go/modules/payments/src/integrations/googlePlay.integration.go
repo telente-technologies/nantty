@@ -75,7 +75,8 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
 	}
 	var purchase struct {
-		PurchaseState               int    `json:"purchaseState"`
+		Quantity                    *int64 `json:"quantity"`
+		PurchaseState               *int   `json:"purchaseState"`
 		OrderId                     string `json:"orderId"`
 		PurchaseTimeMillis          string `json:"purchaseTimeMillis"`
 		PurchaseType                *int   `json:"purchaseType"`
@@ -85,12 +86,16 @@ func (verifier *GooglePlayVerifier) VerifyPurchaseReceipt(ctx context.Context, r
 	if err := verifier.getPublisherResource(ctx, path, &purchase); err != nil {
 		return interfaces.VerifiedStorePurchase{}, err
 	}
-	if purchase.PurchaseState != 0 || purchase.OrderId == "" {
+	if purchase.PurchaseState == nil || *purchase.PurchaseState != 0 || purchase.OrderId == "" {
 		return interfaces.VerifiedStorePurchase{}, interfaces.ErrStoreReceiptInvalid
+	}
+	quantity := int64(1) // Google Play defaults an absent quantity to one.
+	if purchase.Quantity != nil {
+		quantity = *purchase.Quantity
 	}
 	purchasedMillis, _ := strconv.ParseInt(purchase.PurchaseTimeMillis, 10, 64)
 	return interfaces.VerifiedStorePurchase{
-		StoreTransactionId: purchase.OrderId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId,
+		Quantity: quantity, StoreTransactionId: purchase.OrderId, OriginalTransactionId: receipt.ReceiptData, ProductId: receipt.ProductId,
 		PriceMinor: price.AmountMinor, Currency: price.Currency, Environment: googleEnvironment(purchase.PurchaseType != nil && *purchase.PurchaseType == 0), AccountToken: purchase.ObfuscatedExternalAccountId,
 		PurchasedAt: time.UnixMilli(purchasedMillis).UTC(),
 	}, nil

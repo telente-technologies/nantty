@@ -32,6 +32,7 @@ type CoinPackagePriceRowDto struct {
 	Active         bool                           `json:"active"`
 	SortOrder      int                            `json:"sortOrder"`
 	Reason         string                         `json:"reason,omitempty"`
+	CreateOnly     bool                           `json:"createOnly,omitempty"`
 }
 
 type CoinCountryPriceDto struct {
