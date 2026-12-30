@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"nantty/modules/payments/src/integrations"
@@ -11,11 +12,16 @@ import (
 	"nantty/modules/payments/src/interfaces"
 )
 
+
+func refundableBachsPayment(status, paid, remaining string) string {
+	return strings.Replace(bachsPayment(status, paid, remaining), `"payment_id":`, `"is_refundable":true,"payment_id":`, 1)
+}
+
 const bachsRefundProcessing = `{"refund_id":"rfnd_1","charge_id":"pay_1","reference":"refund-1","status":"processing","requested_amount":"10.00","refunded_amount":null,"refund_fee_amount":"0.00","fee_bearer":"org"}`
 
 func TestBachsRefundChargeIsIdempotentAndPendingUntilSuccess(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
-	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, bachsPayment("succeeded", "750.50", "0.00"))
+	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, refundableBachsPayment("succeeded", "750.50", "0.00"))
 	fake.on(http.MethodPost, "/v1/refunds", http.StatusCreated, bachsRefundProcessing)
 	request := interfaces.RefundRequest{ProviderChargeId: "pay_1", ChargeReference: "chk-ref-1", RefundReference: "refund-1", AmountMinor: 1_000, Currency: "NGN", Reason: "customer request"}
 	result, err := provider.RefundCharge(context.Background(), request)
@@ -49,7 +55,7 @@ func TestBachsRefundChargeMarksOnlyPreSubmissionFailuresAsNotSubmitted(t *testin
 	if _, err := provider.RefundCharge(context.Background(), invalid); !errors.Is(err, interfaces.ErrRefundNotSubmitted) {
 		t.Fatalf("a missing charge id is not submitted: %v", err)
 	}
-	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, bachsPayment("succeeded", "750.50", "0.00"))
+	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, refundableBachsPayment("succeeded", "750.50", "0.00"))
 	wrongCurrency := request
 	wrongCurrency.Currency = "USD"
 	if _, err := provider.RefundCharge(context.Background(), wrongCurrency); !errors.Is(err, interfaces.ErrRefundNotSubmitted) {
@@ -72,7 +78,7 @@ func TestBachsRefundChargeMarksOnlyPreSubmissionFailuresAsNotSubmitted(t *testin
 
 func TestBachsRefundConflictResolvesTheEarlierAttempt(t *testing.T) {
 	fake, provider := startBachsFake(t, "")
-	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, bachsPayment("succeeded", "750.50", "0.00"))
+	fake.on(http.MethodGet, "/v1/payments/pay_1", http.StatusOK, refundableBachsPayment("succeeded", "750.50", "0.00"))
 	fake.on(http.MethodPost, "/v1/refunds", http.StatusConflict, `{"detail":"A refund already exists for this charge","error_code":"CONFLICT"}`)
 	fake.on(http.MethodGet, "/v1/refunds/by-charge/pay_1", http.StatusOK, bachsRefundProcessing)
 	result, err := provider.RefundCharge(context.Background(), interfaces.RefundRequest{ProviderChargeId: "pay_1", RefundReference: "refund-1", AmountMinor: 1_000, Currency: "NGN"})
