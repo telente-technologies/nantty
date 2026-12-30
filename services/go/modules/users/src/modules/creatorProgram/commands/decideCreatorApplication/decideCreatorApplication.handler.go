@@ -16,6 +16,7 @@ import (
 	creatorevents "nantty/modules/users/src/modules/creatorProgram/events"
 	creatorservices "nantty/modules/users/src/modules/creatorProgram/services"
 	usersservices "nantty/modules/users/src/services"
+	"nantty/platform/identityports"
 )
 
 type Handler struct {
@@ -46,10 +47,36 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 		status, creatorStatus, action := creatorapplication.StatusRejected, profile.CreatorStatusRejected, "creator_application.rejected"
 		update := application.Update().SetReviewedBy(command.Actor.Id).SetReviewedByName(command.Actor.Name).SetReviewedAt(now).SetDecisionReason(reason)
 		if command.Approve {
-			status, creatorStatus, action = creatorapplication.StatusApproved, profile.CreatorStatusApproved, "creator_application.approved"
-			if err := creatorservices.GrantCreatorRoleToAccount(ctx, application.AccountID); err != nil {
+			if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", application.ProfileID.String()); err != nil {
 				return err
 			}
+			directory, err := identityports.Default.AccountDirectory()
+			if err != nil {
+				return err
+			}
+			account, found, err := directory.FindAccountSummary(ctx, application.AccountID)
+			if err != nil {
+				return err
+			}
+			age, known := creatorservices.CreatorAgeYears(account.Birthday, now)
+			if !found || !account.Active || !known || age < 18 {
+				return usersErrors.Forbidden("CREATOR_AGE_REQUIRED", "Creator approval requires an active account with a known age of at least 18.")
+			}
+			owner, err := tx.Profile.Get(ctx, application.ProfileID)
+			if err != nil {
+				return err
+			}
+			eligibility, err := creatorservices.EvaluateCreatorEligibility(ctx, handler.Container, owner, account, tx)
+			if err != nil {
+				return err
+			}
+			if !eligibility.MetricsAvailable || !eligibility.StandingAvailable {
+				return usersErrors.ErrCreatorEligibilityUnavailable
+			}
+			if !eligibility.Eligible {
+				return usersErrors.Conflict("CREATOR_NO_LONGER_ELIGIBLE", "The applicant no longer meets Creator Program requirements.")
+			}
+			status, creatorStatus, action = creatorapplication.StatusApproved, profile.CreatorStatusApproved, "creator_application.approved"
 		} else {
 			update.SetReapplyAvailableAt(now.Add(30 * 24 * time.Hour))
 		}

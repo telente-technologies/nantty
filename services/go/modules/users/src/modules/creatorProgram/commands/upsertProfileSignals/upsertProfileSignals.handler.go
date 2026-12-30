@@ -20,7 +20,7 @@ type Handler struct {
 }
 
 func (handler Handler) Execute(ctx context.Context, command Command) error {
-	metricsProvided := command.Input.VerifiedFollowers != nil || command.Input.QualifyingImpressions30d != nil || command.Input.CreatorMetricsAsOf != nil || command.Input.CreatorMetricsSnapshotId != ""
+	metricsProvided := command.Input.RealFollowers != nil || command.Input.VerifiedFollowers != nil || command.Input.QualifyingImpressions30d != nil || command.Input.OriginalPostsLast60Days != nil || command.Input.CreatorMetricsAsOf != nil || command.Input.CreatorMetricsSnapshotId != ""
 	if metricsProvided && (command.Input.RealFollowers == nil || command.Input.VerifiedFollowers == nil || command.Input.QualifyingImpressions30d == nil || command.Input.OriginalPostsLast60Days == nil || command.Input.CreatorMetricsAsOf == nil || command.Input.CreatorMetricsSnapshotId == "" || command.Input.Source != "analytics_creator_eligibility_v1") {
 		return usersErrors.Unprocessable("Creator eligibility metrics require a complete snapshot from the trusted analytics source")
 	}
@@ -30,16 +30,26 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 	if metricsProvided && command.Input.CreatorMetricsAsOf.After(handler.Container.Now().Add(5*time.Minute)) {
 		return usersErrors.Unprocessable("Creator eligibility snapshot time cannot be in the future")
 	}
+	if metricsProvided && *command.Input.VerifiedFollowers > *command.Input.RealFollowers {
+		return usersErrors.Unprocessable("Verified followers cannot exceed real followers")
+	}
 	var metricsSnapshotID uuid.UUID
 	if metricsProvided {
 		var err error
 		metricsSnapshotID, err = uuid.Parse(command.Input.CreatorMetricsSnapshotId)
-		if err != nil {
-			return usersErrors.Unprocessable("Creator eligibility snapshot identifier must be a UUID")
+		if err != nil || metricsSnapshotID == uuid.Nil {
+			return usersErrors.Unprocessable("Creator eligibility snapshot identifier must be a nonzero UUID")
 		}
 	}
 	standingProvided := command.Input.DaysSinceLastViolation != nil
-	if standingProvided && (command.Input.CreatorStandingSource != "moderation_creator_standing_v1" || command.Input.CreatorStandingSnapshotId == "" || command.Input.CreatorStandingAsOf == nil) {
+	riskProvided := command.Input.FraudScore != nil || command.Input.RiskScore != nil || command.Input.BorderlineContent != nil || command.Input.IdVerified != nil
+	if riskProvided && !standingProvided || standingProvided && (command.Input.FraudScore == nil || command.Input.RiskScore == nil || command.Input.BorderlineContent == nil) {
+		return usersErrors.Unprocessable("Creator standing requires an explicit fraud, risk and content assessment")
+	}
+	if standingProvided && (*command.Input.FraudScore < 0 || *command.Input.FraudScore > 100 || *command.Input.RiskScore < 0 || *command.Input.RiskScore > 100) {
+		return usersErrors.Unprocessable("Creator risk scores must be between 0 and 100")
+	}
+	if standingProvided && (command.Input.CreatorStandingSource != "moderation_creator_standing_v2" || command.Input.CreatorStandingSnapshotId == "" || command.Input.CreatorStandingAsOf == nil) {
 		return usersErrors.Unprocessable("Creator policy standing requires a complete moderation snapshot")
 	}
 	if standingProvided && (*command.Input.DaysSinceLastViolation < 0 || command.Input.CreatorStandingAsOf.After(handler.Container.Now().Add(5*time.Minute))) {
@@ -49,9 +59,19 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 	if standingProvided {
 		var err error
 		standingSnapshotID, err = uuid.Parse(command.Input.CreatorStandingSnapshotId)
-		if err != nil {
-			return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a UUID")
+		if err != nil || standingSnapshotID == uuid.Nil {
+			return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a nonzero UUID")
 		}
+	}
+	// PostgreSQL timestamps have microsecond precision. Normalize before
+	// storing and comparing so an identical nanosecond replay remains identical.
+	if metricsProvided {
+		normalized := command.Input.CreatorMetricsAsOf.UTC().Truncate(time.Microsecond)
+		command.Input.CreatorMetricsAsOf = &normalized
+	}
+	if standingProvided {
+		normalized := command.Input.CreatorStandingAsOf.UTC().Truncate(time.Microsecond)
+		command.Input.CreatorStandingAsOf = &normalized
 	}
 	owner, err := handler.Container.Client.Profile.Query().Where(profile.ID(command.ProfileId)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -92,7 +112,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_METRICS_SNAPSHOT_STALE", "Creator eligibility metric snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorMetricsAsOf.Equal(*existing.CreatorMetricsAsOf) {
-					sameSnapshot := existing.CreatorMetricsSnapshotID != nil && existing.CreatorMetricsSnapshotID.String() == command.Input.CreatorMetricsSnapshotId && existing.CreatorRealFollowers == *command.Input.RealFollowers && existing.VerifiedFollowers == *command.Input.VerifiedFollowers && existing.QualifyingImpressionsLast30Days == *command.Input.QualifyingImpressions30d && existing.CreatorOriginalPostsLast60Days == *command.Input.OriginalPostsLast60Days
+					sameSnapshot := existing.CreatorMetricsSnapshotID != nil && *existing.CreatorMetricsSnapshotID == metricsSnapshotID && existing.CreatorRealFollowers == *command.Input.RealFollowers && existing.VerifiedFollowers == *command.Input.VerifiedFollowers && existing.QualifyingImpressionsLast30Days == *command.Input.QualifyingImpressions30d && existing.CreatorOriginalPostsLast60Days == *command.Input.OriginalPostsLast60Days
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_METRICS_SNAPSHOT_CONFLICT", "Creator eligibility metric snapshots must be newer than the current snapshot")
 					}
@@ -105,7 +125,7 @@ func (handler Handler) Execute(ctx context.Context, command Command) error {
 					return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_STALE", "Creator policy standing snapshots must be newer than the current snapshot")
 				}
 				if command.Input.CreatorStandingAsOf.Equal(*existing.CreatorStandingAsOf) {
-					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.CreatorStandingSnapshotID != nil && existing.CreatorStandingSnapshotID.String() == command.Input.CreatorStandingSnapshotId
+					sameSnapshot := existing.CreatorDaysSinceLastViolation == *command.Input.DaysSinceLastViolation && existing.FraudScore == *command.Input.FraudScore && existing.RiskScore == *command.Input.RiskScore && existing.BorderlineContent == *command.Input.BorderlineContent && existing.CreatorStandingSnapshotID != nil && *existing.CreatorStandingSnapshotID == standingSnapshotID && (command.Input.IdVerified == nil || existing.IDVerified == *command.Input.IdVerified)
 					if !sameSnapshot {
 						return usersErrors.Conflict("CREATOR_STANDING_SNAPSHOT_CONFLICT", "Creator policy standing snapshots must be newer than the current snapshot")
 					}
@@ -134,7 +154,7 @@ func recordCreatorStandingSnapshot(ctx context.Context, tx *ent.Tx, profileId, a
 	if err != nil {
 		return usersErrors.Unprocessable("Creator policy standing snapshot identifier must be a UUID")
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO creator_policy_standing_snapshots (snapshot_id, profile_id, account_id, source, standing_as_of, days_since_last_violation) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (snapshot_id) DO NOTHING`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation)
+	result, err := tx.ExecContext(ctx, `INSERT INTO creator_policy_standing_snapshots (snapshot_id, profile_id, account_id, source, standing_as_of, days_since_last_violation, fraud_score, risk_score, borderline_content) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (snapshot_id) DO NOTHING`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation, *input.FraudScore, *input.RiskScore, *input.BorderlineContent)
 	if err != nil {
 		return err
 	}
@@ -145,7 +165,7 @@ func recordCreatorStandingSnapshot(ctx context.Context, tx *ent.Tx, profileId, a
 	if changed == 1 {
 		return nil
 	}
-	matches, err := snapshotMatches(ctx, tx, `SELECT profile_id = $2 AND account_id = $3 AND source = $4 AND standing_as_of = $5 AND days_since_last_violation = $6 FROM creator_policy_standing_snapshots WHERE snapshot_id = $1`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation)
+	matches, err := snapshotMatches(ctx, tx, `SELECT profile_id = $2 AND account_id = $3 AND source = $4 AND standing_as_of = $5 AND days_since_last_violation = $6 AND fraud_score = $7 AND risk_score = $8 AND borderline_content = $9 FROM creator_policy_standing_snapshots WHERE snapshot_id = $1`, snapshotId, profileId, accountId, input.CreatorStandingSource, *input.CreatorStandingAsOf, *input.DaysSinceLastViolation, *input.FraudScore, *input.RiskScore, *input.BorderlineContent)
 	if err != nil {
 		return err
 	}

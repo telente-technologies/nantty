@@ -22,6 +22,7 @@ export interface OwnedProfileSummary {
 }
 
 export interface IdentityDirectory {
+  findCreatorFollowerIdentities?(accountIds: readonly string[]): Promise<ReadonlyMap<string, { readonly verified: boolean }>>;
   findUserSummaries(accountIds: readonly string[]): Promise<ReadonlyMap<string, UserSummary>>;
   findAccountIdsByUsernames(usernames: readonly string[]): Promise<ReadonlyMap<string, string>>;
   searchUserSummaries(term: string, limit: number): Promise<readonly UserSummary[]>;

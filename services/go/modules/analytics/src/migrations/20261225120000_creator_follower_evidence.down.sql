@@ -1,0 +1,3 @@
+DROP TABLE creator_follower_fraud_evidence;
+DROP TABLE creator_follower_manifests;
+DROP TABLE creator_follower_bindings;

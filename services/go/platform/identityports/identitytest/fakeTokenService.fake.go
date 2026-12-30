@@ -202,3 +202,11 @@ func (directory *FakeAccountDirectory) DeactivateAccountAndRevokeSessions(_ cont
 	directory.accounts[accountId] = summary
 	return nil
 }
+
+func (directory *FakeAccountDirectory) SetAccountBirthday(accountId uuid.UUID, birthday *time.Time) {
+	directory.mutex.Lock()
+	defer directory.mutex.Unlock()
+	account := directory.accounts[accountId]
+	account.Birthday = birthday
+	directory.accounts[accountId] = account
+}

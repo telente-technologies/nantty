@@ -9,6 +9,7 @@ import { createGetChatReportabilityHandler } from "../queries/getChatReportabili
 import { createGetModerationTargetPreviewHandler } from "../queries/getModerationTargetPreview/getModerationTargetPreview.handler.js";
 import { createGetPostSearchSourceHandler } from "../queries/getPostSearchSource/getPostSearchSource.handler.js";
 import { createGetSaveCountsHandler } from "../queries/getSaveCounts/getSaveCounts.handler.js";
+import { createGetCreatorMetricSourcesHandler } from "../queries/getCreatorMetricSources/getCreatorMetricSources.handler.js";
 import { createGetAccountActivityCountsHandler } from "../queries/getAccountActivityCounts/getAccountActivityCounts.handler.js";
 import { createGetSoundSearchSourceHandler } from "../queries/getSoundSearchSource/getSoundSearchSource.handler.js";
 import { createListAdContentSourcesHandler } from "../queries/listAdContentSources/listAdContentSources.handler.js";
@@ -18,6 +19,7 @@ import { createListAudienceFollowersHandler } from "../queries/listAudienceFollo
 const identifier = schema.string().uuid();
 const searchSourceParams = schema.object({ collection: schema.enum(["posts", "sounds"]), id: identifier });
 const moderationParams = schema.object({ type: schema.enum(["post", "clip", "comment", "sound", "message"]), id: identifier });
+const creatorSourceParams = schema.object({ accountId: identifier, profileId: identifier });
 const accountParams = schema.object({ accountId: identifier });
 const conversationParams = schema.object({ conversationId: identifier });
 const reportabilityQuery = schema.object({ reporterId: identifier, reportedUserId: identifier.optional(), messageId: identifier.optional() });
@@ -37,9 +39,12 @@ export function createInternalSourcesController(route: RouteFactory, internalTok
   const listFollowers = createListAudienceFollowersHandler(context);
   const listEngagers = createListAudienceEngagersHandler(context);
   const getSaveCounts = createGetSaveCountsHandler(context);
+  const getCreatorMetricSources = createGetCreatorMetricSourcesHandler(context);
   const getActivityCounts = createGetAccountActivityCountsHandler(context);
   const getChatReportability = createGetChatReportabilityHandler(context);
   return {
+    creatorMetricSources: requireInternalToken(internalToken, route({ authentication: "optional", params: creatorSourceParams }, ({ params }) =>
+      getCreatorMetricSources({ accountId: params.accountId, profileId: params.profileId }))),
     chatReportability: requireInternalToken(internalToken, route({ authentication: "optional", params: conversationParams, query: reportabilityQuery }, ({ params, query }) =>
       getChatReportability({ conversationId: params.conversationId, reporterId: query.reporterId, reportedUserId: query.reportedUserId, messageId: query.messageId }))),
     ownership: requireInternalToken(internalToken, route({ authentication: "optional", params: ownershipParams, query: ownershipQuery }, async ({ params, query }) => {

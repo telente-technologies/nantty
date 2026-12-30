@@ -21,6 +21,7 @@ import (
 	creatorevents "nantty/modules/users/src/modules/creatorProgram/events"
 	"nantty/modules/users/src/modules/creatorProgram/services"
 	usersservices "nantty/modules/users/src/services"
+	"nantty/platform/identityports"
 )
 
 const reapplyCooldown = 30 * 24 * time.Hour
@@ -53,12 +54,24 @@ func (handler Handler) Execute(ctx context.Context, command Command) (services.A
 		return services.ApplicationView{}, err
 	}
 	if personal.CreatorStatus == profile.CreatorStatusApproved {
+		if replay, err := handler.replaySubmission(ctx, owner, command); err != nil || replay != nil {
+			if replay != nil {
+				return *replay, nil
+			}
+			return services.ApplicationView{}, err
+		}
 		return services.ApplicationView{}, usersErrors.ErrCreatorApplicationExists
 	}
 	if existing, err := handler.latestApplication(ctx, owner); err != nil {
 		return services.ApplicationView{}, err
 	} else if existing != nil {
 		if existing.Status == creatorapplication.StatusPending {
+			if replay, err := handler.replaySubmission(ctx, owner, command); err != nil || replay != nil {
+				if replay != nil {
+					return *replay, nil
+				}
+				return services.ApplicationView{}, err
+			}
 			return services.ApplicationView{}, usersErrors.ErrCreatorApplicationExists
 		}
 		if existing.ReapplyAvailableAt != nil && existing.ReapplyAvailableAt.After(handler.Container.Now()) {
@@ -89,6 +102,13 @@ func (handler Handler) Execute(ctx context.Context, command Command) (services.A
 		}
 	}
 	return result, err
+}
+
+func (handler Handler) replaySubmission(ctx context.Context, owner uuid.UUID, command Command) (*services.ApplicationView, error) {
+	if command.Lenient || command.IdempotencyKey == "" {
+		return nil, nil
+	}
+	return handler.findIdempotentApplication(ctx, owner, command.IdempotencyKey, requestHash(command.Input))
 }
 
 func requestHash(input dtos.SubmitApplicationRequest) string {
@@ -132,28 +152,73 @@ func (handler Handler) latestApplication(ctx context.Context, owner uuid.UUID) (
 }
 
 func (handler Handler) store(ctx context.Context, command Command, personal *ent.Profile, eligibility services.Eligibility) (services.ApplicationView, error) {
-	now := handler.Container.Now()
-	status, creatorStatus := creatorapplication.StatusPending, profile.CreatorStatusPending
-	reason := ""
-	var reapply *time.Time
-	switch eligibility.Decision {
-	case services.DecisionAutoApprove:
-		status, creatorStatus = creatorapplication.StatusApproved, profile.CreatorStatusApproved
-	case services.DecisionNotEligible:
-		status, creatorStatus = creatorapplication.StatusRejected, profile.CreatorStatusRejected
-		reason = notEligibleReason(eligibility)
-		next := now.Add(reapplyCooldown)
-		reapply = &next
-	}
-	requirements, _ := json.Marshal(eligibility.Requirements)
-	links, _ := json.Marshal(command.Input.SocialLinks)
 	var created *ent.CreatorApplication
 	err := handler.Container.RunInTransaction(ctx, func(tx *ent.Tx) error {
-		if status == creatorapplication.StatusApproved {
-			if err := services.GrantCreatorRoleToAccount(ctx, personal.AccountID); err != nil {
+		if _, err := tx.ExecContext(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", personal.ID.String()); err != nil {
+			return err
+		}
+		if !command.Lenient && command.IdempotencyKey != "" {
+			previous, err := tx.CreatorApplication.Query().Where(creatorapplication.AccountID(personal.AccountID), creatorapplication.IdempotencyKey(command.IdempotencyKey)).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
 				return err
 			}
+			if err == nil {
+				if previous.RequestHash == nil || *previous.RequestHash != requestHash(command.Input) {
+					return usersErrors.Conflict("IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was used with a different request.")
+				}
+				created = previous
+				return nil
+			}
 		}
+		latest, err := tx.CreatorApplication.Query().Where(creatorapplication.AccountID(personal.AccountID)).Order(ent.Desc(creatorapplication.FieldID)).First(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if err == nil {
+			if latest.Status == creatorapplication.StatusPending || latest.Status == creatorapplication.StatusApproved {
+				return usersErrors.ErrCreatorApplicationExists
+			}
+			if latest.ReapplyAvailableAt != nil && latest.ReapplyAvailableAt.After(handler.Container.Now()) {
+				return usersErrors.Conflict("REAPPLY_NOT_AVAILABLE", fmt.Sprintf("You can apply again after %s.", latest.ReapplyAvailableAt.UTC().Format(time.RFC3339)))
+			}
+		}
+		directory, err := identityports.Default.AccountDirectory()
+		if err != nil {
+			return err
+		}
+		account, found, err := directory.FindAccountSummary(ctx, personal.AccountID)
+		if err != nil {
+			return err
+		}
+		if !found || !account.Active {
+			return usersErrors.ErrAccountUnavailable
+		}
+		eligibility, err = services.EvaluateCreatorEligibility(ctx, handler.Container, personal, account, tx)
+		if err != nil {
+			return err
+		}
+		if !eligibility.MetricsAvailable || !eligibility.StandingAvailable {
+			return usersErrors.ErrCreatorEligibilityUnavailable
+		}
+		if command.Input.PayoutAccountId == "" && eligibility.Decision == services.DecisionAutoApprove {
+			eligibility.Decision = services.DecisionManualReview
+			eligibility.DecisionNote = "Your application will be reviewed by our team. You can add a payout account later; earnings remain in your creator balance until one is available."
+		}
+		now := handler.Container.Now()
+		status, creatorStatus := creatorapplication.StatusPending, profile.CreatorStatusPending
+		reason := ""
+		var reapply *time.Time
+		switch eligibility.Decision {
+		case services.DecisionAutoApprove:
+			status, creatorStatus = creatorapplication.StatusApproved, profile.CreatorStatusApproved
+		case services.DecisionNotEligible:
+			status, creatorStatus = creatorapplication.StatusRejected, profile.CreatorStatusRejected
+			reason = notEligibleReason(eligibility)
+			next := now.Add(reapplyCooldown)
+			reapply = &next
+		}
+		requirements, _ := json.Marshal(eligibility.Requirements)
+		links, _ := json.Marshal(command.Input.SocialLinks)
 		create := tx.CreatorApplication.Create().SetAccountID(personal.AccountID).SetProfileID(personal.ID).SetStatus(status).SetDecision(creatorapplication.Decision(eligibility.Decision)).
 			SetDecisionNote(eligibility.DecisionNote).SetRequirements(requirements).SetContentCategories(command.Input.ContentCategories).SetSocialLinks(links).
 			SetSampleContentUrls(command.Input.SampleContentUrls).SetPayoutAccountID(command.Input.PayoutAccountId).SetAcceptedTermsVersion(command.Input.AcceptedCreatorTermsVersion).SetDecisionReason(reason)
@@ -167,7 +232,6 @@ func (handler Handler) store(ctx context.Context, command Command, personal *ent
 		if reapply != nil {
 			create.SetReapplyAvailableAt(*reapply)
 		}
-		var err error
 		if created, err = create.Save(ctx); err != nil {
 			return err
 		}
@@ -187,7 +251,10 @@ func (handler Handler) store(ctx context.Context, command Command, personal *ent
 			AccountId: personal.AccountID.String(), ApplicationId: created.ID.String(), Status: string(status), Decision: eligibility.Decision, Automatic: true,
 		})
 	})
-	return services.ConvertApplicationToView(created), err
+	if err != nil {
+		return services.ApplicationView{}, err
+	}
+	return services.ConvertApplicationToView(created), nil
 }
 
 func notEligibleReason(eligibility services.Eligibility) string {

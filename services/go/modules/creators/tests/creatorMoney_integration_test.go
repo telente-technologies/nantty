@@ -55,7 +55,9 @@ func startHttpHarness(t *testing.T, directory repositories.StaticCreatorsDirecto
 	module.Container.Directory = directory
 	mux := http.NewServeMux()
 	module.MountRoutes(mux)
-	return &httpHarness{creatorsHarness: &creatorsHarness{t: t, database: database, ledger: ledgerservices.NewLedgerInSchema(ledgerSchema), module: module}, tokens: tokens, mux: mux}
+	harness := &creatorsHarness{t: t, database: database, ledger: ledgerservices.NewLedgerInSchema(ledgerSchema), module: module}
+	configureCreatorApprovalFixture(t, database, harness)
+	return &httpHarness{creatorsHarness: harness, tokens: tokens, mux: mux}
 }
 
 func (harness *httpHarness) call(method, path, token, key string, body any, headers ...http.Header) (int, map[string]any) {
