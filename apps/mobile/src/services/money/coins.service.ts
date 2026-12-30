@@ -20,8 +20,8 @@ export const coinsService = {
   fetchCoinPackages: () => api.getList<CoinPackage>("/api/v1/coins/packages"),
   listCoinActivity: (cursor: string | null) => api.get<Page<CoinActivityEntry>>("/api/v1/coins/transactions", { cursor: cursor ?? undefined }),
   quoteEarnedConversion: (coins: number) => api.get<CoinConversionQuote>("/api/v1/creators/earnings/convert/quote", { coins: String(coins) }),
-  convertEarnedCoins: (coins: number, expectedCashMinor: number, idempotencyKey = generateIdempotencyKey()) =>
-    api.post<CoinConversionReceipt>("/api/v1/creators/earnings/convert", { coins, expectedCashMinor }, { idempotencyKey }),
+  convertEarnedCoins: (coins: number, expectedCashMinor: number, currency: string, idempotencyKey: string) =>
+    api.post<CoinConversionReceipt>("/api/v1/creators/earnings/convert", { coins, expectedCashMinor, currency }, { idempotencyKey }),
   startCoinPurchase: (packageId: string, idempotencyKey = generateIdempotencyKey()) =>
     api.post<StartedCoinPurchase>("/api/v1/coins/purchases", { packageId }, { idempotencyKey }),
   redeemStoreReceipt: (input: { readonly platform: "ios" | "android"; readonly productId: string; readonly receipt: string; readonly transactionId: string }, idempotencyKey = generateIdempotencyKey()) =>

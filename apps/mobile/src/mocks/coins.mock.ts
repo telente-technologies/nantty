@@ -64,6 +64,9 @@ export const coinsMocks: MockRoute[] = [
       coins, valuePerCoin: { amountMinor: rate, currency },
       cash: { amountMinor: coins * rate, currency },
       minimumPayout: { amountMinor: MINIMUM_PAYOUT_MINOR, currency },
+      conversionFee: { amountMinor: 0, currency },
+      held: { amountMinor: 0, currency },
+      netPayable: { amountMinor: coins * rate, currency },
     };
   }),
   createMockRoute("POST", "/api/v1/creators/earnings/convert", ({ body }) => {

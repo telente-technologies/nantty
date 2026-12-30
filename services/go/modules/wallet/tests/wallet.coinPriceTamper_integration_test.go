@@ -39,7 +39,7 @@ func TestCoinPurchasePriceComesFromTheServerNotTheRegionHeader(t *testing.T) {
 	}
 	harness.OnboardConnectedAccount(nigerian, false)
 	harness.approveCreatorProgramMember(nigerian)
-	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", harness.Tokens.UserAccessToken(nigerian), "convert-"+nigerian[:8], map[string]any{"coins": 100, "currency": "USD"},
+	converted := harness.Call(http.MethodPost, "/api/v1/creators/earnings/convert", harness.Tokens.UserAccessToken(nigerian), "convert-"+nigerian[:8], map[string]any{"coins": 100, "currency": "USD", "expectedCashMinor": 100_000},
 		http.Header{"CloudFront-Viewer-Country": {"NG"}, "X-Client-Region": {"US"}})
 	if converted.Status != http.StatusUnprocessableEntity || converted.Body["code"] != "CURRENCY_NOT_ALLOWED" {
 		t.Fatalf("earned coins must convert only into the verified country's currency: %d %s", converted.Status, converted.Raw)

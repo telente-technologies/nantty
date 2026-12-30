@@ -30,10 +30,10 @@ func (handler Handler) Execute(ctx context.Context, command Command) (dtos.CoinC
 	return ledgerutils.RunIdempotentMoneyCommand(ctx, handler.Application.Container.Resources.Database, handler.Application.Container.Idempotency, ledgerutils.IdempotentCommand[dtos.CoinConversionReceiptDto]{
 		Scope: input.UserId + ":coins.convert", Key: input.IdempotencyKey,
 		RequestHash: ledgerutils.HashRequestFingerprint(input.Coins, input.Currency, hasExpectedCash, expectedCash),
+		Authorize: func(ctx context.Context, transaction *sql.Tx) error {
+			return handler.Application.Balances.RequireCreatorCashoutEligibility(ctx, transaction, input.UserId)
+		},
 		Execute: func(ctx context.Context, transaction *sql.Tx) (dtos.CoinConversionReceiptDto, error) {
-			if err := handler.Application.Balances.RequireCreatorCashoutEligibility(ctx, transaction, input.UserId); err != nil {
-				return dtos.CoinConversionReceiptDto{}, err
-			}
 			return handler.Application.Balances.ConvertEarnedCoinsToCashInTransaction(ctx, transaction, input)
 		},
 	})

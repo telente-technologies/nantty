@@ -52,6 +52,7 @@ type IdempotentCommand[Result any] struct {
 	Scope       string
 	Key         string
 	RequestHash string
+	Authorize   func(ctx context.Context, transaction *sql.Tx) error
 	Execute     func(ctx context.Context, transaction *sql.Tx) (Result, error)
 }
 
@@ -60,6 +61,11 @@ func RunIdempotentMoneyCommand[Result any](ctx context.Context, database *sql.DB
 	replayed := false
 	err := databases.RunInMoneyTransaction(ctx, database, func(ctx context.Context, transaction *sql.Tx) error {
 		replayed = false
+		if command.Authorize != nil {
+			if err := command.Authorize(ctx, transaction); err != nil {
+				return err
+			}
+		}
 		existing, err := store.InsertRecordOrLoadExisting(ctx, transaction, command.Scope, command.Key, command.RequestHash)
 		if err != nil {
 			return err

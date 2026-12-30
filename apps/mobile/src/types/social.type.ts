@@ -239,6 +239,9 @@ export interface CoinConversionQuote {
   readonly valuePerCoin: Money;
   readonly cash: Money;
   readonly minimumPayout: Money;
+  readonly conversionFee: Money;
+  readonly held: Money;
+  readonly netPayable: Money;
 }
 
 export interface CoinActivityEntry {
