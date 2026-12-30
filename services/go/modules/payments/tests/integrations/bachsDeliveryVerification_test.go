@@ -19,6 +19,8 @@ func TestBachsDeliveryUsesAuthoritativeStatusAfterPost(t *testing.T) {
 	} {
 		t.Run(tc.post+"-"+tc.read, func(t *testing.T) {
 			fake, provider := startBachsFake(t, "")
+			fake.on(http.MethodGet, "/v1/accounts/acct_destination", http.StatusOK, `{"id":"acct_destination","capabilities":{"platform_transfers":{"status":"active"}}}`)
+			fake.on(http.MethodGet, "/v1/accounts/acct_destination/capabilities", http.StatusOK, `{"items":[{"name":"platform_transfers","status":"active"}]}`)
 			fake.on(http.MethodGet, "/v1/balances", http.StatusOK, `{"account_id":"acct_platform"}`)
 			body := func(status string) string {
 				return `{"id":"tr_delivery","source":"acct_platform","destination":"acct_destination","amount":"10.00","currency":"NGN","status":"`+status+`","transfer_group":"move-1","metadata":{"reference":"move-1","leg":"deliver","final":"true"}}`

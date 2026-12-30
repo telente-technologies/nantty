@@ -16,6 +16,7 @@ func TestBachsFreshAccountOverridesStaleActivePayoutList(t *testing.T) {
 			fake, provider := startBachsFake(t, "")
 			fake.on(http.MethodGet, "/v1/accounts/acct_1", http.StatusOK, fmt.Sprintf(`{"id":"acct_1","capabilities":{"payouts":{"status":%q}}}`, status))
 			fake.on(http.MethodGet, "/v1/accounts/acct_1/capabilities", http.StatusOK, `{"items":[{"name":"payouts","status":"active"}]}`)
+			fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[],"total":0}`)
 			got, err := provider.ReadAccountVerification(context.Background(), "acct_1")
 			if err != nil || got.PayoutsEnabled || got.Status == interfaces.AccountVerificationVerified {
 				t.Fatalf("stale active list must not override account state: %+v %v", got, err)
