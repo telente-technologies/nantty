@@ -26,16 +26,16 @@ func TestCommerceRefundRequestRefundsTheOrderGroupOnceThroughTheProvider(t *test
 	}
 	first := harness.Call(http.MethodPost, "/api/v1/internal/order-groups/"+orderId+"/refunds", "", "", request, internal)
 	again := harness.Call(http.MethodPost, "/api/v1/internal/order-groups/"+orderId+"/refunds", "", "", request, internal)
-	if calls := harness.Flutterwave.Calls("POST /transactions"); calls != 0 {
+	if calls := harness.Bachs.Calls("POST /refunds"); calls != 0 {
 		t.Fatalf("an escrow refund must not be sent before the outbox delivers it, sent %d", calls)
 	}
 	harness.relayQueuedRefunds()
 	harness.relayQueuedRefunds()
-	if first.Status != http.StatusOK || first.Body["status"] != "refunded" || again.Headers.Get("Idempotent-Replayed") != "true" || harness.Flutterwave.Calls("POST /transactions") != 1 {
-		t.Fatalf("refund: %d %s / %v refunds %d", first.Status, first.Raw, again.Headers, harness.Flutterwave.Calls("POST /transactions"))
+	if first.Status != http.StatusOK || first.Body["status"] != "refunded" || again.Headers.Get("Idempotent-Replayed") != "true" || harness.Bachs.Calls("POST /refunds") != 1 {
+		t.Fatalf("refund: %d %s / %v refunds %d", first.Status, first.Raw, again.Headers, harness.Bachs.Calls("POST /refunds"))
 	}
 	harness.deliverRefundProcessed(reference)
-	if harness.balance(ledgermodels.RefundsPayableAccount("flutterwave", "NGN")) != 0 || harness.balance(ledgermodels.PaymentProcessingFeeExpenseAccount("NGN")) != 4_200 {
+	if harness.balance(ledgermodels.RefundsPayableAccount("bachs", "NGN")) != 0 || harness.balance(ledgermodels.PaymentProcessingFeeExpenseAccount("NGN")) != 4_200 {
 		t.Fatalf("the refund must be paid from the main balance with the provider fee absorbed: %v", harness.NonZeroBalances())
 	}
 	harness.AssertLedgerHealthy()

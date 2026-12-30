@@ -32,8 +32,8 @@ export function NanttyPrelaunchSection() {
           <div className={styles.waitlistIntro}>
             <Image src="/brand/nantty-icon.png" alt="" width={46} height={46} />
             <span className={styles.eyebrow}>LAUNCH UPDATES</span>
-            <h2 id="nantty-waitlist-heading">Keep me posted.</h2>
-            <p>Join the list for occasional launch updates. We’ll use your email only for Nantty launch news and you can opt out at any time.</p>
+            <h2 id="nantty-waitlist-heading">Your next great purchase starts with confidence.</h2>
+            <p>Discover, connect, and experience a better way to buy and sell online with Natty. Join the waitlist for launch updates; marketing emails are optional.</p>
           </div>
           <NanttyWaitlistForm />
         </div>

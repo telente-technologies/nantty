@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -162,6 +163,9 @@ func (gateway *PaymentGateway) flagStuckMovements(ctx context.Context, day strin
 func (gateway *PaymentGateway) applyProviderFundingReversals(ctx context.Context, provider interfaces.WalletProvider, report *WalletReconciliationReport) int {
 	now := gateway.Container.Now().UTC()
 	reversals, err := provider.ListFundingReversals(ctx, now.AddDate(0, 0, -7), now.Add(24*time.Hour))
+	if errors.Is(err, interfaces.ErrCapabilityNotSupported) {
+		return 0
+	}
 	if err != nil {
 		report.Issues = append(report.Issues, "provider funding reversals could not be reconciled")
 		return 0

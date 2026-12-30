@@ -43,7 +43,7 @@ func (check *verifyOrderPaymentCase) addIntent(subjectId string, status paymenti
 	check.createdAt = check.createdAt.Add(time.Second)
 	reference := "zm_ord_" + uuid.NewString()[:18]
 	_, err := check.harness.Payments.Application.Container.Client(check.harness.Database).PaymentIntent.Create().SetReference(reference).
-		SetPurpose(paymentintent.PurposeOrderCheckout).SetOwnerUserID(check.buyer).SetSubjectID(subjectId).SetProvider("flutterwave").
+		SetPurpose(paymentintent.PurposeOrderCheckout).SetOwnerUserID(check.buyer).SetSubjectID(subjectId).SetProvider("bachs").
 		SetAmountMinor(200_000).SetCurrency("NGN").SetStatus(status).SetMetadata([]byte(`{}`)).SetCreatedAt(check.createdAt).Save(context.Background())
 	if err != nil {
 		check.harness.T.Fatal(err)
@@ -51,9 +51,9 @@ func (check *verifyOrderPaymentCase) addIntent(subjectId string, status paymenti
 }
 
 func (check *verifyOrderPaymentCase) verify(orderId, buyer string) (paymentstesting.HarnessResponse, int) {
-	before := check.harness.Flutterwave.Calls("GET /transactions")
+	before := check.harness.Bachs.Calls("GET /payments")
 	response := check.harness.Call(http.MethodPost, "/api/v1/payments/orders/"+orderId+"/verify", check.harness.Tokens.UserAccessToken(buyer), "", nil)
-	return response, check.harness.Flutterwave.Calls("GET /transactions") - before
+	return response, check.harness.Bachs.Calls("GET /payments") - before
 }
 
 func TestVerifyingAnOrderPaymentReportsPaidFromAnySucceededIntentWithoutAskingTheProvider(t *testing.T) {

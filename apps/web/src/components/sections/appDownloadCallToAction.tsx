@@ -17,8 +17,8 @@ interface AppDownloadCallToActionProps {
 
 export function AppDownloadCallToActionPanel({
   headingId = "download-heading",
-  heading = isPrelaunchMode ? "Be there when Nantty opens." : "Shop the sellers you already watch.",
-  description = isPrelaunchMode ? "Nantty is still in development. Join the waitlist for launch updates; app and web access will be announced when they are ready." : "Get Nantty on iPhone and Android, or open the web app and start shopping in your browser.",
+  heading = isPrelaunchMode ? "Find what you love. Shop with confidence." : "Your next great purchase starts with confidence.",
+  description = isPrelaunchMode ? "Discover, connect, and experience a better way to buy and sell online with Natty. Nantty is still in development; join the waitlist for launch updates." : "Discover, connect, and experience a better way to buy and sell online with Natty.",
   actionLabel = isPrelaunchMode ? "Join the waitlist" : webAppLink.label,
   actionHref = isPrelaunchMode ? "/waitlist" : webAppLink.href,
   sectionId = "download",

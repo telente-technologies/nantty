@@ -18,7 +18,7 @@ import (
 var ErrEscrowFundsNotSettled = httpserver.NewApiError(http.StatusConflict, "ESCROW_FUNDS_NOT_SETTLED", "The card payment for this order has not reached the buyer's wallet yet. Try again later.")
 
 func usesBuyerWallet(payment paymentmodels.SettledPayment) bool {
-	return payment.Provider == paymentconstants.ProviderFlutterwave
+	return paymentconstants.ProviderHoldsEscrowInBuyerWallets(payment.Provider)
 }
 
 func IsWalletLocked(held *ent.Escrow) bool {

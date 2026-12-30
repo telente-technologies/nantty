@@ -29,9 +29,8 @@ func TestProviderFeeAboveChargeIsHeldForFinanceWithoutSettlement(t *testing.T) {
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
 	harness.Payments.Application.Container.Settings.ProcessWebhooksInBackground = true
 	reference := startMoneySafetyCardSetup(t, harness)
-	charge := harness.Flutterwave.SeedSuccessfulCharge(reference, 5_000, "NGN")
-	charge.AppFeeMinor = 5_001
-	body, headers := harness.Flutterwave.ChargeWebhook(charge)
+	charge := harness.Bachs.CompleteCheckout(reference, 0, 5_001, "card")
+	body, headers := harness.Bachs.ChargeWebhook(charge)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("provider webhook acknowledgement: %d %s", response.Status, response.Raw)
 	}
@@ -81,8 +80,8 @@ func TestLateChargeWithDifferentAmountIsNotRecordedOrRefunded(t *testing.T) {
 	if _, err := intent.Update().SetStatus(paymentintent.StatusCancelled).Save(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	charge := harness.Flutterwave.SeedSuccessfulCharge(reference, 4_999, "NGN")
-	body, headers := harness.Flutterwave.ChargeWebhook(charge)
+	charge := harness.Bachs.CompleteCheckout(reference, 4_999, 0, "card")
+	body, headers := harness.Bachs.ChargeWebhook(charge)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		t.Fatalf("provider webhook acknowledgement: %d %s", response.Status, response.Raw)
 	}
@@ -101,7 +100,7 @@ func TestLateChargeWithDifferentAmountIsNotRecordedOrRefunded(t *testing.T) {
 	if event.DeadLetteredAt == nil || event.ProcessedAt != nil {
 		t.Fatalf("mismatched late charge must be held for finance: dead=%v processed=%v error=%q", event.DeadLetteredAt, event.ProcessedAt, event.LastError)
 	}
-	if refunds := harness.Flutterwave.RefundAmountsMinor(); len(refunds) != 0 {
+	if refunds := harness.Bachs.RefundAmountsMinor(); len(refunds) != 0 {
 		t.Fatalf("unverified late charge was refunded: %v", refunds)
 	}
 }

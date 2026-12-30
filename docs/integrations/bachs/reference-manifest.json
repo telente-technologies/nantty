@@ -1,0 +1,1817 @@
+{
+  "source": "https://docs.bachs.io/llms.txt",
+  "snapshotRun": "https://github.com/telente-technologies/nantty/actions/runs/51583667481",
+  "resources": [
+    {
+      "url": "https://docs.bachs.io/llms.txt",
+      "finalUrl": "https://docs.bachs.io/llms.txt",
+      "path": "reference/llms.txt",
+      "sha256": "f8e3ab7c81dd091ccb2a148f865711a33c26463289ac77348976f3f40259a62a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/virtual-accounts/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/virtual-accounts/overview.md",
+      "path": "reference/guides/virtual-accounts/overview.md",
+      "sha256": "74f2b818b6d1ddde0462e7a3f960b618abd86fc2585506d8bf04d31b9e1ddb52"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/billing/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/billing/overview.md",
+      "path": "reference/guides/billing/overview.md",
+      "sha256": "4dec7d5dd2cf90dc84c251d90efa1266bf359d6980732aa017cd05f652e04b42"
+    },
+    {
+      "url": "https://docs.bachs.io/docs/openapi/openapi.json",
+      "finalUrl": "https://docs.bachs.io/docs/openapi/openapi.json",
+      "path": "reference/openapi.json",
+      "sha256": "b95ee97280b8d4f614ef2a11eba964b3ba05a2a4362d6a1bb76075e7330a6305"
+    },
+    {
+      "url": "https://docs.bachs.io/index.md",
+      "finalUrl": "https://docs.bachs.io/index.md",
+      "path": "reference/index.md",
+      "sha256": "4bcabb2f31b816e8044b99baa4073da373fbb14d85f0c610bc43c7b28b264f3e"
+    },
+    {
+      "url": "https://docs.bachs.io/get-started.md",
+      "finalUrl": "https://docs.bachs.io/get-started.md",
+      "path": "reference/get-started.md",
+      "sha256": "2e7e79f0819c49a08b65cbedc33a4ff6717450a382c2b206d772f6e1848cc427"
+    },
+    {
+      "url": "https://docs.bachs.io/concepts/overview.md",
+      "finalUrl": "https://docs.bachs.io/concepts/overview.md",
+      "path": "reference/concepts/overview.md",
+      "sha256": "7c2948e8c56977b98b90466818a2b9c1ed675d36c2595087da4248899261191a"
+    },
+    {
+      "url": "https://docs.bachs.io/get-started/glossary.md",
+      "finalUrl": "https://docs.bachs.io/get-started/glossary.md",
+      "path": "reference/get-started/glossary.md",
+      "sha256": "ba0a1b2bf495715e5abfe5a85eec38b676ccb69487195336cbc890e4f08e3e50"
+    },
+    {
+      "url": "https://docs.bachs.io/get-started/development-environment.md",
+      "finalUrl": "https://docs.bachs.io/get-started/development-environment.md",
+      "path": "reference/get-started/development-environment.md",
+      "sha256": "a2daf4cbb874ec5b1fe03982501726579e0997f34f7b8348d2104cee2def1d54"
+    },
+    {
+      "url": "https://docs.bachs.io/authentication.md",
+      "finalUrl": "https://docs.bachs.io/authentication.md",
+      "path": "reference/authentication.md",
+      "sha256": "84fc511a8bb21902dac5fc3b80f12e5f41be8fd0e493c93b55967f5e7412d119"
+    },
+    {
+      "url": "https://docs.bachs.io/get-started/quickstarts.md",
+      "finalUrl": "https://docs.bachs.io/get-started/quickstarts.md",
+      "path": "reference/get-started/quickstarts.md",
+      "sha256": "4d68e22045818ee72965c51a7d540325f56d2760f80a51475eab67acced603a0"
+    },
+    {
+      "url": "https://docs.bachs.io/build/ai/skills.md",
+      "finalUrl": "https://docs.bachs.io/build/ai/skills.md",
+      "path": "reference/build/ai/skills.md",
+      "sha256": "5d86d0bb34f26711b77500f7a58923f914994ed6c3831caf7b2b5c14db24dc73"
+    },
+    {
+      "url": "https://docs.bachs.io/build/ai/mcp.md",
+      "finalUrl": "https://docs.bachs.io/build/ai/mcp.md",
+      "path": "reference/build/ai/mcp.md",
+      "sha256": "74a3a38cf8c4f7965b697517d588b3ada1d4888ec121e6294dbf887dcbeafb32"
+    },
+    {
+      "url": "https://docs.bachs.io/build/ai/prompts.md",
+      "finalUrl": "https://docs.bachs.io/build/ai/prompts.md",
+      "path": "reference/build/ai/prompts.md",
+      "sha256": "e7d24d0c2c559d12d5731104a9ca206c566ab524027a2dd2f29fd8a6b62dc718"
+    },
+    {
+      "url": "https://docs.bachs.io/get-started/go-live-checklist.md",
+      "finalUrl": "https://docs.bachs.io/get-started/go-live-checklist.md",
+      "path": "reference/get-started/go-live-checklist.md",
+      "sha256": "2863d7d63a7eedc6c73ae668463db790befe9db94fff950e8ac44288277abe58"
+    },
+    {
+      "url": "https://docs.bachs.io/go-live.md",
+      "finalUrl": "https://docs.bachs.io/go-live.md",
+      "path": "reference/go-live.md",
+      "sha256": "1a583f95cc07c56528d36e6bd469348b7c709edc8c0be2cb512f79bf8497e0b0"
+    },
+    {
+      "url": "https://docs.bachs.io/for-you/supported-businesses.md",
+      "finalUrl": "https://docs.bachs.io/for-you/supported-businesses.md",
+      "path": "reference/for-you/supported-businesses.md",
+      "sha256": "7bb22092ca7494b639c255314f3f8cdadb5e30742166154da39cdcac473299fe"
+    },
+    {
+      "url": "https://docs.bachs.io/for-you/age-requirements.md",
+      "finalUrl": "https://docs.bachs.io/for-you/age-requirements.md",
+      "path": "reference/for-you/age-requirements.md",
+      "sha256": "914d19fad0b80f06c6b38b5b6f79bf87baf155c0e06405d3998dae266c4c2324"
+    },
+    {
+      "url": "https://docs.bachs.io/build/overview.md",
+      "finalUrl": "https://docs.bachs.io/build/overview.md",
+      "path": "reference/build/overview.md",
+      "sha256": "4907ca6eec59898cbe703af39b0e5e5cd721a62cb842e294aa809b27c7cbab74"
+    },
+    {
+      "url": "https://docs.bachs.io/build/use-cases/saas-subscriptions.md",
+      "finalUrl": "https://docs.bachs.io/build/use-cases/saas-subscriptions.md",
+      "path": "reference/build/use-cases/saas-subscriptions.md",
+      "sha256": "c9f3da88b01538d6737ffb93da51d9fb7684e6df3e5ccbb9400f894df23bfb93"
+    },
+    {
+      "url": "https://docs.bachs.io/build/use-cases/digital-products.md",
+      "finalUrl": "https://docs.bachs.io/build/use-cases/digital-products.md",
+      "path": "reference/build/use-cases/digital-products.md",
+      "sha256": "f93cb07769876759ba70a1d9c8d055cf435cdcf818fe38f40c56fd8959da19b3"
+    },
+    {
+      "url": "https://docs.bachs.io/build/use-cases/escrow.md",
+      "finalUrl": "https://docs.bachs.io/build/use-cases/escrow.md",
+      "path": "reference/build/use-cases/escrow.md",
+      "sha256": "0485a5f30b50497037fe183f817744dd4d6c961c7a1ae5b0592369464ad28e8c"
+    },
+    {
+      "url": "https://docs.bachs.io/integrate/sandbox.md",
+      "finalUrl": "https://docs.bachs.io/integrate/sandbox.md",
+      "path": "reference/integrate/sandbox.md",
+      "sha256": "aba453a1b7f1ad5b2baa68e71f40485ceb4ced0bafd8cfdf24d784d341719d3a"
+    },
+    {
+      "url": "https://docs.bachs.io/demo.md",
+      "finalUrl": "https://docs.bachs.io/demo.md",
+      "path": "reference/demo.md",
+      "sha256": "a3eb501d97ccf0b11e71539a6c8271248302cdda017f87772db0f536846a9441"
+    },
+    {
+      "url": "https://docs.bachs.io/build/starters/overview.md",
+      "finalUrl": "https://docs.bachs.io/build/starters/overview.md",
+      "path": "reference/build/starters/overview.md",
+      "sha256": "a244131c311ca6c8fafa3e80bcc7ea96ec5d65b1a40a772159a66edc817d4c57"
+    },
+    {
+      "url": "https://docs.bachs.io/community/overview.md",
+      "finalUrl": "https://docs.bachs.io/community/overview.md",
+      "path": "reference/community/overview.md",
+      "sha256": "bc617bebf9243adc3f68f415192b16b1f6ff2ff44ae277d571d59442e7cc0897"
+    },
+    {
+      "url": "https://docs.bachs.io/community/projects.md",
+      "finalUrl": "https://docs.bachs.io/community/projects.md",
+      "path": "reference/community/projects.md",
+      "sha256": "22087af68d9aa58368be3c3af02506383038a79fbe8520a42bc03220102fdce0"
+    },
+    {
+      "url": "https://docs.bachs.io/community/submit.md",
+      "finalUrl": "https://docs.bachs.io/community/submit.md",
+      "path": "reference/community/submit.md",
+      "sha256": "f563a004d26ee08e72c2c3e83c886b36ea5eea629db435ebefe7ad4608077fa1"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/overview.md",
+      "path": "reference/guides/payments/overview.md",
+      "sha256": "b98f299eb4c94e79bea372541f945a9528905bd1f62c8be0ad664c0e9a541403"
+    },
+    {
+      "url": "https://docs.bachs.io/for-you/payins-payouts.md",
+      "finalUrl": "https://docs.bachs.io/for-you/payins-payouts.md",
+      "path": "reference/for-you/payins-payouts.md",
+      "sha256": "a630913580f7107e39c07656418df403b82c63416e5b34fe86edd83277885a61"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/checkout-sessions.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/checkout-sessions.md",
+      "path": "reference/guides/checkout/checkout-sessions.md",
+      "sha256": "3e7094ac6321bab9ece3cce1c9ec9d3421399d931225dc9dde01c2885f330af8"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/any-currency-checkout.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/any-currency-checkout.md",
+      "path": "reference/guides/checkout/any-currency-checkout.md",
+      "sha256": "25c2093cb4be00d34c32428a5fa2daff644ee3cba9069bd56ded70153b52312a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/adhoc-pricing.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/adhoc-pricing.md",
+      "path": "reference/guides/checkout/adhoc-pricing.md",
+      "sha256": "5c54434346b791f94c09d382225fd1d12aa3d85634e99335a4aa407c1c633fb3"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/overlay-checkout.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/overlay-checkout.md",
+      "path": "reference/guides/checkout/overlay-checkout.md",
+      "sha256": "32c68691ac8e92485891b42327c2f5f2cb84ae0daaa61882b8bd97443d79d164"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/elements.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/elements.md",
+      "path": "reference/guides/checkout/elements.md",
+      "sha256": "e4d12fe897f5d2e36053488f1cb5f4ca278a78fc3aae4daf5ce22a9f23e5f501"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/elements-mobile.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/elements-mobile.md",
+      "path": "reference/guides/checkout/elements-mobile.md",
+      "sha256": "7edbc751cd882aa73498299763ed35b2eb8f7902b9d5b6837771b95b96e22ea6"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/checkout/elements-appearance.md",
+      "finalUrl": "https://docs.bachs.io/guides/checkout/elements-appearance.md",
+      "path": "reference/guides/checkout/elements-appearance.md",
+      "sha256": "3a6538e1dcbaa063017d86f2e4f14fe14caba1011a58965dc89a0729218e4342"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/discounts.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/discounts.md",
+      "path": "reference/guides/payments/discounts.md",
+      "sha256": "c67ff9d43f256a4c2921b60be23880d189401924a975467f354c424b0189e008"
+    },
+    {
+      "url": "https://docs.bachs.io/integrate/woocommerce.md",
+      "finalUrl": "https://docs.bachs.io/integrate/woocommerce.md",
+      "path": "reference/integrate/woocommerce.md",
+      "sha256": "35c46dedd74d646bd995e1f5601c295af0719694a53f8f81ece0893a6c1916c9"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/payment-method-support.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/payment-method-support.md",
+      "path": "reference/guides/payments/payment-method-support.md",
+      "sha256": "dd9d97672074d2bfccb0d502a16ead8ccd58ce26ecb264d30ff8fe0d55aafa1a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/request-a-capability.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/request-a-capability.md",
+      "path": "reference/guides/payments/request-a-capability.md",
+      "sha256": "3477da06c4c825e6a15bf591b18bcf912e5ecfebd3abf5202a00d28a60a9d68f"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/charge-a-saved-card.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/charge-a-saved-card.md",
+      "path": "reference/guides/payments/charge-a-saved-card.md",
+      "sha256": "9fad863e64a1deca18e90554ef4ecdc2ef97ef84782e04092ece89362fbb37ea"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/customers.md",
+      "finalUrl": "https://docs.bachs.io/guides/customers.md",
+      "path": "reference/guides/customers.md",
+      "sha256": "b41c2b51b0fcdd6ba0c96f7808e4cec90c5ae25ab5503950f1fdb84a8c8bf3c4"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/statuses.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/statuses.md",
+      "path": "reference/guides/payments/statuses.md",
+      "sha256": "6f1f27864e7f973a830ad72277e192c7f7b533a4e1e277b4da6abbfc9ea93034"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/refunds.md",
+      "finalUrl": "https://docs.bachs.io/guides/refunds.md",
+      "path": "reference/guides/refunds.md",
+      "sha256": "59bc73f2dbf2536a72f31563f7981344d8f235d7b3777d52c9995b6150d8fd82"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/disputes/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/disputes/overview.md",
+      "path": "reference/guides/disputes/overview.md",
+      "sha256": "370e2698a07510de72bfc92527da9be40182c65c8e0ae967c4e0ce3a4646e711"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/disputes/3d-secure.md",
+      "finalUrl": "https://docs.bachs.io/guides/disputes/3d-secure.md",
+      "path": "reference/guides/disputes/3d-secure.md",
+      "sha256": "33d6cbddbb21c2cde70cd92936b1bdcabc14e71579dadba89161c63f0b3853d0"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/account-health/payment-health.md",
+      "finalUrl": "https://docs.bachs.io/guides/account-health/payment-health.md",
+      "path": "reference/guides/account-health/payment-health.md",
+      "sha256": "ee87a6117ac10e9bd2c9cccd88990832bc8b18240505aa61054c05789fde8c77"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/account-health/dispute-monitoring-programs.md",
+      "finalUrl": "https://docs.bachs.io/guides/account-health/dispute-monitoring-programs.md",
+      "path": "reference/guides/account-health/dispute-monitoring-programs.md",
+      "sha256": "f28e357b9491dc4d55c5294dee5d0f1e0835effd2e992ff650b3dee4ff643baf"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/account-health/payment-controls.md",
+      "finalUrl": "https://docs.bachs.io/guides/account-health/payment-controls.md",
+      "path": "reference/guides/account-health/payment-controls.md",
+      "sha256": "2ae55561c86ce74dae1dac1d8372c0c82079ce1a3d9d86bd0b544ca56ccd786a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/account-health/reserves.md",
+      "finalUrl": "https://docs.bachs.io/guides/account-health/reserves.md",
+      "path": "reference/guides/account-health/reserves.md",
+      "sha256": "6ba522dd72848f9901ab6bc667b6501e8e1861d29bac28a18b3a4a6e77e392d4"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/account-health/managing-dispute-rates.md",
+      "finalUrl": "https://docs.bachs.io/guides/account-health/managing-dispute-rates.md",
+      "path": "reference/guides/account-health/managing-dispute-rates.md",
+      "sha256": "2c2acb0569c7e80f3794e96f38d19f72f713db2f302ab1ed6589511f7f122a7c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/transactions.md",
+      "finalUrl": "https://docs.bachs.io/guides/transactions.md",
+      "path": "reference/guides/transactions.md",
+      "sha256": "2157c611648b58197d6fe229b734a22f08aa07b5d3cd454212f985fec519bd00"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/dashboard-analytics.md",
+      "finalUrl": "https://docs.bachs.io/guides/dashboard-analytics.md",
+      "path": "reference/guides/dashboard-analytics.md",
+      "sha256": "fbeb1f6dd2015a794a7e888f14c35f6ac931f8839deddf0d053c18a2cab4ef4c"
+    },
+    {
+      "url": "https://docs.bachs.io/for-you/fees.md",
+      "finalUrl": "https://docs.bachs.io/for-you/fees.md",
+      "path": "reference/for-you/fees.md",
+      "sha256": "3395b0ac4c3beed8c4ee3d6f0ba6aac495070eee79c9e362cc9e336cf4c3060d"
+    },
+    {
+      "url": "https://docs.bachs.io/for-you/supported-currencies.md",
+      "finalUrl": "https://docs.bachs.io/for-you/supported-currencies.md",
+      "path": "reference/for-you/supported-currencies.md",
+      "sha256": "14886ec197034357bc2e9f29284e4357ae6294c944978338e1b8f073b687c22c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payments/deposit-limits.md",
+      "finalUrl": "https://docs.bachs.io/guides/payments/deposit-limits.md",
+      "path": "reference/guides/payments/deposit-limits.md",
+      "sha256": "5f837c6843c96b4c8b9b4016f725cde5c93654da7dd7eabfa833f0512beeeef7"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/products/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/products/overview.md",
+      "path": "reference/guides/products/overview.md",
+      "sha256": "800de6899e003817e12e1dc9058891e9639eb7fbda4cdb48dcee6a595e93fefd"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/products/local-pricing.md",
+      "finalUrl": "https://docs.bachs.io/guides/products/local-pricing.md",
+      "path": "reference/guides/products/local-pricing.md",
+      "sha256": "23cff03314805809bcf39773c771d1f2a41f640fe5dac21871f09132a7ec09c9"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/overview.md",
+      "path": "reference/guides/subscriptions/overview.md",
+      "sha256": "7d92179e8819246a09fb46dddf916ff78cca9cb41ab6269eaeb60144ff03a76e"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/lifecycle.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/lifecycle.md",
+      "path": "reference/guides/subscriptions/lifecycle.md",
+      "sha256": "0a003b5feed35815001d49cf95a746660469e73d7035061d7410ec4284827c2b"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/trials.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/trials.md",
+      "path": "reference/guides/subscriptions/trials.md",
+      "sha256": "d1f5e390be6fd6a5b9600aeb8145311d0d898de3dcfae9eb4416220114d9c9a4"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/manage.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/manage.md",
+      "path": "reference/guides/subscriptions/manage.md",
+      "sha256": "040fcb4cc7b074399d441d5067493e641f001db91835054d64d98b12cf30e86c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/proration.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/proration.md",
+      "path": "reference/guides/subscriptions/proration.md",
+      "sha256": "116c29af77b0f6206c8614787bb7d5b5e753cf26b8777885c4ec6f6f5501f6ce"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/subscriptions/failed-payments.md",
+      "finalUrl": "https://docs.bachs.io/guides/subscriptions/failed-payments.md",
+      "path": "reference/guides/subscriptions/failed-payments.md",
+      "sha256": "26543b8f8d45d7a0a47a5c570bba4fd2df9d74d806c8d84cd05922a257998585"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/customer-portal/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/customer-portal/overview.md",
+      "path": "reference/guides/customer-portal/overview.md",
+      "sha256": "90a63b2f7c5a151a8aaf65d5117fd9d017c0bc8c6041ce0a8271e8db49ea828c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/customer-portal/create-portal-session.md",
+      "finalUrl": "https://docs.bachs.io/guides/customer-portal/create-portal-session.md",
+      "path": "reference/guides/customer-portal/create-portal-session.md",
+      "sha256": "b1ad62d5865700bd342eb9ffa31f5b8767a0876b9274507b94bf2f386f716039"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/overview.md",
+      "path": "reference/guides/payouts/overview.md",
+      "sha256": "58b49f42e7c9d61c9af2c443565a80bd8f26324b3ee2e6f306e3dc78b8a193cd"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/how-payouts-work.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/how-payouts-work.md",
+      "path": "reference/guides/payouts/how-payouts-work.md",
+      "sha256": "9aa6a7255b615731fca69aa44ca37bca15c928072675eaba38694ac1430c9ac4"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/balances.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/balances.md",
+      "path": "reference/guides/payouts/balances.md",
+      "sha256": "404558940a68654b582c44273f45399f731092cbde8dbf9f786fa733f842e5b6"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/low-balance-alerts.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/low-balance-alerts.md",
+      "path": "reference/guides/payouts/low-balance-alerts.md",
+      "sha256": "a75986260d2e55c5ead369abf40f9d4c2c409e60359b4c61e68a357fee54cb8b"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/payout-using-api.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/payout-using-api.md",
+      "path": "reference/guides/payouts/payout-using-api.md",
+      "sha256": "28626e86df230e8f1e005b20da4fc3f6bbb49045e608aeb2b5cf715fed4f00ea"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/payout-schedules.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/payout-schedules.md",
+      "path": "reference/guides/payouts/payout-schedules.md",
+      "sha256": "ddf8ff1241bfb350653e1688f86fdb7bf1d8a33723647aebc10766ad067271b2"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/destinations.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/destinations.md",
+      "path": "reference/guides/payouts/destinations.md",
+      "sha256": "33c34822c3ab630563439015ce24a1666d8f60ac3948ba0450e9f38d237a2e6d"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/reconcile.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/reconcile.md",
+      "path": "reference/guides/payouts/reconcile.md",
+      "sha256": "21489217d3cd4ebdac9365844730b243196bf172386b188d89386eacfcaf146a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/global-payouts.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/global-payouts.md",
+      "path": "reference/guides/payouts/global-payouts.md",
+      "sha256": "f411cc28224c5b026ea64dc601d1e630182c8ad10ddd9ad65ca85e3d3c4027e6"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/overview.md",
+      "finalUrl": "https://docs.bachs.io/connect/overview.md",
+      "path": "reference/connect/overview.md",
+      "sha256": "48f4643d82fb1733d02b44055a034566b270a6110b6bc7ad2312212aea92cba1"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/choose-your-integration.md",
+      "finalUrl": "https://docs.bachs.io/connect/choose-your-integration.md",
+      "path": "reference/connect/choose-your-integration.md",
+      "sha256": "80708662edb0d6eca52175f9ffa0a78ad7c0091e8cdad2a91ca67b4762462392"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/guides/marketplace.md",
+      "finalUrl": "https://docs.bachs.io/connect/guides/marketplace.md",
+      "path": "reference/connect/guides/marketplace.md",
+      "sha256": "da00b664a2cc29638545f7e2782354167b2a2a9d23a78f75785a13d10dacfd30"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/guides/platform-you-manage-risk.md",
+      "finalUrl": "https://docs.bachs.io/connect/guides/platform-you-manage-risk.md",
+      "path": "reference/connect/guides/platform-you-manage-risk.md",
+      "sha256": "72c4873179a1f8226762981255e82ed60fd440e5ce59ea10902e8cd28ce043fa"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/guides/platform-bachs-manages-risk.md",
+      "finalUrl": "https://docs.bachs.io/connect/guides/platform-bachs-manages-risk.md",
+      "path": "reference/connect/guides/platform-bachs-manages-risk.md",
+      "sha256": "1697e44290be8fe24d2a22270c4206302982816b60f255072ce72c89f6295a2d"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/become-a-platform.md",
+      "finalUrl": "https://docs.bachs.io/connect/become-a-platform.md",
+      "path": "reference/connect/become-a-platform.md",
+      "sha256": "61a4e1a92d195ecec737ed3e7abda8e0aad561fa32b02177856c28787d139432"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/migrate/overview.md",
+      "finalUrl": "https://docs.bachs.io/connect/migrate/overview.md",
+      "path": "reference/connect/migrate/overview.md",
+      "sha256": "59699725c1110333bf81f0a8770768fd517e0f2d2c8d19e8d0ad438145cedfbb"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/migrate/changes.md",
+      "finalUrl": "https://docs.bachs.io/connect/migrate/changes.md",
+      "path": "reference/connect/migrate/changes.md",
+      "sha256": "a82fb219bf1d93e7dc494c65aee5c71bdf1f820abcc669caddb833945bdb698f"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/migrate/steps.md",
+      "finalUrl": "https://docs.bachs.io/connect/migrate/steps.md",
+      "path": "reference/connect/migrate/steps.md",
+      "sha256": "d43a497f204272b9b8418a4360f72365e280da3b78546d04a985109c0dd63e30"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/accounts.md",
+      "finalUrl": "https://docs.bachs.io/connect/accounts.md",
+      "path": "reference/connect/accounts.md",
+      "sha256": "b56ee1b28d76094517c3822ce051fc6b72ff3c8395ef8fb0d0f5ee3892320e80"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/responsibilities.md",
+      "finalUrl": "https://docs.bachs.io/connect/responsibilities.md",
+      "path": "reference/connect/responsibilities.md",
+      "sha256": "736a94881ccb6c7677e3e40bf508910ff5c842d6b669dcb88896ecea807cbbf8"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/capabilities.md",
+      "finalUrl": "https://docs.bachs.io/connect/capabilities.md",
+      "path": "reference/connect/capabilities.md",
+      "sha256": "b38e7eb4f3cc4e3c714c005b587c52a8e7eceb5584770b62b5ae2f066e41b5e0"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/requirements.md",
+      "finalUrl": "https://docs.bachs.io/connect/requirements.md",
+      "path": "reference/connect/requirements.md",
+      "sha256": "2da6280467a8bed90e36632b8f2bcb0cb6f53a50a668389e96f7067f593e192c"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/onboarding.md",
+      "finalUrl": "https://docs.bachs.io/connect/onboarding.md",
+      "path": "reference/connect/onboarding.md",
+      "sha256": "e24131795d66e58205acb6c828d10bec88fe78c236e80d0d25cc540cf43512d1"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/seller-dashboard.md",
+      "finalUrl": "https://docs.bachs.io/connect/seller-dashboard.md",
+      "path": "reference/connect/seller-dashboard.md",
+      "sha256": "7c9500a1efb8909a72bdbf6a274d6a5c999cb2810db598ebc1bf72bbaf1d19ec"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/money-movement.md",
+      "finalUrl": "https://docs.bachs.io/connect/money-movement.md",
+      "path": "reference/connect/money-movement.md",
+      "sha256": "54de874048dbdbb3dbb4d19efe13b37d2aa22e571b21021c5eb3e6c00e2a8cdf"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/balances.md",
+      "finalUrl": "https://docs.bachs.io/connect/balances.md",
+      "path": "reference/connect/balances.md",
+      "sha256": "cee2ec1685bb0a1ecbaed6ebdef0266cd04951c6b8c79339cce70905c2927128"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/fees.md",
+      "finalUrl": "https://docs.bachs.io/connect/fees.md",
+      "path": "reference/connect/fees.md",
+      "sha256": "1103f57219566c92f86b8d383d0a695e87cacd02f2d8c93cd423a5afdd0fe0b2"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/transfers.md",
+      "finalUrl": "https://docs.bachs.io/connect/transfers.md",
+      "path": "reference/connect/transfers.md",
+      "sha256": "19402d180f648544251e8217853ba4edeba7df6759c723f2b2466470e3c4e008"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/payouts.md",
+      "finalUrl": "https://docs.bachs.io/connect/payouts.md",
+      "path": "reference/connect/payouts.md",
+      "sha256": "77036aab26f15b594d1bc5d0f3b8af731ae89011aadfba0f41236cdd85be9fb2"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/refunds-and-disputes.md",
+      "finalUrl": "https://docs.bachs.io/connect/refunds-and-disputes.md",
+      "path": "reference/connect/refunds-and-disputes.md",
+      "sha256": "7c1ad05720e9995ade417db3d00038a9ff5980fda8e5f05f03d5b70cf535eedd"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/guides/remove-an-account.md",
+      "finalUrl": "https://docs.bachs.io/connect/guides/remove-an-account.md",
+      "path": "reference/connect/guides/remove-an-account.md",
+      "sha256": "9077a3608dd444a04d5cdc3a78470d62a725d2b646144f7c52669ea5b1c3ab25"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/testing.md",
+      "finalUrl": "https://docs.bachs.io/connect/testing.md",
+      "path": "reference/connect/testing.md",
+      "sha256": "ae792856ac3dba629f5cceabbf1a456dd12b1930b2c73c2c25ea8c351a5bdcd1"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/go-live.md",
+      "finalUrl": "https://docs.bachs.io/connect/go-live.md",
+      "path": "reference/connect/go-live.md",
+      "sha256": "9af140abd7ccc353cf8dbbbb90cb26b7c532c93491106de48a0dd77e340d3ab9"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/reference/setups.md",
+      "finalUrl": "https://docs.bachs.io/connect/reference/setups.md",
+      "path": "reference/connect/reference/setups.md",
+      "sha256": "c305c4ecb113fb76071d05235b10aa216b10f536d07c3e56e8de25aa29f85a21"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/reference/fields.md",
+      "finalUrl": "https://docs.bachs.io/connect/reference/fields.md",
+      "path": "reference/connect/reference/fields.md",
+      "sha256": "14733c20cebb7cd4e2c59d5117bb0f2ea9aae75ddef2aa2ef9d86df1a0e2dfc5"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/reference/money.md",
+      "finalUrl": "https://docs.bachs.io/connect/reference/money.md",
+      "path": "reference/connect/reference/money.md",
+      "sha256": "b8f50c6b14455e4d116d632c68f48d48763ad3b1ed3b7f2ab1e75b7b56a06f1e"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/reference/errors.md",
+      "finalUrl": "https://docs.bachs.io/connect/reference/errors.md",
+      "path": "reference/connect/reference/errors.md",
+      "sha256": "a7cbcbba9e4c8a50508c7ec767dd0a22ab62c7064122f51d0c015dc36f1e3634"
+    },
+    {
+      "url": "https://docs.bachs.io/developers/overview.md",
+      "finalUrl": "https://docs.bachs.io/developers/overview.md",
+      "path": "reference/developers/overview.md",
+      "sha256": "13c883b54c5d9a642e58acdec826af0245134c2e85c44df959af030c9bc2fdc2"
+    },
+    {
+      "url": "https://docs.bachs.io/developer-portal/overview.md",
+      "finalUrl": "https://docs.bachs.io/developer-portal/overview.md",
+      "path": "reference/developer-portal/overview.md",
+      "sha256": "9a93c075c943cda38a37a149b5923df453e30d191afae102bff16b266d1849f1"
+    },
+    {
+      "url": "https://docs.bachs.io/developer-portal/api-keys.md",
+      "finalUrl": "https://docs.bachs.io/developer-portal/api-keys.md",
+      "path": "reference/developer-portal/api-keys.md",
+      "sha256": "b76bfe430caceac92d6d72795e8576e17ecf14c4733fdaac95341a940311932f"
+    },
+    {
+      "url": "https://docs.bachs.io/developer-portal/events.md",
+      "finalUrl": "https://docs.bachs.io/developer-portal/events.md",
+      "path": "reference/developer-portal/events.md",
+      "sha256": "267688b68dc1387e808730b6158d5a5ea80940acfeea0efba561ecdf4f1fa786"
+    },
+    {
+      "url": "https://docs.bachs.io/developer-portal/logs.md",
+      "finalUrl": "https://docs.bachs.io/developer-portal/logs.md",
+      "path": "reference/developer-portal/logs.md",
+      "sha256": "d0b4e06ac1333ea1521924564d82dff9606f7b1efa0bee6588f0e6f91cdfd4a0"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/overview.md",
+      "finalUrl": "https://docs.bachs.io/apps/overview.md",
+      "path": "reference/apps/overview.md",
+      "sha256": "cca023e663d823d99f8f99b37f11f6c2e5ddbabc36a891acd26ee310670fb7df"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/how-apps-work.md",
+      "finalUrl": "https://docs.bachs.io/apps/how-apps-work.md",
+      "path": "reference/apps/how-apps-work.md",
+      "sha256": "fc0232e0a95eb9e313b4171b5c2f0548aa579f91b7e818eeccef6dc9d180c089"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/create-an-app.md",
+      "finalUrl": "https://docs.bachs.io/apps/create-an-app.md",
+      "path": "reference/apps/create-an-app.md",
+      "sha256": "8c6c7e301a041c8b7837e4d4e166ef079f16d4e3e4f8d35a002629e8ab1380a3"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/connect-a-business.md",
+      "finalUrl": "https://docs.bachs.io/apps/connect-a-business.md",
+      "path": "reference/apps/connect-a-business.md",
+      "sha256": "9cff701e96a9e1d556a448327a8c291ba2bc899c502987919c831e6fa5f03abb"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/disconnect.md",
+      "finalUrl": "https://docs.bachs.io/apps/disconnect.md",
+      "path": "reference/apps/disconnect.md",
+      "sha256": "3da638df815ea7c5265fad38f788da0244b068509ed94ec9fcbb60ce99f72ec9"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/migrate.md",
+      "finalUrl": "https://docs.bachs.io/apps/migrate.md",
+      "path": "reference/apps/migrate.md",
+      "sha256": "6ede7e803e3681875d4595c57e4d7c06445e285118d76896be6db513bf10096e"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/distribution.md",
+      "finalUrl": "https://docs.bachs.io/apps/distribution.md",
+      "path": "reference/apps/distribution.md",
+      "sha256": "8082cce18f0b0984de7e188c24a261f2cda57d9388c40850e73a987e1561f6e8"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/publish.md",
+      "finalUrl": "https://docs.bachs.io/apps/publish.md",
+      "path": "reference/apps/publish.md",
+      "sha256": "7567a1db753ec876725d2cb25ccbe3cf61dd089028710778982759c353956dd9"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/reference/oauth.md",
+      "finalUrl": "https://docs.bachs.io/apps/reference/oauth.md",
+      "path": "reference/apps/reference/oauth.md",
+      "sha256": "189788eb3b6ae8ed17be90a207afd79bfe74105d9dd473a8f0266ccc2a456668"
+    },
+    {
+      "url": "https://docs.bachs.io/apps/reference/permissions.md",
+      "finalUrl": "https://docs.bachs.io/apps/reference/permissions.md",
+      "path": "reference/apps/reference/permissions.md",
+      "sha256": "3c5df446ed1932ad075eb2d32f1f1930cad4b4589a659141ff364c35f7f18c55"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/overview.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/overview.md",
+      "path": "reference/guides/webhooks/overview.md",
+      "sha256": "656e04004e7f87e2bd7cbfc9a51a686b80d8eee88249fc494c0af0290b6778ce"
+    },
+    {
+      "url": "https://docs.bachs.io/developer-portal/local-testing.md",
+      "finalUrl": "https://docs.bachs.io/developer-portal/local-testing.md",
+      "path": "reference/developer-portal/local-testing.md",
+      "sha256": "25c19668976f2d0559902a2281ce64d2e30976db6ce634bfff502e85064166aa"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/replay-events.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/replay-events.md",
+      "path": "reference/guides/webhooks/replay-events.md",
+      "sha256": "b45bd3c8f5381ae69d6682d00d6b44f01bcd97aa0a922cde61a1cdf67b720484"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/checkout-completed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/checkout-completed.md",
+      "path": "reference/guides/webhooks/events/checkout-completed.md",
+      "sha256": "06ff862132d2dfe990eab99a3ec7beaeac042b37c4b67d5becbd22b9ef3c483c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/checkout-expired.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/checkout-expired.md",
+      "path": "reference/guides/webhooks/events/checkout-expired.md",
+      "sha256": "48bc50bed87e934f85a6a315fc69a14db5c016c7aba5e6b6244645d4ab3cb0a7"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/collection-succeeded.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/collection-succeeded.md",
+      "path": "reference/guides/webhooks/events/collection-succeeded.md",
+      "sha256": "ee7e04ff7e177b18b7a774cf553c8fbda87b8cfcb12d79c7985256c23efe7188"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/collection-failed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/collection-failed.md",
+      "path": "reference/guides/webhooks/events/collection-failed.md",
+      "sha256": "a168e0b39032308ebafa7f4773883412ddefa6e72aec124e192dfd0b0708b128"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/collection-underpaid.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/collection-underpaid.md",
+      "path": "reference/guides/webhooks/events/collection-underpaid.md",
+      "sha256": "444b4a4ab0db5747a6612456683aa65750ab74be549ed165dbf03bc64cc837e2"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payment-method-saved.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payment-method-saved.md",
+      "path": "reference/guides/webhooks/events/payment-method-saved.md",
+      "sha256": "e67220d8099af04cc3a40ae80bcd73e916c13f9db5654195e7c0db778ff7111a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-created.md",
+      "path": "reference/guides/webhooks/events/customer-subscription-created.md",
+      "sha256": "91bdb97ae240afe54ecac4c9266f77d9966315b18f0e5d3e0f5f57b858d0b70f"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-updated.md",
+      "path": "reference/guides/webhooks/events/customer-subscription-updated.md",
+      "sha256": "e87fed1579a9a36c8d378c7df199034d5d796dd668040c0d1d0139863a4b5ff4"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-deleted.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/customer-subscription-deleted.md",
+      "path": "reference/guides/webhooks/events/customer-subscription-deleted.md",
+      "sha256": "e767b7ecb474b36db90a4e7345ab4f37b257536389453ca7b3a055a5682e72dd"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/invoice-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/invoice-created.md",
+      "path": "reference/guides/webhooks/events/invoice-created.md",
+      "sha256": "440cdeb8054d120ee77ab9c96ca0ef4054ed83b0aa26ffc6dbb5702bcf77db89"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/invoice-paid.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/invoice-paid.md",
+      "path": "reference/guides/webhooks/events/invoice-paid.md",
+      "sha256": "b26852528336aa6435c3cd1a39fd81dc216b2ce930be657fbf45c1402ce2ef75"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/invoice-payment-failed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/invoice-payment-failed.md",
+      "path": "reference/guides/webhooks/events/invoice-payment-failed.md",
+      "sha256": "158ed54f67c3f31a47616ac1cd691e8e042a3c9454399a7f0b1a13a7fa60db07"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/balance-alert-triggered.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/balance-alert-triggered.md",
+      "path": "reference/guides/webhooks/events/balance-alert-triggered.md",
+      "sha256": "a6e8b39a94ccfb7698c6d3584af026feaf4e77605b6efdb19bab61962b1a423a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payout-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payout-created.md",
+      "path": "reference/guides/webhooks/events/payout-created.md",
+      "sha256": "4eb8e4dfdbfc5b2337b34e1a348b4f5c87ffce86671f7d41a1c9bad9c2569dcf"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payout-paid.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payout-paid.md",
+      "path": "reference/guides/webhooks/events/payout-paid.md",
+      "sha256": "6834dd693062c5ac727ebad8eb0f7405402e6136f08f94bab5d2e7474f9eb2dc"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payout-failed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payout-failed.md",
+      "path": "reference/guides/webhooks/events/payout-failed.md",
+      "sha256": "8dbd5be75bc671f839741ece19aead1478b0d4bee07212dae05d98594c97d44e"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payout-destination-approved.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payout-destination-approved.md",
+      "path": "reference/guides/webhooks/events/payout-destination-approved.md",
+      "sha256": "4600b47d429e95e8206692739c0ada0c47d8f14b939d3be09dbf876a45497a64"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/payout-destination-rejected.md",
+      "path": "reference/guides/webhooks/events/payout-destination-rejected.md",
+      "sha256": "43270bb08e054ab16e1ddfc83a31fb4bfac08fe40766b7f704e54416d4591e06"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/refund-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/refund-created.md",
+      "path": "reference/guides/webhooks/events/refund-created.md",
+      "sha256": "3070448aa2d52a9e6015ab2c8790d790553a8c8521f95b1818876d20803ada66"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/refund-paid.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/refund-paid.md",
+      "path": "reference/guides/webhooks/events/refund-paid.md",
+      "sha256": "b7cfe40ce2129ecd74509940859cb1378965b64a48a8cb815941b208872b50fa"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/refund-failed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/refund-failed.md",
+      "path": "reference/guides/webhooks/events/refund-failed.md",
+      "sha256": "1155d479fff36b571cea63eec33abf24b72dc344e43801eb3e0f4d63b6b9db70"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/dispute-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/dispute-created.md",
+      "path": "reference/guides/webhooks/events/dispute-created.md",
+      "sha256": "50bfd78bfb63f29cc5ef659c178aeee82a1a813d43350f8283f802b31acdabbc"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/dispute-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/dispute-updated.md",
+      "path": "reference/guides/webhooks/events/dispute-updated.md",
+      "sha256": "1bf05351d5408eb01e3b469ba81992c78e054fdd6cc1dd10eb733bb693a8b081"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/dispute-won.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/dispute-won.md",
+      "path": "reference/guides/webhooks/events/dispute-won.md",
+      "sha256": "2b823aca5aca09cc356120b8d2f8d35515544d2b2c48db8424d7a96d078ee96c"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/dispute-lost.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/dispute-lost.md",
+      "path": "reference/guides/webhooks/events/dispute-lost.md",
+      "sha256": "0882826c3c7a5f03ab6e6ccafe4965b474aeb214f2240b5b7ee5086a420782c9"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/dispute-alert-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/dispute-alert-created.md",
+      "path": "reference/guides/webhooks/events/dispute-alert-created.md",
+      "sha256": "0e06d2639b7528225cedf8a919bffea34316c049fb1a7e3cf592848de21f3c29"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/resolution-case-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/resolution-case-created.md",
+      "path": "reference/guides/webhooks/events/resolution-case-created.md",
+      "sha256": "1786f3fccd0e0eb45d18cbf3ddd5243bff353bc8451ec947fc936bbdb90dfa7a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/resolution-case-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/resolution-case-updated.md",
+      "path": "reference/guides/webhooks/events/resolution-case-updated.md",
+      "sha256": "c5fd76f0e12f4c8cd8b0000936e4dc6bbea5ed841d1f7b120f1f4d9bd124d74a"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/resolution-case-closed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/resolution-case-closed.md",
+      "path": "reference/guides/webhooks/events/resolution-case-closed.md",
+      "sha256": "df034e740cc8477227abbe772153cb2c33d1d262a00acb9ff8e0dc7b7bd2fe54"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/conversion-completed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/conversion-completed.md",
+      "path": "reference/guides/webhooks/events/conversion-completed.md",
+      "sha256": "64ff6d8f11ab755034f1600f663d1db26416a37707e4b0ff2cc16a3dae5387f1"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/conversion-failed.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/conversion-failed.md",
+      "path": "reference/guides/webhooks/events/conversion-failed.md",
+      "sha256": "7c7b4edb1f0d8dd983992bd5cec46d28fb0256f2f9ada99c5867ed97ece49be5"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/customer-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/customer-created.md",
+      "path": "reference/guides/webhooks/events/customer-created.md",
+      "sha256": "912e0681a825d408c82f47a0babda4fc429c54402bba877d61a53be70490463f"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/customer-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/customer-updated.md",
+      "path": "reference/guides/webhooks/events/customer-updated.md",
+      "sha256": "f8ab67fc20cb622e25c0097a776a8d76d449401b2861d858792ebaa63676f750"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/account-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/account-updated.md",
+      "path": "reference/guides/webhooks/events/account-updated.md",
+      "sha256": "9650c8b556781abc00d22fdf758236cc3c1ae74722a62de4c5bde8d7de1a58a2"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/app-deauthorized.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/app-deauthorized.md",
+      "path": "reference/guides/webhooks/events/app-deauthorized.md",
+      "sha256": "3514681ddeb70d8a62b9c3b9cd2a82b7acd1daf6b15d7463846a8a2be6408370"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/capability-updated.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/capability-updated.md",
+      "path": "reference/guides/webhooks/events/capability-updated.md",
+      "sha256": "a5d033b150e478be5797eef0e8ce6bda67c7068073ab988fd06bc92b0f0b772d"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/webhooks/events/transfer-created.md",
+      "finalUrl": "https://docs.bachs.io/guides/webhooks/events/transfer-created.md",
+      "path": "reference/guides/webhooks/events/transfer-created.md",
+      "sha256": "d120f813ae0a25ab391072700e51b38a9b0bf23f22b30600a43a4f7bd20f9ef0"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/object.md",
+      "path": "reference/api-reference/webhooks/object.md",
+      "sha256": "b1a029575826f396f328ad10489a5cd1729917fc59c8a89807de2eff3226b12c"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/create-a-webhook-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/create-a-webhook-endpoint.md",
+      "path": "reference/api-reference/webhooks/create-a-webhook-endpoint.md",
+      "sha256": "45ecb96738867b5578c493b484dc44ef9f0181f7ce08de3bbf3abcacdf7d8750"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/list-webhook-endpoints.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/list-webhook-endpoints.md",
+      "path": "reference/api-reference/webhooks/list-webhook-endpoints.md",
+      "sha256": "184f5ada49dc8bc2ec38d7b5bb9aef1df674765246aa9e822ee6c28ade63fb90"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-endpoint.md",
+      "path": "reference/api-reference/webhooks/retrieve-a-webhook-endpoint.md",
+      "sha256": "83cef948b01c02bee2be20e11453e46ed047787716fd1d576dfd41fa9415287f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/update-a-webhook-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/update-a-webhook-endpoint.md",
+      "path": "reference/api-reference/webhooks/update-a-webhook-endpoint.md",
+      "sha256": "756404a77ce8520c589b2db65ca04115ba2a61ef010345006c1e823869f6e92a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/delete-a-webhook-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/delete-a-webhook-endpoint.md",
+      "path": "reference/api-reference/webhooks/delete-a-webhook-endpoint.md",
+      "sha256": "fd7744028e1b3094415191b41e65ef8d38cfca3b84b61171ec55131bab8c5875"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/rotate-an-endpoints-signing-secret.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/rotate-an-endpoints-signing-secret.md",
+      "path": "reference/api-reference/webhooks/rotate-an-endpoints-signing-secret.md",
+      "sha256": "4c336f24574a91db3b4acadc2cb2733477dca1e03a9d0b467efca1c7d1072c41"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/retrieve-endpoint-delivery-metrics.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/retrieve-endpoint-delivery-metrics.md",
+      "path": "reference/api-reference/webhooks/retrieve-endpoint-delivery-metrics.md",
+      "sha256": "396d61066bff60c9a5799a5f6b7efc7a5f64b3bd198a3644ab1c57f08f0edd54"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/list-events-for-an-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/list-events-for-an-endpoint.md",
+      "path": "reference/api-reference/webhooks/list-events-for-an-endpoint.md",
+      "sha256": "7b842eae431be674c952c2ff660f4b14b9df454f6cd258e6a25a7500131ddb03"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/retrieve-an-endpoint-event.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/retrieve-an-endpoint-event.md",
+      "path": "reference/api-reference/webhooks/retrieve-an-endpoint-event.md",
+      "sha256": "87ae691f484d542038392852c835949e5107db466de2438c3acd70760d9dae5b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/resend-an-event-to-an-endpoint.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/resend-an-event-to-an-endpoint.md",
+      "path": "reference/api-reference/webhooks/resend-an-event-to-an-endpoint.md",
+      "sha256": "a823afc6f89b6c26da1815651170312f3da68a58fff20610236a2d59b91541e9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/list-webhook-events.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/list-webhook-events.md",
+      "path": "reference/api-reference/webhooks/list-webhook-events.md",
+      "sha256": "fe272f40c507c00db0adbe833815ed251956af8ce87ed0329152f7e9cebace8d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-event.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/retrieve-a-webhook-event.md",
+      "path": "reference/api-reference/webhooks/retrieve-a-webhook-event.md",
+      "sha256": "f184ce121afdd8c90dbc244d647107aeb85120aa72b5100fcaeeb9f4ca314a4b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/webhooks/replay-webhook-event.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/webhooks/replay-webhook-event.md",
+      "path": "reference/api-reference/webhooks/replay-webhook-event.md",
+      "sha256": "2034657a3b04238091c937a4a8a1ff79957b21dd2b3bea9c5da7af756c06ad20"
+    },
+    {
+      "url": "https://docs.bachs.io/sdks/overview.md",
+      "finalUrl": "https://docs.bachs.io/sdks/overview.md",
+      "path": "reference/sdks/overview.md",
+      "sha256": "6be720e524c3180bec87ceaab3951b13bf6c4d5b7e564478dc2d3d355db5a6aa"
+    },
+    {
+      "url": "https://docs.bachs.io/sdks/node.md",
+      "finalUrl": "https://docs.bachs.io/sdks/node.md",
+      "path": "reference/sdks/node.md",
+      "sha256": "c964df69d3bfe50924759b5401cae90c8c35d3cd03ad66f8193b2b71991355fb"
+    },
+    {
+      "url": "https://docs.bachs.io/sdks/python.md",
+      "finalUrl": "https://docs.bachs.io/sdks/python.md",
+      "path": "reference/sdks/python.md",
+      "sha256": "31422aded67546189e1276fdccdc06f7a40ae2e892955fa6e5e0e2b91182104e"
+    },
+    {
+      "url": "https://docs.bachs.io/sdks/versioning.md",
+      "finalUrl": "https://docs.bachs.io/sdks/versioning.md",
+      "path": "reference/sdks/versioning.md",
+      "sha256": "20926f58cc20602763a7d94ff33ea6267312705a8dd37e1218653610c7f2b2fa"
+    },
+    {
+      "url": "https://docs.bachs.io/cli/overview.md",
+      "finalUrl": "https://docs.bachs.io/cli/overview.md",
+      "path": "reference/cli/overview.md",
+      "sha256": "93cfc507eb5697350ff980f6558a04b51ca3679a424ac69e929e7b07f91112a2"
+    },
+    {
+      "url": "https://docs.bachs.io/cli/commands.md",
+      "finalUrl": "https://docs.bachs.io/cli/commands.md",
+      "path": "reference/cli/commands.md",
+      "sha256": "2677b3528c960f89402d347e398ace90c7b2daeb00fa004f7dedd2da939912e8"
+    },
+    {
+      "url": "https://docs.bachs.io/cli/roadmap.md",
+      "finalUrl": "https://docs.bachs.io/cli/roadmap.md",
+      "path": "reference/cli/roadmap.md",
+      "sha256": "a7765dff69d4e00b5150bf4a2eda24f0302b6e74fed271bf61873c9786ab19ff"
+    },
+    {
+      "url": "https://docs.bachs.io/changelog/product.md",
+      "finalUrl": "https://docs.bachs.io/changelog/product.md",
+      "path": "reference/changelog/product.md",
+      "sha256": "26965b4097cc3264339b974d387fab7dd5c60f03c12e15966065282d0b4dd208"
+    },
+    {
+      "url": "https://docs.bachs.io/changelog/api.md",
+      "finalUrl": "https://docs.bachs.io/changelog/api.md",
+      "path": "reference/changelog/api.md",
+      "sha256": "f38ad681147988170bb7191c437b110c2b015c5477e0e42052e4cd3aafefc2a2"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/overview.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/overview.md",
+      "path": "reference/api-reference/overview.md",
+      "sha256": "830fbd5261827e44ebd11a3201c1bfde229d908d0b2664de78f0351995385bb5"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/api-standards.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/api-standards.md",
+      "path": "reference/api-reference/api-standards.md",
+      "sha256": "be7afe99a6aa1db4be9e6273f75d9d99f2ae7b4c27f7de2b1386217317f481bb"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/permissions.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/permissions.md",
+      "path": "reference/api-reference/permissions.md",
+      "sha256": "9a91d106ef025542a488483974197b269775e47f4fca3782fd4c343a05450ab8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/success-responses.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/success-responses.md",
+      "path": "reference/api-reference/success-responses.md",
+      "sha256": "6d858c0f1e00b06689f636e2443c43e5a103f071916d5a219215f19fdb6a24fa"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/error-reference.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/error-reference.md",
+      "path": "reference/api-reference/error-reference.md",
+      "sha256": "302ba9572a11e8413b0692fe5083b8c5474b143fdd6b67b39f46c5350a06b449"
+    },
+    {
+      "url": "https://docs.bachs.io/errors.md",
+      "finalUrl": "https://docs.bachs.io/errors.md",
+      "path": "reference/errors.md",
+      "sha256": "787792baa9e590614abc1047961b0826ac5a311cd4376bdec8d1831d4e4a3753"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/pagination.md",
+      "finalUrl": "https://docs.bachs.io/guides/pagination.md",
+      "path": "reference/guides/pagination.md",
+      "sha256": "62a88c0a216c912b7b5185a94a6c353439872b992a2c75cc9b56a188d92fffab"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/idempotency.md",
+      "finalUrl": "https://docs.bachs.io/guides/idempotency.md",
+      "path": "reference/guides/idempotency.md",
+      "sha256": "569840de70c6a929bc70d9e41e4cc080c0a77fd258058f223d87fa47b421c30a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/checkout-sessions/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/checkout-sessions/object.md",
+      "path": "reference/api-reference/checkout-sessions/object.md",
+      "sha256": "14140b9b142b06a639f78b16c96ec9fa2189006d42b9cdf9869ad4c7d0bb4a43"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/create-checkout-session.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/create-checkout-session.md",
+      "path": "reference/api-reference/payments/create-checkout-session.md",
+      "sha256": "605e15835f398c137c10999a43f22b773def957ad7f77d85a6d02390062d6c06"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/checkout-sessions/get-checkout-session.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/checkout-sessions/get-checkout-session.md",
+      "path": "reference/api-reference/checkout-sessions/get-checkout-session.md",
+      "sha256": "9bd1891797af01cf15f3da08d872b034190eb552ce90fc1915b2bbda009bcd54"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/create-an-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/create-an-account.md",
+      "path": "reference/api-reference/accounts/create-an-account.md",
+      "sha256": "2dce2c265a8329c4ec22f55d9793208d4ded33e38a3a7525955867588f150e84"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/organizations/list-connected-accounts.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/organizations/list-connected-accounts.md",
+      "path": "reference/api-reference/organizations/list-connected-accounts.md",
+      "sha256": "324a3eb912f99b27da1bd890203d029c64e3de52644ced1efd027ae5bfd61a8f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/get-an-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/get-an-account.md",
+      "path": "reference/api-reference/accounts/get-an-account.md",
+      "sha256": "6d79011f1bac67d0d25487d7cee717847fae6201303a833ffb73d92caacc1eed"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/update-an-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/update-an-account.md",
+      "path": "reference/api-reference/accounts/update-an-account.md",
+      "sha256": "44e76bc1182c7e17b64b94d52f04416c0733a2c7942f4ea5c7b756539f448883"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/create-an-account-link.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/create-an-account-link.md",
+      "path": "reference/api-reference/accounts/create-an-account-link.md",
+      "sha256": "a412b1d05a70d53a80eea6e13147797bde09b0df1721bab0de85e27eb05856c9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/create-a-login-link.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/create-a-login-link.md",
+      "path": "reference/api-reference/accounts/create-a-login-link.md",
+      "sha256": "940f6df7d6605236201a0dba1819fca52746df34469f4c949a3ed8f42c212323"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/send-a-dashboard-invite.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/send-a-dashboard-invite.md",
+      "path": "reference/api-reference/accounts/send-a-dashboard-invite.md",
+      "sha256": "edd5bd5c72513308d9b78e3ec3d385660178f26fa0eecdcfded46b3b5ca3cde1"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/connected-accounts/attach-a-company-document.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/connected-accounts/attach-a-company-document.md",
+      "path": "reference/api-reference/connected-accounts/attach-a-company-document.md",
+      "sha256": "f4bcc8533195f6b02aea9f536616854794a2ff9ea9f1234d5b4b2712eec618d5"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/list-capabilities.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/list-capabilities.md",
+      "path": "reference/api-reference/accounts/list-capabilities.md",
+      "sha256": "2c6f87f186d9daa5ab1fbba28a4551ea4b8d5946c142775c35352a46fe97fd5f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/check-account-closure.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/check-account-closure.md",
+      "path": "reference/api-reference/accounts/check-account-closure.md",
+      "sha256": "10bcc8ecd624e661f16d646fcf682dce0cf1ff20b90ca694b283029d75d33d4f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/delete-a-connected-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/delete-a-connected-account.md",
+      "path": "reference/api-reference/accounts/delete-a-connected-account.md",
+      "sha256": "d78ec9cdeb2476309c4bee1051866383fa45a0cfdd758ea85103f4e88783c347"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/reject-an-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/reject-an-account.md",
+      "path": "reference/api-reference/accounts/reject-an-account.md",
+      "sha256": "5178c692d889310d31b71489fdcdd0b7c90ef4ab99cefca414a10e8e67a9ac1a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/connect-with-bachs/authorize-business-access.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/connect-with-bachs/authorize-business-access.md",
+      "path": "reference/api-reference/connect-with-bachs/authorize-business-access.md",
+      "sha256": "86d9fa50359440d3e1be033b5175242b81cf3201e2aa2e5187b9e0b1744c59d9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/connect-with-bachs/exchange-or-refresh-tokens.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/connect-with-bachs/exchange-or-refresh-tokens.md",
+      "path": "reference/api-reference/connect-with-bachs/exchange-or-refresh-tokens.md",
+      "sha256": "bdaab2e20e7f50039598aeb9705ec128966612b951006e5d10066504f26cd850"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/connect-with-bachs/end-an-app-connection.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/connect-with-bachs/end-an-app-connection.md",
+      "path": "reference/api-reference/connect-with-bachs/end-an-app-connection.md",
+      "sha256": "00e694881b412c92047fccd0f16c9e91b08aca6c3cb323719a813753dc9a94c5"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/connect-with-bachs/app-oauth-discovery.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/connect-with-bachs/app-oauth-discovery.md",
+      "path": "reference/api-reference/connect-with-bachs/app-oauth-discovery.md",
+      "sha256": "d400d9e6fe37980a45023bc79f5304284d539d3500b9d0c7de29d0f93f87794a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/object.md",
+      "path": "reference/api-reference/products/object.md",
+      "sha256": "a74c1c2675e1dddcfbf4cbf8a4097403f3469ae543fe72679e1fa225f14bfda6"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/create-a-product.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/create-a-product.md",
+      "path": "reference/api-reference/products/create-a-product.md",
+      "sha256": "df69473b3417abd799acbdce00f97880ca1cc7ad52d3185e93ec5fc74b9d332f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/retrieve-a-product.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/retrieve-a-product.md",
+      "path": "reference/api-reference/products/retrieve-a-product.md",
+      "sha256": "afc7b3e2697f1de0a2f98691cb5037659fc61a8cbef81112384c7733dc88db25"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/update-a-product.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/update-a-product.md",
+      "path": "reference/api-reference/products/update-a-product.md",
+      "sha256": "a7793f2abeffdb0a6af7e157df666f08a1984f8ccf67c62e16700ed70f8e0ac9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/list-products.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/list-products.md",
+      "path": "reference/api-reference/products/list-products.md",
+      "sha256": "6b7d347b3e66e327f9347c0c59a191dddf6a4e861a3a57cd708031464d723e6f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/archive-a-product.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/archive-a-product.md",
+      "path": "reference/api-reference/products/archive-a-product.md",
+      "sha256": "53fc3d94d54ff82717f998c39fc6756cc8f2ba985608f4137b0040979a55ef36"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/products/unarchive-a-product.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/products/unarchive-a-product.md",
+      "path": "reference/api-reference/products/unarchive-a-product.md",
+      "sha256": "4d8402fe04165ed08cfa3f17f0c85a896feff84d6d649b212891a62dd7cc88d3"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/subscriptions/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/subscriptions/object.md",
+      "path": "reference/api-reference/subscriptions/object.md",
+      "sha256": "9cca400ba7ec941d348901845b2a61a9f7c32075d3cda7bf62312901537ca81a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/subscriptions/list-subscriptions.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/subscriptions/list-subscriptions.md",
+      "path": "reference/api-reference/subscriptions/list-subscriptions.md",
+      "sha256": "555139aa6a536fd906dd11f11aa728940c556a14827ab3fb90abcab78a37256b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/subscriptions/get-subscription.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/subscriptions/get-subscription.md",
+      "path": "reference/api-reference/subscriptions/get-subscription.md",
+      "sha256": "6510a11d36cd32f41fb00cb3a9e5f5bf500d02942223c6722467235c609edc8b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/subscriptions/update-subscription.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/subscriptions/update-subscription.md",
+      "path": "reference/api-reference/subscriptions/update-subscription.md",
+      "sha256": "088446ffd56705ab183b0f76958fc4a8107280f5503f8e4f109ec1a64a6c76ec"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/subscriptions/cancel-subscription.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/subscriptions/cancel-subscription.md",
+      "path": "reference/api-reference/subscriptions/cancel-subscription.md",
+      "sha256": "e6b86683dd6f2fd8af33f514b7b1f039b4a2d52a5d2cc9f4a358f066a9acc3ca"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customers/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customers/object.md",
+      "path": "reference/api-reference/customers/object.md",
+      "sha256": "fac3dbc98019fd94d6a2f4b1f11f05ca9fe8406f6db6670708505b691c3a355d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customers/create-a-customer.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customers/create-a-customer.md",
+      "path": "reference/api-reference/customers/create-a-customer.md",
+      "sha256": "1c1c9a9b5b6e5b74022c7a98b59c1c1cff7b940935d8b1ff230ff0823e83283e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customers/retrieve-a-customer.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customers/retrieve-a-customer.md",
+      "path": "reference/api-reference/customers/retrieve-a-customer.md",
+      "sha256": "6f9efe6a5eb4a0c174df994c849c7ed4660bfab515e5ae0de3e235272cfb194c"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customers/update-a-customer.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customers/update-a-customer.md",
+      "path": "reference/api-reference/customers/update-a-customer.md",
+      "sha256": "a1175d04077bac6f65757972964a414502e29c686a7291c05c374dfc7968f01e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customers/list-customers.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customers/list-customers.md",
+      "path": "reference/api-reference/customers/list-customers.md",
+      "sha256": "14b241494ae93ed98c5dead9c0e12c9c65ab7c748ff320ddedcbd7f5dd676f32"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customer-sessions/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customer-sessions/object.md",
+      "path": "reference/api-reference/customer-sessions/object.md",
+      "sha256": "550bb91944d97ca4e7ae8550c8aeeb847757855e6663f9ccb5b0d00b8dbc5061"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/customer-sessions/create-a-customer-portal-session.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/customer-sessions/create-a-customer-portal-session.md",
+      "path": "reference/api-reference/customer-sessions/create-a-customer-portal-session.md",
+      "sha256": "8add5231e1a49860f04d04b4f7bfba52adaa872d9a7f934a5c3e178e21641600"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/object.md",
+      "path": "reference/api-reference/payments/object.md",
+      "sha256": "0ff36b0602854a06a7db4fbb6496e7dc8c792a2feafb1ac4889e01c8a0dcc8f8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/list-payments.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/list-payments.md",
+      "path": "reference/api-reference/payments/list-payments.md",
+      "sha256": "0bbb56f7f8eea7103016a2ff5bf891fcedb1aac8a393a53d6586402b8dcce3c8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/get-payment.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/get-payment.md",
+      "path": "reference/api-reference/payments/get-payment.md",
+      "sha256": "2ee126c65e0e29210f0382bfb871f0505d882385ba910000d920df06b1e1623d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/create-a-charge.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/create-a-charge.md",
+      "path": "reference/api-reference/payments/create-a-charge.md",
+      "sha256": "12e0197d9bd1bd0b5dd60429b9cf6379e868c0dc0e523994dbd12af489a02692"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/refunds/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/refunds/object.md",
+      "path": "reference/api-reference/refunds/object.md",
+      "sha256": "fffdc8c407c2d4619db1b2cade6761a40cc603918a28a3fe486f4698e3fbb8f7"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/refunds/create-refund.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/refunds/create-refund.md",
+      "path": "reference/api-reference/refunds/create-refund.md",
+      "sha256": "10bea159063b07d453b8c90174427a7dc1cb787e3c15e9feb3efe4dfe15ee222"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/refunds/list-refunds.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/refunds/list-refunds.md",
+      "path": "reference/api-reference/refunds/list-refunds.md",
+      "sha256": "8502af0e36074b424f40c10ba02d4ce8806e41749f0262c60e32bd713cf6e957"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/refunds/get-refund.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/refunds/get-refund.md",
+      "path": "reference/api-reference/refunds/get-refund.md",
+      "sha256": "aad12837a969b28e0ea08256b57706bea7bf83f624cd7b1ba73bda411d3e062e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/refunds/get-refund-by-charge.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/refunds/get-refund-by-charge.md",
+      "path": "reference/api-reference/refunds/get-refund-by-charge.md",
+      "sha256": "8631851f00983901b05c9ede5c0c12e19739061aba82efd5f474e335fc37aba0"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/disputes/get-dispute.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/disputes/get-dispute.md",
+      "path": "reference/api-reference/disputes/get-dispute.md",
+      "sha256": "d553e01b0f7dac946d6b44141ac95e519a8f6629381d2c16d57e38a97df5857d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/disputes/list-disputes.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/disputes/list-disputes.md",
+      "path": "reference/api-reference/disputes/list-disputes.md",
+      "sha256": "215d2738ded8c851a13a869c5288e9e8e3096c4213da5582c8ad20491bf6a8a6"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/disputes/submit-dispute.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/disputes/submit-dispute.md",
+      "path": "reference/api-reference/disputes/submit-dispute.md",
+      "sha256": "26ea3c7ee63a6549d2fbfef442bbc87c4615678fc2e5529532a5327a07cedf5e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/disputes/update-dispute-evidence.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/disputes/update-dispute-evidence.md",
+      "path": "reference/api-reference/disputes/update-dispute-evidence.md",
+      "sha256": "9b1d819896d7b0b155b75b76c33d69cdd50a3ea468cfdefdf978e7f24d4f562e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/disputes/upload-dispute-document.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/disputes/upload-dispute-document.md",
+      "path": "reference/api-reference/disputes/upload-dispute-document.md",
+      "sha256": "f4d353842dc323e514c0c7cb6992f4bc69c7226811371d532ff31ad5550cdc31"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/object.md",
+      "path": "reference/api-reference/payouts/object.md",
+      "sha256": "aff60d055953cc687e1fae65eb6f29f955ac5e087df832312eb87781e22996e1"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/create-payout.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/create-payout.md",
+      "path": "reference/api-reference/payouts/create-payout.md",
+      "sha256": "a07971562113de7b29a93bdf5e21ac58c09172235738c532b781d4e014adfa2d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/create-payout-quote.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/create-payout-quote.md",
+      "path": "reference/api-reference/payouts/create-payout-quote.md",
+      "sha256": "ed67f31d14ec0c170463fcdf07cdefd91526551ef86129821fe942d8ee32ae56"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/get-payout.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/get-payout.md",
+      "path": "reference/api-reference/payouts/get-payout.md",
+      "sha256": "e88611dab50107a20796f25539dab8d143ea762b51ba5cdb7138737fc094329f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/list-payouts.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/list-payouts.md",
+      "path": "reference/api-reference/payouts/list-payouts.md",
+      "sha256": "536a5d87bacb60ed576d3a95d4c177fc088eae71ed3f351676ddb7121a397e9b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payout-destinations/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payout-destinations/object.md",
+      "path": "reference/api-reference/payout-destinations/object.md",
+      "sha256": "dee41727262fda716222e358930ef8d3dbe0bbcf8a73694cdca5c0de17a882e3"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/create-payout-destination.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/create-payout-destination.md",
+      "path": "reference/api-reference/payouts/create-payout-destination.md",
+      "sha256": "ec85f6ac5dc18b4395a21feaf46798c48e8c87a0cf6aff0f8be227dec2e399a7"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/list-payout-destinations.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/list-payout-destinations.md",
+      "path": "reference/api-reference/payouts/list-payout-destinations.md",
+      "sha256": "9d8d79fa314a17d7ebab09c2442c3a4ac2226bd8c7e29b8647ed56474118ecf7"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/get-payout-destination.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/get-payout-destination.md",
+      "path": "reference/api-reference/payouts/get-payout-destination.md",
+      "sha256": "6003c956343b4a505387856d63479cf089e624a956620cc92cf7c0b538bbe0ef"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/update-payout-destination.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/update-payout-destination.md",
+      "path": "reference/api-reference/payouts/update-payout-destination.md",
+      "sha256": "59a823a89f432e113dad9b45bf471f896fd825e5c681877d8bf58326323d9e3e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/delete-payout-destination.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/delete-payout-destination.md",
+      "path": "reference/api-reference/payouts/delete-payout-destination.md",
+      "sha256": "60d41fcf20341705317df2e1437b1a7ac7eac9f6c81b6341a23504a1e89026c1"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/balance/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/balance/object.md",
+      "path": "reference/api-reference/balance/object.md",
+      "sha256": "d75da08835e6f1baca53f9dd93199fd534d93bddef7878625abd016143b8fab3"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/accounts/get-balances.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/accounts/get-balances.md",
+      "path": "reference/api-reference/accounts/get-balances.md",
+      "sha256": "09ebbe19bd630f9a260d45e3a54d2ff5545493d19b13d2e64a3c5e65179e7832"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/get-payout-schedule.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/get-payout-schedule.md",
+      "path": "reference/api-reference/payouts/get-payout-schedule.md",
+      "sha256": "0429e482fdbc9b4c8ab55795e372ccc7fe8b4150f1932e719c5340c8b179a907"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payouts/update-payout-schedule.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payouts/update-payout-schedule.md",
+      "path": "reference/api-reference/payouts/update-payout-schedule.md",
+      "sha256": "c6d23c04df36129f306995408a5364da743c782c1a793add32ad32c1d69177b1"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/virtual-accounts/object.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/virtual-accounts/object.md",
+      "path": "reference/api-reference/virtual-accounts/object.md",
+      "sha256": "3b8cf6b05b0d9be78b50d19fabd34ac491cef529d25fe170cd88cc1f63e4e70e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/virtual-accounts/create-a-virtual-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/virtual-accounts/create-a-virtual-account.md",
+      "path": "reference/api-reference/virtual-accounts/create-a-virtual-account.md",
+      "sha256": "5f6b279db54d83db066f06322165221359622a3e52a6a3cc5caff523db485847"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/virtual-accounts/get-a-virtual-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/virtual-accounts/get-a-virtual-account.md",
+      "path": "reference/api-reference/virtual-accounts/get-a-virtual-account.md",
+      "sha256": "052899f138b22ddf7969f814fe6d2c7810e1a52d09013c7f9b6f3a42ad7dc515"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/organizations/get-my-organization.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/organizations/get-my-organization.md",
+      "path": "reference/api-reference/organizations/get-my-organization.md",
+      "sha256": "04f79c4d4ed228928bb3177137edcc9d1862b240128ea9351d9af99efefda9f8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/organizations/get-checkout-settings.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/organizations/get-checkout-settings.md",
+      "path": "reference/api-reference/organizations/get-checkout-settings.md",
+      "sha256": "6de53a03184807ce695576ebaaf9a108edc617becd754fb3a2695cd71e1c813b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/organizations/update-checkout-settings.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/organizations/update-checkout-settings.md",
+      "path": "reference/api-reference/organizations/update-checkout-settings.md",
+      "sha256": "dfb9c36c6c16e21842cccaf85b4aca7e12c8ff18aed81347bb9606a2befb4eb9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/files/upload-a-compliance-file.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/files/upload-a-compliance-file.md",
+      "path": "reference/api-reference/files/upload-a-compliance-file.md",
+      "sha256": "b4af0b1a48b980393448230c4d88ae1807ec69c041197ea0c9b9dc8ac2cede8a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/media/upload-a-file.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/media/upload-a-file.md",
+      "path": "reference/api-reference/media/upload-a-file.md",
+      "sha256": "95e7710e6d61244d3e855f16ff774632af8536f6a272c5411253a293c4906de6"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/media/retrieve-an-upload.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/media/retrieve-an-upload.md",
+      "path": "reference/api-reference/media/retrieve-an-upload.md",
+      "sha256": "10e04977cedb9716e9c32cfb68d8103da00e90557c1c93847db3b18860a8f763"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/media/delete-an-upload.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/media/delete-an-upload.md",
+      "path": "reference/api-reference/media/delete-an-upload.md",
+      "sha256": "6e137dcf79a5e83b6d91438a12e95161c8dba9d309d58ffb9f47696e5f076d1e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/list-payment-methods.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/list-payment-methods.md",
+      "path": "reference/api-reference/payments/list-payment-methods.md",
+      "sha256": "fabdc06e37329579f118720ea699445d3a4fcf728704418f98510490afe63e5e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/list-payment-rails.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/list-payment-rails.md",
+      "path": "reference/api-reference/payments/list-payment-rails.md",
+      "sha256": "c659f4d852bc551737fa9070846291e8e1edaa5bbfde583e0dd85386543126ab"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/list-payout-supported-currencies.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/list-payout-supported-currencies.md",
+      "path": "reference/api-reference/payments/list-payout-supported-currencies.md",
+      "sha256": "e9ea5d6ee1588ee9e9be56c72b3da679df78ab4a8b174ae96e009c830bc9610b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/payments/list-supported-currencies.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/payments/list-supported-currencies.md",
+      "path": "reference/api-reference/payments/list-supported-currencies.md",
+      "sha256": "de7f5cdb034e940a84406e1e07f083d6f7843cf862721f284f1de9e425368d06"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/transfers/create-a-transfer.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/transfers/create-a-transfer.md",
+      "path": "reference/api-reference/transfers/create-a-transfer.md",
+      "sha256": "3bff1ea139e7adab0f1f310aa6d0308d2fef1e11d6b8cdafa2258969cad8438f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/transfers/list-transfers.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/transfers/list-transfers.md",
+      "path": "reference/api-reference/transfers/list-transfers.md",
+      "sha256": "14ff48caab8e0cf5b242f8d6d654e67e9c3c7b2544cbe84d6bfdb3efe580cfd8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/transfers/get-a-transfer.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/transfers/get-a-transfer.md",
+      "path": "reference/api-reference/transfers/get-a-transfer.md",
+      "sha256": "0091c4d4afd753fd31306fb9d87a090b2135a1caa79b89f73fc6450ad1d933d9"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/list-persons.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/list-persons.md",
+      "path": "reference/api-reference/persons/list-persons.md",
+      "sha256": "11eb221d71921acb4bbd418aecf83f87be0fe539cac36d82d3faf098cf335c8a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/add-a-person.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/add-a-person.md",
+      "path": "reference/api-reference/persons/add-a-person.md",
+      "sha256": "8ec6d395f350d072bf0df0c4eb200a015c300db7e6ab1f905d3d1a3e256d6503"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/read-a-person.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/read-a-person.md",
+      "path": "reference/api-reference/persons/read-a-person.md",
+      "sha256": "fa2790218dbfe050f2999eb8b661fdb8735579b0f52f2d8a9a68e67e0f18e6ef"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/update-a-person.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/update-a-person.md",
+      "path": "reference/api-reference/persons/update-a-person.md",
+      "sha256": "720fdad6510c3d40c784c0494c908f27efcb0d3aa693c144eb84a51d8d96e621"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/attach-a-document-to-a-person.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/attach-a-document-to-a-person.md",
+      "path": "reference/api-reference/persons/attach-a-document-to-a-person.md",
+      "sha256": "4e13ad3bba2408bbd0f5a132b6a7f913d2d1808dbdbf569dc26504403ee7bab4"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/persons/remove-a-person.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/persons/remove-a-person.md",
+      "path": "reference/api-reference/persons/remove-a-person.md",
+      "sha256": "2c04e94ac3c496e198717acc28d0702badb3bcd5367966abefc4a65fbba07dd6"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/requests-for-information/list-requests-for-information.md",
+      "path": "reference/api-reference/requests-for-information/list-requests-for-information.md",
+      "sha256": "789382cfaffde8293675d9e3415f5fb0335c44c7aded94d442d6e2a6a800c0dc"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/requests-for-information/answer-a-request-for-information.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/requests-for-information/answer-a-request-for-information.md",
+      "path": "reference/api-reference/requests-for-information/answer-a-request-for-information.md",
+      "sha256": "0c4c148e52fd43cc0cb89493f576b39781b79f40ed84463848b2fcc4923176b8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/identity-checks/get-a-persons-identity-link.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/identity-checks/get-a-persons-identity-link.md",
+      "path": "reference/api-reference/identity-checks/get-a-persons-identity-link.md",
+      "sha256": "c3a9090aa0eb607e5d2ccf2c22e0044214200af955f3d4a6246e86f7ff901363"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/identity-checks/replace-a-persons-identity-link.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/identity-checks/replace-a-persons-identity-link.md",
+      "path": "reference/api-reference/identity-checks/replace-a-persons-identity-link.md",
+      "sha256": "ee30a8059075f3953a409cc5dbbb1eabf3818f241e4ac3a43e88eabc00dc03db"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/identity-checks/email-a-person-their-identity-link.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/identity-checks/email-a-person-their-identity-link.md",
+      "path": "reference/api-reference/identity-checks/email-a-person-their-identity-link.md",
+      "sha256": "fb9aee12d5ff7e757a1773bda941991386c5078af8cfd28727721a59d7cd94f8"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/identity-checks/get-the-representatives-identity-check.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/identity-checks/get-the-representatives-identity-check.md",
+      "path": "reference/api-reference/identity-checks/get-the-representatives-identity-check.md",
+      "sha256": "a771b764f83689f31d2d233c72c0445b46e96bf757b2485b207a9fc461c39258"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/identity-checks/start-the-representatives-identity-check.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/identity-checks/start-the-representatives-identity-check.md",
+      "path": "reference/api-reference/identity-checks/start-the-representatives-identity-check.md",
+      "sha256": "fc8844f736477ee8945c94415c43cdafbce4852f0c17864de561e65c93141f4e"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/platform-fees/list-platform-fees.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/platform-fees/list-platform-fees.md",
+      "path": "reference/api-reference/platform-fees/list-platform-fees.md",
+      "sha256": "a56f544f765b5fba7f4209eb4e1a71dd304e44c1ce2df835bb6fa0c7eeb5a17d"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/platform-fees/get-a-platform-fee.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/platform-fees/get-a-platform-fee.md",
+      "path": "reference/api-reference/platform-fees/get-a-platform-fee.md",
+      "sha256": "8ada79ad82c6686449eed78cf35b001419b89c9d4484e9b27b239bbab1ed970a"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/reference/list-banks.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/reference/list-banks.md",
+      "path": "reference/api-reference/reference/list-banks.md",
+      "sha256": "bef5ca5ba717f98141760c8f07b2e952f6bbc59ca4339cd2c8f7f6d0cb7b9021"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/reference/list-mobile-money-providers.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/reference/list-mobile-money-providers.md",
+      "path": "reference/api-reference/reference/list-mobile-money-providers.md",
+      "sha256": "104d6777baed9a2daae52fa6372c2b1adad6c02f3f48c00a3f514974c11e8b08"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/reference/list-business-structures.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/reference/list-business-structures.md",
+      "path": "reference/api-reference/reference/list-business-structures.md",
+      "sha256": "1a0c2e1db90e761034f81904bfbb712296fb438888d4d51b962690f2d9e74d5b"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/reference/list-product-categories.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/reference/list-product-categories.md",
+      "path": "reference/api-reference/reference/list-product-categories.md",
+      "sha256": "ad742dbac510eb4cbb89363ebfe2985a170c628ad4aa46459577fe5c6d8c3b6f"
+    },
+    {
+      "url": "https://docs.bachs.io/api-reference/misc/resolve-a-bank-account.md",
+      "finalUrl": "https://docs.bachs.io/api-reference/misc/resolve-a-bank-account.md",
+      "path": "reference/api-reference/misc/resolve-a-bank-account.md",
+      "sha256": "250a674f85b462a55ed06d61061b6a81ef3569809aacb3af30f03d1ca5e92ab5"
+    },
+    {
+      "url": "https://docs.bachs.io/llms-full.txt",
+      "finalUrl": "https://docs.bachs.io/llms-full.txt",
+      "path": "reference/llms-full.txt",
+      "sha256": "a7ef8b94844d8005b109f294ba83eac00d5cb5c84e9ced07f4718eb30c991665"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/withdraw-to-bank-abroad.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/payout-using-api.md",
+      "path": "reference/guides/payouts/withdraw-to-bank-abroad.md",
+      "sha256": "28626e86df230e8f1e005b20da4fc3f6bbb49045e608aeb2b5cf715fed4f00ea"
+    }
+  ],
+  "redirects": [
+    {
+      "url": "https://docs.bachs.io/guides/payouts/withdraw-to-bank-abroad.md",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/payout-using-api.md"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/platform-fees",
+      "finalUrl": "https://docs.bachs.io/connect/fees"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/split-payments/destination",
+      "finalUrl": "https://docs.bachs.io/connect/guides/marketplace"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/processing-fees",
+      "finalUrl": "https://docs.bachs.io/connect/fees"
+    },
+    {
+      "url": "https://docs.bachs.io/connect/guides/identity-verification",
+      "finalUrl": "https://docs.bachs.io/connect/guides/platform-you-manage-risk"
+    },
+    {
+      "url": "https://docs.bachs.io/guides/payouts/withdraw-to-bank-abroad",
+      "finalUrl": "https://docs.bachs.io/guides/payouts/payout-using-api"
+    }
+  ],
+  "unavailableMarkdown": [
+    "https://docs.bachs.io/connect/guides/identity-verification"
+  ],
+  "placeholders": [
+    "https://docs.bachs.io/community/GITHUB_PROFILE_URL",
+    "https://docs.bachs.io/community/REPO_URL",
+    "https://docs.bachs.io/GITHUB_PROFILE_URL",
+    "https://docs.bachs.io/REPO_URL"
+  ]
+}

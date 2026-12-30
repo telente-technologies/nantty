@@ -39,6 +39,6 @@ export type BvnConsentStatus = "not_started" | "pending" | "verified" | "failed"
 
 export interface BvnConsentStart {
   readonly status: BvnConsentStatus;
-  readonly consentUrl?: string;
+  readonly verificationUrl?: string;
   readonly reference?: string;
 }

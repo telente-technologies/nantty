@@ -234,7 +234,7 @@ func TestReconciliationClassifiesEveryBreak(t *testing.T) {
 	harness := startLedgerAgainstFreshSchema(t)
 	collect := func(reference string, amount int64) {
 		harness.mustPost(models.JournalEntryRequest{Reference: "collect-" + reference, Kind: "test.collected", ExternalReference: reference, Lines: []models.JournalLineRequest{
-			{Account: models.PlatformProviderBalanceAccount("flutterwave", "NGN"), Direction: models.Debit, AmountMinor: amount},
+			{Account: models.PlatformProviderBalanceAccount("bachs", "NGN"), Direction: models.Debit, AmountMinor: amount},
 			{Account: models.SellerAvailableAccount("grace", "NGN"), Direction: models.Credit, AmountMinor: amount},
 		}})
 	}
@@ -245,7 +245,7 @@ func TestReconciliationClassifiesEveryBreak(t *testing.T) {
 	err := databases.RunInMoneyTransaction(context.Background(), harness.database, func(ctx context.Context, transaction *sql.Tx) error {
 		var reconcileError error
 		report, reconcileError = harness.ledger.ReconcileProviderSettlements(ctx, transaction, ledgerservices.ReconcileProviderSettlementsRequest{
-			Provider: "flutterwave", WindowStartsAt: time.Now().Add(-time.Hour), WindowEndsAt: time.Now().Add(time.Hour),
+			Provider: "bachs", WindowStartsAt: time.Now().Add(-time.Hour), WindowEndsAt: time.Now().Add(time.Hour),
 			Items: []ledgerservices.ProviderSettlementItem{
 				{ProviderReference: "ps_matched", AmountMinor: 5000, Currency: "NGN"},
 				{ProviderReference: "ps_wrong_amount", AmountMinor: 6900, Currency: "NGN"},

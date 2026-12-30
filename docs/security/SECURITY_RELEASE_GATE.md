@@ -23,10 +23,10 @@ A release candidate **MUST NOT** be promoted to production until **all Mandatory
 | Gate | Status | Required Action Before Production Launch |
 | --- | --- | --- |
 | **CI Workflow `.github/workflows/security.yml`** | **PENDING CI** | Full `gitleaks`, `govulncheck`, `pip-audit`, `mix hex.audit`, `trivy-action` (fs & terraform config) green on PR |
-| **Go Backend Suites & Race Detector** | **BLOCKED (Env)** | Run `go test -race ./...` across `goIdentity`, `goMoney` (incl. `SEC-2026-001`, `SEC-2026-002`, `flutterwaveFlows`), `goCommerce`, `goAds`, `goLive`, `goTrust` against ephemeral PostgreSQL + Valkey |
+| **Go Backend Suites & Race Detector** | **BLOCKED (Env)** | Run `go test -race ./...` across `goIdentity`, `goMoney` (incl. `SEC-2026-001`, `SEC-2026-002`, `bachsFlows`), `goCommerce`, `goAds`, `goLive`, `goTrust` against ephemeral PostgreSQL + Valkey |
 | **Prisma TS Services** | **BLOCKED (Env)** | Run `prisma generate` + `vitest run` in `social` (incl. `SEC-2026-003`), `media`, `notifications`, `search`, `support` |
 | **Sandbox DB Integration Suites** | **BLOCKED (Env)** | Run `@nantty/sandbox-service` `credentialControl.integration.test.ts` & `webhookControl.integration.test.ts` against PostgreSQL |
 | **Elixir & Python Suites** | **BLOCKED (Env)** | Run `mix test` (`realtime`) and `pytest` (`intelligence`) |
 | **CI/CD Hardening (`SEC-2026-008`, `SEC-2026-009`)** | **OPEN** | Pin third-party GitHub Actions to commit SHAs; provision & wire `sandbox` deployment in `deploy.yml` before enabling public Sandbox |
-| **AWS Terraform & Live Sandbox Smoke (`SEC-2026-011`, `SEC-2026-012`)** | **BLOCKED_EXTERNAL** | Apply `infra/aws/` HAProxy/Private CA mTLS stack; execute live sandbox verification for Flutterwave, Smile ID, Kwikpik, Apple/Google IAP |
+| **AWS Terraform & Live Sandbox Smoke (`SEC-2026-011`, `SEC-2026-012`)** | **BLOCKED_EXTERNAL** | Apply `infra/aws/` HAProxy/Private CA mTLS stack; execute live sandbox verification for Bachs, Smile ID, Kwikpik, Apple/Google IAP |
 | **Native Mobile Store Builds** | **NOT TESTED (Env)** | Execute Android APK/AAB (`.github/workflows/androidApk.yml`) & iOS archive builds on CI runners |

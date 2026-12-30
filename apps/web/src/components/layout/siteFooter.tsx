@@ -62,7 +62,7 @@ export function SiteFooterWithGiantWordmark() {
       <div className={`pageContainer ${styles.topRow}`}>
         <div className={styles.brandColumn}>
           <NanttyWordmarkHomeLink tone="light" />
-          <p className={styles.brandLine}>Social Commerce, built in Nigeria. Real sellers, prices in your local currency, and your money held safely until your order arrives.</p>
+          <p className={styles.brandLine}>A digital commerce platform being built for a more accountable way to discover, connect, buy and sell online.</p>
           <a href={contactMailtoHref} className={styles.emailLink}>
             {contactEmailDisplayText}
           </a>
@@ -92,7 +92,7 @@ export function SiteFooterWithGiantWordmark() {
       </div>
       <div className={`pageContainer ${styles.bottomRow}`}>
         <p>© {currentYear} Nantty. Made in Nigeria. <CookieSettingsButton className={styles.footerLink} /></p>
-        <p>Prices in your local currency. Payments held in escrow until delivery is confirmed.</p>
+        <p>Payment-partner escrow is planned for eligible Nigerian orders, not every transaction.</p>
         <ThemeSwitcher label="Colour theme" className={styles.themeSwitcher} />
       </div>
       <p className={styles.giantWordmark} aria-hidden="true">Nantty</p>

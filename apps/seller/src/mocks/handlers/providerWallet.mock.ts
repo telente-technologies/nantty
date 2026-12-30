@@ -25,7 +25,7 @@ export function registerProviderWalletMockHandlers(): void {
     const state = readMockPayoutOnboardingState(requireMockStorePrincipal(request).storeId);
     if (state.status !== "verified") throw new MockHttpError(409, "WALLET_NOT_READY", "Your wallet is not ready yet. Finish verification first.");
     return respondWithJson(200, {
-      wallet: { provider: "flutterwave", currency: "NGN", status: "active", accountName: state.legalName ?? "NANTTY SELLER", accountNumber: "8573920146", bankName: "Mock Microfinance Bank", bankCode: "090000", fundingNumbers: [{ accountNumber: "8573920146", bankName: "Mock Microfinance Bank" }], createdAt: new Date(Date.now() - 86_400_000).toISOString(), frozenAt: null },
+      wallet: { provider: "bachs", currency: "NGN", status: "active", accountName: state.legalName ?? "NANTTY SELLER", accountNumber: "8573920146", bankName: "Mock Microfinance Bank", bankCode: "090000", fundingNumbers: [{ accountNumber: "8573920146", bankName: "Mock Microfinance Bank" }], createdAt: new Date(Date.now() - 86_400_000).toISOString(), frozenAt: null },
       balances: { currency: "NGN", availableMinor: 1_250_000, depositHoldMinor: 0, escrowLockedMinor: 0, outgoingMinor: 0, reservedPayoutMinor: 0, debtMinor: 0 },
     });
   });
@@ -38,7 +38,7 @@ export function registerProviderWalletMockHandlers(): void {
     if (record.status === "verified") return respondWithJson(202, { status: "verified" });
     record.status = "pending";
     record.startedAt = Date.now();
-    return respondWithJson(202, { status: "pending", consentUrl: "/settings/payouts?bvnConsent=returned", reference: `bvn-mock-${storeId}` });
+    return respondWithJson(202, { status: "pending", verificationUrl: "/settings/payouts?bvnConsent=returned", reference: `bvn-mock-${storeId}` });
   });
 
   registerMockRoute("GET", "/payments/payout-onboarding/me/bank-validation", (request) => respondWithJson(200, { status: readConsent(requireMockStorePrincipal(request).storeId).status }));

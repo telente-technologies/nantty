@@ -13,10 +13,10 @@ import { presentPaymentProblem } from "@/utils/paymentProblem.util";
 import { payoutQueryKeys } from "./payoutOnboardingQueries.hook";
 
 const statusCopy: Record<string, string> = {
-  not_started: "Give consent with your bank so we can confirm the BVN and bank account are yours. It takes a minute.",
-  pending: "Waiting for your BVN consent. Finish it in the window that opened, then come back here.",
-  verified: "Your BVN is confirmed. Your wallet account number is being set up.",
-  failed: "We couldn't confirm your BVN. Check the details you entered, or contact support.",
+  not_started: "Our payment partner, Bachs, checks that the BVN and bank account are yours. It takes a minute.",
+  pending: "Waiting for your identity check. If a window opened, finish it there, then come back here.",
+  verified: "Your identity is verified. Your wallet account number is being set up.",
+  failed: "We couldn't verify your details. Check what you entered, or contact support.",
   manual_review: "We're checking your details by hand. This usually takes a working day.",
 };
 
@@ -38,7 +38,7 @@ export function BvnConsentCard({ onVerify }: { readonly onVerify: () => void }) 
   const start = useMutation({
     mutationFn: async () => {
       const started = await providerWalletService.startBvnConsent();
-      if (started.consentUrl && !shouldUseMockForPath("/api/v1/payments")) await WebBrowser.openAuthSessionAsync(started.consentUrl, BVN_CONSENT_RETURN_URL).catch(() => null);
+      if (started.verificationUrl && !shouldUseMockForPath("/api/v1/payments")) await WebBrowser.openAuthSessionAsync(started.verificationUrl, BVN_CONSENT_RETURN_URL).catch(() => null);
       return started;
     },
     onSettled: refreshAll,
@@ -48,10 +48,10 @@ export function BvnConsentCard({ onVerify }: { readonly onVerify: () => void }) 
   if (status === "verified") return null;
   return (
     <View style={styles.card}>
-      <Text size={15} weight={600} lineHeight={19.5}>Confirm your BVN</Text>
+      <Text size={15} weight={600} lineHeight={19.5}>Verify your identity</Text>
       <Text size={13} lineHeight={18} color={colors.textMuted}>{statusCopy[status] ?? statusCopy.pending}</Text>
       {status === "manual_review" ? null : (
-        <Button title={status === "pending" ? "Open consent again" : "Give BVN consent"} height={40} loading={start.isPending} onPress={() => start.mutate()} />
+        <Button title={status === "pending" ? "Open verification again" : "Verify identity"} height={40} loading={start.isPending} onPress={() => start.mutate()} />
       )}
       {status === "pending" ? <Button variant="subtle" title="Check status" height={40} onPress={refreshAll} /> : null}
     </View>

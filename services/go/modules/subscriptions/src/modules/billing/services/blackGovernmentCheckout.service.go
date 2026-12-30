@@ -110,7 +110,7 @@ func (billing Billing) StartGovernmentBlackCheckout(ctx context.Context, userId 
 		return CheckoutView{}, err
 	}
 	view := CheckoutView{
-		SubscriptionId: subscriptionId.String(), Provider: "flutterwave", Price: money(price.WebMonthlyMinor, regionpricing.BlackCurrencyCode),
+		SubscriptionId: subscriptionId.String(), Provider: billing.Container.Payments.Container.Settings.DefaultProvider, Price: money(price.WebMonthlyMinor, regionpricing.BlackCurrencyCode),
 		Discount:  models.PriceQuote{ListAmountMinor: price.WebMonthlyMinor, AmountMinor: price.WebMonthlyMinor, DiscountKind: "none"},
 		LineItems: charge.LineItems, Reference: opened.Reference,
 	}

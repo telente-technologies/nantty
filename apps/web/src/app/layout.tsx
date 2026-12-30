@@ -17,7 +17,7 @@ const interFont = Inter({ subsets: ["latin"], display: "swap", variable: "--font
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.siteUrl),
   title: {
-    default: "Nantty — Shop the sellers you already watch",
+    default: "Nantty — Buy and sell online with confidence",
     template: "%s · Nantty",
   },
   description: siteConfig.description,
@@ -28,13 +28,13 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_NG",
     siteName: siteConfig.name,
-    title: "Nantty — Shop the sellers you already watch",
+    title: "Nantty — Buy and sell online with confidence",
     description: siteConfig.description,
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nantty — Shop the sellers you already watch",
+    title: "Nantty — Buy and sell online with confidence",
     description: siteConfig.description,
   },
   manifest: "/manifest.webmanifest",

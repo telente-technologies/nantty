@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"nantty/modules/payments/src/constants"
 	"nantty/modules/payments/src/integrations"
 	"nantty/modules/payments/src/modules/gateway"
 	"nantty/platform/httpserver"
@@ -27,7 +28,7 @@ func (controller WebhooksController) readRawBody(writer http.ResponseWriter, req
 }
 
 func (controller WebhooksController) ReceiveProviderWebhook(writer http.ResponseWriter, request *http.Request) {
-	if request.PathValue("provider") != integrations.FlutterwaveProviderName {
+	if !constants.IsKnownProvider(request.PathValue("provider")) {
 		httpserver.WriteErrorResponse(writer, request, controller.Application.Container.Resources.Logger, httpserver.ErrNotFound)
 		return
 	}

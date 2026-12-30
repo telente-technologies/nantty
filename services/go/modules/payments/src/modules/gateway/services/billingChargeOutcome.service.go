@@ -14,7 +14,6 @@ import (
 
 const (
 	BillingChargeNotStarted       = "not_started"
-	billingChargeUnknownWindow    = time.Hour
 	billingChargeNeverSentAfter   = 2 * time.Minute
 	billingChargeNeverSentMessage = "the charge never reached the provider"
 )
@@ -36,9 +35,8 @@ func (gateway *PaymentGateway) ConfirmPreviousBillingCharge(ctx context.Context,
 	if err != nil {
 		return "", err
 	}
-	_, verifyErr := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference})
-	var requestError *integrations.ProviderRequestError
-	if errors.As(verifyErr, &requestError) && requestError.StatusCode == http.StatusNotFound {
+	_, verifyErr := provider.VerifyCharge(ctx, interfaces.ChargeLookup{Reference: reference, ProviderChargeId: intent.ProviderTransactionID, ProviderCheckoutId: intent.ProviderCheckoutID})
+	if isProviderNotFound(verifyErr) {
 		if age < billingChargeNeverSentAfter {
 			return BillingChargePending, nil
 		}
@@ -56,8 +54,10 @@ func (gateway *PaymentGateway) ConfirmPreviousBillingCharge(ctx context.Context,
 	if err != nil {
 		return "", err
 	}
-	if result.Status == BillingChargePending && age >= billingChargeUnknownWindow {
-		return BillingChargeFailed, nil
-	}
 	return result.Status, nil
+}
+
+func isProviderNotFound(err error) bool {
+	var requestError *integrations.ProviderRequestError
+	return errors.As(err, &requestError) && requestError.StatusCode == http.StatusNotFound
 }

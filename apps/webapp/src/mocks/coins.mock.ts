@@ -51,7 +51,7 @@ export const coinsMocks: MockRoute[] = [
     pendingPurchasesByReference.set(reference, { coins: seed.coins + (seed.bonusCoins ?? 0), credited: false });
     const returnUrl = `${MOCK_COIN_RETURN_PATH}?reference=${reference}`;
     const checkoutUrl = `/pay/demo?reference=${reference}&next=${encodeURIComponent(returnUrl)}`;
-    return { reference, provider: "flutterwave", purchaseChannel: "web_checkout", accessCode: "", checkoutUrl, authorizationUrl: checkoutUrl };
+    return { reference, provider: "bachs", purchaseChannel: "web_checkout", accessCode: "", checkoutUrl, authorizationUrl: checkoutUrl };
   }),
   createMockRoute("POST", "/api/v1/coins/purchases/:reference/verify", ({ params }) => {
     const purchase = pendingPurchasesByReference.get(params.reference!);

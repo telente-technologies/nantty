@@ -128,7 +128,7 @@ func checkoutGroupsOf(intent *ent.PaymentIntent) []models.CheckoutGroupAllocatio
 }
 
 func CollectionLinesForIntent(provider, currency string, amountMinor int64, groups []models.CheckoutGroupAllocation) []ledgermodels.JournalLineRequest {
-	if provider == constants.ProviderFlutterwave {
+	if constants.ProviderCollectsDirectSharesOnPlatform(provider) {
 		groups = nil
 	}
 	var directShares, directFees int64
@@ -148,7 +148,7 @@ func CollectionLinesForIntent(provider, currency string, amountMinor int64, grou
 }
 
 func CollectionAssetAccount(provider, currency string) ledgermodels.AccountRef {
-	if provider == constants.ProviderFlutterwave {
+	if constants.ProviderCollectsIntoPendingBalance(provider) {
 		return ledgermodels.PlatformProviderPendingAccount(provider, currency)
 	}
 	return ledgermodels.PlatformProviderBalanceAccount(provider, currency)

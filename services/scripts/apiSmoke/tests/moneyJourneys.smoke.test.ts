@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, stepUpStaffForMoneyAction, stepUpUser, type StaffActor, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, waitFor } from "../src/apiClient.util.js";
 import { addToCart, checkout, createBuyerWithAddress, createStoreWithProduct, onboardPayoutAccount, psql, shipAndDeliver, type SmokeStore } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState, readWallet, settleCardPaymentsFor, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState, readWallet, settleCardPaymentsFor, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeBachs.util.js";
 import { expectClearError } from "../src/journeyChecks.util.js";
 import { verifySellerBusiness } from "../src/sellerVerification.util.js";
 
@@ -73,7 +73,7 @@ describe("money journeys: multi-seller checkout, escrow timers, fees, payout, re
     expect(earlyRevenue, "the escrow fee is earned on release, not at payment").toBe("0");
   });
 
-  it("releases automatically 3 days after delivery (timer set to 72h, then time-travelled) into the seller's Flutterwave wallet", { timeout: 240_000 }, async () => {
+  it("releases automatically 3 days after delivery (timer set to 72h, then time-travelled) into the seller's Bachs wallet", { timeout: 240_000 }, async () => {
     await onboardPayoutAccount(storeA.seller);
     await shipAndDeliver(storeA, orderA);
     const timer = await waitFor(async () => {
@@ -123,7 +123,7 @@ describe("money journeys: multi-seller checkout, escrow timers, fees, payout, re
     expect([200, 201, 202, 204, 404], describeResponse(run)).toContain(run.status);
     const transfer = await waitFor(async () => {
       const state = await readProviderState();
-      return Object.values(state.transfers).find((candidate) => isOpenProviderTransfer(candidate) && candidate.AmountMinor === requested.body.netAmount?.amountMinor);
+      return (state.transfers ?? []).find((candidate) => isOpenProviderTransfer(candidate) && candidate.AmountMinor === requested.body.netAmount?.amountMinor);
     }, 60_000, 1000);
     expect(transfer, "no payout transfer reached the provider").toBeDefined();
     await settleTransferThroughProvider(transfer!.Reference);

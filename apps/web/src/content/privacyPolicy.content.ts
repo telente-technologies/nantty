@@ -50,7 +50,7 @@ const privacyPolicyIntroductionSections: readonly LegalDocumentSection[] = [
     heading: "Where data comes from",
     paragraphs: ["Most data comes from you and your devices. We also receive data from:"],
     bullets: [
-      "our payment partner (Flutterwave) about payments, wallet funding, payouts, chargebacks and bank account checks;",
+      "our payment partner (Bachs) about payments, wallet funding, payouts, chargebacks and bank account checks;",
       "Smile ID about identity and liveness checks;",
       "Apple and Google about in-app purchases, refunds and push notifications;",
       "Apple and Google, if you sign in with them;",

@@ -25,11 +25,11 @@ func TestOnlyOneLiveAttemptAndALateSuccessOnASupersededAttemptIsRefunded(t *test
 	for _, attempt := range []HarnessReference{{first.Body["reference"].(string)}, {second.Body["reference"].(string)}} {
 		harness.CompleteCheckoutThroughWebhook(attempt.reference, 0, processingFeeFor(300_000))
 	}
-	if harness.Flutterwave.Calls("POST /transactions") != 1 || harness.balance(ledgermodels.PaymentsAwaitingApplicationAccount("NGN")) != 0 {
-		t.Fatalf("duplicate payment not refunded exactly once (refund calls %d)", harness.Flutterwave.Calls("POST /transactions"))
+	if harness.Bachs.Calls("POST /refunds") != 1 || harness.balance(ledgermodels.PaymentsAwaitingApplicationAccount("NGN")) != 0 {
+		t.Fatalf("duplicate payment not refunded exactly once (refund calls %d)", harness.Bachs.Calls("POST /refunds"))
 	}
 	harness.deliverRefundProcessed(second.Body["reference"].(string))
-	if harness.balance(ledgermodels.WalletInboundEscrowAccount(buyer, escrowIdForOrder(t, harness, orderId), "NGN")) != 300_000 || harness.balance(ledgermodels.RefundsPayableAccount("flutterwave", "NGN")) != 0 {
+	if harness.balance(ledgermodels.WalletInboundEscrowAccount(buyer, escrowIdForOrder(t, harness, orderId), "NGN")) != 300_000 || harness.balance(ledgermodels.RefundsPayableAccount("bachs", "NGN")) != 0 {
 		t.Fatalf("the order was not held exactly once: %v", harness.NonZeroBalances())
 	}
 	harness.AssertLedgerHealthy()

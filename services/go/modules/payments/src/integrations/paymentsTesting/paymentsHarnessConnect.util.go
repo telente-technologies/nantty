@@ -36,7 +36,7 @@ func (harness *MoneyHarness) OnboardConnectedAccount(userId string, acceptPaymen
 		}
 		return account.RecipientCode
 	}
-	harness.CompleteBvnConsent(userId)
+	harness.CompletePayoutVerification(userId)
 	wallet, err := harness.Payments.Application.Gateway.FindProviderWallet(context.Background(), harness.Database, userId)
 	if err != nil {
 		harness.T.Fatalf("payout wallet for %s was not created: %v", userId, err)
@@ -64,16 +64,16 @@ func (harness *MoneyHarness) PreparePayoutOnboarding(userId string, acceptPaymen
 	gateway.ProcessDueConnectedAccountJobs(ctx, 20)
 }
 
-func (harness *MoneyHarness) CompleteBvnConsent(userId string) {
+func (harness *MoneyHarness) CompletePayoutVerification(userId string) {
 	harness.T.Helper()
 	token := harness.Tokens.UserAccessToken(userId)
 	started := harness.Call(http.MethodPost, "/api/v1/payments/payout-onboarding/me/bank-validation", token, "", nil)
-	if started.Status != http.StatusAccepted || started.Body["consentUrl"] == nil {
-		harness.T.Fatalf("bvn consent start for %s: %d %s", userId, started.Status, started.Raw)
+	if started.Status != http.StatusAccepted || started.Body["verificationUrl"] == nil {
+		harness.T.Fatalf("payout verification start for %s: %d %s", userId, started.Status, started.Raw)
 	}
 	polled := harness.Call(http.MethodGet, "/api/v1/payments/payout-onboarding/me/bank-validation", token, "", nil)
 	if polled.Body["status"] != "verified" {
-		harness.T.Fatalf("bvn consent result for %s: %d %s", userId, polled.Status, polled.Raw)
+		harness.T.Fatalf("payout verification result for %s: %d %s", userId, polled.Status, polled.Raw)
 	}
 	level, err := harness.Payments.Application.Gateway.ReadVerificationLevel(context.Background(), userId)
 	if err != nil || level.Level < models.VerificationLevelPayout {
@@ -92,12 +92,12 @@ func (harness *MoneyHarness) WalletRef(userId string) string {
 
 func (harness *MoneyHarness) DeliverWebhook(body []byte, headers http.Header) HarnessResponse {
 	harness.T.Helper()
-	return harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers)
+	return harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers)
 }
 
 func (harness *MoneyHarness) DeliverProviderEvent(event string, data map[string]any) HarnessResponse {
 	harness.T.Helper()
-	body, headers := SignedFlutterwaveWebhook(event, data)
+	body, headers := SignedBachsWebhook(event, data)
 	response := harness.DeliverWebhook(body, headers)
 	if response.Status != http.StatusOK {
 		harness.T.Fatalf("%s webhook: %d %s", event, response.Status, response.Raw)
@@ -107,8 +107,8 @@ func (harness *MoneyHarness) DeliverProviderEvent(event string, data map[string]
 
 func (harness *MoneyHarness) DepositToWallet(userId string, amountMinor int64) string {
 	harness.T.Helper()
-	reference := fmt.Sprintf("PSA_%d", time.Now().UnixNano())
-	body, headers := harness.Flutterwave.FundWalletAndSignWebhook(harness.WalletRef(userId), amountMinor, reference, 0)
+	reference := fmt.Sprintf("dep_%d", time.Now().UnixNano())
+	body, headers := harness.Bachs.FundWalletAndSignWebhook(harness.WalletRef(userId), amountMinor, reference, 0)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		harness.T.Fatalf("funding webhook: %d %s", response.Status, response.Raw)
 	}
@@ -124,23 +124,23 @@ func (harness *MoneyHarness) RunMoneyWorkers() {
 	gateway.ReleaseDueWalletHolds(ctx, 100)
 }
 
-func (harness *MoneyHarness) PayCheckout(reference string, feeMinor int64, paymentType string) *FakeFlwTransaction {
+func (harness *MoneyHarness) PayCheckout(reference string, feeMinor int64, paymentType string) *FakeBachsCharge {
 	harness.T.Helper()
 	return harness.CompleteCheckoutWithPaymentType(reference, 0, feeMinor, paymentType)
 }
 
-func (harness *MoneyHarness) CompleteCheckoutThroughWebhook(reference string, paidAmountOverride, feeMinor int64) *FakeFlwTransaction {
+func (harness *MoneyHarness) CompleteCheckoutThroughWebhook(reference string, paidAmountOverride, feeMinor int64) *FakeBachsCharge {
 	harness.T.Helper()
 	return harness.CompleteCheckoutWithPaymentType(reference, paidAmountOverride, feeMinor, "card")
 }
 
-func (harness *MoneyHarness) CompleteCheckoutWithPaymentType(reference string, paidAmountOverride, feeMinor int64, paymentType string) *FakeFlwTransaction {
+func (harness *MoneyHarness) CompleteCheckoutWithPaymentType(reference string, paidAmountOverride, feeMinor int64, paymentType string) *FakeBachsCharge {
 	harness.T.Helper()
-	transaction := harness.Flutterwave.CompleteCheckout(reference, paidAmountOverride, feeMinor, paymentType)
+	transaction := harness.Bachs.CompleteCheckout(reference, paidAmountOverride, feeMinor, paymentType)
 	if transaction == nil {
 		harness.T.Fatalf("no checkout for %s", reference)
 	}
-	body, headers := harness.Flutterwave.ChargeWebhook(transaction)
+	body, headers := harness.Bachs.ChargeWebhook(transaction)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		harness.T.Fatalf("charge webhook for %s: %d %s", reference, response.Status, response.Raw)
 	}
@@ -155,7 +155,6 @@ func TestBankAccountNumberFor(userId string) string {
 
 func (harness *MoneyHarness) SettleCardPayments(currency string) {
 	harness.T.Helper()
-	harness.Flutterwave.SettleAll(currency)
 	harness.Payments.Application.Gateway.ProcessProviderSettlements(context.Background(), nil)
 	harness.RunMoneyWorkers()
 }
@@ -166,10 +165,10 @@ func (harness *MoneyHarness) FinishTransfer(reference string, succeeded bool) {
 	if succeeded {
 		outcome = interfaces.OutcomeSucceeded
 	}
-	if !harness.Flutterwave.SetPayoutOutcome(reference, outcome) {
+	if !harness.Bachs.SetPayoutOutcome(reference, outcome) {
 		harness.T.Fatalf("no transfer %s at the provider", reference)
 	}
-	body, headers := harness.Flutterwave.TransferWebhook(reference)
+	body, headers := harness.Bachs.TransferWebhook(reference)
 	if response := harness.DeliverWebhook(body, headers); response.Status != http.StatusOK {
 		harness.T.Fatalf("transfer webhook for %s: %d %s", reference, response.Status, response.Raw)
 	}
@@ -181,7 +180,7 @@ func (harness *MoneyHarness) SeedWalletAvailable(userId string, amountMinor int6
 	reference := fmt.Sprintf("seed-wallet-%s-%d", userId, time.Now().UnixNano())
 	err := databases.RunInMoneyTransaction(context.Background(), harness.Database, func(ctx context.Context, transaction *sql.Tx) error {
 		_, err := harness.Ledger.PostBalancedJournalEntry(ctx, transaction, ledgermodels.JournalEntryRequest{Reference: reference, Kind: "test.seedWallet", Lines: []ledgermodels.JournalLineRequest{
-			{Account: ledgermodels.ProviderWalletMirrorAccount("flutterwave", ref, "NGN"), Direction: ledgermodels.Debit, AmountMinor: amountMinor},
+			{Account: ledgermodels.ProviderWalletMirrorAccount("bachs", ref, "NGN"), Direction: ledgermodels.Debit, AmountMinor: amountMinor},
 			{Account: ledgermodels.WalletAvailableAccount(userId, "NGN"), Direction: ledgermodels.Credit, AmountMinor: amountMinor},
 		}})
 		return err
@@ -189,7 +188,7 @@ func (harness *MoneyHarness) SeedWalletAvailable(userId string, amountMinor int6
 	if err != nil {
 		harness.T.Fatal(err)
 	}
-	harness.Flutterwave.CreditWalletWithoutFee(ref, amountMinor, reference)
+	harness.Bachs.CreditWalletWithoutFee(ref, amountMinor, reference)
 }
 
 func (harness *MoneyHarness) countryOf(userId string) string {

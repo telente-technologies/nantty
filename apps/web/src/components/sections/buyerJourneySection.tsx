@@ -13,7 +13,7 @@ interface BuyerJourneyStep {
 const buyerJourneySteps: readonly BuyerJourneyStep[] = [
   {
     title: "Discover",
-    description: "The planned feed brings together posts, clips and seller content. When the feature is available, a tagged item can take you to its product page.",
+    description: "Discover products and businesses through the planned feed, with posts, clips and links to product pages.",
     screen: "martProductsScreen",
     screenAlt: "Nantty Mart tab with Ankara dresses, earbuds and skincare priced in naira",
   },
@@ -24,14 +24,14 @@ const buyerJourneySteps: readonly BuyerJourneyStep[] = [
     screenAlt: "Chat with Adaeze Styles asking if an Adire kaftan is available in size L",
   },
   {
-    title: "Pay into escrow",
-    description: "For eligible Nigerian orders, the planned checkout uses payment-partner escrow. Nantty does not hold customer funds; availability depends on the payment method and supported market.",
+    title: "Choose how to pay",
+    description: "For eligible Nigerian orders, the planned checkout includes payment-partner escrow. Protection depends on the payment method and supported market.",
     screen: "shoppingCartScreen",
     screenAlt: "Nantty cart with earbuds, a vitamin C serum and suya spice, with the order summary",
   },
   {
     title: "Confirm and release",
-    description: "For an eligible escrow order, the buyer can confirm delivery or raise a dispute before funds are released under the applicable order policy.",
+    description: "For eligible escrow orders, buyers can confirm delivery or raise a dispute before release. Release also follows the applicable order policy.",
     screen: "escrowStatusScreen",
     screenAlt: "Payment protection timeline for a delivered order, with the payment still held in escrow until the buyer confirms",
   },
@@ -44,8 +44,8 @@ export function BuyerJourneyStepsSection() {
         <SectionIntroWithEyebrowAndHeading
           eyebrow="The planned buyer journey"
           headingId="how-it-works-heading"
-          heading="A more confident way to shop socially."
-          description="Nantty is still being built. These screens show the intended buyer journey; features and availability may change before launch."
+          heading="Find what you love. Shop with confidence."
+          description="Buying from an unfamiliar seller shouldn’t mean taking unnecessary risks. Nantty is still being built; these screens use example data and may not reflect final features or payment terms."
         />
         <ol className={styles.stepList}>
           {buyerJourneySteps.map((journeyStep, stepIndex) => (

@@ -21,7 +21,8 @@ var (
 		"account_number": true, "accountnumber": true, "nuban": true, "bvn": true, "nin": true, "token": true, "authorization_code": true,
 		"email": true, "customer_email": true, "phone": true, "phone_number": true, "mobilenumber": true, "fullname": true, "full_name": true,
 		"name": true, "first_name": true, "last_name": true, "sender_account_number": true, "faceimage": true, "first_6digits": true,
-		"last_4digits": true, "signature": true, "ip": true, "device_fingerprint": true, "beneficiary_name": true,
+		"last_4digits": true, "signature": true, "ip": true, "device_fingerprint": true, "beneficiary_name": true, "sender_name": true,
+		"account_name": true, "contact_email": true,
 	}
 )
 

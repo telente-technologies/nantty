@@ -1142,11 +1142,11 @@ Paid Blue and Gold checkmarks verified with Smile ID. Served by go-identity. Per
 `case` fields: `status`, `refundStatus` (`not_applicable`, `requested`, `refunded`, `not_charged`, `failed`, `manual_store_refund`), `refundMethod`, `product` (`document_verification`, `enhanced_document_verification`, or `enhanced_kyc` for new Smile ID attempts; empty for legacy rows), `checks { liveness, document, faceMatch, databaseLookup, faceMatchConfidence, nameMatchScore }`, `trustScore`, `eligibleAtPayment`, `decisionReasons[]`, `fraudSignals[]`, `documentType`, `documentCountry`, `smileReference`, `smileResultCode`, dates. `document_verification` reports photo-document checks; `enhanced_document_verification` reports photo-document and issuing-authority checks; `enhanced_kyc` reports the ID-number authority lookup, with selfie, document-image, and face-match checks `not_done`. No images are served; reviewers open the Smile ID job in the Smile ID portal.
 
 
-## Payment webhooks and provider wallets (Flutterwave stage 2)
+## Payment webhooks and provider wallets (Bachs)
 
 All on go-money through `/bff/admin/payments/...`. Every write needs step-up (`x-step-up-token`) and writes a staff audit record.
 
-- `GET /admin/payments/webhooks/dead-letters?provider=flutterwave&limit=` (`payments:webhooks`): `{ items: DeadLetteredWebhook[] }`, newest dead letter first. `DeadLetteredWebhook = { id, provider, eventType, eventKey, reference, attempts, lastError, createdAt, deadLetteredAt, processedAt }`.
+- `GET /admin/payments/webhooks/dead-letters?provider=bachs&limit=` (`payments:webhooks`): `{ items: DeadLetteredWebhook[] }`, newest dead letter first. `DeadLetteredWebhook = { id, provider, eventType, eventKey, reference, attempts, lastError, createdAt, deadLetteredAt, processedAt }`.
 - `GET /admin/payments/webhooks/dead-letters/{id}` (`payments:webhooks`): the same plus `payload`, with account numbers, BVN, names, emails, phones, card digits and tokens replaced by `"[redacted]"`. `404 WEBHOOK_NOT_FOUND`.
 - `POST /admin/payments/webhooks/dead-letters/{id}/replay` (`payments:webhooks`, step-up) body `{ reason }` (5–500 chars): clears the dead letter and processes the event once more (it is re-verified with the provider before any credit). Response: the list item. `404 WEBHOOK_NOT_FOUND` when it is not dead-lettered.
 - `POST /admin/payments/wallet-fundings/{reference}/reject` (`payments:wallets`, step-up) body `{ reason }`: sends an unspent deposit back to the sender (`POST /v3/payout-subaccounts/refunds`). `409 FUNDING_NOT_REJECTABLE` once spent or released.

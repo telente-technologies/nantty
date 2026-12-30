@@ -94,7 +94,7 @@ describe("money routes", () => {
   });
 
   it.each([
-    ["POST", "/webhooks/flutterwave"],
+    ["POST", "/webhooks/bachs"],
     ["POST", "/webhooks/store-notifications/apple_iap"],
   ])("provider webhooks go raw to go-money only: %s %s", (method, path) => {
     const route = resolveUpstreamRouteForRequest(method, path);
@@ -103,8 +103,8 @@ describe("money routes", () => {
   });
 
   it("does not route webhooks over GET or the legacy payments path without authentication", () => {
-    expect(resolveUpstreamRouteForRequest("GET", "/webhooks/flutterwave")).toBeUndefined();
-    expect(resolveUpstreamRouteForRequest("POST", "/api/v1/payments/webhooks/flutterwave")?.authentication).toBe("required");
+    expect(resolveUpstreamRouteForRequest("GET", "/webhooks/bachs")).toBeUndefined();
+    expect(resolveUpstreamRouteForRequest("POST", "/api/v1/payments/webhooks/bachs")?.authentication).toBe("required");
   });
 });
 

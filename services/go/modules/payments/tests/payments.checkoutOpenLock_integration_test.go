@@ -45,7 +45,7 @@ func TestAConcurrentCheckoutOpenReturnsRetryInsteadOfOpeningASecondProviderSessi
 	if _, err := harness.Payments.Application.Gateway.OpenProviderCheckoutForIntent(context.Background(), intent.Id); !errors.Is(err, gatewayservices.ErrCheckoutOpening) {
 		t.Fatalf("a concurrent open must be asked to retry, got %v", err)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /payments"]; calls != 0 {
+	if calls := harness.Bachs.CallCounts["POST /checkout-sessions"]; calls != 0 {
 		t.Fatalf("the blocked request must not call the provider: %d", calls)
 	}
 
@@ -56,7 +56,7 @@ func TestAConcurrentCheckoutOpenReturnsRetryInsteadOfOpeningASecondProviderSessi
 	if err != nil || opened.CheckoutUrl == nil || *opened.CheckoutUrl == "" {
 		t.Fatalf("the lock holder opens one checkout: %v %+v", err, opened)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /payments"]; calls != 1 {
+	if calls := harness.Bachs.CallCounts["POST /checkout-sessions"]; calls != 1 {
 		t.Fatalf("exactly one provider session is opened: %d", calls)
 	}
 }

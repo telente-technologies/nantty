@@ -49,6 +49,7 @@ type BillingAuthorizationChargeResult struct {
 
 type BillingCardSummary struct {
 	Label       string
+	Provider    string
 	ExpiryMonth int
 	ExpiryYear  int
 	Usable      bool
@@ -97,7 +98,7 @@ func (gateway *PaymentGateway) DescribeBillingAuthorization(ctx context.Context,
 	if err != nil {
 		return BillingCardSummary{}, err
 	}
-	return BillingCardSummary{Label: SavedCardLabel(row.CardBrand, row.CardLast4), ExpiryMonth: row.CardExpiryMonth, ExpiryYear: row.CardExpiryYear, Usable: row.RevokedAt == nil}, nil
+	return BillingCardSummary{Label: SavedCardLabel(row.CardBrand, row.CardLast4), Provider: row.Provider, ExpiryMonth: row.CardExpiryMonth, ExpiryYear: row.CardExpiryYear, Usable: row.RevokedAt == nil}, nil
 }
 
 func (gateway *PaymentGateway) ChargeBillingAuthorization(ctx context.Context, request BillingAuthorizationCharge) (BillingAuthorizationChargeResult, error) {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,10 +20,10 @@ import (
 func startBillingRefundHarness(t *testing.T) (*paymentstesting.MoneyHarness, *paymentservices.PaymentGateway) {
 	t.Helper()
 	harness := paymentstesting.StartMoneyHarnessWithPayments(t, nil)
-	harness.Flutterwave.SeedSuccessfulCharge("sub-charge-1", 1_500_000, "NGN")
-	harness.Payments.Application.Container.Client(harness.Database).BillingSubscription.Create().
-		SetOwnerUserID(uuid.NewString()).SetPlanCode("plan").SetProvider("flutterwave").
-		SetReference("sub-charge-1").SetProviderProductID("product").SaveX(context.Background())
+	charge := harness.Bachs.SeedSuccessfulCharge("sub-charge-1", 1_500_000, "NGN")
+	harness.Payments.Application.Container.Client(harness.Database).BillingSubscription.Create().SetOwnerUserID(uuid.NewString()).SetPlanCode("verification").
+		SetProvider("bachs").SetReference("sub-charge-1").SetProviderProductID("prod_verification").SetProviderCheckoutID(charge.CheckoutId).
+		SetCreatedAt(time.Now()).SaveX(context.Background())
 	return harness, harness.Payments.Application.Gateway
 }
 
@@ -53,13 +52,13 @@ func TestBillingRefundUsesOriginalProviderAfterDefaultChanges(t *testing.T) {
 		t.Run(map[bool]string{false: "partial", true: "full"}[full], func(t *testing.T) {
 			harness, gateway := startBillingRefundHarness(t)
 			container := gateway.Container
-			container.Providers["other"] = unexpectedBillingRefundProvider{PaymentProvider: container.Providers["flutterwave"]}
+			container.Providers["other"] = unexpectedBillingRefundProvider{PaymentProvider: container.Providers["bachs"]}
 			container.Settings.DefaultProvider = "other"
 
 			var err error
 			if full {
-				original := &trackedBillingRefundProvider{PaymentProvider: container.Providers["flutterwave"]}
-				container.Providers["flutterwave"] = original
+				original := &trackedBillingRefundProvider{PaymentProvider: container.Providers["bachs"]}
+				container.Providers["bachs"] = original
 				container.Client(harness.Database).BillingSubscription.Query().OnlyX(context.Background()).
 					Update().SetProviderSubscriptionID("original-subscription").ExecX(context.Background())
 				_, err = gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:pinned", "rejected")
@@ -71,8 +70,8 @@ func TestBillingRefundUsesOriginalProviderAfterDefaultChanges(t *testing.T) {
 					BillingReference: "sub-charge-1", Reference: "verification-share:pinned", AmountMinor: 450_000, Currency: "NGN",
 				})
 			}
-			if err != nil || len(harness.Flutterwave.Refunds) != 1 {
-				t.Fatalf("refund must use the original provider: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+			if err != nil || len(harness.Bachs.Refunds) != 1 {
+				t.Fatalf("refund must use the original provider: refunds=%v err=%v", harness.Bachs.Refunds, err)
 			}
 		})
 	}
@@ -84,9 +83,9 @@ func TestBillingRefundFailsClosedWithoutOriginalProvider(t *testing.T) {
 		t.Run(map[bool]string{false: "partial", true: "full"}[full], func(t *testing.T) {
 			harness, gateway := startBillingRefundHarness(t)
 			container := gateway.Container
-			container.Providers["other"] = container.Providers["flutterwave"]
+			container.Providers["other"] = container.Providers["bachs"]
 			container.Settings.DefaultProvider = "other"
-			delete(container.Providers, "flutterwave")
+			delete(container.Providers, "bachs")
 
 			var err error
 			if full {
@@ -96,8 +95,8 @@ func TestBillingRefundFailsClosedWithoutOriginalProvider(t *testing.T) {
 					BillingReference: "sub-charge-1", Reference: "verification-share:unavailable", AmountMinor: 450_000, Currency: "NGN",
 				})
 			}
-			if err == nil || len(harness.Flutterwave.Refunds) != 0 {
-				t.Fatalf("refund must not fall back to another provider: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+			if err == nil || len(harness.Bachs.Refunds) != 0 {
+				t.Fatalf("refund must not fall back to another provider: refunds=%v err=%v", harness.Bachs.Refunds, err)
 			}
 		})
 	}
@@ -109,8 +108,8 @@ func TestBillingRefundFailsClosedWithoutSubscription(t *testing.T) {
 	_, err := gateway.RefundBillingSubscriptionPartially(context.Background(), paymentservices.PartialBillingRefund{
 		BillingReference: "missing", Reference: "verification-share:missing", AmountMinor: 450_000, Currency: "NGN",
 	})
-	if !errors.Is(err, paymentservices.ErrPaymentNotFound) || len(harness.Flutterwave.Refunds) != 0 {
-		t.Fatalf("refund must require the original subscription: refunds=%v err=%v", harness.Flutterwave.Refunds, err)
+	if !errors.Is(err, paymentservices.ErrPaymentNotFound) || len(harness.Bachs.Refunds) != 0 {
+		t.Fatalf("refund must require the original subscription: refunds=%v err=%v", harness.Bachs.Refunds, err)
 	}
 }
 
@@ -142,7 +141,7 @@ func runTwoConsumersAtOnce(call func() error) []error {
 func TestRedeliveredCheckmarkShareRefundCallsTheProviderExactlyOnce(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness, gateway := startBillingRefundHarness(t)
-	harness.Flutterwave.RefundDelay = 300 * time.Millisecond
+	harness.Bachs.RefundDelay = 300 * time.Millisecond
 	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-race", AmountMinor: 450_000, Currency: "NGN", Reason: "Checkmark verification rejected"}
 	ctx := context.Background()
 
@@ -165,13 +164,13 @@ func TestRedeliveredCheckmarkShareRefundCallsTheProviderExactlyOnce(t *testing.T
 	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err != nil {
 		t.Fatalf("a later redelivery replays the stored outcome: %v", err)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 || len(harness.Flutterwave.Refunds) != 1 {
-		t.Fatalf("exactly one provider refund: calls=%d refunds=%v", calls, harness.Flutterwave.Refunds)
+	if calls := harness.Bachs.CallCounts["POST /refunds"]; calls != 1 || len(harness.Bachs.Refunds) != 1 {
+		t.Fatalf("exactly one provider refund: calls=%d refunds=%v", calls, harness.Bachs.Refunds)
 	}
-	if note, _ := harness.Flutterwave.Refunds[0]["comment"].(string); !strings.Contains(note, "[ref:verification-share:case-race]") {
-		t.Fatalf("the deterministic reference travels with the refund: %q", note)
+	if reference := harness.Bachs.Refunds[0].Reference; reference != "verification-share:case-race" {
+		t.Fatalf("the deterministic reference travels with the refund: %q", reference)
 	}
-	balance, err := harness.Ledger.ReadAccountBalance(ctx, harness.Database, ledgermodels.RefundsPayableAccount("flutterwave", "NGN"))
+	balance, err := harness.Ledger.ReadAccountBalance(ctx, harness.Database, ledgermodels.RefundsPayableAccount("bachs", "NGN"))
 	if err != nil || balance != 450_000 {
 		t.Fatalf("one ledger entry for the share: balance=%d err=%v", balance, err)
 	}
@@ -181,7 +180,7 @@ func TestRedeliveredCheckmarkShareRefundCallsTheProviderExactlyOnce(t *testing.T
 func TestFullVerificationRefundIsSentOnceUnderConcurrentRedelivery(t *testing.T) {
 	skipIntegrationWhenShort(t)
 	harness, gateway := startBillingRefundHarness(t)
-	harness.Flutterwave.RefundDelay = 300 * time.Millisecond
+	harness.Bachs.RefundDelay = 300 * time.Millisecond
 	results := runTwoConsumersAtOnce(func() error {
 		_, err := gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:case-full", "Checkmark verification rejected")
 		return err
@@ -194,7 +193,7 @@ func TestFullVerificationRefundIsSentOnceUnderConcurrentRedelivery(t *testing.T)
 	if _, err := gateway.RefundBillingSubscriptionCharge(context.Background(), "sub-charge-1", "verification-refund:case-full", "again"); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 {
+	if calls := harness.Bachs.CallCounts["POST /refunds"]; calls != 1 {
 		t.Fatalf("the full refund is sent once: %d", calls)
 	}
 }
@@ -204,7 +203,7 @@ func TestRefundWithLostProviderReplyIsLookedUpInsteadOfResent(t *testing.T) {
 	harness, gateway := startBillingRefundHarness(t)
 	request := paymentservices.PartialBillingRefund{BillingReference: "sub-charge-1", Reference: "verification-share:case-lost", AmountMinor: 450_000, Currency: "NGN", Reason: "Checkmark verification rejected"}
 	ctx := context.Background()
-	harness.Flutterwave.LoseNextRefundReply = true
+	harness.Bachs.LoseNextRefundReply = true
 	if _, err := gateway.RefundBillingSubscriptionPartially(ctx, request); err == nil {
 		t.Fatal("a lost reply must surface so the refund is retried")
 	}
@@ -212,8 +211,8 @@ func TestRefundWithLostProviderReplyIsLookedUpInsteadOfResent(t *testing.T) {
 	if err != nil || result.ProviderRefundId == "" {
 		t.Fatalf("the retry finds the refund the provider already made: %+v err=%v", result, err)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 || harness.Flutterwave.CallCounts["GET /refunds"] != 1 {
-		t.Fatalf("looked up, not resent: %v", harness.Flutterwave.CallCounts)
+	if calls := harness.Bachs.CallCounts["POST /refunds"]; calls != 1 || harness.Bachs.CallCounts["GET /refunds"] != 1 {
+		t.Fatalf("looked up, not resent: %v", harness.Bachs.CallCounts)
 	}
 	assertLedgerHealthy(t, harness)
 }
@@ -230,8 +229,8 @@ func TestCardCheckRefundWithLostReplyIsNotSentTwice(t *testing.T) {
 		t.Fatalf("setup: %d %s", started.Status, started.Raw)
 	}
 	reference := started.Body["reference"].(string)
-	harness.Flutterwave.CompleteCheckout(reference, 0, 0, "card")
-	harness.Flutterwave.LoseNextRefundReply = true
+	harness.Bachs.CompleteCheckout(reference, 0, 0, "card")
+	harness.Bachs.LoseNextRefundReply = true
 	if completed := harness.Call(http.MethodPost, "/api/v1/payments/saved-cards/setups/"+reference+"/complete", token, "", map[string]any{}); completed.Status != http.StatusOK {
 		t.Fatalf("complete: %d %s", completed.Status, completed.Raw)
 	}
@@ -248,7 +247,7 @@ func TestCardCheckRefundWithLostReplyIsNotSentTwice(t *testing.T) {
 	if err != nil || refund.ProviderRefundID == "" || refund.AttemptCount < 2 {
 		t.Fatalf("the retry must adopt the refund the provider already made: %+v err=%v", refund, err)
 	}
-	if calls := harness.Flutterwave.CallCounts["POST /transactions"]; calls != 1 {
+	if calls := harness.Bachs.CallCounts["POST /refunds"]; calls != 1 {
 		t.Fatalf("the card check is refunded once: %d calls", calls)
 	}
 }
@@ -268,7 +267,7 @@ func TestRefundAmountsAtOrBelowZeroAreRefusedNotTreatedAsFull(t *testing.T) {
 	if _, err := gateway.RefundSubscriptionPayment(ctx, paymentservices.SubscriptionPaymentRefund{PaymentReference: "ren-x", Reference: "r-both", AmountMinor: 5, Full: true}); !errors.Is(err, paymentservices.ErrRefundAmountInvalid) {
 		t.Fatalf("an amount together with full is ambiguous: %v", err)
 	}
-	if harness.Flutterwave.CallCounts["POST /transactions"] != 0 {
+	if harness.Bachs.CallCounts["POST /refunds"] != 0 {
 		t.Fatal("no provider call for an invalid amount")
 	}
 }

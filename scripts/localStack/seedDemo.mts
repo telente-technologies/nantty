@@ -187,7 +187,7 @@ async function verificationLevel(session: Session): Promise<number> {
   return typeof level.body?.level === "number" ? level.body.level : 0;
 }
 
-// Level 1 (payout verified) through the real payout-onboarding API against the fake Flutterwave.
+// Level 1 (payout verified) through the real payout-onboarding API against the fake Bachs API.
 async function ensurePayoutVerified(session: Session): Promise<void> {
   if ((await verificationLevel(session)) >= 1) return;
   const accountNumber = `20${session.accountId.replace(/[^0-9]/g, "").padEnd(8, "7").slice(0, 8)}`;

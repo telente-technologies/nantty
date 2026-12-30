@@ -71,7 +71,7 @@ The services, logs and PID files live in `.data/localStack/` (`logs/goIdentity.l
 
 Realtime (chat and live sockets) runs natively with `mix phx.server` on 127.0.0.1:4000 when Elixir is installed, with the same internal tokens and JWKS as the Go services. Without a local `ffmpeg`, `backend:up` builds a small `nantty-local-ffmpeg` Docker image (`scripts/localStack/ffmpeg/`) and puts its `ffmpeg`/`ffprobe` wrappers on the media service's PATH, so video clips process like in production.
 
-Payments: go-money uses Flutterwave, the only payment provider (`PAYMENTS_PROVIDER=flutterwave`). The sandbox stack points it at the fake Flutterwave on 127.0.0.1:18998; never put live `FLWSECK-` keys in a local env file.
+Payments: go-money uses Bachs, the only payment provider (`PAYMENTS_PROVIDER=bachs`). The sandbox stack points it at the fake Bachs on 127.0.0.1:18998; never put live `sk_live_` keys in a local env file.
 
 ## Demo accounts (local stack only)
 
@@ -81,7 +81,7 @@ The seed (`scripts/localStack/seedDemo.mts`) creates these through the real API.
 | --- | --- | --- | --- |
 | Buyer | `demo.buyer@nantty.test` | `Lagos-Market-Demo-2026!` | Lagos address; follows the creator and the seller. Deliberately not payout-verified, to test the verification prompts |
 | Seller | `demo.seller@nantty.test` | `Lagos-Market-Demo-2026!` | Store "Ife Lifestyle (demo)" with 3 products and nationwide shipping |
-| Creator | `demo.creator@nantty.test` | `Lagos-Market-Demo-2026!` | Approved creator, payout-verified (level 1, through payout onboarding and BVN consent on the fake Flutterwave) with a wallet: 2 image posts, 3 video clips, 1 live |
+| Creator | `demo.creator@nantty.test` | `Lagos-Market-Demo-2026!` | Approved creator, payout-verified (level 1, through payout onboarding and BVN consent on the fake Bachs) with a wallet: 2 image posts, 3 video clips, 1 live |
 | Staff admin | `admin.demo@nantty.com` | `Quartz-Harbour-Lantern-Velvet-2026!` | Superadmin for the admin console; enrol MFA at the first sign-in |
 
 These passwords only exist in your local database. The mock-mode demo accounts are different: they are listed on each app's sign-in page in mock mode.

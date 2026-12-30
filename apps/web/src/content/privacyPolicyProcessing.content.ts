@@ -40,7 +40,7 @@ export const privacyPolicyProcessingSections: readonly LegalDocumentSection[] = 
     heading: "Who we share data with",
     paragraphs: ["We never sell or rent your personal data, and we do not give it to advertisers, data brokers or ad networks for their own use. Advertisers get aggregated reports only. We share data only as needed with:"],
     bullets: [
-      "Payment partner: Flutterwave, which holds Nigerian wallets in your name, processes payments and payouts, and checks BVN and bank accounts. It acts partly as our processor and partly as a controller under its own licences and policies.",
+      "Payment partner: Bachs, which holds Nigerian wallets in your name, processes payments and payouts, and checks BVN and bank accounts. It acts partly as our processor and partly as a controller under its own licences and policies.",
       "Smile ID, to process the identity information required by the method you choose (which may be a photo-ID/liveness check or an ID-number check) and return a verification result.",
       "Amazon Web Services, which hosts our systems and data (main region Ireland, backup region Germany), stores media (Amazon S3, delivered through CloudFront), sends our emails (Amazon SES), manages encryption keys (AWS KMS) and runs automated safety checks on live video and audio (Amazon Rekognition and Amazon Transcribe).",
       "LiveKit, which carries live video, and Cloudflare, which runs the Turnstile human check and receives technical signals from your browser to tell people from bots.",
@@ -65,7 +65,7 @@ export const privacyPolicyProcessingSections: readonly LegalDocumentSection[] = 
       columns: ["Provider", "Where data is processed", "Transfer basis (NDPA ss.41 to 43)"],
       rows: [
         ["Amazon Web Services", "Ireland and Germany (EU)", "EU law plus a contract with NDPA-standard protections"],
-        ["Flutterwave", "Nigeria", "No transfer for Nigerian wallets"],
+        ["Bachs", "Nigeria", "No transfer for Nigerian wallets"],
         ["Smile ID", "Details will be published before this policy takes effect.", "Contract with NDPA-standard protections"],
         ["Apple, Google and Expo", "United States and other countries", "Contract; necessary to perform our contract with you for app purchases and notifications"],
         ["LiveKit and Cloudflare", "Processing regions will be published before this policy takes effect.", "Contract with NDPA-standard protections"],

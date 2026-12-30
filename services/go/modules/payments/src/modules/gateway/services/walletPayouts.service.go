@@ -57,7 +57,7 @@ func (gateway *PaymentGateway) prepareWalletPayoutInTransaction(ctx context.Cont
 	}
 	transfer, err := gateway.Container.Client(transaction).PayoutTransfer.Create().
 		SetReference(instruction.Reference).SetPurpose(instruction.Purpose).SetSubjectID(instruction.SubjectId).SetProvider(wallet.Provider).
-		SetKind(payouttransfer.KindPayout).SetBeneficiaryUserID(instruction.BeneficiaryUserId).SetProviderDestinationID(flutterwaveBankLabel(instruction.BankCode, instruction.AccountNumber)).
+		SetKind(payouttransfer.KindPayout).SetBeneficiaryUserID(instruction.BeneficiaryUserId).SetProviderDestinationID(bankDestinationLabel(instruction.BankCode, instruction.AccountNumber)).
 		SetAmountMinor(instruction.AmountMinor).SetFeeMinor(instruction.FeeMinor).SetCurrency(instruction.Currency).SetBankCode(instruction.BankCode).
 		SetDestinationLast4(lastFour(instruction.AccountNumber)).SetSourceWalletRef(wallet.AccountRef).SetSealedDestination(sealed).SetCreatedAt(gateway.Container.Now()).Save(ctx)
 	if err != nil {
@@ -66,7 +66,7 @@ func (gateway *PaymentGateway) prepareWalletPayoutInTransaction(ctx context.Cont
 	return PayoutTransferStatus{Reference: transfer.Reference, Status: string(transfer.Status)}, nil
 }
 
-func flutterwaveBankLabel(bankCode, accountNumber string) string {
+func bankDestinationLabel(bankCode, accountNumber string) string {
 	return "bank:" + bankCode + ":" + lastFour(accountNumber)
 }
 
@@ -127,7 +127,7 @@ func (gateway *PaymentGateway) PrepareDirectSellerPayoutInTransaction(ctx contex
 	}
 	transfer, err := gateway.Container.Client(transaction).PayoutTransfer.Create().
 		SetReference(instruction.Reference).SetPurpose(instruction.Purpose).SetSubjectID(instruction.SubjectId).SetProvider(gateway.walletProviderName()).
-		SetKind(payouttransfer.KindPayout).SetBeneficiaryUserID(instruction.BeneficiaryUserId).SetProviderDestinationID(flutterwaveBankLabel(bank.BankCode, bank.AccountNumber)).
+		SetKind(payouttransfer.KindPayout).SetBeneficiaryUserID(instruction.BeneficiaryUserId).SetProviderDestinationID(bankDestinationLabel(bank.BankCode, bank.AccountNumber)).
 		SetAmountMinor(instruction.AmountMinor).SetFeeMinor(instruction.FeeMinor).SetCurrency(instruction.Currency).SetBankCode(bank.BankCode).
 		SetDestinationLast4(lastFour(bank.AccountNumber)).SetSealedDestination(sealed).SetCreatedAt(gateway.Container.Now()).Save(ctx)
 	if err != nil {

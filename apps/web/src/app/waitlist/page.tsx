@@ -27,7 +27,7 @@ const productMoments = [
   {
     number: "03",
     title: "Know where your payment stands",
-    description: "For eligible Nigerian orders, the planned escrow flow keeps funds in the buyer’s own account with the licensed payment partner—not with Nantty—until delivery confirmation or a dispute outcome.",
+    description: "For eligible Nigerian orders, the planned escrow flow keeps funds in the buyer’s own payment-partner account—not with Nantty. Release follows the order and dispute rules.",
     image: "/screens/escrowStatusScreen.webp",
     alt: "Nantty mobile order screen showing escrow and delivery status",
   },
@@ -35,7 +35,7 @@ const productMoments = [
 
 export const metadata = createPublicPageMetadata({
   title: "Join the Nantty waitlist",
-  description: "See what Nantty is building: a Nigerian social marketplace where posts, clips and stories connect shoppers with sellers, with escrow for eligible orders.",
+  description: "Join the waitlist for Nantty, a digital commerce platform being built for more accountable buying and selling online.",
   path: "/waitlist",
 });
 
@@ -46,8 +46,8 @@ export default function WaitlistPage() {
         <div className={`${landingStyles.pageContainer} ${styles.heroGrid}`}>
           <div className={styles.heroCopy}>
             <span className={landingStyles.eyebrow}>NANTTY · EARLY ACCESS</span>
-            <h1 id="waitlist-title">A social marketplace built around <em>people you trust.</em></h1>
-            <p>Nantty is still in development. We’re building for shoppers, independent businesses and creators in Nigeria, bringing product discovery and shopping into one experience.</p>
+            <h1 id="waitlist-title">Buy and sell online <em>with confidence.</em></h1>
+            <p>Nantty is still in development. We’re building a more accountable way for shoppers and businesses in Nigeria to discover, connect, buy and sell online.</p>
             <div className={styles.heroActions}>
               <a className={landingStyles.primaryButton} href="#join-waitlist">Get launch updates</a>
               <a className={landingStyles.secondaryButton} href="#what-is-nantty">See what’s coming</a>
@@ -77,7 +77,7 @@ export default function WaitlistPage() {
           <div className={styles.sectionIntro}>
             <span className={landingStyles.eyebrow}>WHAT YOU’RE WAITING FOR</span>
             <h2 id="product-title">More than a product listing.</h2>
-            <p>These real app screens illustrate the product direction, not a promise that the app is already available. Nantty is designed around discovering items in posts, hearing about them from creators, and asking sellers questions.</p>
+            <p>These app screens use sample data to illustrate the product direction, not a promise that the app is already available. Payment terms shown in previews may change; Nantty does not hold customer funds.</p>
           </div>
           <div className={styles.momentList}>
             {productMoments.map((moment, index) => (

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSuperadmin, registerUser, stepUpStaff, stepUpStaffForMoneyAction, stepUpUser, type StaffActor, type UserActor } from "../src/actors.util.js";
 import { callApi, describeResponse, uniqueSuffix, waitFor } from "../src/apiClient.util.js";
 import { onboardPayoutAccount, psql } from "../src/commerceFixtures.util.js";
-import { payCheckoutThroughProvider, readProviderState, readWallet, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeFlutterwave.util.js";
+import { payCheckoutThroughProvider, readProviderState, readWallet, settleTransferThroughProvider, isOpenProviderTransfer } from "../src/fakeBachs.util.js";
 import { connectRealtimeClient, type RealtimeClient } from "../src/realtimeClient.util.js";
 
 async function refreshAccessToken(actor: UserActor): Promise<UserActor> {
@@ -195,7 +195,7 @@ describe("live journey: creator approval → live start → coins → gift with 
       return balances.availableMinor > 0 ? balances : undefined;
     }, 150_000, 3000);
     const amountMinor: number = wallet?.availableMinor ?? 0;
-    expect(amountMinor, "creator funds never reached the creator's Flutterwave wallet").toBeGreaterThan(0);
+    expect(amountMinor, "creator funds never reached the creator's Bachs wallet").toBeGreaterThan(0);
     const requested = (await waitFor(async () => {
       const response = await callApi("POST", "/api/v1/wallets/me/withdrawals", { token: host.accessToken, headers: { ...ngn, "x-step-up-token": await stepUpUser(host) }, body: { payoutAccountId: account.body.id ?? account.body.payoutAccount?.id, amount: { amountMinor, currency: "NGN" } } });
       return response.body?.code === "PAYOUT_ACCOUNT_NOT_VERIFIED" ? undefined : response;

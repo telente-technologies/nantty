@@ -93,22 +93,26 @@ func AllocateCheckoutGroups(groups []CheckoutGroupAllocation) ([]CheckoutGroupAl
 	return allocated, nil
 }
 
-func SettleCheckoutGroups(groups []CheckoutGroupAllocation, actualFeeMinor int64) []SettledGroupAllocation {
+func SettleCheckoutGroups(groups []CheckoutGroupAllocation, actualFeeMinor int64, directSharesOnPlatform bool) []SettledGroupAllocation {
 	var directFees int64
-	escrowWeights := make([]int64, len(groups))
+	feeWeights := make([]int64, len(groups))
 	for index, group := range groups {
-		if group.IsDirect() {
+		if group.IsDirect() && !directSharesOnPlatform {
 			directFees += group.EstimatedFeeMinor
 		} else {
-			escrowWeights[index] = group.AmountMinor
+			feeWeights[index] = group.AmountMinor
 		}
 	}
-	escrowFees := AllocateProRata(max(actualFeeMinor-directFees, 0), escrowWeights)
+	groupFees := AllocateProRata(max(actualFeeMinor-directFees, 0), feeWeights)
 	settled := make([]SettledGroupAllocation, len(groups))
 	for index, group := range groups {
-		settled[index] = SettledGroupAllocation{CheckoutGroupAllocation: group, ProviderFeeMinor: escrowFees[index], AppliedAmountMinor: group.AmountMinor}
+		settled[index] = SettledGroupAllocation{CheckoutGroupAllocation: group, ProviderFeeMinor: groupFees[index], AppliedAmountMinor: group.AmountMinor}
 		if group.IsDirect() {
-			settled[index].ProviderFeeMinor, settled[index].AppliedAmountMinor = group.EstimatedFeeMinor, group.ShareMinor
+			if directSharesOnPlatform {
+				settled[index].ShareMinor = group.AmountMinor - groupFees[index]
+			} else {
+				settled[index].ProviderFeeMinor, settled[index].AppliedAmountMinor = group.EstimatedFeeMinor, group.ShareMinor
+			}
 		}
 	}
 	return settled

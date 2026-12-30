@@ -70,7 +70,7 @@ export function registerBillingMockHandlers(): void {
     if (!Number.isInteger(amount.amountMinor) || (amount.amountMinor as number) < limits.minimum || (amount.amountMinor as number) > limits.maximum) {
       failValidation("amount", `Enter between ${formatMoneyForDisplay(money(limits.minimum, account.currency))} and ${formatMoneyForDisplay(money(limits.maximum, account.currency))}.`);
     }
-    const provider = "flutterwave" as const;
+    const provider = "bachs" as const;
     const reference = `ads-${randomBytes(8).toString("hex")}`;
     const topUpId = createMockId("tup");
     readMockDatabase().topUps.unshift({ id: topUpId, accountId: account.id, reference, amount: money(amount.amountMinor as number, account.currency), status: "pending", provider, createdAt: readIsoNow(), completedAt: null, failureReason: null });
@@ -146,9 +146,9 @@ export function registerBillingMockHandlers(): void {
     if (!request.headers.get("idempotency-key")) throw new MockHttpError(400, "IDEMPOTENCY_KEY_REQUIRED", "Payments need an Idempotency-Key header.");
     const body = readJsonObjectBody(request);
     const reference = `ZDC-${randomBytes(6).toString("hex").toUpperCase()}`;
-    account.paymentMethods.push({ id: createMockId("pm"), brand: "Verve", last4: String(1000 + Math.floor(Math.random() * 8999)), expMonth: 12, expYear: new Date().getUTCFullYear() + 3, isDefault: account.paymentMethods.length === 0, provider: "flutterwave" });
+    account.paymentMethods.push({ id: createMockId("pm"), brand: "Verve", last4: String(1000 + Math.floor(Math.random() * 8999)), expMonth: 12, expYear: new Date().getUTCFullYear() + 3, isDefault: account.paymentMethods.length === 0, provider: "bachs" });
     const checkoutUrl = `${readSafeReturnPath(body.returnPath, account.id)}?cardReference=${reference}&demoCheckout=1`;
-    return respondWithJson(201, { topUpId: "", reference, provider: "flutterwave", checkoutUrl, authorizationUrl: checkoutUrl });
+    return respondWithJson(201, { topUpId: "", reference, provider: "bachs", checkoutUrl, authorizationUrl: checkoutUrl });
   });
 
   registerMockRoute("POST", "/ads/accounts/:accountId/billing/payment-methods/:paymentMethodId/default", (request) => {

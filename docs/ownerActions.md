@@ -24,10 +24,10 @@ The handoff work has since been committed; this page is kept as the owner-action
    | ZAR | R10,000 | R100,000 |
 
    The amounts outside Nigeria are placeholders.
-3. **Flutterwave:**
+3. **Bachs:**
    - test keys in `.env`;
    - written sign-off on the escrow setup (funds stay in each buyer's own account);
-   - register 3 fixed IP addresses per environment (see `flutterwaveMigration.md` §7.1).
+   - register 3 fixed IP addresses per environment (see `bachsMigration.md` §7.1).
 4. **Widgets (EAS):**
    - Apple Team ID;
    - app group `group.com.nantty.app`;

@@ -6,8 +6,8 @@ import styles from "./sellerFeesSection.module.css";
 const feeSchedule = [
   { label: "Opening a store", value: "One-time $1 fee" },
   { label: "Commission on each completed sale", value: "0%" },
-  { label: "Payment processing", value: "Flutterwave's applicable charge" },
-  { label: "Withdrawals to your bank", value: "Flutterwave's applicable charge" },
+  { label: "Payment processing", value: "Bachs' applicable charge" },
+  { label: "Withdrawals to your bank", value: "Bachs' applicable charge" },
   { label: "Promoted posts", value: "Budget and price shown before you publish" },
   { label: "Livestreams and Spaces", value: "Creator Program acceptance required" },
 ] as const;
@@ -23,7 +23,7 @@ export function SellerFeesSection() {
               Clear fees. No sales commission.
             </h2>
             <p className={styles.description}>
-              Opening a store costs a one-time $1. Nantty takes no commission on completed sales. Flutterwave&apos;s applicable payment-processing and withdrawal charges are shown before you confirm.
+              Opening a store costs a one-time $1. Nantty takes no commission on completed sales. BachsBachs&apos;s applicableapos; applicable payment-processing and withdrawal charges are shown before you confirm.
             </p>
             <p className={styles.notice} role="note">
               <FigmaIconTintedWithCurrentColor name="warning20" size={20} />

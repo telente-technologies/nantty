@@ -16,7 +16,7 @@ function isSafeRedirect(value: string): boolean {
   if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return true;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password;
+    return url.protocol === "https:" && url.hostname === "connect.bachs.io" && !url.username && !url.password;
   } catch {
     return false;
   }
@@ -31,7 +31,7 @@ export function BvnConsentNotice() {
   const consent = useQuery({ queryKey: consentKey, queryFn: payoutOnboardingService.fetchBvnConsent, refetchInterval: (query) => (query.state.data?.status === "pending" && isOnline ? 5_000 : false) });
   const status = consent.data?.status;
   if (!status) return null;
-  if (status === "verified") return <p className={`${styles.notice} ${styles.noticeSuccess}`}>Your bank confirmed your BVN. Your wallet account is set up in your name.</p>;
+  if (status === "verified") return <p className={`${styles.notice} ${styles.noticeSuccess}`}>Our payment partner verified your details. Your wallet account is set up in your name.</p>;
 
   async function start() {
     if (startingRef.current) return;
@@ -40,9 +40,9 @@ export function BvnConsentNotice() {
     setError(null);
     try {
       const started = await payoutOnboardingService.startBvnConsent(`${window.location.origin}/earnings?bvnConsent=returned`);
-      if (started.consentUrl) {
-        if (!isSafeRedirect(started.consentUrl)) throw new Error("Unexpected consent page. Contact support.");
-        window.location.assign(started.consentUrl);
+      if (started.verificationUrl) {
+        if (!isSafeRedirect(started.verificationUrl)) throw new Error("Unexpected verification page. Contact support.");
+        window.location.assign(started.verificationUrl);
         return;
       }
       await queryClient.invalidateQueries({ queryKey: consentKey });
@@ -56,10 +56,10 @@ export function BvnConsentNotice() {
   return (
     <div className={styles.stack}>
       <p className={styles.notice}>
-        {status === "pending" ? (isOnline ? "Waiting for your bank to confirm your BVN. This updates on its own." : "You're offline. We'll check again when you're back online.") : status === "failed" ? "We couldn't confirm your BVN. Check that your payout name matches your bank, then try again." : status === "manual_review" ? "We're reviewing your details. We'll tell you when it's done." : "Nigerian payouts need your consent to check your BVN with your bank. We never see your bank login."}
+        {status === "pending" ? (isOnline ? "Waiting for our payment partner to verify your details. This updates on its own." : "You're offline. We'll check again when you're back online.") : status === "failed" ? "We couldn't verify your details. Check that your legal name, BVN and bank account match, then try again." : status === "manual_review" ? "We're reviewing your details. We'll tell you when it's done." : "Nigerian payouts need our payment partner, Bachs, to verify your BVN and payout details. We never see your bank login."}
       </p>
       {error ? <p className={`${styles.notice} ${styles.noticeError}`}>{error}</p> : null}
-      {status !== "manual_review" ? <div className={styles.actions}><Button busy={isStarting} onClick={() => void start()}>{status === "pending" ? "Open consent again" : "Give consent"}</Button></div> : null}
+      {status !== "manual_review" ? <div className={styles.actions}><Button busy={isStarting} onClick={() => void start()}>{status === "pending" ? "Open verification again" : "Verify identity"}</Button></div> : null}
     </div>
   );
 }
@@ -80,7 +80,7 @@ export function WalletAccountSummary() {
   return (
     <div className={styles.stack}>
       <p className={styles.notice}>
-        Your wallet account: <strong>{account.bankName}</strong> · <strong>{account.accountNumber || "being set up"}</strong> · {account.accountName}. Earnings and deposits arrive in this account, held in your name by our licensed payment partner{account.provider === "flutterwave" ? ", Flutterwave" : ""}.
+        Your wallet account: <strong>{account.bankName}</strong> · <strong>{account.accountNumber || "being set up"}</strong> · {account.accountName}. Earnings and deposits arrive in this account, held in your name by our licensed payment partner{account.provider === "bachs" ? ", Bachs" : ""}.
       </p>
       {account.status !== "active" ? <p className={`${styles.notice} ${styles.noticeError}`}>Your wallet is on hold while we check it. Contact support if this lasts.</p> : null}
       {account.accountNumber ? <div className={styles.actions}><Button size="sm" variant="secondary" onClick={copy}>{copied ? "Copied" : "Copy account number"}</Button></div> : null}

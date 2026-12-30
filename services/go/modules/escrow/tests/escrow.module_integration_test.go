@@ -29,8 +29,8 @@ func TestCheckoutPaymentIsHeldInEscrowOnceAndReleasedAfterInspection(t *testing.
 	if amount := first.Body["payment"].(map[string]any)["amount"].(map[string]any)["amountMinor"].(float64); amount != 1_000_000 || first.Body["paymentsInCheckout"].(float64) != 1 || first.Body["checkoutUrl"] == "" {
 		t.Fatalf("one provider transaction for the whole checkout expected: %v", first.Body)
 	}
-	if harness.Flutterwave.Calls("POST /payments") != 1 {
-		t.Fatalf("transactions initialized = %d", harness.Flutterwave.Calls("POST /payments"))
+	if harness.Bachs.Calls("POST /checkout-sessions") != 1 {
+		t.Fatalf("transactions initialized = %d", harness.Bachs.Calls("POST /checkout-sessions"))
 	}
 	if missingKey := harness.Call(http.MethodPost, "/api/v1/payments/initialize", token, "", map[string]any{"orderId": firstOrder}); missingKey.Status != http.StatusBadRequest {
 		t.Fatalf("missing key accepted: %d", missingKey.Status)
@@ -43,13 +43,13 @@ func TestCheckoutPaymentIsHeldInEscrowOnceAndReleasedAfterInspection(t *testing.
 	}
 
 	reference := first.Body["reference"].(string)
-	transaction := harness.Flutterwave.CompleteCheckout(reference, 0, 15_000, "card")
-	body, headers := harness.Flutterwave.ChargeWebhook(transaction)
+	transaction := harness.Bachs.CompleteCheckout(reference, 0, 15_000, "card")
+	body, headers := harness.Bachs.ChargeWebhook(transaction)
 	forged := http.Header{"Verif-Hash": {"not-the-shared-secret"}}
-	if response := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, forged); response.Status != http.StatusUnauthorized {
+	if response := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, forged); response.Status != http.StatusUnauthorized {
 		t.Fatalf("webhook with a wrong verif-hash accepted: %d", response.Status)
 	}
-	if unsigned := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body); unsigned.Status != http.StatusUnauthorized {
+	if unsigned := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body); unsigned.Status != http.StatusUnauthorized {
 		t.Fatalf("unsigned webhook accepted: %d", unsigned.Status)
 	}
 	var group sync.WaitGroup
@@ -57,13 +57,13 @@ func TestCheckoutPaymentIsHeldInEscrowOnceAndReleasedAfterInspection(t *testing.
 		group.Add(1)
 		go func() {
 			defer group.Done()
-			if response := harness.Call(http.MethodPost, "/api/v1/payments/webhooks/flutterwave", "", "", body, headers); response.Status != http.StatusOK {
+			if response := harness.Call(http.MethodPost, "/api/v1/payments/webhooks/bachs", "", "", body, headers); response.Status != http.StatusOK {
 				t.Errorf("webhook delivery: %d %s", response.Status, response.Raw)
 			}
 		}()
 	}
 	group.Wait()
-	if duplicate := harness.Call(http.MethodPost, "/webhooks/flutterwave", "", "", body, headers); duplicate.Body["duplicate"] != true {
+	if duplicate := harness.Call(http.MethodPost, "/webhooks/bachs", "", "", body, headers); duplicate.Body["duplicate"] != true {
 		t.Fatalf("replayed webhook not reported as duplicate: %v", duplicate.Body)
 	}
 	if paid := harness.Call(http.MethodPost, "/api/v1/payments/orders/"+firstOrder+"/verify", token, "", nil); paid.Body["status"] != "paid" {
@@ -105,7 +105,7 @@ func TestCheckoutPaymentIsHeldInEscrowOnceAndReleasedAfterInspection(t *testing.
 	if released.Status != "released" || harness.balance(ledgermodels.PlatformEscrowFeeRevenueAccount("NGN")) != released.CommissionMinor || released.CommissionMinor != 9_000 {
 		t.Fatalf("release must pay the seller and recognise the escrow fee: %+v %v", released, harness.NonZeroBalances())
 	}
-	if got := harness.Flutterwave.WalletBalance(harness.WalletRef(sellerForOrder(firstOrder)), "NGN"); got != released.SellerAmountMinor {
+	if got := harness.Bachs.WalletBalance(harness.WalletRef(sellerForOrder(firstOrder)), "NGN"); got != released.SellerAmountMinor {
 		t.Fatalf("seller wallet holds %d, want %d", got, released.SellerAmountMinor)
 	}
 	secondEscrow := escrowIdForOrder(t, harness, secondOrder)
@@ -171,8 +171,8 @@ func TestDisputeFreezesEscrowAndPartialResolutionRefundsThroughTheProvider(t *te
 	}
 	harness.Payments.Application.Gateway.RetryPendingRefunds(context.Background(), 10)
 	harness.RunMoneyWorkers()
-	if harness.Flutterwave.Calls("POST /transactions") != 0 {
-		t.Fatalf("a settled card escrow is refunded inside the buyer's wallet, not to the card: %d refund calls", harness.Flutterwave.Calls("POST /transactions"))
+	if harness.Bachs.Calls("POST /refunds") != 0 {
+		t.Fatalf("a settled card escrow is refunded inside the buyer's wallet, not to the card: %d refund calls", harness.Bachs.Calls("POST /refunds"))
 	}
 	if available := harness.balance(ledgermodels.WalletAvailableAccount(buyer, "NGN")); available != 250_000 {
 		t.Fatalf("the partial refund is unlocked in the buyer's wallet: %d %v", available, harness.NonZeroBalances())
@@ -181,7 +181,7 @@ func TestDisputeFreezesEscrowAndPartialResolutionRefundsThroughTheProvider(t *te
 	if resolvedEscrow.ReleasedToSellerMinor != 724_750 || harness.balance(ledgermodels.PlatformEscrowFeeRevenueAccount("NGN")) != 11_250 {
 		t.Fatalf("partial resolution not booked as 250000 refund / 724750 seller (after the 14000 card fee) / 11250 escrow fee: %+v %v", resolvedEscrow, harness.NonZeroBalances())
 	}
-	if got := harness.Flutterwave.WalletBalance(harness.WalletRef(sellerForOrder(orderId)), "NGN"); got != resolvedEscrow.ReleasedToSellerMinor {
+	if got := harness.Bachs.WalletBalance(harness.WalletRef(sellerForOrder(orderId)), "NGN"); got != resolvedEscrow.ReleasedToSellerMinor {
 		t.Fatalf("seller wallet holds %d, want %d", got, resolvedEscrow.ReleasedToSellerMinor)
 	}
 	if closedReply := harness.Call(http.MethodPost, "/api/v1/disputes/"+disputeId+"/messages", token, "late-reply-1", map[string]any{"text": "Thanks", "attachmentUrls": []string{}}); closedReply.Status != http.StatusConflict {
