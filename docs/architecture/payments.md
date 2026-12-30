@@ -1,6 +1,6 @@
 # Payments architecture
 
-> **Provider (owner, 2026-12-12):** Bachs is the only fiat payment provider, including seller and creator KYC through Bachs Connect. Apple App Store and Google Play billing stay as they are for mobile digital goods. Each verified Nigerian user's wallet is a Bachs connected account in their name with its own NGN virtual account, and Nantty never holds customer money. Detailed coverage, unsupported capabilities, loss-prevention invariants and sandbox gates: [`bachsMigration.md`](../integrations/bachsMigration.md). This file keeps the architecture view. Bachs, the previous provider, was removed from the codebase on 2026-12-12; only applied database migrations still mention it.
+> **Provider (owner, 2026-12-12):** Bachs is the only fiat payment provider, including seller and creator KYC through Bachs Connect. Apple App Store and Google Play billing stay as they are for mobile digital goods. Each verified Nigerian user's wallet is a Bachs connected account in their name with its own NGN virtual account, and Nantty never holds customer money. Detailed coverage, unsupported capabilities, loss-prevention invariants and sandbox gates: [`bachsMigration.md`](../integrations/bachsMigration.md). This file keeps the architecture view. Flutterwave, the previous provider, was removed from the codebase on 2026-12-12; only applied database migrations still mention it.
 
 Status date: 2026-12-12.
 
