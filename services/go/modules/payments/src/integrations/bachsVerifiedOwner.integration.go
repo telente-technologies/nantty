@@ -6,20 +6,20 @@ import (
 )
 
 type bachsAccountPerson struct {
- ID string `json:"id"`
- Relationship struct {
-  Representative bool `json:"representative"`
-  Owner bool `json:"owner"`
- } `json:"relationship"`
- Verification struct {
-  Status string `json:"status"`
- } `json:"verification"`
+	ID           string `json:"id"`
+	Relationship struct {
+		Representative bool `json:"representative"`
+		Owner          bool `json:"owner"`
+	} `json:"relationship"`
+	Verification struct {
+		Status string `json:"status"`
+	} `json:"verification"`
 }
 
 func (provider *BachsProvider) accountOwner(ctx context.Context, accountID string) (bachsAccountPerson, bool, error) {
 	var people struct {
-		Items []bachsAccountPerson `json:"items"`
-		Total int `json:"total"`
+		Items      []bachsAccountPerson `json:"items"`
+		Total      int                  `json:"total"`
 		Pagination struct {
 			HasMore bool `json:"has_more"`
 		} `json:"pagination"`
@@ -35,6 +35,6 @@ func (provider *BachsProvider) accountOwner(ctx context.Context, accountID strin
 }
 
 func (provider *BachsProvider) hasVerifiedAccountOwner(ctx context.Context, accountID string) (bool, error) {
- person, found, err := provider.accountOwner(ctx, accountID)
- return found && person.Verification.Status == "verified", err
+	person, found, err := provider.accountOwner(ctx, accountID)
+	return found && person.Verification.Status == "verified", err
 }

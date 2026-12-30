@@ -177,39 +177,39 @@ func TestBachsCapabilityWebhooksAcceptOldAndNewNames(t *testing.T) {
 }
 
 func TestBachsHostedIdentityBeforePayoutDestination(t *testing.T) {
- fake, provider := startBachsFake(t, "acct_platform")
- people := "/v1/accounts/acct_1/persons"
- identity := people + "/per_1/identity_link"
- destination := "/v1/accounts/acct_1/account-links"
- fake.on(http.MethodGet, people, http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true},"verification":{"status":"pending"}}]}`)
- fake.on(http.MethodPost, identity, http.StatusOK, `{"person_id":"per_1","link":"https://app.bachs.io/verify/test"}`)
- link, err := provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
- if err != nil || link.Url != "https://app.bachs.io/verify/test" || len(fake.calls("POST", destination)) != 0 {
-  t.Fatalf("unverified owner must receive identity link only: %+v %v", link, err)
- }
- if fake.last("POST", identity).header.Get("X-Account-Id") != "acct_1" {
-  t.Fatal("identity link must be scoped to the connected account")
- }
- fake.on(http.MethodGet, people, http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true},"verification":{"status":"verified"}}]}`)
- fake.on(http.MethodPost, destination, http.StatusOK, `{"account":"acct_1","url":"https://connect.bachs.io/payout_destination/acct_1"}`)
- link, err = provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
- if err != nil || link.Url == "" || len(fake.calls("POST", destination)) != 1 {
-  t.Fatalf("verified owner must receive destination link: %+v %v", link, err)
- }
+	fake, provider := startBachsFake(t, "acct_platform")
+	people := "/v1/accounts/acct_1/persons"
+	identity := people + "/per_1/identity_link"
+	destination := "/v1/accounts/acct_1/account-links"
+	fake.on(http.MethodGet, people, http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true},"verification":{"status":"pending"}}]}`)
+	fake.on(http.MethodPost, identity, http.StatusOK, `{"person_id":"per_1","link":"https://app.bachs.io/verify/test"}`)
+	link, err := provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
+	if err != nil || link.Url != "https://app.bachs.io/verify/test" || len(fake.calls("POST", destination)) != 0 {
+		t.Fatalf("unverified owner must receive identity link only: %+v %v", link, err)
+	}
+	if fake.last("POST", identity).header.Get("X-Account-Id") != "acct_1" {
+		t.Fatal("identity link must be scoped to the connected account")
+	}
+	fake.on(http.MethodGet, people, http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true},"verification":{"status":"verified"}}]}`)
+	fake.on(http.MethodPost, destination, http.StatusOK, `{"account":"acct_1","url":"https://connect.bachs.io/payout_destination/acct_1"}`)
+	link, err = provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
+	if err != nil || link.Url == "" || len(fake.calls("POST", destination)) != 1 {
+		t.Fatalf("verified owner must receive destination link: %+v %v", link, err)
+	}
 }
 
 func TestBachsHostedIdentityRejectsUntrustedResponses(t *testing.T) {
- for _, body := range []string{
-  `{"person_id":"per_other","link":"https://app.bachs.io/verify/test"}`,
-  `{"person_id":"per_1","link":"https://bachs.io.evil.example/verify"}`,
-  `{"person_id":"per_1","link":"http://app.bachs.io/verify/test"}`,
- } {
-  fake, provider := startBachsFake(t, "")
-  fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true}}]}`)
-  fake.on(http.MethodPost, "/v1/accounts/acct_1/persons/per_1/identity_link", http.StatusOK, body)
-  _, err := provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
-  if !errors.Is(err, interfaces.ErrProviderUnavailable) {
-   t.Fatalf("untrusted identity link must fail closed: %v", err)
-  }
- }
+	for _, body := range []string{
+		`{"person_id":"per_other","link":"https://app.bachs.io/verify/test"}`,
+		`{"person_id":"per_1","link":"https://bachs.io.evil.example/verify"}`,
+		`{"person_id":"per_1","link":"http://app.bachs.io/verify/test"}`,
+	} {
+		fake, provider := startBachsFake(t, "")
+		fake.on(http.MethodGet, "/v1/accounts/acct_1/persons", http.StatusOK, `{"items":[{"id":"per_1","relationship":{"representative":true,"owner":true}}]}`)
+		fake.on(http.MethodPost, "/v1/accounts/acct_1/persons/per_1/identity_link", http.StatusOK, body)
+		_, err := provider.CreateOnboardingLink(context.Background(), "acct_1", "https://nantty.com/return", "https://nantty.com/refresh")
+		if !errors.Is(err, interfaces.ErrProviderUnavailable) {
+			t.Fatalf("untrusted identity link must fail closed: %v", err)
+		}
+	}
 }
