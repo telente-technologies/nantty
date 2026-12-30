@@ -53,5 +53,5 @@ function routeRequest(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  matcher: ["/((?!bff|_next/static|_next/image|icons|brand|images|photos|screenshots|serviceWorker\\.js|manifest\\.webmanifest|favicon\\.ico|robots\\.txt).*)"],
+  matcher: ["/((?!api/staging-health(?:/|$)|bff|_next/static|_next/image|icons|brand|images|photos|screenshots|serviceWorker\\.js|manifest\\.webmanifest|favicon\\.ico|robots\\.txt).*)"],
 };
