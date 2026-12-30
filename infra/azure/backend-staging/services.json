@@ -1,0 +1,16 @@
+{
+  "go-ads": {"dockerfile": "services/go/deployables/goAds/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-ads"},
+  "go-commerce": {"dockerfile": "services/go/deployables/goCommerce/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-commerce"},
+  "go-identity": {"dockerfile": "services/go/deployables/goIdentity/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-identity"},
+  "go-live": {"dockerfile": "services/go/deployables/goLive/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-live"},
+  "go-money": {"dockerfile": "services/go/deployables/goMoney/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-money"},
+  "go-trust": {"dockerfile": "services/go/deployables/goTrust/Dockerfile", "context": "services", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-go-trust"},
+  "realtime": {"dockerfile": "services/elixir/realtime/Dockerfile", "context": "services/elixir/realtime", "port": 4000, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-realtime"},
+  "intelligence": {"dockerfile": "services/python/intelligence/Dockerfile", "context": "services/python/intelligence", "port": 8090, "health_path": "/health/ready", "readiness_path": "/health/ready", "name": "nantty-stg-intelligence"},
+  "gateway": {"dockerfile": "services/typescript/gateway/Dockerfile", "context": ".", "port": 8080, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-gateway"},
+  "media": {"dockerfile": "services/typescript/media/Dockerfile", "context": ".", "port": 8108, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-media"},
+  "notifications": {"dockerfile": "services/typescript/notifications/Dockerfile", "context": ".", "port": 8104, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-notifications"},
+  "search": {"dockerfile": "services/typescript/search/Dockerfile", "context": ".", "port": 8109, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-search"},
+  "social": {"dockerfile": "services/typescript/social/Dockerfile", "context": ".", "port": 8105, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-social"},
+  "support": {"dockerfile": "services/typescript/support/Dockerfile", "context": ".", "port": 8111, "health_path": "/readyz", "readiness_path": "/readyz", "name": "nantty-stg-support"}
+}

@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS build
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/media... \
     && pnpm --filter @nantty/media build
 
@@ -11,6 +12,7 @@ FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS package
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN printf '\nsupportedArchitectures:\n  os: [linux]\n  cpu: [current, arm64]\n  libc: [musl]\n' >> pnpm-workspace.yaml \
     && pnpm install --prod --frozen-lockfile --filter @nantty/media...
 COPY --from=build /repo/services/typescript/media/src/generated /repo/services/typescript/media/src/generated

@@ -1,0 +1,107 @@
+name: Azure backend images
+on:
+  pull_request:
+    paths:
+      - "services/**"
+      - "containers/**"
+      - "packages/**"
+      - "package.json"
+      - ".dockerignore"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "infra/azure/backend-staging/**"
+      - ".github/scripts/azure-backend-images.py"
+      - ".github/scripts/azure-backend-staging.py"
+      - ".github/scripts/azure-web-staging.py"
+      - ".github/scripts/tests/test_azure_backend_staging.py"
+      - ".github/workflows/azure-backend-images.yml"
+      - ".github/workflows/azure-backend-staging.yml"
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Backend service name or all
+        default: all
+        required: true
+        type: string
+      authorization:
+        description: Enter publish-staging
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.select.outputs.services }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - id: select
+        env:
+          SERVICE: ${{ inputs.service || 'all' }}
+        run: |
+          python3 .github/scripts/azure-backend-images.py validate
+          echo "services=$(python3 .github/scripts/azure-backend-images.py matrix --service "$SERVICE")" >> "$GITHUB_OUTPUT"
+      - name: Test staging safeguards
+        run: python3 -m unittest discover -s .github/scripts/tests -p test_azure_backend_staging.py
+
+  build:
+    needs: plan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service: ${{ fromJSON(needs.plan.outputs.services) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Build backend container
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: python3 .github/scripts/azure-backend-images.py build --service "$SERVICE" --sha "$GITHUB_SHA"
+
+  publish:
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.authorization == 'publish-staging'
+    runs-on: ubuntu-latest
+    environment: azure-backend-publish
+    permissions:
+      contents: read
+      packages: write
+      deployments: read
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service: ${{ fromJSON(needs.plan.outputs.services) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify publish protection
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/azure-backend-publish" | jq -e 'any(.protection_rules[]; .type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length > 0))'
+      - name: Authenticate to GHCR
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Publish backend container
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: python3 .github/scripts/azure-backend-images.py publish --service "$SERVICE" --sha "$GITHUB_SHA"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: backend-provenance-${{ matrix.service }}
+          path: backend-provenance.json
+          if-no-files-found: error
+          retention-days: 30

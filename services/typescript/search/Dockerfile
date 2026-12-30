@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM node:26.13.0-alpine AS build
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/search... \
     && pnpm --filter @nantty/search run build
 
@@ -11,6 +12,7 @@ FROM node:26.13.0-alpine AS package
 RUN npm install --global pnpm@11.24.0
 WORKDIR /repo
 COPY . .
+RUN printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml
 RUN pnpm install --frozen-lockfile --filter @nantty/search...
 COPY --from=build /repo/services/typescript/search/src/generated /repo/services/typescript/search/src/generated
 RUN pnpm --filter @nantty/search deploy --prod --legacy /out \
