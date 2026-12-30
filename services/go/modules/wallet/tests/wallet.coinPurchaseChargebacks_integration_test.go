@@ -56,7 +56,7 @@ func TestLostCoinPurchaseChargebacksAccumulateWithoutClawingBackOtherCoinsOrCrea
 	}
 
 	transfer := harness.Call(http.MethodPost, "/api/v1/coins/transfers", harness.Tokens.UserAccessToken(buyer), "spend-before-chargeback",
-		map[string]any{"recipientUserId": creator, "coins": 80})
+		map[string]any{"recipientUserId": creator, "coins": 80, "expectedFeeBasisPoints": 200})
 	if transfer.Status != http.StatusCreated {
 		t.Fatalf("spend coins before chargeback: %d %s", transfer.Status, transfer.Raw)
 	}

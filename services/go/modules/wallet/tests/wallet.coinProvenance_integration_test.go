@@ -41,7 +41,7 @@ func TestStoreRefundsTargetTheirOwnLotsAndOrdinarySpendingIsFIFO(t *testing.T) {
 				t.Fatalf("two purchased lots = %d, want 200", got)
 			}
 			if test.spend > 0 {
-				spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "ordinary-spend", map[string]any{"recipientUserId": uuid.NewString(), "coins": test.spend})
+				spend := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, "ordinary-spend", map[string]any{"recipientUserId": uuid.NewString(), "coins": test.spend, "expectedFeeBasisPoints": 200})
 				if spend.Status != http.StatusCreated {
 					t.Fatalf("ordinary spend: %d %s", spend.Status, spend.Raw)
 				}
@@ -154,7 +154,7 @@ func TestTransferReversalsTargetNewerReceivedLots(t *testing.T) {
 	token := harness.Tokens.UserAccessToken(sender)
 	var transfers []string
 	for _, key := range []string{"transfer-a", "transfer-b"} {
-		result := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, key, map[string]any{"recipientUserId": recipient, "coins": 40})
+		result := harness.Call(http.MethodPost, "/api/v1/coins/transfers", token, key, map[string]any{"recipientUserId": recipient, "coins": 40, "expectedFeeBasisPoints": 200})
 		if result.Status != http.StatusCreated {
 			t.Fatalf("transfer: %d %s", result.Status, result.Raw)
 		}
