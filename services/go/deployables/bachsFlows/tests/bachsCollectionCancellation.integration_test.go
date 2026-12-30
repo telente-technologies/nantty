@@ -40,7 +40,6 @@ func TestPayoutCollectionClaimCannotBeCancelledBeforeSubmission(t *testing.T) {
 	}
 }
 
-
 func TestUnsubmittedPayoutCollectionIntentIsCancelledBeforeHoldRelease(t *testing.T) {
 	harness, user, reference, _ := failedBachsWalletPayout(t)
 	ctx := context.Background()

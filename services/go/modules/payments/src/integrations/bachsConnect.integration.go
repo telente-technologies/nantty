@@ -147,18 +147,18 @@ func (provider *BachsProvider) ReadAccountVerification(ctx context.Context, acco
 			for _, detail := range capability.StatusDetails {
 				if payouts == "restricted" && detail.Resolution == "no_resolution" {
 					verification.Status = interfaces.AccountVerificationRejected
-				if detail.Message != nil && verification.Reason == "" {
-					verification.Reason = truncate(*detail.Message, 300)
+					if detail.Message != nil && verification.Reason == "" {
+						verification.Reason = truncate(*detail.Message, 300)
+					}
 				}
 			}
 		}
-	}
 	}
 	if account.IsActive != nil && !*account.IsActive {
 		verification.Status = interfaces.AccountVerificationRejected
 		verification.Reason = firstNonEmptyString(verification.Reason, "The payment account was deactivated.")
 	}
-	verification.PayoutsEnabled = payouts == "active" && (current.Status == "" || current.Status == "active") && verification.Status != interfaces.AccountVerificationRejected
+	verification.PayoutsEnabled = payouts == "active" && current.Status == "active" && verification.Status != interfaces.AccountVerificationRejected
 	requirementsClear := account.Requirements == nil || (len(account.Requirements.PendingVerification) == 0 && len(account.Requirements.Errors) == 0)
 	if verification.Status != interfaces.AccountVerificationRejected && verification.PayoutsEnabled && len(verification.Requirements) == 0 && requirementsClear {
 		verified, err := provider.hasVerifiedAccountOwner(ctx, accountId)

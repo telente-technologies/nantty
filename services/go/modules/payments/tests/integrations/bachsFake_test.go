@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"sync"
+	"strings"
 	"testing"
 	"time"
 
@@ -84,6 +85,29 @@ func (fake *bachsFake) serve(writer http.ResponseWriter, request *http.Request) 
 	key := request.Method + " " + request.URL.Path
 	replies := fake.routes[key]
 	reply := bachsReply{status: http.StatusNotFound, body: `{"detail":"Resource not found","error_code":"NOT_FOUND"}`}
+	if len(replies) == 0 && request.Method == http.MethodGet && strings.HasPrefix(request.URL.Path, "/v1/accounts/") && strings.HasSuffix(request.URL.Path, "/capabilities") {
+		accountPath := strings.TrimSuffix(request.URL.Path, "/capabilities")
+		accountReplies := fake.routes[http.MethodGet+" "+accountPath]
+		if len(accountReplies) > 0 && accountReplies[0].status == http.StatusOK {
+			var account struct {
+				Capabilities map[string]struct { Status string `json:"status"` } `json:"capabilities"`
+			}
+			if json.Unmarshal([]byte(accountReplies[0].body), &account) == nil && account.Capabilities != nil {
+				type capabilityItem struct {
+					Name string `json:"name"`
+					Status string `json:"status"`
+				}
+				items := make([]capabilityItem, 0, len(account.Capabilities))
+				for name, capability := range account.Capabilities {
+					items = append(items, capabilityItem{Name: name, Status: capability.Status})
+				}
+				body, err := json.Marshal(struct { Items []capabilityItem `json:"items"` }{Items: items})
+				if err == nil {
+					reply = bachsReply{status: http.StatusOK, body: string(body)}
+				}
+			}
+		}
+	}
 	if len(replies) > 0 {
 		reply = replies[0]
 		if len(replies) > 1 {
