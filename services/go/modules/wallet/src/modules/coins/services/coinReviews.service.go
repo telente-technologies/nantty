@@ -52,7 +52,7 @@ func (reviews CoinReviews) ListForStaff(ctx context.Context, filter CoinTransact
 	records := []CoinTransactionRecord{}
 	search := strings.TrimSpace(filter.Search)
 	if filter.Kind == "" || filter.Kind == "purchase" {
-		query := client.CoinPurchase.Query().Where(coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusRefunded))
+		query := client.CoinPurchase.Query().Where(coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusPartiallyRefunded, coinpurchase.StatusRefunded))
 		if filter.ReviewStatus != "" {
 			query.Where(coinpurchase.ReviewStatusEQ(coinpurchase.ReviewStatus(filter.ReviewStatus)))
 		}
@@ -215,7 +215,7 @@ func (reviews CoinReviews) countByReviewStatus(ctx context.Context, client *ent.
 		ReviewStatus string `json:"review_status"`
 		Count        int    `json:"count"`
 	}
-	if err := client.CoinPurchase.Query().Where(coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusRefunded)).
+	if err := client.CoinPurchase.Query().Where(coinpurchase.StatusIn(coinpurchase.StatusSucceeded, coinpurchase.StatusPartiallyRefunded, coinpurchase.StatusRefunded)).
 		GroupBy(coinpurchase.FieldReviewStatus).Aggregate(ent.Count()).Scan(ctx, &rows); err != nil {
 		return nil, err
 	}

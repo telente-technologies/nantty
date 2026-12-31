@@ -182,7 +182,7 @@ var (
 		{Name: "amount_minor", Type: field.TypeInt64},
 		{Name: "currency", Type: field.TypeString, Size: 3},
 		{Name: "store_fee_minor", Type: field.TypeInt64, Default: 0},
-		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "succeeded", "failed", "refunded"}, Default: "pending"},
+		{Name: "status", Type: field.TypeEnum, Enums: []string{"pending", "succeeded", "failed", "partially_refunded", "refunded"}, Default: "pending"},
 		{Name: "payment_intent_id", Type: field.TypeUUID, Nullable: true},
 		{Name: "authorization_url", Type: field.TypeString, Size: 2000, Default: ""},
 		{Name: "credited_at", Type: field.TypeTime, Nullable: true},

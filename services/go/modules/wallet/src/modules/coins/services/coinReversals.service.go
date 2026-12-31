@@ -18,9 +18,10 @@ import (
 )
 
 var (
-	ErrCoinTransactionReversed   = httpserver.NewApiError(http.StatusConflict, "COIN_TRANSACTION_REVERSED", "This transaction was already reversed.")
-	ErrCoinPurchaseNotReversible = httpserver.NewApiError(http.StatusConflict, "COIN_PURCHASE_NOT_REVERSIBLE", "Only completed web purchases can be reversed here. App store purchases are refunded by Apple or Google.")
-	ErrCoinReversalRaced         = httpserver.NewApiError(http.StatusConflict, "COIN_BALANCE_CHANGED", "The balance changed while reversing. Try again.")
+	ErrCoinTransactionReversed        = httpserver.NewApiError(http.StatusConflict, "COIN_TRANSACTION_REVERSED", "This transaction was already reversed.")
+	ErrCoinPurchaseNotReversible      = httpserver.NewApiError(http.StatusConflict, "COIN_PURCHASE_NOT_REVERSIBLE", "Only completed web purchases can be reversed here. App store purchases are refunded by Apple or Google.")
+	ErrCoinPurchaseChargebackConflict = httpserver.NewApiError(http.StatusConflict, "COIN_PURCHASE_CHARGEBACK_REQUIRES_RECONCILIATION", "This purchase has a provider chargeback and must be reconciled before another reversal.")
+	ErrCoinReversalRaced              = httpserver.NewApiError(http.StatusConflict, "COIN_BALANCE_CHANGED", "The balance changed while reversing. Try again.")
 )
 
 type CoinReversal struct {
@@ -89,6 +90,13 @@ func (reviews CoinReviews) reversePurchase(ctx context.Context, transaction *sql
 	}
 	if purchase.Status != coinpurchase.StatusSucceeded || purchase.Channel != coinpurchase.ChannelWebCheckout || purchase.PaymentIntentID == nil {
 		return CoinReversal{}, ErrCoinPurchaseNotReversible
+	}
+	hasChargeback, err := purchase.QueryChargebacks().Exist(ctx)
+	if err != nil {
+		return CoinReversal{}, err
+	}
+	if hasChargeback {
+		return CoinReversal{}, ErrCoinPurchaseChargebackConflict
 	}
 	buyerCoins := ledgermodels.UserSpendableCoinsAccount(purchase.UserID)
 	clawback, err := (CoinPurchases{Container: reviews.Container}).unspentCoinsFromLedgerCredit(ctx, transaction, purchase.UserID, purchase.ID.String(), "coin-purchase:"+purchase.ID.String(), purchase.Coins)

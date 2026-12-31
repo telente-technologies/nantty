@@ -390,6 +390,8 @@ channels:
         $ref: '#/components/messages/coinPurchaseCompleted'
       coinPurchaseRefunded:
         $ref: '#/components/messages/coinPurchaseRefunded'
+      coinPurchasePartiallyRefunded:
+        $ref: '#/components/messages/coinPurchasePartiallyRefunded'
       coinTransferCompleted:
         $ref: '#/components/messages/coinTransferCompleted'
       earnedCoinsConverted:
@@ -725,6 +727,7 @@ operations:
       - $ref: '#/channels/domainEvents/messages/verificationLevelChanged'
       - $ref: '#/channels/domainEvents/messages/coinPurchaseCompleted'
       - $ref: '#/channels/domainEvents/messages/coinPurchaseRefunded'
+      - $ref: '#/channels/domainEvents/messages/coinPurchasePartiallyRefunded'
       - $ref: '#/channels/domainEvents/messages/coinTransferCompleted'
       - $ref: '#/channels/domainEvents/messages/earnedCoinsConverted'
       - $ref: '#/channels/domainEvents/messages/withdrawalRequested'
@@ -1781,6 +1784,13 @@ components:
         allOf:
           - $ref: './schemas/envelope.v1.json'
           - properties: { data: { $ref: './schemas/coinPurchase.refunded.v1.json' } }
+    coinPurchasePartiallyRefunded:
+      name: coinPurchase.partiallyRefunded
+      headers: { type: object, properties: { eventType: { const: coinPurchase.partiallyRefunded } } }
+      payload:
+        allOf:
+          - $ref: './schemas/envelope.v1.json'
+          - properties: { data: { $ref: './schemas/coinPurchase.partiallyRefunded.v1.json' } }
     coinTransferCompleted:
       name: coinTransfer.completed
       headers: { type: object, properties: { eventType: { const: coinTransfer.completed } } }

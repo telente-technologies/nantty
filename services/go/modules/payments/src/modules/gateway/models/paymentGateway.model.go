@@ -86,18 +86,27 @@ type TransferOutcomeHandler interface {
 }
 
 type RefundedStorePurchase struct {
-	Store              string
-	StoreTransactionId string
-	UserId             string
-	Purpose            string
-	SubjectId          string
-	PriceMinor         int64
-	Currency           string
-	RefundedAt         time.Time
+	Store                      string
+	StoreTransactionId         string
+	UserId                     string
+	Purpose                    string
+	SubjectId                  string
+	PriceMinor                 int64
+	Currency                   string
+	RefundedAt                 time.Time
+	PreviousRefundedQuantity   int64
+	CumulativeRefundedQuantity int64
+	PurchasedQuantity          int64
+	RefundAmountMinor          int64
+	RefundStoreFeeMinor        int64
 }
 
 type StoreRefundHandler interface {
 	HandleStorePurchaseRefunded(ctx context.Context, transaction *sql.Tx, purchase RefundedStorePurchase) error
+}
+
+type StoreQuantityRefundHandler interface {
+	HandleStorePurchaseQuantityRefunded(ctx context.Context, transaction *sql.Tx, purchase RefundedStorePurchase) error
 }
 
 type PaymentIntentView struct {

@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	ledgermodels "nantty/modules/ledger/src/modules/journal/models"
+	"nantty/modules/wallet/src/generated/ent"
 	"nantty/modules/wallet/src/generated/ent/coinpurchase"
 )
 
@@ -89,6 +91,21 @@ func TestPurchaseReversalsAndChargebacksTargetNewerLots(t *testing.T) {
 			a := startAndCompleteCoinPurchase(t, harness, buyer, "purchase-a")
 			b := startAndCompleteCoinPurchase(t, harness, buyer, "purchase-b")
 			client := harness.wallet.Coins.Container.Client(harness.Database)
+			if kind == "staff reversal" {
+				entries := pgx.Identifier{harness.LedgerSchema, "journal_entries"}.Sanitize()
+				if _, err := harness.Database.Exec(`ALTER TABLE ` + entries + ` DISABLE TRIGGER journal_entries_append_only`); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					_, _ = harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`)
+				})
+				if _, err := harness.Database.Exec(`UPDATE `+entries+` SET posted_at = CASE reference WHEN $1 THEN TIMESTAMPTZ '2000-01-02 00:00:00+00' WHEN $2 THEN TIMESTAMPTZ '2000-01-01 00:00:00+00' END WHERE reference IN ($1, $2)`, "coin-purchase:"+mustCoinPurchaseID(t, client, a), "coin-purchase:"+mustCoinPurchaseID(t, client, b)); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := harness.Database.Exec(`ALTER TABLE ` + entries + ` ENABLE TRIGGER journal_entries_append_only`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
 			for index, reference := range []string{b, a} {
 				purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
@@ -122,6 +139,15 @@ func TestPurchaseReversalsAndChargebacksTargetNewerLots(t *testing.T) {
 	}
 }
 
+func mustCoinPurchaseID(t *testing.T, client *ent.Client, reference string) string {
+	t.Helper()
+	purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return purchase.ID.String()
+}
+
 func TestPartialChargebacksRemainAttributedToTheNewerPurchase(t *testing.T) {
 	harness := startWalletHarness(t, true)
 	buyer := uuid.NewString()
@@ -143,6 +169,37 @@ func TestPartialChargebacksRemainAttributedToTheNewerPurchase(t *testing.T) {
 	}
 	if got := harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()); got != 0 {
 		t.Fatalf("platform shortfall = %d, want 0", got)
+	}
+	harness.AssertLedgerHealthy()
+}
+
+func TestStaffReversalRejectsPurchaseWithPriorChargeback(t *testing.T) {
+	harness := startWalletHarness(t, true)
+	buyer := uuid.NewString()
+	reference := startAndCompleteCoinPurchase(t, harness, buyer, "chargeback-before-reversal")
+	client := harness.wallet.Coins.Container.Client(harness.Database)
+	purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	notifyCoinPurchaseDispute(t, harness, reference, "partial-before-reversal", "lost", purchase.AmountMinor/4)
+	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)); got != 75 {
+		t.Fatalf("balance after partial chargeback = %d, want 75", got)
+	}
+	circulationBefore := harness.balance(ledgermodels.CoinsInCirculationAccount())
+	reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
+	result := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchase.ID.String()+"/reverse", reviewer.AccessToken, "reverse-after-chargeback", map[string]any{"reason": "Overlapping reversal regression"}, reviewer.StepUp())
+	if result.Status != http.StatusConflict || result.Body["code"] != "COIN_PURCHASE_CHARGEBACK_REQUIRES_RECONCILIATION" {
+		t.Fatalf("staff reversal after provider chargeback: %d %s", result.Status, result.Raw)
+	}
+	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(buyer)); got != 75 {
+		t.Fatalf("balance after rejected reversal = %d, want 75", got)
+	}
+	if got := harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()); got != 0 {
+		t.Fatalf("platform shortfall after rejected reversal = %d, want 0", got)
+	}
+	if got := harness.balance(ledgermodels.CoinsInCirculationAccount()); got != circulationBefore {
+		t.Fatalf("circulation after rejected reversal = %d, want unchanged %d", got, circulationBefore)
 	}
 	harness.AssertLedgerHealthy()
 }
@@ -172,6 +229,38 @@ func TestTransferReversalsTargetNewerReceivedLots(t *testing.T) {
 	}
 	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)); got != 100 {
 		t.Fatalf("sender balance = %d, want 100", got)
+	}
+	harness.AssertLedgerHealthy()
+}
+
+func TestPurchaseRefundAfterTransferReversalRestoresPurchasedProvenance(t *testing.T) {
+	harness := startWalletHarness(t, true)
+	sender, recipient := uuid.NewString(), uuid.NewString()
+	reference := startAndCompleteCoinPurchase(t, harness, sender, "purchase-transfer-reversal")
+	client := harness.wallet.Coins.Container.Client(harness.Database)
+	purchase, err := client.CoinPurchase.Query().Where(coinpurchase.Reference(reference)).Only(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	senderToken := harness.Tokens.UserAccessToken(sender)
+	transfer := harness.Call(http.MethodPost, "/api/v1/coins/transfers", senderToken, "transfer-before-reversal", map[string]any{"recipientUserId": recipient, "coins": 40})
+	if transfer.Status != http.StatusCreated {
+		t.Fatalf("transfer: %d %s", transfer.Status, transfer.Raw)
+	}
+	reviewer := harness.Tokens.StaffTokens(uuid.NewString(), "money.coins.review")
+	reverseTransfer := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+transfer.Body["transferId"].(string)+"/reverse", reviewer.AccessToken, "reverse-transfer-before-purchase", map[string]any{"reason": "Restore original coin provenance"}, reviewer.StepUp())
+	if reverseTransfer.Status != http.StatusOK {
+		t.Fatalf("reverse transfer: %d %s", reverseTransfer.Status, reverseTransfer.Raw)
+	}
+	reversePurchase := harness.Call(http.MethodPost, "/api/v1/admin/coins/transactions/"+purchase.ID.String()+"/reverse", reviewer.AccessToken, "reverse-purchase-after-transfer", map[string]any{"reason": "Refund restored purchase coins"}, reviewer.StepUp())
+	if reversePurchase.Status != http.StatusOK {
+		t.Fatalf("reverse purchase: %d %s", reversePurchase.Status, reversePurchase.Raw)
+	}
+	if got := harness.balance(ledgermodels.UserSpendableCoinsAccount(sender)); got != 0 {
+		t.Fatalf("sender balance after purchase refund = %d, want 0", got)
+	}
+	if got := harness.balance(ledgermodels.PlatformUnrecoveredCoinClawbackAccount()); got != 0 {
+		t.Fatalf("false platform shortfall after transfer reversal = %d, want 0", got)
 	}
 	harness.AssertLedgerHealthy()
 }
